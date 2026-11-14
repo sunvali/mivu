@@ -649,10 +649,10 @@ struct CoachView: View {
                 } else if coach.connection.provider == .apple {
                     Text("Apple Intelligence on iPhone only logs meals and changes amounts, with lower accuracy. Choose ChatGPT in Settings → Coach AI for more.")
                         .font(.caption).foregroundStyle(Color.diarySecondary).accessibilityIdentifier("coachAppleLimits")
-                } else if coach.connection.planAuthorized {
+                } else if let usage = coach.connection.activeUsagePage, coach.connection.canInfer {
                     HStack(spacing: 4) {
-                        Text("Using ChatGPT plan").foregroundStyle(Color.diarySecondary)
-                        Link("Manage usage", destination: MivuLinks.chatGPTUsage)
+                        Text(coach.connection.provider.keyService.map { "Using your \($0.name) key" } ?? "Using ChatGPT plan").foregroundStyle(Color.diarySecondary)
+                        Link("Manage usage", destination: usage)
                             .fontWeight(.semibold).foregroundStyle(Color.diaryAccent).frame(minHeight: 44)
                     }
                     .font(.caption).accessibilityIdentifier("coachPlanUsage")
@@ -1229,9 +1229,10 @@ struct CoachView: View {
         switch state {
         case .captured: String(localized: "Waiting to start")
         case .analyzing: String(localized: "Thinking…")
-        case .waitingForConnection: coach.connection.planNotEligible ? String(localized: "Your ChatGPT plan can’t be used in other apps.")
+        case .waitingForConnection: coach.connection.provider.keyService.map { String(localized: "Check your \($0.name) key in Settings to continue") }
+            ?? (coach.connection.planNotEligible ? String(localized: "Your ChatGPT plan can’t be used in other apps.")
             : coach.connection.accountState == .planPermissionMissing ? String(localized: "Enable ChatGPT plan usage")
-            : String(localized: "Connect ChatGPT in Settings to continue")
+            : String(localized: "Connect ChatGPT in Settings to continue"))
         case .waitingForNetwork: String(localized: "Offline. I'll reply when you're back online.")
         case .needsRetry: String(localized: "Couldn't finish. Your message is saved.")
         case .needsClarification: String(localized: "I need a little more detail. Reply with it, or edit the record.")

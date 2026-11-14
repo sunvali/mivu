@@ -858,10 +858,9 @@ private final class CoachNavigationReadFence: Sendable {
         return Set(turn.receipts.compactMap(\.workoutID)).compactMap { if case .workout(let workout, _) = receiptTargets[$0] { workout } else { nil } }
     }
     private func message(for error: Error) -> String {
-        if ProbeRunner.isBusy(error) { return String(localized: "ChatGPT is busy right now. Your message is saved; try again soon.") }
+        if let named = coachFailureText(error, serviceName: connection.provider.keyService?.name) { return named }
         if ProbeRunner.isTransient(error) { return String(localized: "You're offline. Your message is saved and I'll reply when you're back online.") }
         if error is CancellationError || error as? SessionError == .sessionChanged { return String(localized: "The connection changed. Your message is saved; tap Try again.") }
-        if error as? ResponsesClient.Failure == .quotaReached { return String(localized: "You've reached your ChatGPT usage limit. Your message is saved; see Manage usage in Settings.") }
         if error as? DiaryError == .staleRevision { return String(localized: "Something changed while I was working. Check it, then try again.") }
         if error as? DiaryError == .invalidAmountUnitChange { return error.localizedDescription }
         if error as? DiaryError == .ambiguousDay { return String(localized: "Which day is this for?") }
@@ -895,5 +894,20 @@ private final class CoachNavigationReadFence: Sendable {
             end(ending)
         }
         return finish
+    }
+}
+
+/// The failures whose wording names the AI service. `nil` name means the ChatGPT plan; a `nil` result means the wording does not depend on the service.
+func coachFailureText(_ error: any Error, serviceName: String?) -> String? {
+    let failure = error as? ResponsesClient.Failure
+    if ProbeRunner.isBusy(error) || failure == .usageUnavailable {
+        return serviceName.map { String(localized: "\($0) is busy right now. Your message is saved; try again soon.") }
+            ?? String(localized: "ChatGPT is busy right now. Your message is saved; try again soon.")
+    }
+    return switch (failure, serviceName) {
+    case (.quotaReached, nil): String(localized: "You've reached your ChatGPT usage limit. Your message is saved; see Manage usage in Settings.")
+    case (.quotaReached, let name?): String(localized: "Your \(name) account is out of credit or over its limit. Your message is saved; see Manage usage in Settings.")
+    case (.unauthorized, let name?), (.forbidden, let name?): String(localized: "\(name) rejected your key. Your message is saved; replace the key in Settings.")
+    default: nil
     }
 }
