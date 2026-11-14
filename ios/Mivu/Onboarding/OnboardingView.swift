@@ -14,6 +14,7 @@ struct OnboardingView: View {
 
     @State private var step = Step.hello
     @State private var askSharingConsent = false
+    @State private var showOtherAI = false
     @State private var forward = true
     // Height and weights are typed text in the shown unit; values are stored metric.
     @State private var heightText: String
@@ -124,6 +125,9 @@ struct OnboardingView: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .openAIConsent(isPresented: $askSharingConsent, connection: connection) { connectChatGPT() }
+        .sheet(isPresented: $showOtherAI) {
+            UseAnotherAIView(connection: connection) { showOtherAI = false; Task { await askChatGPT() } }
+        }
         .sensoryFeedback(.selection, trigger: step)
         .sensoryFeedback(.success, trigger: savedCount)
         .onChange(of: portionsOn) { _, _ in suggestBudget() }
@@ -213,6 +217,10 @@ struct OnboardingView: View {
                 Text("Shares your answers with ChatGPT after you agree.")
                     .font(.caption).foregroundStyle(Color.diarySecondary).multilineTextAlignment(.center)
             }
+            // ChatGPT stays the main path; the key services sit behind one quiet link.
+            Button("Use another AI") { showOtherAI = true }
+                .font(.subheadline.weight(.medium)).frame(minHeight: 44).accessibilityIdentifier("onboardingUseAnotherAI")
+                .disabled(connection.isConnecting || asking || saving)
         }
     }
 
@@ -562,7 +570,7 @@ struct OnboardingView: View {
             Label { Text("ChatGPT is tuning your targets…") } icon: { ProgressView().controlSize(.small) }
                 .font(.subheadline).foregroundStyle(Color.diarySecondary)
         } else {
-            Label(reply == nil ? "Estimate" : "Tuned by ChatGPT", systemImage: reply == nil ? "function" : "sparkles")
+            Label(reply == nil ? "Estimate" : "Tuned by \(connection.activeName)", systemImage: reply == nil ? "function" : "sparkles")
                 .font(.footnote.weight(.semibold)).foregroundStyle(Color.diaryAccent)
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(Capsule().fill(Color.diaryAccent.opacity(0.12)))
