@@ -201,6 +201,23 @@ class CoachWritesTest {
         assertTrue(db.read { it.coachUndo(appended.operationKey) } != null)
     }
 
+    @Test fun coachTitlesMealsAndFoodChangesWithoutATitleFallBackToNames() {
+        fun shown(id: UUID) = meal(id).let { mealTitle(it.items, it.title, "") }
+        val id = apply(CoachWrite.Food(today, listOf(food("Rice"), food("Chicken")), null, title = "Chicken and rice")).single().mealID!!
+        assertEquals("Chicken and rice", shown(id))
+        val rice = meal(id).items[0]
+        apply(manual(CoachManualEdit.Item(id, rice.copy(quantity = 2.0), 1, null, emptySet(), rice)))
+        assertEquals("a quantity change keeps the title", "Chicken and rice", shown(id))
+        apply(manual(CoachManualEdit.Append(id, listOf(food("Salad")), meal(id).revision, "Chicken, rice and salad")))
+        assertEquals("Chicken, rice and salad", shown(id))
+        apply(manual(CoachManualEdit.Append(id, listOf(food("Tea")), meal(id).revision)))
+        assertEquals("an untitled add drops the stale title", "Rice, Chicken +2", shown(id))
+        apply(manual(CoachManualEdit.DeleteItem(id, meal(id).items[1].id, meal(id).revision, "Rice, salad and tea")))
+        assertEquals("Rice, salad and tea", shown(id))
+        val review = apply(CoachWrite.Food(today, listOf(food("Oats"), food("Milk")), null, reviewFirst = true, title = "Oats and milk")).single().mealID!!
+        assertEquals("a review proposal is named for its proposed foods", MealTitle.of("Oats and milk", listOf("Oats", "Milk")), meal(review).title)
+    }
+
     @Test fun acceptReview() {
         val t = turn()
         val receipt = db.applyCoachWrites(t.id, listOf(CoachWrite.Food(today, listOf(food()), null, reviewFirst = true)), at = at).single()

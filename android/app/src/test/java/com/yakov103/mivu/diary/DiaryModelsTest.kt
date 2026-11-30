@@ -129,4 +129,36 @@ class DiaryModelsTest {
             else -> e.content.toDoubleOrNull()?.let(::JsonPrimitive) ?: e
         }
     }
+
+    private fun food(name: String) = FoodItem(UUID.randomUUID(), name, 1.0, "portion", NutritionValues(kcal = 100.0), NutritionProvenance.estimate, "Synthetic", true, emptyMap())
+
+    @Test fun titleNamesTheMealOnlyWhileItsFoodsStillMatch() {
+        val rice = food("Rice"); val chicken = food("Chicken")
+        val title = MealTitle.of("Chicken and rice", listOf("Rice", " chicken "))
+        assertEquals("Rice", mealTitle(listOf(rice), null, ""))
+        assertEquals("Chicken and rice", mealTitle(listOf(chicken, rice), title, ""))
+        assertEquals("Rice, Chicken", mealTitle(listOf(rice, chicken), null, ""))
+        val four = listOf(rice, chicken, food("Salad"), food("Tea"))
+        assertEquals("Rice, Chicken +2", mealTitle(four, null, ""))
+        assertEquals("Rice, Chicken and 2 more", mealTitle(four, null, "", spoken = true))
+        assertEquals("Rice, Salad", mealTitle(listOf(rice, food("Salad")), title, ""))
+        assertEquals("rice and chicken", mealTitle(emptyList(), null, "  rice and chicken "))
+        assertEquals("Meal", mealTitle(emptyList(), null, " "))
+    }
+
+    @Test fun titleAndHealthWorkoutRoundTripInIosShape() {
+        val base = decode(snapshotJson("ios-v4-full"))
+        val meal = base.meals[0].copy(title = MealTitle.of("Egg breakfast", base.meals[0].items.map { it.name }))
+        val health = WorkoutSession(id(990), base.days[0].id, date(800000000.0), MealTimePrecision.exact, 1, WorkoutKind.cardio, 30, emptyList(),
+            null, WorkoutBurnSource.health, "Garmin Connect")
+        val snapshot = base.copy(meals = listOf(meal) + base.meals.drop(1), workouts = base.workouts + health)
+        val bytes = java.io.ByteArrayOutputStream().also { DiaryArchive.encode(snapshot, it) }.toByteArray()
+        val text = String(bytes)
+        org.junit.Assert.assertTrue(text.contains("\"title\":{") && text.contains("\"text\":\"Egg breakfast\""))
+        org.junit.Assert.assertTrue(text.contains("\"burnSource\":\"health\"") && text.contains("\"healthSource\":\"Garmin Connect\""))
+        assertEquals(snapshot, DiaryArchive.decode(bytes.inputStream(), snapshot.profile.id))
+        // Health needs its source app, and only Health has one.
+        org.junit.Assert.assertThrows(DiaryError.InvalidData::class.java) { snapshot.copy(workouts = listOf(health.copy(healthSource = null))).validate() }
+        org.junit.Assert.assertThrows(DiaryError.InvalidData::class.java) { snapshot.copy(workouts = listOf(health.copy(burnSource = null))).validate() }
+    }
 }
