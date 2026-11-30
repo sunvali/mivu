@@ -51,3 +51,12 @@ both were reset afterwards.
 - Hardware keyboard arrow keys on the ruler: implemented, not exercised by a test.
 - Right-to-left is tested on the ruler alone, not on every setup screen.
 - One unexplained single failure in an earlier `OnboardingScreenTest` run (see above).
+
+## Review round (2026-11-30)
+
+Source `b15e3db16a2dfb35ac96087640dfdbadb60dcbb9`, emulator `Mivu_Parity_2` (Android 17, API 37).
+
+- Unit: `./gradlew :app:testDebugUnitTest`: 408 tests, 1 failed (`CoachToolsTest.declarationsMatchIosGolden`, failing on main, fixed by the Coach contract change). Lint: 0 errors. `OnboardingScreenTest` 28/28, `MeasureRulerTest` 7/7, `EditorsTest` 10/10. An earlier run of `OnboardingScreenTest` failed once in `setupReturnsAfterTheAppIsKilledUntilFinishedOrPutOff` (a 10-second wait) and passed on the next run; cause not found.
+- Code review: the targets math matches iOS number for number. Fixed here: a kilogram-to-pound switch kept the shorter ruler's last tick, so nothing above 286 lb could be entered (`MeasureRulerTest.aLongerRangeAfterAUnitSwitchReachesItsEnd` failed with 286.0 before the fix); the targets step checks the age rule again; the screenshot run is skipped unless asked for. Kept as on iOS: "Tune with ChatGPT" selects ChatGPT before sign-in, typed calories have no floor, and the pace rows stay visible with the pregnancy hold.
+- UX/UI review of the step screenshots: ship after fixes. It found the birth-year step showing no number. The cause was wider: every ruler's starting number was invisible until the ruler was touched (`MeasureRulerTest.theNumberIsDrawnBeforeAnythingIsTouched` counted 16 drawn pixels before the fix). Fixed here, and `light-04-birth-year.png` retaken. Kept as on iOS: the step order, activity and pace on one screen, the sex step without a Continue button, and the wording.
+- Senior QA walk-through on the emulator: blocked. The device-control tool stopped answering after a host restart ("Remote daemon RPC protocol is incompatible"), so setup was not driven by hand here; the evidence above is from Compose tests and their screenshots.
