@@ -43,13 +43,43 @@ object CoachReplyCheck {
         token.toBigDecimalOrNull()
     }.toList()
 
-    fun passes(prose: String, allowed: Set<BigDecimal>, receipts: List<CoachCommittedReceipt>): Boolean {
+    /** The model ends a reply with this line when the reply says something was saved, in any language. */
+    const val SAVE_MARKER = "<saved/>"
+
+    // Models vary the spelling ("<saved />", "<Saved/>", in backticks), so match the tag loosely.
+    private val marker = Regex("""`?<\s*saved\s*/?\s*>`?""", RegexOption.IGNORE_CASE)
+
+    data class SaveSplit(val text: String, val claimsSave: Boolean)
+
+    /** The prose without the marker, and whether the marker was present. */
+    fun splitSaveClaim(prose: String) = SaveSplit(prose.replace(marker, "").trim(), marker.containsMatchIn(prose))
+
+    private val hedge = Regex("""~|\b(?:about|around|roughly|approximately|typically|usually|nearly)\b""", RegexOption.IGNORE_CASE)
+    private val diaryWords = Regex(
+        """\b(?:left|remaining|to go|so far|today|yesterday|this week|goal|target|budget|average|you're|you are|you've|you have|you had|you ate|your)\b""",
+        RegexOption.IGNORE_CASE)
+    private val englishWords = Regex("""\b(?:the|is|are|has|have|of|and|per|you|to|in|it|that|with)\b""", RegexOption.IGNORE_CASE)
+
+    /** [generalFacts] lets a read-only answer use typical food values in hedged sentences that do not describe the diary. */
+    fun passes(prose: String, allowed: Set<BigDecimal>, receipts: List<CoachCommittedReceipt>, claimsSave: Boolean = false, generalFacts: Boolean = false): Boolean {
         if (prose.blankLikeSwift()) return false
-        if (receipts.any { it.mealID != null && it.submissionState == SubmissionState.awaitingReview }) {
+        val awaiting = receipts.any { it.mealID != null && it.submissionState == SubmissionState.awaitingReview }
+        if (awaiting) {
+            // shortcut: English-only net beside the marker, remove once a live evaluation shows the marker alone holds.
             val lowered = prose.lowercase()
-            if ("logged" in lowered || "saved" in lowered) return false
+            if (claimsSave || "logged" in lowered || "saved" in lowered) return false
         }
-        return numbers(prose).all { normalized(it.abs()) in allowed }
+        fun grounded(text: String) = numbers(text).all { normalized(it.abs()) in allowed }
+        // A review-only turn counts nothing toward the day, so it may answer the question like a read-only turn.
+        if (!generalFacts || !receipts.all { it.mealID != null && it.submissionState == SubmissionState.awaitingReview }) return grounded(prose)
+        // A hedged sentence may skip grounding only when it doesn't describe the diary, and only in a language whose diary
+        // words are known; any other language grounds every number.
+        // shortcut: English only on Android (its UI is English-only); add a language's diary words when it ships.
+        if (!englishWords.containsMatchIn(prose)) return grounded(prose)
+        return prose.split(Regex("""[.!?]\s+|\n+""")).filter { it.isNotBlank() }.all { sentence ->
+            val plain = sentence.replace('\u2019', '\'')
+            grounded(plain) || (hedge.containsMatchIn(plain) && !diaryWords.containsMatchIn(plain))
+        }
     }
 
     // Like Swift's shortest description: 73.6 stays 73.6, without binary noise.

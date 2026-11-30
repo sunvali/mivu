@@ -199,6 +199,34 @@ class ChatGPTConnectionTest {
         assertTrue(c.state.value.planAuthorized)
     }
 
+    @Test fun modelAskedForInChatSwitchesOnlyAfterTheTurn() {
+        consent(); saved()
+        val c = restored()
+        assertEquals("""{"applies":"next message","changed":true,"model":"synthetic-model-b"}""", c.requestModel("Synthetic-Model-B"))
+        assertEquals("the turn keeps its model", "synthetic-model-a", c.state.value.selectedModel)
+        c.finishModelRequest(applied = true)
+        assertEquals("synthetic-model-b", c.state.value.selectedModel)
+        assertEquals("""{"available":["synthetic-model-a","synthetic-model-b"],"changed":false}""", c.requestModel("the smarter one"))
+        c.requestModel("synthetic-model-a")
+        c.finishModelRequest(applied = false) // a failed turn drops the request
+        c.finishModelRequest(applied = true)
+        assertEquals("synthetic-model-b", c.state.value.selectedModel)
+    }
+
+    @Test fun modelRequestNeverCrossesToOnDeviceOrAnotherAccount() {
+        consent(); saved()
+        val c = restored()
+        c.choose(CoachProvider.onDevice)
+        assertEquals("""{"changed":false,"reason":"Coach AI is switched in Settings"}""", c.requestModel("synthetic-model-b"))
+        assertTrue(c.state.value.coachModels.isEmpty())
+        c.choose(CoachProvider.chatGPT)
+        assertEquals(catalog, c.state.value.coachModels.map { it.slug })
+        c.requestModel("synthetic-model-b")
+        runBlocking { c.disconnect() }
+        c.finishModelRequest(applied = true) // the account it was asked under is gone
+        assertEquals("", c.state.value.selectedModel)
+    }
+
     @Test fun networkFailureShowsOfflineNotice() {
         consent()
         auth.delayMs = 1_000 // past the 300 ms client timeout: the token host is unreachable

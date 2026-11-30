@@ -43,6 +43,10 @@ class CoachWorker(
     private val scope: CoroutineScope,
     /** Ends a turn the engine left running after a failure (iOS `settle`); a seam for tests. */
     private val settle: (DiaryDatabase, UUID, Throwable) -> Unit = DiaryDatabase::settleCoachTurn,
+    /** Queues a model switch the person asked for in chat (the engine's `set_model` tool) and returns its result. */
+    private val chooseModel: suspend (String) -> String = { """{"changed":false,"reason":"unavailable"}""" },
+    /** Called once a turn ends: true when it completed, so a queued switch applies; false drops it. */
+    private val onTurnEnd: (completed: Boolean) -> Unit = {},
 ) {
     private val running = MutableStateFlow(false)
     private val requested = AtomicBoolean(false)
@@ -114,10 +118,12 @@ class CoachWorker(
                 if (turnID == previous) { capturedOnly = true; return } // the engine left it pending; wait for the next request
                 previous = turnID
                 var started = false
+                var completed = false
                 try {
                     val infer = bind()
                     started = true
-                    CoachEngine(db, { input, tools -> resilient(infer, input, tools) }, prepareImages) { _activity.value = turnID to it }.run(turnID)
+                    CoachEngine(db, { input, tools -> resilient(infer, input, tools) }, prepareImages, chooseModel) { _activity.value = turnID to it }.run(turnID)
+                    completed = true
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -126,6 +132,7 @@ class CoachWorker(
                     return
                 } finally {
                     _activity.value = null
+                    onTurnEnd(completed)
                 }
             }
         } catch (e: CancellationException) {

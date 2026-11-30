@@ -3,6 +3,7 @@ package com.yakov103.mivu.coach
 import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.SubmissionState
 import java.util.UUID
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,5 +37,58 @@ class CoachReplyCheckTest {
         assertTrue(CoachReplyCheck.passes("That meal is about **460** kcal; you are at 1,235 of 2,000 kcal.", allowed, receipts))
         assertTrue(CoachReplyCheck.passes("Down 0.4 kg, 2 slices of bread, 335 kcal soup on 2026-10-24.", allowed, receipts))
         assertTrue(CoachReplyCheck.passes("Nice work today.", allowed, receipts))
+    }
+
+    private fun review() = listOf(receipt(335.0, SubmissionState.awaitingReview))
+    private fun general(prose: String, allowedSource: String, receipts: List<CoachCommittedReceipt> = emptyList(), claimsSave: Boolean = false) =
+        CoachReplyCheck.passes(prose, CoachReplyCheck.allowedNumbers(listOf(allowedSource), receipts), receipts, claimsSave = claimsSave, generalFacts = true)
+
+    @Test fun hedgedGeneralFoodFactPassesOnlyWhenAllowed() {
+        val prose = "Plain Greek yogurt has about 10 g protein per 100 g."
+        assertTrue(general(prose, """{"kcal":500}"""))
+        assertFalse(CoachReplyCheck.passes(prose, CoachReplyCheck.allowedNumbers(listOf("""{"kcal":500}"""), emptyList()), emptyList()))
+    }
+
+    @Test fun generalFactsNeedAHedgeAndCannotDescribeTheDiary() {
+        val source = """{"kcal":500}"""
+        assertFalse(general("Greek yogurt has 10 g protein per 100 g.", source))
+        assertFalse(general("You have about 600 kcal left.", source))
+        assertFalse(general("You\u2019re at about 900 kcal.", source))
+        assertTrue(general("You're at **500** kcal today. A pot of Greek yogurt adds about 17 g protein.", source))
+        // The comparison shape the rules teach passes; the same numbers in one sentence do not.
+        assertTrue(general("The salad is about 300 kcal. That fits the 500 left today.", source))
+        assertFalse(general("The salad, about 300 kcal, fits the 500 you have left.", source))
+        // shortcut: only English has a diary word list on Android, so any other language grounds every number.
+        assertFalse(general("Aujourd'hui une pomme contient environ ~95 kcal.", source))
+    }
+
+    @Test fun savedTurnsStayStrictEvenWithGeneralFacts() {
+        val receipts = listOf(receipt(335.0))
+        assertFalse(general("Dinner is about 700 kcal.", "{}", receipts))
+    }
+
+    @Test fun reviewOnlyTurnsMayUseGeneralFactsButNeverClaimALog() {
+        assertTrue(general("A slice is typically about 280 kcal, fine as a treat.", "{}", review()))
+        assertFalse(general("I logged it, a slice is about 280 kcal.", "{}", review()))
+        assertFalse(general("It is typically about 280 kcal.", "{}", review(), claimsSave = true))
+    }
+
+    @Test fun markerIsStrippedAndReported() {
+        val split = CoachReplyCheck.splitSaveClaim("Saved.\n<saved/>\n")
+        assertEquals("Saved.", split.text)
+        assertTrue(split.claimsSave)
+        assertFalse(CoachReplyCheck.splitSaveClaim("Looks good.").claimsSave)
+        assertEquals("Looks good.", CoachReplyCheck.splitSaveClaim("Looks good.").text)
+        for (reply in listOf("Saved.\n<saved />", "Saved.\n<Saved/>", "Saved.\n`<saved/>`", "Saved. < saved >")) {
+            val each = CoachReplyCheck.splitSaveClaim(reply)
+            assertTrue(reply, each.claimsSave)
+            assertEquals(reply, "Saved.", each.text)
+        }
+    }
+
+    @Test fun markerOnAnAwaitingReviewMealFails() {
+        val allowed = CoachReplyCheck.allowedNumbers(emptyList(), review())
+        assertFalse(CoachReplyCheck.passes("Waiting for you.", allowed, review(), claimsSave = true))
+        assertTrue(CoachReplyCheck.passes("Waiting for your review.", allowed, review(), claimsSave = false))
     }
 }
