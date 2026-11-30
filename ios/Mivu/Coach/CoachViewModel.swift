@@ -46,6 +46,10 @@ private final class CoachNavigationReadFence: Sendable {
     @ObservationIgnored private let captureDependencies: CoachAttachmentDraft.Dependencies
     @ObservationIgnored private let inference: () throws -> Inference
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
+    @ObservationIgnored private let retryPause: Duration
+    /// Messages already retried unasked this launch, so one that keeps failing cannot loop or drain the plan.
+    @ObservationIgnored private var autoRetried: Set<UUID> = []
+    @ObservationIgnored private var autoRetry: Task<Void, Never>?
     @ObservationIgnored private let lookup: @Sendable (String) async throws -> [FoodEvidenceRecord]
     @ObservationIgnored private var sending: Task<Bool, Never>?
     @ObservationIgnored private var captureNeedsProcessing = false
@@ -64,6 +68,7 @@ private final class CoachNavigationReadFence: Sendable {
     init(diary: DiaryViewModel, connection: ChatGPTConnection, inference: (() throws -> Inference)? = nil,
          lookup: @escaping @Sendable (String) async throws -> [FoodEvidenceRecord] = { _ in throw FoodEvidenceClient.Failure.notConfigured },
          sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+         retryPause: Duration = .seconds(20),
          timelinePageLoading: (@Sendable (CoachPageRequest, DiarySelectionOwnership) async throws -> CoachPage)? = nil,
          attachmentDependencies: CoachAttachmentDraft.Dependencies? = nil,
          beginCaptureProtection: @escaping @MainActor () -> (@MainActor () -> Void) = { CoachCaptureProtection.begin() }) {
@@ -80,7 +85,7 @@ private final class CoachNavigationReadFence: Sendable {
         captureDependencies = attachmentDependencies ?? dependencies
         attachmentDraft = CoachAttachmentDraft(ownership: diary.selection, limiter: diary.photoWorkLimiter, dependencies: captureDependencies)
         self.inference = inference ?? { try connection.coachInference() }
-        self.lookup = lookup; self.sleep = sleep
+        self.lookup = lookup; self.sleep = sleep; self.retryPause = retryPause
         self.beginCaptureProtection = beginCaptureProtection
         attachmentDraft.onPhotoAccepted = { [weak self] in
             guard let self, let owner = self.diary.selection?.identity.profileID else { return }
@@ -440,6 +445,7 @@ private final class CoachNavigationReadFence: Sendable {
                 var processingFailed = false
                 var unfinished: (turnID: UUID, error: any Error)?
                 do {
+                    await requeueFailed(selected)
                     try await recoverLegacyCaptures(owner: owner)
                     while !Task.isCancelled {
                         guard active, diary.selection == selected, !diary.isChangingProfile else { break }
@@ -481,7 +487,8 @@ private final class CoachNavigationReadFence: Sendable {
                                 try Task.checkCancellation()
                                 try await store.validateSelection(epoch: epoch, expectedProfileID: owner)
                             }
-                            let delays: [Duration] = [.seconds(1), .seconds(2), .seconds(4)]
+                            // A dead network gives up after three so the turn can wait for it; a busy service gets about 30 seconds.
+                            let delays: [Duration] = [.seconds(1), .seconds(2), .seconds(4), .seconds(8), .seconds(15)]
                             var attempt = 0
                             while true {
                                 try await validate()
@@ -492,7 +499,7 @@ private final class CoachNavigationReadFence: Sendable {
                                 }
                                 catch {
                                     try await validate()
-                                    guard attempt < delays.count, ProbeRunner.isTransient(error) else { throw error }
+                                    guard attempt < (ProbeRunner.isBusy(error) ? delays.count : 3), ProbeRunner.isTransient(error) else { throw error }
                                     try await sleep(delays[attempt])
                                     try await validate()
                                     attempt += 1
@@ -518,6 +525,8 @@ private final class CoachNavigationReadFence: Sendable {
                         } catch {
                             guard !Task.isCancelled, diary.selection == selected else { break }
                             errorMessage = message(for: error)
+                            // Trying again cannot help until the plan's usage resets.
+                            if error as? ResponsesClient.Failure == .quotaReached { autoRetried.insert(turn.id) }
                             processingFailed = true
                             unfinished = (turn.id, error)
                             break
@@ -538,6 +547,7 @@ private final class CoachNavigationReadFence: Sendable {
                 }
                 if let unfinished, !Task.isCancelled, diary.selection == selected, !diary.isChangingProfile {
                     await settle(unfinished.turnID, after: unfinished.error, owner: owner)
+                    retrySoon()
                 }
                 if diary.selection == selected, !diary.isChangingProfile { try? await diary.refresh(profileID: owner) }
                 if processingFailed {
@@ -567,6 +577,31 @@ private final class CoachNavigationReadFence: Sendable {
         CoachEngine.logger.error("Coach turn left unfinished: \(reason, privacy: .public)")
         try? await store.setCoachTurnState(turnID: turnID, state: .needsRetry, failureReason: reason, expectedProfileID: owner)
     }
+    /// The newest message, if it failed in the last day, gets one unasked retry per launch. Older or superseded
+    /// failures keep Try again: the person may have sent or logged that food again, and a late retry would save it twice.
+    private func requeueFailed(_ selected: DiarySelectionOwnership) async {
+        let owner = selected.identity.profileID
+        guard let latest = try? await diary.store.coachOperationMetadata(expectedSelection: selected), latest.state == .needsRetry,
+              latest.capturedAt > Date(timeIntervalSinceNow: -86_400),
+              let turn = try? await diary.store.coachResult(turnID: latest.id, expectedProfileID: owner),
+              // A meal logged since then, by hand or otherwise, means the person did not wait for this one.
+              // shortcut: sees only the open day's meals, widen if a meal logged to another day ever doubles.
+              diary.readModel?.meals.contains(where: { $0.capturedAt > latest.capturedAt && $0.id != turn.pendingMealID }) != true,
+              autoRetried.insert(latest.id).inserted,
+              (try? await diary.store.setCoachTurnState(turnID: latest.id, state: .captured, expectedProfileID: owner)) != nil else { return }
+        // The failure it described is being retried; Try again does the same.
+        errorMessage = nil
+    }
+    /// Runs that retry after a pause instead of waiting for the app to be reopened.
+    private func retrySoon() {
+        autoRetry = Task { [weak self, retryPause] in
+            guard (try? await Task.sleep(for: retryPause)) != nil else { return }
+            // A pass still finishing would make resume a no-op and lose the retry.
+            await self?.waitForWorker()
+            self?.resume()
+        }
+    }
+    func waitForAutoRetry() async { await autoRetry?.value; await worker?.value }
     func chooseDay(_ turnID: UUID, usePrevious: Bool) async {
         guard !diary.isChangingProfile, let selected = diary.selection else { return }
         let owner = selected.identity.profileID
@@ -589,6 +624,8 @@ private final class CoachNavigationReadFence: Sendable {
         let owner = selected.identity.profileID
         cancel(); await waitForWorker()
         guard !diary.isChangingProfile, diary.selection == selected else { return }
+        // The person's own Try again is the retry; a failure after it waits for them.
+        autoRetried.insert(turnID)
         do {
             try await diary.store.setCoachTurnState(turnID: turnID, state: .captured, expectedProfileID: owner)
             try await diary.refresh(profileID: owner)
@@ -821,7 +858,7 @@ private final class CoachNavigationReadFence: Sendable {
         return Set(turn.receipts.compactMap(\.workoutID)).compactMap { if case .workout(let workout, _) = receiptTargets[$0] { workout } else { nil } }
     }
     private func message(for error: Error) -> String {
-        if error as? ResponsesClient.Failure == .usageUnavailable { return String(localized: "ChatGPT is busy right now. Your message is saved; try again soon.") }
+        if ProbeRunner.isBusy(error) { return String(localized: "ChatGPT is busy right now. Your message is saved; try again soon.") }
         if ProbeRunner.isTransient(error) { return String(localized: "You're offline. Your message is saved and I'll reply when you're back online.") }
         if error is CancellationError || error as? SessionError == .sessionChanged { return String(localized: "The connection changed. Your message is saved; tap Try again.") }
         if error as? ResponsesClient.Failure == .quotaReached { return String(localized: "You've reached your ChatGPT usage limit. Your message is saved; see Manage usage in Settings.") }

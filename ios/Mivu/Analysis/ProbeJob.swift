@@ -179,6 +179,18 @@ actor ProbeRunner {
             default: return false
             }
         }
+        // A sign-in refresh fails the same two ways a reply does.
+        if let error = error as? SessionError {
+            switch error {
+            case .networkUnavailable: return true
+            case .providerFailure(let status): return (500...599).contains(status) || status == 408
+            default: return false
+            }
+        }
         return false
+    }
+    /// The service answered, so the phone is online and waiting for the network would never end.
+    static func isBusy(_ error: any Error) -> Bool {
+        isTransient(error) && !(error is URLError) && error as? SessionError != .networkUnavailable
     }
 }
