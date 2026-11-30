@@ -2,6 +2,10 @@
 
 package com.yakov103.mivu.ui.coach
 
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.BufferOverflow
 import android.database.SQLException
 import android.net.Uri
 import androidx.annotation.VisibleForTesting
@@ -185,6 +189,11 @@ class CoachViewModel(
     /** Prepares a picked photo as a JPEG file in the draft's folder (`preparePhoto`); off the main thread. */
     private val prepare: (Uri) -> File = { throw IOException("photo import unavailable") },
 ) : ViewModel() {
+    private val _saves = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** A meal was saved by the person (composer, manual entry, Coach send): the moment a rating may be asked for. */
+    val saves: SharedFlow<Unit> = _saves.asSharedFlow()
+
     private val window = CoachHistoryWindow()
     private val _timeline = MutableStateFlow(CoachTimelineState())
     private val _message = MutableStateFlow<String?>(null)
@@ -542,6 +551,7 @@ class CoachViewModel(
                 val now = System.currentTimeMillis()
                 presentation.receive(CompanionSubmission(profileID, turn.id, now))
                 presentation.receive(CompanionEvent(profileID, turn.id, CompanionEvent.Kind.Saved, now))
+                _saves.tryEmit(Unit)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

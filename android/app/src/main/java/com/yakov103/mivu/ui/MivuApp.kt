@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import android.app.Activity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -82,6 +83,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yakov103.mivu.R
 import com.yakov103.mivu.SampleMode
 import com.yakov103.mivu.ui.today.PlanNotEligible
+import com.yakov103.mivu.rating.RatingEffect
 import com.yakov103.mivu.ui.today.PlanWelcome
 import com.yakov103.mivu.ui.today.TodayScreen
 import com.yakov103.mivu.ui.coach.CoachCameraScreen
@@ -207,6 +209,8 @@ fun MivuApp(
     appScope: CoroutineScope = rememberCoroutineScope(),
     setupNewDiary: Boolean = false,
     quickRequest: MutableStateFlow<QuickAction?> = remember { MutableStateFlow(null) },
+    /** Shows the system rating sheet; the activity passes Play's, tests leave it off so they never reach Play. */
+    requestReview: (Activity) -> Unit = {},
 ) {
     val state by repository.bootstrapState.collectAsState()
     val scope = rememberCoroutineScope()
@@ -215,7 +219,7 @@ fun MivuApp(
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (state) {
             is Bootstrap.Ready -> Shell(repository, (state as Bootstrap.Ready).profileID, onMealCaptured, coach, connection, appScope, setupNewDiary,
-                quickRequest)
+                quickRequest, requestReview)
             Bootstrap.Failed -> SetupMessage("Couldn't open your diary") {
                 Button(onClick = { scope.launch { repository.bootstrap() } }) { Text("Try again") }
             }
@@ -258,7 +262,8 @@ private fun ChooseDiary(profiles: List<DiaryProfile>, onChoose: (UUID) -> Unit) 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: (UUID) -> Unit, hooks: CoachHooks, connection: ChatGPTConnection?,
-    appScope: CoroutineScope, setupNewDiary: Boolean, quickRequest: MutableStateFlow<QuickAction?>) {
+    appScope: CoroutineScope, setupNewDiary: Boolean, quickRequest: MutableStateFlow<QuickAction?>,
+    requestReview: (Activity) -> Unit) {
     val navController = rememberNavController()
     // Single top: after a system kill the restored back stack may already show setup.
     LaunchedEffect(profileID) { if (setupNewDiary && repository.takeSetup()) navController.navigate(Route.Onboarding) { launchSingleTop = true } }
@@ -281,6 +286,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
         if (!host.isChangingConfigurations) { today.enterBackground(); coach.enterBackground() }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_START, host) { today.enterForeground(); coach.enterForeground() }
+    RatingEffect(repository, profileID, navController, host, today, coach, requestReview)
     var focusCoach by rememberSaveable { mutableStateOf(false) }
     // Ask Pip: the quote goes first (it never replaces a started message), then the unsent draft, then Coach with the field focused.
     val askPip = { ask: AskPip ->

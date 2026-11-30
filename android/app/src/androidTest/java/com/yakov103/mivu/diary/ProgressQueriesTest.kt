@@ -108,6 +108,12 @@ class ProgressQueriesTest {
         throws<CoachError.InvalidArguments> { db.topFoods("2027-13-01", end, 10) }
     }
 
+    @Test fun loggedDayCountCountsDaysWithSavedMealsOnly() {
+        // iOS loggedDayCountSkipsPendingMeals: the middle day's meal is a proposal awaiting review.
+        seed(listOf(back(3), back(2), back(1)), revision = { if (it == back(2)) 0 else 1 }, mealsPerDay = 2)
+        assertEquals(2, db.loggedDayCount())
+    }
+
     @Test fun historyBeforeLooksPastEmptyWeeks() {
         // Logged 40 days and 1 day back; the weeks between are empty.
         seed(listOf(back(40), back(1)))

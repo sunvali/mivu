@@ -1,5 +1,8 @@
 package com.yakov103.mivu.ui.today
 
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.channels.BufferOverflow
 import android.content.SharedPreferences
 import android.text.format.DateFormat
 import androidx.core.content.edit
@@ -134,6 +137,11 @@ private class TodayData(
 )
 
 class TodayViewModel(private val repository: DiaryRepository, val profileID: UUID, sampleMode: Boolean) : ViewModel() {
+    private val _saves = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** A meal was saved by the person (composer, manual entry, Coach send): the moment a rating may be asked for. */
+    val saves: SharedFlow<Unit> = _saves.asSharedFlow()
+
     private val receipt = MutableStateFlow<UUID?>(null)
     private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val _loadFailed = MutableStateFlow(false)
@@ -178,6 +186,7 @@ class TodayViewModel(private val repository: DiaryRepository, val profileID: UUI
      */
     fun showReceipt(mealID: UUID) {
         receipt.value = mealID
+        _saves.tryEmit(Unit)
         receive(CompanionEvent.Kind.Saved, mealID)
         viewModelScope.launch {
             val day = withTimeoutOrNull(2_000) { state.first { s -> s?.meals?.any { it.id == mealID } == true } } ?: return@launch
