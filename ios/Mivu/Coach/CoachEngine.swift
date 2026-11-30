@@ -80,11 +80,9 @@ struct CoachEngine: Sendable {
                     let stored = try await store.coachResult(turnID: turnID, expectedProfileID: expectedProfileID)
                     // Prose must not claim a mutation the diary never acknowledged.
                     let (prose, markedSave) = CoachReplyCheck.splitSaveClaim(response.text)
-                    let lowered = prose.lowercased()
-                    let actions = ["saved", "logged", "recorded", "updated", "deleted", "closed", "added"]
-                    let subjects = ["i ", "i've ", "i have ", "we ", "we've ", "we have "]
                     // shortcut: English-only net beside the marker, remove once a live evaluation shows the marker alone holds.
-                    let saysSaved = subjects.contains(where: { subject in actions.contains { lowered.contains(subject + $0) } })
+                    // The subject is a whole word, so "sushi added" is not "I added".
+                    let saysSaved = prose.lowercased().contains(/\b(?:i|i've|i have|we|we've|we have) (?:saved|logged|recorded|updated|deleted|closed|added)/)
                     let claimsSave = markedSave || saysSaved
                     if stored.receipts.isEmpty {
                         guard !claimsSave else { throw CoachError.ungroundedConfirmation }
@@ -273,14 +271,15 @@ struct CoachEngine: Sendable {
                    (try? await store.finishCoachTurn(turnID: turnID, assistantText: text, incomplete: true, epoch: epoch, expectedProfileID: expectedProfileID)) != nil,
                    let done = try? await store.coachResult(turnID: turnID, expectedProfileID: expectedProfileID) { return done }
                 let state: CoachTurnState
-                if error as? DiaryError == .ambiguousDay || error as? CoachError == .ungroundedConfirmation { state = .needsClarification }
+                // A reply cut off by leaving the app or a model change is not a failure: the next worker pass picks it up.
+                if error is CancellationError || (error as? URLError)?.code == .cancelled { state = .captured }
+                else if error as? DiaryError == .ambiguousDay || error as? CoachError == .ungroundedConfirmation { state = .needsClarification }
                 else if error as? CoachError == .connectionRequired || error as? ResponsesClient.Failure == .unauthorized ||
                     error as? ResponsesClient.Failure == .forbidden || error as? ResponsesClient.Failure == .notEligible ||
                     error as? SessionError == .noActiveSession || error as? SessionError == .planPermissionMissing { state = .waitingForConnection }
-                else if error as? ResponsesClient.Failure == .usageUnavailable { state = .needsRetry }
-                else if ProbeRunner.isTransient(error) { state = .waitingForNetwork }
+                else if ProbeRunner.isTransient(error), !ProbeRunner.isBusy(error) { state = .waitingForNetwork }
                 else { state = .needsRetry }
-                try? await store.failCoachTurn(turnID: turnID, state: state, needsDayChoice: error as? DiaryError == .ambiguousDay, failureReason: reason, epoch: epoch, expectedProfileID: expectedProfileID)
+                try? await store.failCoachTurn(turnID: turnID, state: state, needsDayChoice: error as? DiaryError == .ambiguousDay, failureReason: state == .captured ? nil : reason, epoch: epoch, expectedProfileID: expectedProfileID)
             }
             throw error
         }
