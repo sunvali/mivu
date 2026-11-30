@@ -13,7 +13,7 @@ Send feedback, Share Mivu and Rate Mivu, ported from iOS #173/#175, #190 and #16
 
 - Source: `7d0f16e746b2b41d25d4275f50a8bcf804491485` (this record's own commit changes docs only).
 - Environment: macOS, Android Studio JBR, `emulator-5560` (AVD Mivu_Parity_3, `google/sdk_gphone64_arm64/emu64a:17/CE2A.260420.051.A2`, API level 37, arm64).
-- Unit: `./gradlew :app:testDebugUnitTest`: 422 tests, 1 failed, the known `CoachToolsTest.declarationsMatchIosGolden` (fails on main, fixed on another branch). New and passing: `FeedbackTest` (17 cases incl. JSON shape, limits, 204-only), `MivuInviteTest`, `RatingRuleTest`.
+- Unit: `./gradlew :app:testDebugUnitTest`: 422 tests, 1 failed, the known `CoachToolsTest.declarationsMatchIosGolden` (fails on main, fixed on another branch). New and passing: `FeedbackTest` (15 tests incl. JSON shape, limits, 204-only), `MivuInviteTest`, `RatingRuleTest`.
 - Lint: `./gradlew :app:lintDebug`: 0 errors. Release: `./gradlew :app:assembleRelease` succeeded with R8 (no extra keep rules).
 - Compose/instrumented, each `ANDROID_SERIAL=emulator-5560 ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=<class>`:
   - `FeedbackScreenTest` 6/6, `SupportRowsTest` 4/4, `RatingStoreTest` 1/1, `ProgressQueriesTest` 9/9, `CoachScreenTest` 23/23 (includes `needsRetryRowOffersReportThisProblem`).
