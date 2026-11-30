@@ -470,7 +470,7 @@ func validateItems(_ items: [FoodItem]) throws {
               item.name.count <= 500, item.quantity.isFinite, item.quantity >= 0, item.quantity <= 100_000,
               !item.unit.isEmpty, item.unit.count <= 100, item.reference.count <= 2000,
               (item.checks ?? []).count <= 8,
-              (item.checks ?? []).allSatisfy({ !$0.about.isEmpty && $0.about.count <= 40 && !$0.reason.isEmpty && $0.reason.count <= FoodCheck.maximumReason }),
+              (item.checks ?? []).allSatisfy({ !$0.about.isEmpty && $0.about.count <= 40 && (!$0.reason.isEmpty || $0.confirmed == true) && $0.reason.count <= FoodCheck.maximumReason }),
               values.allSatisfy({ value in
                   [value.kcal, value.carbs, value.protein, value.fat].allSatisfy {
                       $0 == nil || ($0!.isFinite && $0! >= 0 && $0! <= 10_000_000)

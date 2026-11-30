@@ -194,9 +194,11 @@ struct MealDetailView: View {
         }
         .sheet(isPresented: $showCorrection) { MealComposerView(model: model, correctingMealID: mealID) }
         .sheet(item: $checkedItem) { item in
-            FoodCheckSheet(food: item.name, checks: (item.checks ?? []).filter { $0.label != nil }) {
+            FoodCheckSheet(food: item.name, checks: (item.checks ?? []).filter { $0.label != nil }, set: { check, level in
+                await setCheck(check, to: level, on: item)
+            }, tellPip: {
                 if let meal = model.meal(mealID) { askPip(about: item, in: meal) }
-            }
+            })
         }
         .sheet(item: $editedItem) { item in
             let meal = model.meal(mealID)
@@ -264,6 +266,13 @@ struct MealDetailView: View {
         editedItem = nil
         let reply = CoachReply(target: item.map { .item(mealID: meal.id, itemID: $0.id) } ?? .meal(mealID: meal.id), excerpt: String((item?.name ?? meal.displayTitle).prefix(280)))
         if openChat(target, draft: draft, reply: reply, expectedSelection: selection) { dismiss() }
+    }
+    /// The person's own level for one check; the food's nutrition and amount stay as they are.
+    private func setCheck(_ check: FoodCheck, to level: FoodCheck.Level, on item: FoodItem) async {
+        guard let owner = model.readModel?.profile.id, let revision = model.meal(mealID)?.revision else { return }
+        var updated = item
+        updated.checks = item.checks?.map { $0 == check ? FoodCheck(about: check.about, level: level, reason: "", confirmed: true) : $0 }
+        _ = await model.change { try await model.store.editItem(mealID: mealID, item: updated, explicitNutrients: [], expectedRevision: revision, expectedProfileID: owner) }
     }
     private func foodRow(_ item: FoodItem, meal: MealReadModel) -> some View {
         VStack(alignment: .leading, spacing: 0) {

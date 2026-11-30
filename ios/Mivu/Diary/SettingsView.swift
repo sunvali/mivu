@@ -232,7 +232,7 @@ struct SettingsView: View {
                         Text("How you eat").font(.subheadline.weight(.semibold))
                         FlowLayout(spacing: 8) { ForEach(ProfileAbout.dietChoices, id: \.self) { DietChip(tag: $0, tags: $fields.dietTags) } }
                         if !FoodWatch.active(fields.dietTags).isEmpty {
-                            Text("Pip marks each food you log as gluten, may contain gluten or no gluten expected. It is an estimate, so check the label when it matters.")
+                            Text("Pip marks gluten on each food you log. It is an estimate, so check the label when it matters.")
                                 .font(.subheadline).foregroundStyle(Color.diarySecondary).accessibilityIdentifier("foodWatchNote")
                         }
                     }.padding(.vertical, 4)

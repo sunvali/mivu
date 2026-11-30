@@ -1,11 +1,11 @@
 import SwiftUI
 
 extension FoodCheck.Level {
-    /// Each level has its own shape, so the mark never depends on colour alone.
+    /// Each level has its own outlined shape, so the mark stays quiet and never depends on colour alone.
     var symbol: String {
         switch self {
-        case .contains: "exclamationmark.triangle.fill"
-        case .may: "questionmark.circle.fill"
+        case .contains: "exclamationmark.triangle"
+        case .may: "questionmark.circle"
         case .none: "checkmark.circle"
         }
     }
@@ -23,9 +23,13 @@ struct FoodCheckMark: View {
     let check: FoodCheck
     var body: some View {
         if let label = check.label {
-            Label { Text(label).foregroundStyle(check.level == .none ? Color.diarySecondary : Color.diaryText) }
-                icon: { Image(systemName: check.level.symbol).foregroundStyle(check.level.tone) }
-                .font(.caption.weight(.medium))
+            // An HStack, not a Label: a Label's icon column is too wide for a caption.
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Image(systemName: check.level.symbol).foregroundStyle(check.level.tone).accessibilityHidden(true)
+                Text(label).foregroundStyle(check.level == .none ? Color.diarySecondary : Color.diaryText)
+            }
+            .font(.caption.weight(.medium))
+            .accessibilityElement(children: .combine)
         }
     }
 }
@@ -38,43 +42,74 @@ struct FoodCheckButton: View {
     var body: some View {
         if !checks.isEmpty {
             Button(action: action) {
-                HStack(spacing: 12) {
+                HStack(spacing: 10) {
                     ForEach(Array(checks.enumerated()), id: \.offset) { _, check in FoodCheckMark(check: check) }
-                    Image(systemName: "info.circle").font(.caption).foregroundStyle(Color.diarySecondary).accessibilityHidden(true)
+                    Image(systemName: "chevron.forward").font(.caption2.weight(.semibold)).foregroundStyle(Color.diarySecondary).accessibilityHidden(true)
                 }
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(Capsule().fill(Color.diarySummarySurface))
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Shows why")
+            .accessibilityHint("Shows why and lets you change it")
             .accessibilityIdentifier("foodCheckMark")
         }
     }
 }
 
-/// Why a food got its marks, and the way to correct them through Pip.
+/// Why a food got its marks, with two ways to correct them: set the level here, or tell Pip.
 struct FoodCheckSheet: View {
     let food: String
     let checks: [FoodCheck]
+    /// Saves a level the person picked themselves.
+    let set: (FoodCheck, FoodCheck.Level) async -> Void
     let tellPip: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var saving = false
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     ForEach(Array(checks.enumerated()), id: \.offset) { _, check in
                         VStack(alignment: .leading, spacing: 8) {
-                            Label { Text(check.label ?? "").font(.title3.weight(.semibold)) }
-                                icon: { Image(systemName: check.level.symbol).font(.title3).foregroundStyle(check.level.tone) }
-                            Text(check.reason).font(.body).accessibilityIdentifier("foodCheckReason")
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Image(systemName: check.level.symbol).foregroundStyle(check.level.tone).accessibilityHidden(true)
+                                Text(check.label ?? "")
+                            }.font(.title3.weight(.semibold)).accessibilityElement(children: .combine)
+                            Text(check.shownReason).font(.body).accessibilityIdentifier("foodCheckReason")
+                            Text("Mark it yourself").font(.subheadline.weight(.semibold)).foregroundStyle(Color.diarySecondary).padding(.top, 8)
+                            VStack(spacing: 0) {
+                                ForEach(FoodCheck.Level.allCases, id: \.self) { level in
+                                    if level != .contains { Divider().overlay(Color.diaryRule) }
+                                    Button {
+                                        guard level != check.level else { dismiss(); return }
+                                        saving = true
+                                        Task { await set(check, level); dismiss() }
+                                    } label: {
+                                        HStack(spacing: 10) {
+                                            Image(systemName: level.symbol).foregroundStyle(level.tone).frame(width: 24)
+                                            Text(check.label(at: level) ?? "").foregroundStyle(Color.diaryText)
+                                            Spacer(minLength: 8)
+                                            if level == check.level { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.diaryAccent) }
+                                        }
+                                        .frame(minHeight: 48).contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityAddTraits(level == check.level ? [.isSelected] : [])
+                                    .accessibilityIdentifier("foodCheckSet-" + level.rawValue)
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .background(RoundedRectangle(cornerRadius: 16).fill(Color.diarySurface))
                         }
                     }
                     Text("This is an estimate from the food's name and photo. Mivu cannot prove what a food contains, so check the label when it matters.")
                         .font(.footnote).foregroundStyle(Color.diarySecondary)
                     DiaryManualAction(title: "Not right? Tell Pip", systemImage: "sparkles", identifier: "foodCheckTellPip") { dismiss(); tellPip() }
-                        .padding(.top, 8)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(24)
             }
+            .disabled(saving)
             .background(Color.diaryCanvas)
             .navigationTitle(food).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

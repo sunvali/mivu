@@ -7,13 +7,19 @@ struct FoodCheck: Codable, Equatable, Sendable {
     var about: String
     var level: Level
     var reason: String
+    /// True when the person set this level by hand; it then needs no reason and Pip follows it.
+    var confirmed: Bool? = nil
 
     static let maximumReason = 200
+
+    /// Why the food has this mark, as shown to the person.
+    var shownReason: String { confirmed == true ? String(localized: "You marked this yourself.") : reason }
+    func label(at level: Level) -> String? { FoodCheck(about: about, level: level, reason: reason).label }
 
     /// The mark's text; nil for a subject this build does not know, which shows nothing.
     var label: String? {
         switch (about, level) {
-        case ("gluten", .contains): String(localized: "Gluten", comment: "Mark on a food that contains gluten")
+        case ("gluten", .contains): String(localized: "Contains gluten", comment: "Mark on a food that contains gluten")
         case ("gluten", .may): String(localized: "May contain gluten")
         case ("gluten", .none): String(localized: "No gluten expected")
         default: nil
@@ -52,7 +58,7 @@ extension FoodWatch {
     static func instruction(_ tags: [String]) -> String? {
         let watches = active(tags)
         guard !watches.isEmpty else { return nil }
-        return "Food checks: this person's diet chips ask you to check every food they log. On each item in log_food and append_food set checks to one entry per subject below: about is the subject, level is contains, may or none, and reason is one short plain sentence in the person's language saying why. Judge from the food's name, the photo and any package label in it. This is an estimate, never proof: never write or say that a food is safe, and say gluten-free only when those words are printed on a package in the photo. Clear evidence always wins over an assumption: a label listing an ingredient, a restaurant menu, or the person's own words such as regular pizza. Never ask a question about a food check, never use ask_clarification for one, and never delay or refuse logging because of one. After logging, add one short extra sentence to the reply naming each newly logged food whose level is contains; do not mention may or none unless asked. When the person asks before eating or compares options, weigh these checks in the answer. When the person says a check is wrong, call get_meal, then edit_item on that food with the corrected checks and nothing else, and do not add the extra sentence. When the person says they always eat their own version of a food, such as gluten-free bread, read get_preferences and add one short line recording that habit with update_preferences, keeping all other text. "
+        return "Food checks: this person's diet chips ask you to check every food they log. On each item in log_food and append_food set checks to one entry per subject below: about is the subject, level is contains, may or none, and reason is one short plain sentence in the person's language saying why. Judge from the food's name, the photo and any package label in it. This is an estimate, never proof: never write or say that a food is safe, and say gluten-free only when those words are printed on a package in the photo. Clear evidence always wins over an assumption: a label listing an ingredient, a restaurant menu, or the person's own words such as regular pizza. Never ask a question about a food check, never use ask_clarification for one, and never delay or refuse logging because of one. After logging, add one short extra sentence to the reply naming each newly logged food whose level is contains; do not mention may or none unless asked. When the person asks before eating or compares options, weigh these checks in the answer. A check with confirmed true was set by the person themselves: never change it unless they ask, and give the same food the same level next time. When the person says a check is wrong, call get_meal, then edit_item on that food with the corrected checks and nothing else, and do not add the extra sentence. When the person says they always eat their own version of a food, such as gluten-free bread, read get_preferences and add one short line recording that habit with update_preferences, keeping all other text. "
             + watches.map(\.guidance).joined(separator: " ")
     }
 

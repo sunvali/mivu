@@ -433,6 +433,6 @@ extension CoachManualEngineTests {
         #expect(meal.items.map { $0.checks?.first?.level } == [.contains, .may])
         #expect(try DiaryArchive.decode(DiaryArchive.encode(snapshot), expectedProfileID: profile.id) == snapshot, "Checks and chips survive a backup")
         let committed = DiaryDatabase.coachCommittedReceipt(done.receipts[0])
-        #expect(committed.items.map { $0.checks?.first?.label } == ["Gluten", "May contain gluten"])
+        #expect(committed.items.map { $0.checks?.first?.label } == ["Contains gluten", "May contain gluten"])
     }
 }

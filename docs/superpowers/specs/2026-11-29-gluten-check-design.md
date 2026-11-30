@@ -47,7 +47,7 @@ Every food Pip logs for a person with a chip gets a small, quiet mark:
 
 | Result | When |
 | --- | --- |
-| **Gluten** | Clear gluten: bread, pasta, beer, a label listing wheat |
+| **Contains gluten** | Clear gluten: bread, pasta, beer, a label listing wheat |
 | **May contain gluten** | Celiac chip only: soy sauce, oats, fries from a shared fryer, sauces, unknown restaurant dishes |
 | **No gluten expected** | Nothing suggests gluten |
 
@@ -63,13 +63,15 @@ Tapping a mark opens a short sheet with:
 
 - the saved reason, one sentence ("Soy sauce is usually made with wheat.");
 - the standing note that Mivu cannot prove a food is gluten-free;
+- the three results as one-tap choices, so the person can set the mark
+  themselves without opening the chat;
 - a **Not right? Tell Pip** button, which opens Coach on that food through
   the existing Ask Pip flow.
 
 ### Pip's reply
 
 Pip adds one short sentence to the reply only when a logged food is marked
-**Gluten**. "May contain" and "No gluten expected" are marks only. Pip
+**Contains gluten**. "May contain" and "No gluten expected" are marks only. Pip
 never asks a gluten question after a meal and never blocks logging for it.
 
 When the person asks before eating ("can I eat this?", a menu photo), Pip
@@ -85,7 +87,7 @@ just type "bread". The owner's decision:
   that has a common gluten-free version ("bread", "pasta", "pizza") is taken
   as their gluten-free version: **No gluten expected**, reason "Assumed your
   gluten-free version."
-- **Gluten-free chip**: Pip marks plain bread as **Gluten** until the person
+- **Gluten-free chip**: Pip marks plain bread as **Contains gluten** until the person
   says or corrects once that they eat gluten-free versions. Pip then
   remembers it as a line in their saved preferences (the existing free-text
   field, visible and editable in Settings) and assumes from then on.
@@ -94,10 +96,16 @@ just type "bread". The owner's decision:
 
 ### Fixing a mark
 
-Through Pip only (owner's decision): tap the mark, then **Not right? Tell
-Pip**, or just say it in chat ("the bread was gluten-free"). Pip corrects
-the mark on that food and, where it is a habit, remembers it as above.
-There are no direct edit buttons for the mark.
+Two ways (owner's decision, changed during the build: marking must be easy
+without the coach):
+
+- **By hand**: tap the mark and pick one of the three results. It saves at
+  once, with no chat. The food keeps its amount and nutrition, the reason
+  reads "You marked this yourself.", and Pip treats that food's level as
+  the person's own answer when it sees it again in recent meals.
+- **Through Pip**: **Not right? Tell Pip** in the same sheet, or just say it
+  in chat ("the bread was gluten-free"). Pip corrects the mark and, where
+  it is a habit, remembers it as above.
 
 ## Goals
 
@@ -204,7 +212,7 @@ its checks are dropped, because the reason no longer describes the food.
 
 **The mark's look** is a compact label with an icon and text beside the
 food's amount, in the diary's existing type and colour roles: a warning
-tone for Gluten, a caution tone for May contain, the secondary text tone
+tone for Contains gluten, a caution tone for May contain, the secondary text tone
 for No gluten expected. Final visuals are checked on real screenshots by
 the UX reviewer before the pull request.
 

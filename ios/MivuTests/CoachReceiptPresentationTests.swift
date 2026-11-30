@@ -152,8 +152,8 @@ import UIKit
         let plain = CoachCommittedItem(itemID: UUID(), name: "Egg", quantity: 1, unit: "piece", nutrition: NutritionValues(kcal: 70))
         let receipt = CoachCommittedReceipt(operationKey: "meal", turnID: UUID(), mealID: UUID(), committedRevision: 1, items: [checked, plain], submissionState: .saved)
         let rows = CoachReceiptPresentation(receipt: receipt, target: .loading).itemRows
-        #expect(rows[0].checks.compactMap(\.label) == ["Gluten"], "A subject this build does not know shows nothing")
-        #expect(CoachReceiptPresentation.spoken(rows[0]) == "Bread, 2 slice, 160 calories, Gluten")
+        #expect(rows[0].checks.compactMap(\.label) == ["Contains gluten"], "A subject this build does not know shows nothing")
+        #expect(CoachReceiptPresentation.spoken(rows[0]) == "Bread, 2 slice, 160 calories, Contains gluten")
         #expect(rows[1].checks.isEmpty && CoachReceiptPresentation.spoken(rows[1]) == "Egg, 1 piece, 70 calories")
     }
 

@@ -30,7 +30,7 @@ import Testing
     }
 
     @Test func labelsNeverPromiseSafety() {
-        #expect(FoodCheck(about: "gluten", level: .contains, reason: "r").label == "Gluten")
+        #expect(FoodCheck(about: "gluten", level: .contains, reason: "r").label == "Contains gluten")
         #expect(FoodCheck(about: "gluten", level: .may, reason: "r").label == "May contain gluten")
         #expect(FoodCheck(about: "gluten", level: .none, reason: "r").label == "No gluten expected")
         #expect(FoodCheck(about: "a later allergen", level: .contains, reason: "r").label == nil, "An unknown subject shows nothing")
@@ -40,6 +40,7 @@ import Testing
         #expect(throws: Never.self) { try validateItems([food([gluten])]) }
         #expect(throws: DiaryError.invalidData) { try validateItems([food([FoodCheck(about: "gluten", level: .may, reason: String(repeating: "x", count: 201))])]) }
         #expect(throws: DiaryError.invalidData) { try validateItems([food(Array(repeating: gluten, count: 9))]) }
+        #expect(throws: DiaryError.invalidData) { try validateItems([food([FoodCheck(about: "gluten", level: .may, reason: "")])]) }
     }
 
     @Test func chipsLiveBesideMissingOnboardingAnswers() throws {
@@ -128,6 +129,10 @@ import Testing
         #expect(try diaryCorrectedItem(renamed, previous: bread, explicitNutrients: []).checks == nil)
         var more = bread; more.quantity = 3; more.nutrition = bread.nutrition.scaled(by: 1.5)
         #expect(try diaryCorrectedItem(more, previous: bread, explicitNutrients: ["kcal"]).checks == [gluten])
+        var mine = bread; mine.checks = [FoodCheck(about: "gluten", level: .none, reason: "", confirmed: true)]
+        let marked = try diaryCorrectedItem(mine, previous: bread, explicitNutrients: [])
+        #expect(marked.checks == mine.checks && marked.checks?[0].shownReason == "You marked this yourself.", "A level set by hand needs no reason")
+        #expect(marked.nutrition == bread.nutrition && marked.provenance == bread.provenance, "Marking by hand changes nothing else")
         var recheck = renamed; recheck.checks = [FoodCheck(about: "gluten", level: .none, reason: "Rice has no gluten.")]
         #expect(try diaryCorrectedItem(recheck, previous: bread, explicitNutrients: []).checks == recheck.checks, "A rename that brings its own check keeps it")
     }
@@ -143,6 +148,7 @@ import Testing
         #expect(relaxed.contains("Never use may for this person") && relaxed.contains("saved preferences say"))
         for text in [strict, relaxed] {
             #expect(text.contains("never write or say that a food is safe") && text.contains("Never ask a question about a food check"))
+            #expect(text.contains("confirmed true was set by the person"))
         }
     }
 }

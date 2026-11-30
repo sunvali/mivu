@@ -322,6 +322,29 @@
         }
       }
     },
+    "Contains gluten" : {
+      "comment" : "Mark on a food that contains gluten",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מכיל גלוטן"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contiene gluten"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Содержит глютен"
+          }
+        }
+      }
+    },
     "Control Center" : {
       "comment" : "Section title: the iOS Control Center, as Apple names it",
       "localizations" : {
@@ -540,29 +563,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На обед было: %@"
-          }
-        }
-      }
-    },
-    "Gluten" : {
-      "comment" : "Mark on a food that contains gluten",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "גלוטן"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gluten"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Глютен"
           }
         }
       }
@@ -981,6 +981,29 @@
         }
       }
     },
+    "Mark it yourself" : {
+      "comment" : "Heading above the choices for setting a food's gluten mark by hand",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "סימון ידני"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Márcalo tú"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отметить вручную"
+          }
+        }
+      }
+    },
     "May contain gluten" : {
       "localizations" : {
         "he" : {
@@ -1323,24 +1346,24 @@
         }
       }
     },
-    "Pip marks each food you log as gluten, may contain gluten or no gluten expected. It is an estimate, so check the label when it matters." : {
+    "Pip marks gluten on each food you log. It is an estimate, so check the label when it matters." : {
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "פיפ מסמן כל מזון שנרשם: גלוטן, עלול להכיל גלוטן או לא צפוי גלוטן. זו הערכה, לכן כדאי לבדוק את התווית כשזה חשוב."
+            "value" : "פיפ מסמן גלוטן בכל מזון שנרשם. זו הערכה, לכן כדאי לבדוק את התווית כשזה חשוב."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pip marca cada alimento que registras: gluten, puede contener gluten o no se espera gluten. Es una estimación, así que revisa la etiqueta cuando sea importante."
+            "value" : "Pip marca el gluten en cada alimento que registras. Es una estimación, así que revisa la etiqueta cuando sea importante."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пип отмечает каждое записанное блюдо: глютен, может содержать глютен или глютен не ожидается. Это оценка, поэтому проверяй этикетку, когда это важно."
+            "value" : "Пип отмечает глютен в каждом записанном блюде. Это оценка, поэтому проверяй этикетку, когда это важно."
           }
         }
       }
@@ -1708,25 +1731,25 @@
         }
       }
     },
-    "Shows why" : {
-      "comment" : "VoiceOver hint on a food's gluten mark: a tap shows the reason",
+    "Shows why and lets you change it" : {
+      "comment" : "VoiceOver hint on a food's gluten mark",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "מציג את הסיבה"
+            "value" : "מציג את הסיבה ומאפשר לשנות"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Muestra el motivo"
+            "value" : "Muestra el motivo y permite cambiarlo"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Показывает причину"
+            "value" : "Показывает причину и позволяет изменить"
           }
         }
       }
@@ -2208,6 +2231,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тренд за неделю?"
+          }
+        }
+      }
+    },
+    "You marked this yourself." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "סומן ידנית."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo marcaste tú."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отмечено вручную."
           }
         }
       }

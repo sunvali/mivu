@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - iOS only. Android, backfill, summaries and PDF marks are out of scope.
-- Never the words "safe" or "gluten-free" as a result. The three labels are exactly "Gluten", "May contain gluten", "No gluten expected".
+- Never the words "safe" or "gluten-free" as a result. The three labels are exactly "Contains gluten", "May contain gluten", "No gluten expected" (the first was "Gluten" until design review).
 - No question, pop-up or confirmation about gluten after logging.
 - Without a watched chip the request gains only the chip switch (`diet_on`/`diet_off` and one rule sentence). No `checks` field and no watch message.
 - Older foods, backups and archives without checks must decode; a bad check never blocks logging the food.
