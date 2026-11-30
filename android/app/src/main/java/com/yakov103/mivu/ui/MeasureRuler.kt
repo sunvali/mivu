@@ -74,7 +74,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -132,7 +131,8 @@ fun MeasureRuler(
     val state = rememberLazyListState(initialFirstVisibleItemIndex = indexOf(current))
     val haptic = LocalHapticFeedback.current
     var programmatic by remember { mutableStateOf(false) }
-    val centered by remember { derivedStateOf { ((state.firstVisibleItemIndex * tickPx + state.firstVisibleItemScrollOffset) / tickPx).roundToInt().coerceIn(0, count - 1) } }
+    // Keyed on the tick count: a unit switch reuses this ruler with a longer or shorter range.
+    val centered by remember(count, tickPx) { derivedStateOf { ((state.firstVisibleItemIndex * tickPx + state.firstVisibleItemScrollOffset) / tickPx).roundToInt().coerceIn(0, count - 1) } }
     val latestNumber by rememberUpdatedState(number)
     val latestChange by rememberUpdatedState(onTextChange)
 
@@ -226,9 +226,10 @@ private val TickWidth = 10.dp
 private fun Readout(title: String, text: String, onTextChange: (String) -> Unit, fixed: String?, unit: String, placeholder: Double, step: Double, tag: String, enabled: Boolean) {
     // Scales with the system font size up to 1.5x, so the largest settings still fit beside the unit.
     val fontScale = LocalDensity.current.fontScale
+    // Start-aligned on purpose: a one-line field lays text out in unbounded width, where end alignment hides an untouched value.
     val numberStyle = MaterialTheme.typography.displayLarge.copy(
         fontSize = (56 * min(fontScale, 1.5f) / fontScale).sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum",
-        color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.End,
+        color = MaterialTheme.colorScheme.onSurface,
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
         if (fixed != null) Text(fixed, style = numberStyle, maxLines = 1)

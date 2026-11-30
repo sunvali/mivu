@@ -72,6 +72,8 @@ class OnboardingScreenshotTest {
     private fun next() = compose.onNodeWithTag("onboardingNext").performClick()
 
     @Test fun everyStep() {
+        // A record-keeping run, not a check: it only runs when asked for.
+        org.junit.Assume.assumeTrue(args.getString("shots") != null)
         val id = TodayFixture.diary(context)
         val repo = DiaryRepository(context).also { repository = it }
         val infer: suspend (List<CoachInferenceInput>, JsonObject?) -> CoachInferenceResult = { _, _ -> error("no inference expected") }

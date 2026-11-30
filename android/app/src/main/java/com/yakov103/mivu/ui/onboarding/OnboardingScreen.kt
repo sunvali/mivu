@@ -261,7 +261,8 @@ class OnboardingViewModel(
         Step.weight -> weightValid
         Step.birthYear -> birthYearValid
         Step.goal -> targetValid && answers?.targetIsHealthy == true
-        Step.results -> !asking && !saving && targets.let { t -> listOf(t.kcal, t.protein, t.carbs, t.fat).all { (it ?: -1.0) >= 0 } }
+        // The age rule again: a saved profile can prefill a birth year after its step was passed.
+        Step.results -> birthYearValid && !asking && !saving && targets.let { t -> listOf(t.kcal, t.protein, t.carbs, t.fat).all { (it ?: -1.0) >= 0 } }
         else -> true
     }
 
