@@ -1146,6 +1146,28 @@
         }
       }
     },
+    "No marked foods" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אין מזונות מסומנים"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin alimentos marcados"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет отмеченных блюд"
+          }
+        }
+      }
+    },
     "No marked foods in this range." : {
       "localizations" : {
         "he" : {

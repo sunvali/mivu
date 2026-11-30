@@ -234,7 +234,8 @@ struct DiaryProgressView: View {
                 let marked = exposures.filter { $0.check.about == subject }, dayCount = Set(marked.map(\.localDate)).count
                 Divider()
                 moreLink("progressExposure-" + subject, FoodWatch.exposureTitle(subject), "exclamationmark.triangle",
-                         value: dayCount == 0 ? String(localized: "None yet") : String(localized: "Days: \(dayCount)")) {
+                         // Not "None yet": unmarked foods are not gluten-free days.
+                         value: dayCount == 0 ? String(localized: "No marked foods") : String(localized: "Days: \(dayCount)")) {
                     FoodExposureDetail(title: FoodWatch.exposureTitle(subject), exposures: marked)
                 }
             }
