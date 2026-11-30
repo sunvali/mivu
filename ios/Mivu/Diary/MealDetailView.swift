@@ -9,6 +9,7 @@ struct MealDetailView: View {
     @State private var showCorrection = false
     @State private var showManualNutrition = false
     @State private var editedItem: FoodItem?
+    @State private var checkedItem: FoodItem?
     @State private var editingRevision: Int?
     @State private var editingSubmissionID: UUID?
     private enum Deletion { case meal, photo(UUID), food(FoodItem, revision: Int) }
@@ -192,6 +193,11 @@ struct MealDetailView: View {
             }
         }
         .sheet(isPresented: $showCorrection) { MealComposerView(model: model, correctingMealID: mealID) }
+        .sheet(item: $checkedItem) { item in
+            FoodCheckSheet(food: item.name, checks: (item.checks ?? []).filter { $0.label != nil }) {
+                if let meal = model.meal(mealID) { askPip(about: item, in: meal) }
+            }
+        }
         .sheet(item: $editedItem) { item in
             let meal = model.meal(mealID)
             let saved = editingSubmissionID == nil && meal?.state == .saved
@@ -260,6 +266,12 @@ struct MealDetailView: View {
         if openChat(target, draft: draft, reply: reply, expectedSelection: selection) { dismiss() }
     }
     private func foodRow(_ item: FoodItem, meal: MealReadModel) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            foodRowActions(item, meal: meal)
+            FoodCheckButton(item) { checkedItem = item }
+        }
+    }
+    private func foodRowActions(_ item: FoodItem, meal: MealReadModel) -> some View {
         HStack(spacing: 12) {
             Button {
                 editingRevision = meal.revision; editingSubmissionID = nil; editedItem = item

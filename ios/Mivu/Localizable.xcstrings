@@ -275,6 +275,30 @@
         }
       }
     },
+    "Celiac" : {
+      "comment" : "Shown from a stored value; the value itself stays English.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "צליאק"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Celiaquía"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Целиакия"
+          }
+        }
+      }
+    },
     "City" : {
       "comment" : "Search field placeholder: find a time zone by city name",
       "localizations" : {
@@ -516,6 +540,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На обед было: %@"
+          }
+        }
+      }
+    },
+    "Gluten" : {
+      "comment" : "Mark on a food that contains gluten",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גלוטן"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gluten"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Глютен"
           }
         }
       }
@@ -934,6 +981,28 @@
         }
       }
     },
+    "May contain gluten" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עלול להכיל גלוטן"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede contener gluten"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Может содержать глютен"
+          }
+        }
+      }
+    },
     "Morning!" : {
       "comment" : "Pip's short morning greeting beside the quick prompts",
       "localizations" : {
@@ -983,6 +1052,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нужны подробности"
+          }
+        }
+      }
+    },
+    "No gluten expected" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא צפוי גלוטן"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se espera gluten"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Глютен не ожидается"
+          }
+        }
+      }
+    },
+    "Not right? Tell Pip" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא נכון? לספר לפיפ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿No es correcto? Díselo a Pip"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неверно? Сказать Пипу"
           }
         }
       }
@@ -1206,6 +1319,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пауза"
+          }
+        }
+      }
+    },
+    "Pip marks each food you log as gluten, may contain gluten or no gluten expected. It is an estimate, so check the label when it matters." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פיפ מסמן כל מזון שנרשם: גלוטן, עלול להכיל גלוטן או לא צפוי גלוטן. זו הערכה, לכן כדאי לבדוק את התווית כשזה חשוב."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pip marca cada alimento que registras: gluten, puede contener gluten o no se espera gluten. Es una estimación, así que revisa la etiqueta cuando sea importante."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пип отмечает каждое записанное блюдо: глютен, может содержать глютен или глютен не ожидается. Это оценка, поэтому проверяй этикетку, когда это важно."
           }
         }
       }
@@ -1573,6 +1708,29 @@
         }
       }
     },
+    "Shows why" : {
+      "comment" : "VoiceOver hint on a food's gluten mark: a tap shows the reason",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מציג את הסיבה"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra el motivo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывает причину"
+          }
+        }
+      }
+    },
     "Smaller portion…" : {
       "comment" : "Coach quick-prompt chip that starts asking Coach to shrink the meal just logged",
       "localizations" : {
@@ -1756,6 +1914,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Смахните до пункта «Элементы управления» и нажмите «Выбрать элемент управления»."
+          }
+        }
+      }
+    },
+    "This is an estimate from the food's name and photo. Mivu cannot prove what a food contains, so check the label when it matters." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "זו הערכה לפי שם המזון והתמונה. Mivu לא יכולה להוכיח מה יש במזון, לכן כדאי לבדוק את התווית כשזה חשוב."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es una estimación a partir del nombre y la foto del alimento. Mivu no puede demostrar qué contiene un alimento, así que revisa la etiqueta cuando sea importante."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это оценка по названию и фото блюда. Mivu не может доказать, что входит в состав, поэтому проверяй этикетку, когда это важно."
           }
         }
       }

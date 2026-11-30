@@ -146,6 +146,17 @@ import UIKit
         #expect(CoachReceiptPresentation(receipt: receipt, target: .meal(meal, localDate: "2026-10-17")).targetNotice == "Analysis needs retry")
     }
 
+    @Test func itemRowsCarryFoodCheckMarksAndSpeakThem() {
+        let checked = CoachCommittedItem(itemID: UUID(), name: "Bread", quantity: 2, unit: "slice", nutrition: NutritionValues(kcal: 160),
+            checks: [FoodCheck(about: "gluten", level: .contains, reason: "Bread is usually made with wheat."), FoodCheck(about: "a later allergen", level: .may, reason: "r")])
+        let plain = CoachCommittedItem(itemID: UUID(), name: "Egg", quantity: 1, unit: "piece", nutrition: NutritionValues(kcal: 70))
+        let receipt = CoachCommittedReceipt(operationKey: "meal", turnID: UUID(), mealID: UUID(), committedRevision: 1, items: [checked, plain], submissionState: .saved)
+        let rows = CoachReceiptPresentation(receipt: receipt, target: .loading).itemRows
+        #expect(rows[0].checks.compactMap(\.label) == ["Gluten"], "A subject this build does not know shows nothing")
+        #expect(CoachReceiptPresentation.spoken(rows[0]) == "Bread, 2 slice, 160 calories, Gluten")
+        #expect(rows[1].checks.isEmpty && CoachReceiptPresentation.spoken(rows[1]) == "Egg, 1 piece, 70 calories")
+    }
+
     @Test func itemRowsShowEveryDishWithItsCalories() {
         let names = ["Chicken", "Rice", "Hummus", "Salad", "Pita", "Tahini", "Pickles"]
         var items = names.map { CoachCommittedItem(itemID: UUID(), name: $0, quantity: 1, unit: "serving", nutrition: NutritionValues(kcal: 100)) }

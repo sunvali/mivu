@@ -148,4 +148,15 @@ import Testing
 
         #expect(try await store.diaryReadModel(expectedProfileID: profile.id).activeGoal?.targets == targets)
     }
+
+    @Test func chipsChosenBeforeSetupMoveIntoTheAnswers() async throws {
+        let store = DiaryStore(directory: URL.temporaryDirectory.appending(path: "OnboardingChips-" + UUID().uuidString))
+        var profile = DiaryProfile(name: "Synthetic")
+        profile.dietTags = ["Celiac"]
+        _ = try await store.createProfile(profile)
+        let answers = OnboardingAnswers(about: ProfileAbout(heightCm: 170, birthYear: 1990, dietTags: profile.dietTags + ["Vegan"]), weightKg: 70, targetKg: 70)
+        try await OnboardingView.saveSetup(answers, targets: answers.estimate(), savedWeightKg: nil, profile: profile, store: store)
+        let saved = try await store.diaryHead(expectedProfileID: profile.id).profile
+        #expect(saved.looseDietTags == nil && saved.about?.dietTags == ["Celiac", "Vegan"] && saved.dietTags == ["Celiac", "Vegan"])
+    }
 }
