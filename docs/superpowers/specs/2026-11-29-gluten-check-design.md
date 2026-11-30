@@ -108,7 +108,7 @@ Both were added by the owner during the build.
   containing gluten. If it was gluten-free, tell me and I'll remember." It
   is one line in the reply, never a question that blocks anything, and it
   stops once they have answered for that food.
-- **Progress > More > Gluten exposure** shows, for the chosen range, how
+- **Progress > More > Possible gluten** shows, for the chosen range, how
   many days had a food marked "Contains gluten" or "May contain gluten",
   and opens a list of those days with the foods and their marks. The row
   appears for people with a chip or with marked foods. Pip gets the same

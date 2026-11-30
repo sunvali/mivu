@@ -140,7 +140,7 @@ struct FoodExposureDetail: View {
     var body: some View {
         List {
             if exposures.isEmpty {
-                Section { ProgressPlaceholder(symbol: "checkmark.circle", text: String(localized: "No marked foods in this range.")) }
+                Section { ProgressPlaceholder(symbol: "fork.knife", text: String(localized: "No marked foods in this range.")) }
             }
             ForEach(days, id: \.date) { day in
                 Section(DiaryWeek.format(day.date, "EEE d MMM")) {

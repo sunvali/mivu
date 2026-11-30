@@ -94,7 +94,9 @@ directly is submitted.** Diary data is never part of a feedback report.
 > contain gluten" or "No gluten expected". It is an AI estimate from the
 > food's name and photo, with no ingredient database, and makes no safety
 > claim. The note on the mark's sheet and under the chips says it is an
-> estimate, not medical advice, and to check the label.
+> estimate, not medical advice, and to check the label. The person can change
+> a mark by hand on that sheet. Progress › More › Possible gluten lists the
+> days with marked foods, again labelled as estimates.
 >
 > Nutrition figures are labelled as estimates, not medical advice. Weight-loss
 > targets are limited to a healthy BMI and a moderate pace.

@@ -612,29 +612,6 @@
         }
       }
     },
-    "Gluten exposure" : {
-      "comment" : "Progress row and page title: days with foods marked as gluten",
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "חשיפה לגלוטן"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exposición al gluten"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Воздействие глютена"
-          }
-        }
-      }
-    },
     "Hi again!" : {
       "comment" : "Pip's short greeting at night beside the quick prompts",
       "localizations" : {
@@ -1500,6 +1477,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Воспроизводится"
+          }
+        }
+      }
+    },
+    "Possible gluten" : {
+      "comment" : "Progress row and page title: days with foods marked as gluten or possible gluten",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גלוטן אפשרי"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posible gluten"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возможный глютен"
           }
         }
       }

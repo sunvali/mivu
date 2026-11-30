@@ -70,7 +70,7 @@ extension FoodWatch {
     }
     static func exposureTitle(_ subject: String) -> String {
         switch subject {
-        case "gluten": String(localized: "Gluten exposure")
+        case "gluten": String(localized: "Possible gluten", comment: "Progress row and page title: days with foods marked as gluten or possible gluten")
         default: subject
         }
     }

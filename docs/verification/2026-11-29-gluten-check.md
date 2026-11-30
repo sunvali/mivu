@@ -17,7 +17,7 @@ Branch `feat/gluten-check`, from `main` at `e0ff2c89`.
   allergy is a new row plus its wording.
 - The notes and the OpenAI consent text now name diet and health conditions
   and say the mark is an estimate, not medical advice.
-- Progress > More has a **Gluten exposure** row for people with a chip or
+- Progress > More has a **Possible gluten** row for people with a chip or
   with marked foods. It counts the days in the range with a food marked
   "Contains gluten" or "May contain gluten" and opens a day-by-day list.
   Pip reads the same list through `get_progress`.
