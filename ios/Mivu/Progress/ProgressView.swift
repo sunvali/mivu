@@ -229,6 +229,16 @@ struct DiaryProgressView: View {
             moreLink("progressTopFoods", String(localized: "Top foods"), "fork.knife", value: foods.first?.name ?? String(localized: "None yet")) {
                 ProgressDetail(title: String(localized: "Top foods"), model: model, range: range, today: today, foodLimit: 200) { _, foods in ProgressDetails.foods(foods) }
             }
+            let exposures = (progress.exposures ?? []).filter { $0.localDate >= ProgressSnapshot.rangeStart(progress, range) }
+            ForEach(FoodWatch.exposureSubjects(tags: model.readModel?.profile.dietTags ?? [], exposures: exposures), id: \.self) { subject in
+                let marked = exposures.filter { $0.check.about == subject }, dayCount = Set(marked.map(\.localDate)).count
+                Divider()
+                moreLink("progressExposure-" + subject, FoodWatch.exposureTitle(subject), "exclamationmark.triangle",
+                         // Not "None yet": unmarked foods are not gluten-free days.
+                         value: dayCount == 0 ? String(localized: "No marked foods") : String(localized: "Days: \(dayCount)")) {
+                    FoodExposureDetail(title: FoodWatch.exposureTitle(subject), exposures: marked)
+                }
+            }
             Divider()
             moreLink("openWorkouts", String(localized: "Workouts"), "figure.run", value: String(localized: "\(progress.workoutTotal ?? 0) recorded")) { workoutList }
             Divider()

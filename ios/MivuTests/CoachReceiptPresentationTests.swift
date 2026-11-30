@@ -146,6 +146,30 @@ import UIKit
         #expect(CoachReceiptPresentation(receipt: receipt, target: .meal(meal, localDate: "2026-10-17")).targetNotice == "Analysis needs retry")
     }
 
+    @Test func itemRowsCarryFoodCheckMarksAndSpeakThem() {
+        let checked = CoachCommittedItem(itemID: UUID(), name: "Bread", quantity: 2, unit: "slice", nutrition: NutritionValues(kcal: 160),
+            checks: [FoodCheck(about: "gluten", level: .contains, reason: "Bread is usually made with wheat."), FoodCheck(about: "a later allergen", level: .may, reason: "r")])
+        let plain = CoachCommittedItem(itemID: UUID(), name: "Egg", quantity: 1, unit: "piece", nutrition: NutritionValues(kcal: 70))
+        let receipt = CoachCommittedReceipt(operationKey: "meal", turnID: UUID(), mealID: UUID(), committedRevision: 1, items: [checked, plain], submissionState: .saved)
+        let rows = CoachReceiptPresentation(receipt: receipt, target: .loading).itemRows
+        #expect(rows[0].checks.compactMap(\.label) == ["Contains gluten"], "A subject this build does not know shows nothing")
+        #expect(CoachReceiptPresentation.spoken(rows[0]) == "Bread, 2 slice, 160 calories, Contains gluten")
+        #expect(rows[1].checks.isEmpty && CoachReceiptPresentation.spoken(rows[1]) == "Egg, 1 piece, 70 calories")
+    }
+
+    @Test func cardShowsTheMarkAsItIsNowAfterACorrection() {
+        let id = UUID(), mealID = UUID()
+        let logged = CoachCommittedItem(itemID: id, name: "Bread", quantity: 2, unit: "slice", nutrition: NutritionValues(kcal: 160),
+            checks: [FoodCheck(about: "gluten", level: .notExpected, reason: "Assumed your gluten-free version.")])
+        let receipt = CoachCommittedReceipt(operationKey: "meal", turnID: UUID(), mealID: mealID, committedRevision: 1, items: [logged], submissionState: .saved)
+        var bread = FoodItem(id: id, name: "Bread", quantity: 2, unit: "slice", nutrition: NutritionValues(kcal: 160))
+        bread.checks = [FoodCheck(about: "gluten", level: .contains, reason: "", confirmed: true)]
+        let meal = MealReadModel(id: mealID, dayID: UUID(), capturedAt: Date(), eatenAt: Date(), revision: 2, items: [bread], submissions: [], photos: [])
+        let now = CoachReceiptPresentation(receipt: receipt, target: .meal(meal, localDate: "2026-10-18"))
+        #expect(now.itemRows[0].checks.compactMap(\.label) == ["Contains gluten"], "A corrected mark never lingers as No gluten expected")
+        #expect(CoachReceiptPresentation(receipt: receipt, target: .loading).itemRows[0].checks.compactMap(\.label) == ["No gluten expected"])
+    }
+
     @Test func itemRowsShowEveryDishWithItsCalories() {
         let names = ["Chicken", "Rice", "Hummus", "Salad", "Pita", "Tahini", "Pickles"]
         var items = names.map { CoachCommittedItem(itemID: UUID(), name: $0, quantity: 1, unit: "serving", nutrition: NutritionValues(kcal: 100)) }

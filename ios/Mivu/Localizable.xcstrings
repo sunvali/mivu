@@ -275,6 +275,30 @@
         }
       }
     },
+    "Celiac" : {
+      "comment" : "Shown from a stored value; the value itself stays English.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "צליאק"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Celiaquía"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Целиакия"
+          }
+        }
+      }
+    },
     "City" : {
       "comment" : "Search field placeholder: find a time zone by city name",
       "localizations" : {
@@ -298,6 +322,29 @@
         }
       }
     },
+    "Contains gluten" : {
+      "comment" : "Mark on a food that contains gluten",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מכיל גלוטן"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contiene gluten"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Содержит глютен"
+          }
+        }
+      }
+    },
     "Control Center" : {
       "comment" : "Section title: the iOS Control Center, as Apple names it",
       "localizations" : {
@@ -317,6 +364,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пункт управления"
+          }
+        }
+      }
+    },
+    "Days: %lld" : {
+      "comment" : "Count of days, shown as a row value",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ימים: %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Días: %lld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дней: %lld"
           }
         }
       }
@@ -384,6 +454,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Подставляет текст в сообщение"
+          }
+        }
+      }
+    },
+    "Foods marked as containing gluten, or possibly containing it. These are estimates from your log, not medical advice." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מזונות שסומנו כמכילים גלוטן או כעלולים להכיל אותו. אלה הערכות לפי היומן, ולא ייעוץ רפואי."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alimentos marcados porque contienen gluten o pueden contenerlo. Son estimaciones a partir de tu registro, no un consejo médico."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Блюда, отмеченные как содержащие или возможно содержащие глютен. Это оценка по твоим записям, а не медицинская рекомендация."
           }
         }
       }
@@ -934,6 +1026,51 @@
         }
       }
     },
+    "Mark it yourself" : {
+      "comment" : "Heading above the choices for setting a food's gluten mark by hand",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "סימון ידני"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Márcalo tú"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отметить вручную"
+          }
+        }
+      }
+    },
+    "May contain gluten" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עלול להכיל גלוטן"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede contener gluten"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Может содержать глютен"
+          }
+        }
+      }
+    },
     "Morning!" : {
       "comment" : "Pip's short morning greeting beside the quick prompts",
       "localizations" : {
@@ -983,6 +1120,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нужны подробности"
+          }
+        }
+      }
+    },
+    "No gluten expected" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא צפוי גלוטן"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se espera gluten"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Глютен не ожидается"
+          }
+        }
+      }
+    },
+    "No marked foods" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אין מזונות מסומנים"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin alimentos marcados"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет отмеченных блюд"
+          }
+        }
+      }
+    },
+    "No marked foods in this range." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אין מזונות מסומנים בתקופה הזו."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay alimentos marcados en este periodo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В этом периоде нет отмеченных блюд."
+          }
+        }
+      }
+    },
+    "Not right? Tell Pip" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא נכון? לספר לפיפ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿No es correcto? Díselo a Pip"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неверно? Сказать Пипу"
           }
         }
       }
@@ -1210,6 +1435,28 @@
         }
       }
     },
+    "Pip marks gluten on the foods it logs. It is an estimate, not medical advice, so check the label when it matters." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פיפ מסמן גלוטן במזונות שהוא רושם. זו הערכה ולא ייעוץ רפואי, לכן כדאי לבדוק את התווית כשזה חשוב."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pip marca el gluten en los alimentos que registra. Es una estimación, no un consejo médico, así que revisa la etiqueta cuando sea importante."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пип отмечает глютен в блюдах, которые записывает. Это оценка, а не медицинская рекомендация, поэтому проверяй этикетку, когда это важно."
+          }
+        }
+      }
+    },
     "Place" : {
       "comment" : "Accessibility label of the picker between Lock Screen, Control Center and Action button",
       "localizations" : {
@@ -1252,6 +1499,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Воспроизводится"
+          }
+        }
+      }
+    },
+    "Possible gluten" : {
+      "comment" : "Progress row and page title: days with foods marked as gluten or possible gluten",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גלוטן אפשרי"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posible gluten"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возможный глютен"
           }
         }
       }
@@ -1573,6 +1843,29 @@
         }
       }
     },
+    "Shows why and lets you change it" : {
+      "comment" : "VoiceOver hint on a food's gluten mark",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מציג את הסיבה ומאפשר לשנות"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra el motivo y permite cambiarlo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывает причину и позволяет изменить"
+          }
+        }
+      }
+    },
     "Smaller portion…" : {
       "comment" : "Coach quick-prompt chip that starts asking Coach to shrink the meal just logged",
       "localizations" : {
@@ -1756,6 +2049,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Смахните до пункта «Элементы управления» и нажмите «Выбрать элемент управления»."
+          }
+        }
+      }
+    },
+    "This is an estimate from the food's name and photo, not medical advice. Mivu cannot prove what a food contains, so check the label and follow your doctor's or dietitian's guidance." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "זו הערכה לפי שם המזון והתמונה, ולא ייעוץ רפואי. Mivu לא יכולה להוכיח מה יש במזון, לכן כדאי לבדוק את התווית ולפעול לפי הנחיות הרופא או הדיאטן."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es una estimación a partir del nombre y la foto del alimento, no un consejo médico. Mivu no puede demostrar qué contiene un alimento, así que revisa la etiqueta y sigue las indicaciones de tu médico o dietista."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это оценка по названию и фото блюда, а не медицинская рекомендация. Mivu не может доказать, что входит в состав, поэтому проверяй этикетку и следуй советам врача или диетолога."
           }
         }
       }
@@ -2028,6 +2343,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тренд за неделю?"
+          }
+        }
+      }
+    },
+    "You marked this yourself." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "סומן ידנית."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo marcaste tú."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отмечено вручную."
           }
         }
       }
@@ -30037,24 +30374,24 @@
         }
       }
     },
-    "To estimate nutrition and answer Coach, Mivu sends OpenAI, through your ChatGPT account, what you record: meals, photos, messages, weights, workouts, goals and profile details. If you add a USDA key, food searches go to USDA FoodData Central. Your diary stays on this iPhone, and you can disconnect any time in Settings." : {
+    "To estimate nutrition and answer Coach, Mivu sends OpenAI, through your ChatGPT account, what you record: meals, photos, messages, weights, workouts, goals and profile details, including the diet and health conditions you choose. If you add a USDA key, food searches go to USDA FoodData Central. Your diary stays on this iPhone, and you can disconnect any time in Settings." : {
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "כדי להעריך תזונה ולהשיב בשיחה עם פיפ, הנתונים שנרשמו ב-Mivu נשלחים אל OpenAI דרך חשבון ה-ChatGPT שלך: ארוחות, תמונות, הודעות, משקלים, אימונים, יעדים ופרטי פרופיל. אם מוסיפים מפתח USDA, חיפושי מזון נשלחים אל USDA FoodData Central. היומן נשאר באייפון הזה, ואפשר להתנתק בכל עת בהגדרות."
+            "value" : "כדי להעריך תזונה ולהשיב בשיחה עם פיפ, הנתונים שנרשמו ב-Mivu נשלחים אל OpenAI דרך חשבון ה-ChatGPT שלך: ארוחות, תמונות, הודעות, משקלים, אימונים, יעדים ופרטי פרופיל, כולל התזונה ומצבי הבריאות שבחרת. אם מוסיפים מפתח USDA, חיפושי מזון נשלחים אל USDA FoodData Central. היומן נשאר באייפון הזה, ואפשר להתנתק בכל עת בהגדרות."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para estimar la nutrición y responder en Coach, Mivu envía a OpenAI, a través de tu cuenta de ChatGPT, lo que registras: comidas, fotos, mensajes, registros de peso, entrenamientos, objetivos y datos del perfil. Si agregas una clave de USDA, las búsquedas de alimentos van a USDA FoodData Central. Tu diario se queda en este iPhone y puedes desconectarte cuando quieras en Ajustes."
+            "value" : "Para estimar la nutrición y responder en Coach, Mivu envía a OpenAI, a través de tu cuenta de ChatGPT, lo que registras: comidas, fotos, mensajes, registros de peso, entrenamientos, objetivos y datos del perfil, incluidas la dieta y las condiciones de salud que elijas. Si agregas una clave de USDA, las búsquedas de alimentos van a USDA FoodData Central. Tu diario se queda en este iPhone y puedes desconectarte cuando quieras en Ajustes."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Чтобы оценить питательность и ответить в Coach, Mivu отправляет в OpenAI через твой аккаунт ChatGPT то, что ты записываешь: приёмы пищи, фото, сообщения, вес, тренировки, цели и данные профиля. Если добавить ключ USDA, поиск продуктов идёт в USDA FoodData Central. Твой дневник остаётся на этом iPhone, а отключить доступ можно в любой момент в Настройках."
+            "value" : "Чтобы оценить питательность и ответить в Coach, Mivu отправляет в OpenAI через твой аккаунт ChatGPT то, что ты записываешь: приёмы пищи, фото, сообщения, вес, тренировки, цели и данные профиля, включая выбранные тобой диету и состояния здоровья. Если добавить ключ USDA, поиск продуктов идёт в USDA FoodData Central. Твой дневник остаётся на этом iPhone, а отключить доступ можно в любой момент в Настройках."
           }
         }
       }

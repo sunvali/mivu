@@ -207,7 +207,7 @@ extension DiaryTransaction {
             case .goals(let date, let targets, _, _, _, let revision):
                 guard try exactGoal(on: date)?.revision == revision else { throw DiaryError.staleRevision }
                 guard Set(targets.map(\.nutrient)).count == targets.count, targets.allSatisfy({ ["kcal", "carbs", "protein", "fat"].contains($0.nutrient) }) else { throw DiaryError.invalidData }
-            case .preferences(_, _, let revision): guard head.revision == revision else { throw DiaryError.staleRevision }
+            case .preferences(_, _, let revision, _, _): guard head.revision == revision else { throw DiaryError.staleRevision }
             case .startDay(let revision):
                 guard head.revision == revision else { throw DiaryError.staleRevision }
                 guard wakingDateLabel(turn.capturedAt, zone: turn.captureTimeZoneID) == wakingDateLabel(at, zone: head.profile.timeZoneID), try head.activeDayID.map({ try database.trackingDay(id: $0).startAt <= turn.capturedAt }) ?? true else { throw DiaryError.ambiguousDay }
@@ -484,8 +484,10 @@ extension DiaryTransaction {
             if clear { value.goalWeightKg = nil } else if let weight { value.goalWeightKg = weight }
             if let credit { value.exerciseCreditEnabled = credit }
             let saved = try setGoal(value, revision: exact?.revision); receipt.goalID = saved.id; receipt.resultJSON = try coachJSON(saved)
-        case .preferences(let zone, let text, _):
+        case .preferences(let zone, let text, _, let dietOn, let dietOff):
             var profile = head.profile; if let zone { profile.timeZoneID = zone }; if let text { profile.preferences = text }
+            let kept = profile.dietTags.filter { !dietOff.contains($0) }
+            if !dietOn.isEmpty || !dietOff.isEmpty { profile.dietTags = kept + dietOn.filter { !kept.contains($0) } }
             try updateProfile(profile, expectedProfile: nil)
             struct Result: Encodable { var profile: DiaryProfile; var diaryRevision: Int }
             receipt.resultJSON = try coachJSON(Result(profile: profile, diaryRevision: head.revision + 1))

@@ -72,4 +72,28 @@ import Testing
         #expect(!draft.hasConflict)
         #expect(draft.preferences == "New saved synthetic restriction")
     }
+
+    @Test func dietChipsAreDraftedSavedAndKeptBesideOtherTags() {
+        var profile = DiaryProfile(name: "Synthetic profile")
+        profile.dietTags = ["Pregnant or breastfeeding"]
+        var draft = DiaryPreferencesDraft()
+        draft.synchronize(profile, restoreGeneration: 0)
+        #expect(!draft.isDirty && draft.dietTags == ["Pregnant or breastfeeding"])
+
+        draft.dietTags.append("Celiac")
+        #expect(draft.isDirty && !draft.conflicts(with: profile))
+        profile = draft.applying(to: profile)
+        #expect(profile.dietTags == ["Pregnant or breastfeeding", "Celiac"] && profile.about == nil)
+        draft.synchronize(profile, restoreGeneration: 0)
+        #expect(!draft.isDirty)
+
+        draft.dietTags.append("Vegan")
+        profile.dietTags = ["Gluten-free"] // Pip switched chips while the draft was open.
+        #expect(draft.conflicts(with: profile))
+        draft.synchronize(profile, restoreGeneration: 0)
+        #expect(draft.hasConflict && draft.dietTags.contains("Vegan"), "The draft is kept, never silently replaced")
+        profile.preferences = "Synthetic change elsewhere"
+        draft.synchronize(profile, restoreGeneration: 0)
+        #expect(draft.hasConflict && draft.applying(to: profile).dietTags == ["Gluten-free"], "A later text change never lets the draft overwrite the switched chip")
+    }
 }

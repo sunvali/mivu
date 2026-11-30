@@ -383,3 +383,61 @@ private actor StartDayReplies {
         return CoachInferenceResult(model: "fixture", text: "", calls: [call], outputItems: [])
     }
 }
+
+/// The first request's developer messages and tools, answered with calls built from its diary revision.
+private actor FoodCheckReplies {
+    private(set) var developer: [String] = []
+    private(set) var tools = ""
+    private let calls: @Sendable (Int) throws -> [CoachToolCall]
+    private var isFirst = true
+    init(_ calls: @escaping @Sendable (Int) throws -> [CoachToolCall]) { self.calls = calls }
+    func next(_ input: [CoachInferenceInput], _ tools: Data) throws -> CoachInferenceResult {
+        guard isFirst else { return CoachInferenceResult(model: "fixture", text: "Done", calls: [], outputItems: []) }
+        isFirst = false
+        developer = input.compactMap { item -> String? in
+            if case .message(role: .developer, text: let text, images: _) = item { return text }
+            return nil
+        }
+        self.tools = String(decoding: tools, as: UTF8.self)
+        guard let last = developer.last, let range = last.range(of: "Context: ", options: .backwards),
+              let context = try JSONSerialization.jsonObject(with: Data(last[range.upperBound...].utf8)) as? [String: Any],
+              let revision = context["diaryRevision"] as? Int else { throw DiaryError.invalidData }
+        return CoachInferenceResult(model: "fixture", text: "", calls: try calls(revision), outputItems: [])
+    }
+}
+
+extension CoachManualEngineTests {
+    @Test func tellingPipSwitchesTheChipThenFoodsCarryChecks() async throws {
+        let (store, profile, _, root) = try await fixture(); defer { try? FileManager.default.removeItem(at: root) }
+        #expect(profile.about == nil, "A profile that never ran onboarding")
+
+        let said = try await capturedTurn(store, text: "I have celiac", photos: [], at: now, expectedProfileID: profile.id)
+        let switching = FoodCheckReplies { revision in
+            [CoachToolCall(id: "chip", callID: "chip", name: "update_preferences", namespace: "mivu", arguments: #"{"expected_diary_revision":\#(revision),"diet_on":["Celiac"]}"#)]
+        }
+        let switched = try await CoachEngine(store: store, infer: { try await switching.next($0, $1) }).run(turnID: said.id, expectedProfileID: profile.id)
+        #expect(switched.receipts.count == 1)
+        #expect(try await store.snapshotForExport().profile.dietTags == ["Celiac"])
+        #expect(await switching.developer.allSatisfy { !$0.hasPrefix("Food checks:") }, "No food check rules before the chip is on")
+        #expect(await !switching.tools.contains("\"checks\""))
+
+        let ate = try await capturedTurn(store, text: "Synthetic toast with soy sauce", photos: [], at: now, expectedProfileID: profile.id)
+        let logging = FoodCheckReplies { _ in
+            [CoachToolCall(id: "food", callID: "food", name: "log_food", namespace: "mivu", arguments: #"{"target_local_date":"2027-01-15","items":[{"name":"Synthetic toast","quantity":2,"unit":"slice","kcal":160,"carbs":30,"protein":6,"fat":2,"checks":[{"about":"gluten","level":"contains","reason":"Toast is usually wheat bread."}]},{"name":"Synthetic soy sauce","quantity":10,"unit":"ml","kcal":5,"carbs":1,"protein":1,"fat":0,"checks":[{"about":"gluten","level":"may","reason":"Soy sauce is usually made with wheat."}]}]}"#)]
+        }
+        let done = try await CoachEngine(store: store, infer: { try await logging.next($0, $1) }).run(turnID: ate.id, expectedProfileID: profile.id)
+        let developer = await logging.developer
+        #expect(developer.count >= 2 && developer[1].hasPrefix("Food checks:") && developer[1].contains("for celiac disease, strict"))
+        #expect(await logging.tools.contains("\"checks\""))
+        let snapshot = try await store.snapshotForExport(), meal = try #require(snapshot.meals.first)
+        #expect(meal.items.map { $0.checks?.first?.level } == [.contains, .may])
+        #expect(try DiaryArchive.decode(DiaryArchive.encode(snapshot), expectedProfileID: profile.id) == snapshot, "Checks and chips survive a backup")
+        let committed = DiaryDatabase.coachCommittedReceipt(done.receipts[0])
+        #expect(committed.items.map { $0.checks?.first?.label } == ["Contains gluten", "May contain gluten"])
+
+        let week = try await store.coachProgress(endingOn: "2027-01-15", days: 7, expectedProfileID: profile.id)
+        #expect(week.exposures?.map(\.name) == ["Synthetic toast", "Synthetic soy sauce"] && week.exposures?.map(\.check.level) == [.contains, .may])
+        #expect(FoodWatch.exposureSubjects(tags: ["Celiac"], exposures: []) == ["gluten"] && FoodWatch.exposureSubjects(tags: [], exposures: week.exposures ?? []) == ["gluten"])
+        #expect(FoodWatch.exposureSubjects(tags: ["Vegan"], exposures: []).isEmpty, "No row for a person who watches nothing")
+    }
+}

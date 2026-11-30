@@ -89,7 +89,11 @@ enum CoachUITestInference {
                          ["name":"Bread", "quantity":3, "unit":"slice", "kcal":240, "carbs":45, "protein":9, "fat":3],
                          ["name":"Salad", "quantity":1, "unit":"bowl", "kcal":40, "carbs":8, "protein":1, "fat":0]]
             }
-            name = "log_food"; arguments = ["target_local_date": localDate, "items": items, "review_first": reviewFirst, "meal_title": items.count > 1 ? "Egg breakfast" : NSNull()]
+            // A watched profile gets the checks a real reply would carry, one of each level.
+            let checks: [(String, String)] = [("none", "Eggs have no gluten."), ("contains", "Bread is usually made with wheat."), ("may", "Salad dressing can contain gluten.")]
+            let checked = FoodWatch.active(context.profile.dietTags).isEmpty || items.count != checks.count ? items
+                : zip(items, checks).map { item, check in item.merging(["checks": [["about": "gluten", "level": check.0, "reason": check.1]]]) { old, _ in old } }
+            name = "log_food"; arguments = ["target_local_date": localDate, "items": checked, "review_first": reviewFirst, "meal_title": items.count > 1 ? "Egg breakfast" : NSNull()]
         }
         let argumentsJSON = String(data: try JSONSerialization.data(withJSONObject: arguments, options: .sortedKeys), encoding: .utf8)!
         let id = UUID().uuidString

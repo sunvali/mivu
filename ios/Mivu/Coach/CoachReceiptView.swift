@@ -113,6 +113,7 @@ struct CoachReceiptPresentation: Equatable {
                         || original.nutrition.map { $0 != item.nutrition } == true
                         || original.provenance.map { $0 != item.provenance } == true
                         || original.uncertain.map { $0 != item.uncertain } == true
+                        || (original.checks ?? []) != (item.checks ?? [])
                 }
             }
         }
@@ -129,8 +130,17 @@ struct CoachReceiptPresentation: Equatable {
         }
         return String(localized: "Carbs \(grams(carbs)) · Protein \(grams(protein)) · Fat \(grams(fat))")
     }
-    var itemRows: [(name: String, amount: String, kcal: String)] {
-        receipt.items.map { ($0.name, "\($0.quantity.formatted(.number.grouping(.never))) \(FoodItem.shownUnit($0.unit))", $0.nutrition?.kcal.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—") }
+    var itemRows: [(name: String, amount: String, kcal: String, checks: [FoodCheck])] {
+        // The meal's marks as they are now: a corrected mark must never linger on the card.
+        var live: [UUID: [FoodCheck]] = [:]
+        if case .meal(let meal, _) = target { for item in meal.items { live[item.id] = item.checks ?? [] } }
+        return receipt.items.map { ($0.name, "\($0.quantity.formatted(.number.grouping(.never))) \(FoodItem.shownUnit($0.unit))", $0.nutrition?.kcal.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—",
+                             (live[$0.itemID] ?? $0.checks ?? []).filter { $0.label != nil }) }
+    }
+    /// What VoiceOver reads for one food row, its check marks included.
+    static func spoken(_ row: (name: String, amount: String, kcal: String, checks: [FoodCheck])) -> String {
+        let food = row.kcal == "—" ? String(localized: "\(row.name), \(row.amount), calories unknown") : String(localized: "\(row.name), \(row.amount), \(row.kcal) calories")
+        return ([food] + row.checks.compactMap(\.label)).joined(separator: ", ")
     }
     /// Energy share of carbs, protein and fat (4/4/9 kcal per gram); nil when any total is unknown.
     var macroShare: (carbs: Double, protein: Double, fat: Double)? {
@@ -178,7 +188,7 @@ struct CoachReceiptView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 12) { receiptStatus; Spacer(minLength: 0); committedDate }
             }
             ForEach(Array(presentation.itemRows.enumerated()), id: \.offset) { _, row in
-                Group {
+                VStack(alignment: .leading, spacing: 2) {
                     if dynamicTypeSize.isAccessibilitySize {
                         VStack(alignment: .leading, spacing: 2) { Text(row.name).directionFromContent(row.name); Text(row.amount).foregroundStyle(Color.diarySecondary); Text("\(row.kcal) kcal").monospacedDigit() }
                     } else {
@@ -189,10 +199,11 @@ struct CoachReceiptView: View {
                             Text(row.kcal).monospacedDigit().foregroundStyle(Color.diarySecondary)
                         }
                     }
+                    ForEach(Array(row.checks.enumerated()), id: \.offset) { _, check in FoodCheckMark(check: check) }
                 }
                 .padding(.vertical, 2)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(row.kcal == "—" ? "\(row.name), \(row.amount), calories unknown" : "\(row.name), \(row.amount), \(row.kcal) calories")
+                .accessibilityLabel(CoachReceiptPresentation.spoken(row))
                 .accessibilityAddTraits(.isStaticText)
                 .accessibilityIdentifier("coachReceiptQuantity")
             }

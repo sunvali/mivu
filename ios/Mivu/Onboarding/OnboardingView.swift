@@ -9,7 +9,6 @@ struct OnboardingView: View {
 
     private enum Step: Int, CaseIterable { case hello, height, weight, birthYear, sex, goal, pace, diet, results }
     private enum Field: Hashable { case height, weight, target, notes }
-    static let dietChoices = ["Gluten-free", "Lactose-free", "Vegetarian", "Vegan", "Type 1 diabetes", "Type 2 diabetes", "Crohn's", "IBS", "Nut allergy"]
     private static let thisYear = Calendar.current.component(.year, from: Date())
     private static let kgPerLb = 0.45359237
 
@@ -47,7 +46,8 @@ struct OnboardingView: View {
         let savedAbout = saved?.profile.about
         let weightKg = saved?.weight.map { $0.unit == "lb" ? $0.value * Self.kgPerLb : $0.value } ?? 70
         let metricWeight = saved?.weight.map { $0.unit != "lb" } ?? !imperial
-        _about = State(initialValue: savedAbout ?? ProfileAbout(heightCm: 170, birthYear: Self.thisYear - 30))
+        // Chips chosen in Settings or through Pip before any setup carry into the answers.
+        _about = State(initialValue: savedAbout ?? ProfileAbout(heightCm: 170, birthYear: Self.thisYear - 30, dietTags: saved?.profile.dietTags ?? []))
         _sexChosen = State(initialValue: savedAbout != nil)
         _birthYear = State(initialValue: savedAbout?.birthYear ?? Self.thisYear - 30)
         _metricHeight = State(initialValue: !imperial)
@@ -300,8 +300,9 @@ struct OnboardingView: View {
             }
             Text("Diet and health").font(.subheadline.weight(.semibold)).foregroundStyle(Color.diarySecondary)
             FlowLayout(spacing: 8) {
-                ForEach(Self.dietChoices, id: \.self) { chip($0) }
+                ForEach(ProfileAbout.dietChoices, id: \.self) { chip($0) }
             }
+            FoodWatchNote(tags: about.dietTags)
             card {
                 TextField("Other allergies, intolerances or dislikes", text: $about.healthNotes, axis: .vertical)
                     .lineLimit(2...5).focused($focus, equals: .notes)
@@ -595,7 +596,7 @@ struct OnboardingView: View {
         // The stored profile, not the cached one: Coach may have edited it, or a failed save already wrote `about`.
         let latest = try await store.diaryHead(expectedProfileID: profile.id).profile
         var updated = latest
-        updated.about = answers.about
+        updated.about = answers.about; updated.looseDietTags = nil
         try await store.updateProfile(updated, expectedProfile: latest, expectedProfileID: profile.id)
         if savedWeight.map({ abs($0 - answers.weightKg) >= 0.05 }) ?? true {
             _ = try await store.recordWeight(value: (answers.weightKg * 10).rounded() / 10, at: now, expectedProfileID: profile.id)
@@ -650,25 +651,7 @@ struct OnboardingView: View {
         }
     }
 
-    private func chip(_ tag: String) -> some View {
-        let chosen = about.dietTags.contains(tag)
-        return Button {
-            withAnimation(.snappy) { if chosen { about.dietTags.removeAll { $0 == tag } } else { about.dietTags.append(tag) } }
-        } label: {
-            HStack(spacing: 6) {
-                if chosen { Image(systemName: "checkmark").font(.footnote.weight(.bold)) }
-                Text(LocalizedStringKey(tag)) // The tag itself is stored and sent to the model in English.
-            }
-            .font(.subheadline.weight(.medium))
-            .padding(.horizontal, 14).frame(minHeight: 44)
-            .foregroundStyle(chosen ? Color.diaryActionText : Color.diaryText)
-            .background(Capsule().fill(chosen ? Color.diaryAccent : Color.diarySurface))
-            .overlay(Capsule().strokeBorder(chosen ? Color.clear : Color.diaryRule, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: chosen)
-        .accessibilityAddTraits(chosen ? [.isSelected] : [])
-    }
+    private func chip(_ tag: String) -> some View { DietChip(tag: tag, tags: $about.dietTags) }
 
     private func macro(_ name: String, _ value: Binding<Double?>, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -687,7 +670,33 @@ struct OnboardingView: View {
     /// Weight shown in the chosen unit, stored in kg.
 }
 
-private struct FlowLayout: Layout {
+/// One diet chip that adds or removes its tag. Shared by onboarding and Settings.
+struct DietChip: View {
+    let tag: String
+    @Binding var tags: [String]
+    var body: some View {
+        let chosen = tags.contains(tag)
+        Button {
+            withAnimation(.snappy) { if chosen { tags.removeAll { $0 == tag } } else { tags.append(tag) } }
+        } label: {
+            HStack(spacing: 6) {
+                if chosen { Image(systemName: "checkmark").font(.footnote.weight(.bold)) }
+                Text(LocalizedStringKey(tag)) // The tag itself is stored and sent to the model in English.
+            }
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 14).frame(minHeight: 44)
+            .foregroundStyle(chosen ? Color.diaryActionText : Color.diaryText)
+            .background(Capsule().fill(chosen ? Color.diaryAccent : Color.diarySurface))
+            .overlay(Capsule().strokeBorder(chosen ? Color.clear : Color.diaryRule, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: chosen)
+        .accessibilityAddTraits(chosen ? [.isSelected] : [])
+        .accessibilityIdentifier("dietChip-" + tag)
+    }
+}
+
+struct FlowLayout: Layout {
     var spacing: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

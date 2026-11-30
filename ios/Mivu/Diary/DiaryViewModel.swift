@@ -788,14 +788,17 @@ enum DiaryLaunch {
 struct DiaryPreferencesDraft {
     var timezone = TimeZone.current.identifier
     var preferences = ""
+    var dietTags: [String] = []
+    private var savedDietTags: [String] = []
     private var profileID: UUID?
     private var synchronizedRestoreGeneration: Int?
     private var savedTimezone = TimeZone.current.identifier
     private var savedPreferences = ""
     private(set) var timezoneConflict = false
     private(set) var preferencesConflict = false
-    var hasConflict: Bool { timezoneConflict || preferencesConflict }
-    var isDirty: Bool { timezone != savedTimezone || preferences != savedPreferences }
+    private(set) var dietConflict = false
+    var hasConflict: Bool { timezoneConflict || preferencesConflict || dietConflict }
+    var isDirty: Bool { timezone != savedTimezone || preferences != savedPreferences || dietTags != savedDietTags }
 
     mutating func synchronize(_ profile: DiaryProfile?, restoreGeneration: Int) {
         if profileID != profile?.id || synchronizedRestoreGeneration != restoreGeneration {
@@ -815,21 +818,29 @@ struct DiaryPreferencesDraft {
             else { preferencesConflict = true }
             savedPreferences = currentPreferences
         }
+        let currentDietTags = profile?.dietTags ?? []
+        if currentDietTags != savedDietTags {
+            if dietTags == savedDietTags || dietTags == currentDietTags { dietTags = currentDietTags; dietConflict = false } else { dietConflict = true }
+            savedDietTags = currentDietTags
+        }
     }
     mutating func useSaved(_ profile: DiaryProfile?) {
         timezone = profile?.timeZoneID ?? TimeZone.current.identifier
         preferences = profile?.preferences ?? ""
-        savedTimezone = timezone; savedPreferences = preferences
-        timezoneConflict = false; preferencesConflict = false
+        dietTags = profile?.dietTags ?? []
+        savedTimezone = timezone; savedPreferences = preferences; savedDietTags = dietTags
+        timezoneConflict = false; preferencesConflict = false; dietConflict = false
     }
     func conflicts(with profile: DiaryProfile) -> Bool {
         hasConflict || (timezone != savedTimezone && profile.timeZoneID != savedTimezone && profile.timeZoneID != timezone)
             || (preferences != savedPreferences && profile.preferences != savedPreferences && profile.preferences != preferences)
+            || (dietTags != savedDietTags && profile.dietTags != savedDietTags && profile.dietTags != dietTags)
     }
     func applying(to profile: DiaryProfile) -> DiaryProfile {
         var updated = profile
         if !timezoneConflict && timezone != savedTimezone { updated.timeZoneID = timezone }
         if !preferencesConflict && preferences != savedPreferences { updated.preferences = preferences }
+        if !dietConflict && dietTags != savedDietTags { updated.dietTags = dietTags }
         return updated
     }
 }

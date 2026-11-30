@@ -8,6 +8,14 @@ struct DiaryProfile: Codable, Equatable, Sendable, Identifiable {
     var preferences = ""
     /// Body, goal and diet answers from onboarding; nil for diaries that never ran it.
     var about: ProfileAbout? = nil
+    /// Diet chips of a profile without onboarding answers, which cannot exist without a height and birth year.
+    var looseDietTags: [String]? = nil
+
+    /// The diet chips, wherever they are stored.
+    var dietTags: [String] {
+        get { about?.dietTags ?? looseDietTags ?? [] }
+        set { if about != nil { about?.dietTags = newValue; looseDietTags = nil } else { looseDietTags = newValue.isEmpty ? nil : newValue } }
+    }
 }
 
 struct ProfileAbout: Codable, Equatable, Sendable {
@@ -20,6 +28,8 @@ struct ProfileAbout: Codable, Equatable, Sendable {
         case sitting, some, active
         var factor: Double { switch self { case .sitting: 1.2; case .some: 1.375; case .active: 1.55 } }
     }
+    /// The diet chips offered in onboarding and Settings. Stored and sent to the model in English.
+    static let dietChoices = ["Celiac", "Gluten-free", "Lactose-free", "Vegetarian", "Vegan", "Type 1 diabetes", "Type 2 diabetes", "Crohn's", "IBS", "Nut allergy"]
     var heightCm: Double
     var birthYear: Int
     var sex = Sex.unspecified
@@ -91,6 +101,8 @@ struct FoodItem: Codable, Equatable, Sendable, Identifiable {
     var nutritionBasis: NutritionValues? = nil
     /// The Coach model that estimated this food; nil for manual and older foods.
     var estimatedBy: String? = nil
+    /// Pip's checks for what the person watches, such as gluten; nil when the food was never checked.
+    var checks: [FoodCheck]? = nil
 
     /// The unit as people read it. Coach writes units in English ("g", "slice"), and the stored value stays as written.
     var shownUnit: String { FoodItem.shownUnit(unit) }
@@ -457,6 +469,8 @@ func validateItems(_ items: [FoodItem]) throws {
               !item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               item.name.count <= 500, item.quantity.isFinite, item.quantity >= 0, item.quantity <= 100_000,
               !item.unit.isEmpty, item.unit.count <= 100, item.reference.count <= 2000,
+              (item.checks ?? []).count <= 8,
+              (item.checks ?? []).allSatisfy({ !$0.about.isEmpty && $0.about.count <= 40 && (!$0.reason.isEmpty || $0.confirmed == true) && $0.reason.count <= FoodCheck.maximumReason }),
               values.allSatisfy({ value in
                   [value.kcal, value.carbs, value.protein, value.fat].allSatisfy {
                       $0 == nil || ($0!.isFinite && $0! >= 0 && $0! <= 10_000_000)
@@ -472,15 +486,17 @@ func validateDiaryMetadataFields(schemaVersion: Int, revision: Int, profile: Dia
           !profile.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
           profile.name.count <= 200, ["en", "he"].contains(profile.language),
           TimeZone(identifier: profile.timeZoneID) != nil, profile.preferences.count <= 10_000,
-          profile.about.map(validAbout) ?? true,
+          profile.about.map(validAbout) ?? true, validDietTags(profile.looseDietTags ?? []),
           lineage == nil || (!lineage!.isEmpty && lineage!.count <= 256 && unique(lineage!)),
           previousDayConfirmedAt == nil || previousDayConfirmedAt!.timeIntervalSince1970.isFinite else { throw DiaryError.invalidData }
 }
 
 private func validAbout(_ about: ProfileAbout) -> Bool {
     (50...272).contains(about.heightCm) && (1900...2100).contains(about.birthYear)
-        && about.dietTags.count <= 32 && about.dietTags.allSatisfy { !$0.isEmpty && $0.count <= 60 } && about.healthNotes.count <= 2_000
+        && validDietTags(about.dietTags) && about.healthNotes.count <= 2_000
 }
+
+private func validDietTags(_ tags: [String]) -> Bool { tags.count <= 32 && tags.allSatisfy { !$0.isEmpty && $0.count <= 60 } }
 
 extension DiarySnapshot {
     /// Folder backups may land in iCloud Drive, where Apple Health data must not go (App Review 5.1.3).

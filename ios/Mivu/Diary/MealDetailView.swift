@@ -9,6 +9,7 @@ struct MealDetailView: View {
     @State private var showCorrection = false
     @State private var showManualNutrition = false
     @State private var editedItem: FoodItem?
+    @State private var checkedItem: FoodItem?
     @State private var editingRevision: Int?
     @State private var editingSubmissionID: UUID?
     private enum Deletion { case meal, photo(UUID), food(FoodItem, revision: Int) }
@@ -192,6 +193,13 @@ struct MealDetailView: View {
             }
         }
         .sheet(isPresented: $showCorrection) { MealComposerView(model: model, correctingMealID: mealID) }
+        .sheet(item: $checkedItem) { item in
+            FoodCheckSheet(food: item.name, checks: (item.checks ?? []).filter { $0.label != nil }, set: { check, level in
+                await setCheck(check, to: level, on: item)
+            }, tellPip: {
+                if let meal = model.meal(mealID) { askPip(about: item, in: meal) }
+            })
+        }
         .sheet(item: $editedItem) { item in
             let meal = model.meal(mealID)
             let saved = editingSubmissionID == nil && meal?.state == .saved
@@ -201,7 +209,7 @@ struct MealDetailView: View {
                            deleteMeal: saved && !several ? { await deleteMeal() } : nil,
                            askPip: meal.map { meal in { askPip(about: item, in: meal) } }) { updated, explicitNutrients in
             guard let owner = model.readModel?.profile.id else { return false }
-            return await model.change { try await model.store.editItem(mealID: mealID, item: updated, explicitNutrients: explicitNutrients, reviewSubmissionID: editingSubmissionID, expectedRevision: editingRevision, expectedProfileID: owner) }
+            return await model.change { try await model.store.editItem(mealID: mealID, item: updated.droppingChecks(ifRenamedFrom: item), explicitNutrients: explicitNutrients, reviewSubmissionID: editingSubmissionID, expectedRevision: editingRevision, expectedProfileID: owner) }
         } }
         .alert(deletionTitle, isPresented: Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } }), presenting: deletion) { target in
             switch target {
@@ -259,7 +267,20 @@ struct MealDetailView: View {
         let reply = CoachReply(target: item.map { .item(mealID: meal.id, itemID: $0.id) } ?? .meal(mealID: meal.id), excerpt: String((item?.name ?? meal.displayTitle).prefix(280)))
         if openChat(target, draft: draft, reply: reply, expectedSelection: selection) { dismiss() }
     }
+    /// The person's own level for one check; the food's nutrition and amount stay as they are.
+    private func setCheck(_ check: FoodCheck, to level: FoodCheck.Level, on item: FoodItem) async {
+        // The food as it is now, not as it was when the sheet opened, so nothing else is written back.
+        guard let owner = model.readModel?.profile.id, let meal = model.meal(mealID), var updated = meal.items.first(where: { $0.id == item.id }) else { return }
+        updated.checks = updated.checks?.map { $0.about == check.about ? FoodCheck(about: check.about, level: level, reason: "", confirmed: true) : $0 }
+        _ = await model.change { try await model.store.editItem(mealID: mealID, item: updated, explicitNutrients: [], expectedRevision: meal.revision, expectedProfileID: owner) }
+    }
     private func foodRow(_ item: FoodItem, meal: MealReadModel) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            foodRowActions(item, meal: meal)
+            FoodCheckButton(item) { checkedItem = item }
+        }
+    }
+    private func foodRowActions(_ item: FoodItem, meal: MealReadModel) -> some View {
         HStack(spacing: 12) {
             Button {
                 editingRevision = meal.revision; editingSubmissionID = nil; editedItem = item
