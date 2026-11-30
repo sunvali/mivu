@@ -92,7 +92,7 @@ data class ConnectionState(
         else -> CoachProvider.chatGPT
     }
     /** The plan can't be used and nothing else can answer, so the person is told once. */
-    val showsNotEligibleNotice get() = account == AccountState.planNotEligible && nano != NanoStatus.available && !notEligibleNoticeSeen
+    val showsNotEligibleNotice get() = account == AccountState.planNotEligible && nanoKnown && nano != NanoStatus.available && !notEligibleNoticeSeen
     /** On-device is chosen but a Nano check says the model cannot answer; Pip points to Settings. */
     val nanoMissing get() = provider == CoachProvider.onDevice && nanoKnown && nano != NanoStatus.available
     /** Whether the current provider can answer a Coach turn now. */
@@ -143,6 +143,8 @@ class ChatGPTConnection(
     private var generation = 0
     private var connecting: Job? = null
     private var lastEligibilityCheck: Long? = null
+    // Checks in flight; a stale one finishing must not hide a newer one's "Checking".
+    private var eligibilityChecks = 0
     // The catalog of the signed-in account, so re-checks send one tiny request and nothing else.
     private var catalog: List<AvailableModel>? = null
     // A sign-in waits for launch restoration so a late restore cannot replace the new session.
@@ -257,7 +259,7 @@ class ChatGPTConnection(
                 catalog = null
                 val snapshot = auth.snapshot()
                 // Asked twice and still no plan scope: OpenAI doesn't offer this plan to other apps.
-                if (snapshot?.planPermissionGranted == true) prefs.edit().remove(NOT_ELIGIBLE).apply()
+                if (snapshot?.planPermissionGranted == true) prefs.edit().remove(NOT_ELIGIBLE).remove(NOT_ELIGIBLE_SEEN).apply()
                 else if (askedConsent) prefs.edit().putString(NOT_ELIGIBLE, session.registration.id).apply()
                 apply(snapshot)
             }
@@ -426,9 +428,9 @@ class ChatGPTConnection(
             val owner = s.registrationID
             val now = System.currentTimeMillis()
             if ((s.account != AccountState.connected && s.account != AccountState.planNotEligible) || !s.planScopeGranted ||
-                owner == null || s.isDisconnecting || (!force && lastEligibilityCheck?.let { now - it < RECHECK_MS } == true)
+                owner == null || s.isDisconnecting || (!force && (eligibilityChecks > 0 || lastEligibilityCheck?.let { now - it < RECHECK_MS } == true))
             ) return
-            lastEligibilityCheck = now
+            eligibilityChecks++
             _state.update { it.copy(isCheckingEligibility = true) }
             Triple(generation, owner, s.selectedModel)
         }
@@ -437,9 +439,10 @@ class ChatGPTConnection(
             val models = catalog ?: client.models(token)
             val model = models.firstOrNull { it.slug == selected }?.slug ?: models.firstOrNull()?.slug ?: return
             client.run(model, EligibilityCheck.PROMPT, null, null, token)
+            answered()
             ifCurrent(revision) {
                 if (_state.value.account != AccountState.planNotEligible) return@ifCurrent
-                prefs.edit().remove(NOT_ELIGIBLE).apply()
+                prefs.edit().remove(NOT_ELIGIBLE).remove(NOT_ELIGIBLE_SEEN).apply()
                 apply(auth.snapshot())
                 if (_state.value.account == AccountState.connected) adopt(models)
             }
@@ -447,13 +450,16 @@ class ChatGPTConnection(
             throw e
         } catch (e: Exception) {
             when (e) {
-                ResponsesClient.Failure.NotEligible -> ifCurrent(revision) { markNotEligible(auth.snapshot()) }
+                ResponsesClient.Failure.NotEligible -> { answered(); ifCurrent(revision) { markNotEligible(auth.snapshot()) } }
                 ResponsesClient.Failure.Unauthorized, ResponsesClient.Failure.Forbidden, SessionError.InvalidRefresh -> reflectFailure(e, revision)
             }
         } finally {
-            _state.update { it.copy(isCheckingEligibility = false) }
+            synchronized(lock) { if (--eligibilityChecks == 0) _state.update { it.copy(isCheckingEligibility = false) } }
         }
     }
+
+    /** Only a real answer starts the 15-minute wait; a check that failed on the way is free to run again. */
+    private fun answered() = synchronized(lock) { lastEligibilityCheck = System.currentTimeMillis() }
 
     private fun markNotEligible(snapshot: SessionSnapshot?) {
         if (snapshot == null) return pause(null)

@@ -438,6 +438,10 @@ class ChatGPTConnectionTest {
     @Test fun notEligibleFallsBackToNano() {
         val c = notEligible()
         c.choose(CoachProvider.chatGPT)
+        // Until the phone has said whether on-device AI can answer, the notice waits: it is shown once and kept for good.
+        assertFalse(c.state.value.showsNotEligibleNotice)
+        c.statusForTest = { NanoStatus.unavailable }
+        runBlocking { c.refreshNano()!!.join() }
         assertTrue(c.state.value.showsNotEligibleNotice)
         c.acknowledgeNotEligibleNotice()
         assertFalse(c.state.value.showsNotEligibleNotice)

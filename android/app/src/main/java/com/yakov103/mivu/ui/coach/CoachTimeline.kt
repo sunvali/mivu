@@ -90,7 +90,6 @@ import com.yakov103.mivu.coach.CoachReplyLines
 import com.yakov103.mivu.connection.AccountState
 import com.yakov103.mivu.connection.CoachProvider
 import com.yakov103.mivu.ui.settings.PlanCopy
-import com.yakov103.mivu.ui.settings.PlanLearnMore
 import com.yakov103.mivu.diary.CoachExchange
 import com.yakov103.mivu.diary.CoachDestination
 import com.yakov103.mivu.diary.CoachReceiptTarget
@@ -351,7 +350,6 @@ private fun Status(turn: CoachTurn, provider: CoachProvider, account: AccountSta
         else -> MivuTheme.colors.warning
     }
     Text(status(turn.state, provider, account, turn.failureReason), style = MaterialTheme.typography.bodyMedium, color = color)
-    if (turn.state == CoachTurnState.waitingForConnection && account == AccountState.planNotEligible) PlanLearnMore()
 }
 
 /** "Log to <date>" while the turn needs its day; otherwise Try again for a turn that stopped. */

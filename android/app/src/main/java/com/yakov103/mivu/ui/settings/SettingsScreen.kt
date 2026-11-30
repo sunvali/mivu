@@ -33,6 +33,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -177,8 +178,9 @@ fun ConnectionScreen(
                         else if (connected) "ChatGPT connected" else "Connect for meal analysis",
                         if (connected) R.drawable.ic_check else R.drawable.ic_person, bold = true)
                 }
-                if (state.nano == NanoStatus.unavailable && !onDevice) Footnote(CHATGPT_FOOTER)
-                if (notEligible) Footnote(PlanCopy.BODY)
+                if (state.nano == NanoStatus.unavailable && !onDevice && !notEligible) Footnote(CHATGPT_FOOTER)
+                // With on-device AI answering, the footnote under the picker already says so.
+                if (notEligible) { if (!onDevice) Footnote(PlanCopy.BODY) }
                 else Footnote("Coach analysis uses your selected ChatGPT account's plan allowance when eligible and is subject to its usage " +
                     "limits. Captures save locally without a connection.")
                 ChatGPTPlanHint(state, Modifier.padding(horizontal = 4.dp))
@@ -206,7 +208,7 @@ fun ConnectionScreen(
                     Text("Checking", style = MaterialTheme.typography.bodyLarge)
                 }
             } else if (notEligible) {
-                OutlinedButton({ if (state.planScopeGranted) onCheckAgain() else onConnect() },
+                FilledTonalButton({ if (state.planScopeGranted) onCheckAgain() else onConnect() },
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("checkEligibility"), enabled = !state.isDisconnecting) { Text("Check again") }
                 PlanLearnMore()
             } else if (!onDevice || state.registrationID != null) {
