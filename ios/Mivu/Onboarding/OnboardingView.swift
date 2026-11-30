@@ -114,7 +114,12 @@ struct OnboardingView: View {
             .background(Color.diaryCanvas.ignoresSafeArea())
             // Done sits above the keyboard here, not in a keyboard toolbar: that toolbar goes
             // missing when setup is presented over Settings, and the number pad has no return key.
-            .safeAreaInset(edge: .bottom) { if focus == nil { actions } else { keyboardBar } }
+            .safeAreaInset(edge: .bottom) {
+                if focus == nil {
+                    // The targets page is long enough to pass under the buttons; a backing keeps its text from showing through them.
+                    actions.frame(maxWidth: .infinity).background { if step == .results { Rectangle().fill(.bar).ignoresSafeArea(edges: .bottom) } }
+                } else { keyboardBar }
+            }
             .toolbar { toolbar }
             .navigationBarTitleDisplayMode(.inline)
         }
@@ -467,7 +472,7 @@ struct OnboardingView: View {
                     Toggle(isOn: $portionsOn) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Track in portions").font(.body.weight(.medium)).foregroundStyle(Color.diaryText)
-                            Text("Like a dietitian’s plan").font(.footnote).foregroundStyle(Color.diarySecondary)
+                            Text("One portion is about 2 eggs, 1 slice of bread or 1 teaspoon of oil.").font(.footnote).foregroundStyle(Color.diarySecondary)
                         }
                     }
                     .tint(.diaryAccent).frame(minHeight: 44).accessibilityIdentifier("onboardingPortions")
@@ -475,6 +480,14 @@ struct OnboardingView: View {
                         VStack(alignment: .leading, spacing: 12) { targetFields }
                     } else {
                         HStack(alignment: .top, spacing: 12) { targetFields }
+                    }
+                    if portionsOn {
+                        // Inside the card, so the way in for a person with a plan is on screen without scrolling.
+                        VStack(spacing: 6) {
+                            Button { Task { await save(sendPlan: true) } } label: { Text("I have a plan from my dietitian").frame(maxWidth: .infinity, minHeight: 44) }
+                                .buttonStyle(.glass).tint(.diaryAccent).disabled(!canContinue).accessibilityIdentifier("onboardingDietitianPlan")
+                            Text("Pip asks for it next, before your first day.").font(.footnote).foregroundStyle(Color.diarySecondary)
+                        }
                     }
                 }
                 .disabled(asking)
@@ -484,14 +497,6 @@ struct OnboardingView: View {
                     .foregroundStyle(Color.diaryText)
             } else if let answers {
                 Text(basis(answers)).foregroundStyle(Color.diarySecondary)
-            }
-            if portionsOn {
-                footnote(String(localized: "One portion is about 2 eggs (protein), 1 slice of bread (carbs) or 1 teaspoon of oil (fat)."))
-                VStack(spacing: 6) {
-                    Button { Task { await save(sendPlan: true) } } label: { Text("I have a plan from my dietitian").frame(maxWidth: .infinity, minHeight: 44) }
-                        .buttonStyle(.glass).tint(.diaryAccent).disabled(!canContinue).accessibilityIdentifier("onboardingDietitianPlan")
-                    Text("Pip asks for it next, before your first day.").font(.footnote).foregroundStyle(Color.diarySecondary)
-                }
             }
             if askFailed {
                 VStack(alignment: .leading, spacing: 8) {
@@ -535,9 +540,12 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 4) {
             Label { Text(group.title) } icon: { Circle().fill(group.color).frame(width: 8, height: 8) }
                 .font(.subheadline.weight(.medium)).foregroundStyle(Color.diarySecondary)
-            TextField("0", value: Binding(get: { budget[group] }, set: { budget[group] = $0; budgetEdited = true }), format: .number.precision(.fractionLength(0...1)))
-                .keyboardType(.decimalPad).font(.title2.weight(.semibold).monospacedDigit()).fixedSize()
-                .accessibilityLabel(group.portionsTitle).accessibilityIdentifier("onboardingPortions-" + group.rawValue)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                TextField("0", value: Binding(get: { budget[group] }, set: { budget[group] = $0; budgetEdited = true }), format: .number.precision(.fractionLength(0...1)))
+                    .keyboardType(.decimalPad).font(.title2.weight(.semibold).monospacedDigit()).fixedSize()
+                    .accessibilityLabel(group.portionsTitle).accessibilityIdentifier("onboardingPortions-" + group.rawValue)
+                Image(systemName: "pencil").font(.footnote).foregroundStyle(Color.diarySecondary).accessibilityHidden(true)
+            }
             Text("portions", comment: "Unit under a daily portion number in onboarding, e.g. 5 portions").font(.footnote).foregroundStyle(Color.diarySecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

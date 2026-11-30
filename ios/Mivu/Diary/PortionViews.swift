@@ -18,6 +18,32 @@ extension FoodGroup {
     var color: Color { switch self { case .protein: .diaryProtein; case .carb: .diaryCarbs; case .fat: .diaryFat } }
 }
 
+/// Flips Today and the meal screens between portions and exact grams. Two full-size buttons rather than a segmented
+/// control, which stays 31 points tall and does not grow with the text size.
+struct PortionSwitch: View {
+    @Binding var showGrams: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            side(String(localized: "Portions", comment: "Tracking in portions: the switch on Today and the choice in Goals"), grams: false, id: "portionSwitch-portions")
+            side(String(localized: "Grams", comment: "Switch on Today: show protein, carbs and fat as exact grams"), grams: true, id: "portionSwitch-grams")
+        }
+        .padding(3).background(Color.diarySummarySurface, in: Capsule())
+    }
+
+    private func side(_ title: String, grams: Bool, id: String) -> some View {
+        let selected = showGrams == grams
+        return Button { showGrams = grams } label: {
+            Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(selected ? Color.diaryText : Color.diarySecondary)
+                .background(Capsule().fill(selected ? Color.diarySurface : .clear))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier(id)
+    }
+}
+
 /// Portions per group, with the budget and what is left when the day has one.
 struct PortionTiles: View {
     let used: PortionValues

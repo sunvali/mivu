@@ -245,7 +245,7 @@ import XCTest
         XCTAssertTrue(input.waitForExistence(timeout: 20))
         XCTAssertEqual(input.value as? String, "Here is the plan from my dietitian:")
         app.tabBars.buttons["Today"].tap()
-        XCTAssertTrue(app.segmentedControls["portionSwitch"].waitForExistence(timeout: 10), "The saved goal counts in portions")
+        XCTAssertTrue(app.buttons["portionSwitch-grams"].waitForExistence(timeout: 10), "The saved goal counts in portions")
     }
     func testSetupExplainsPlanPermissionAfterSignIn() {
         let app = XCUIApplication()

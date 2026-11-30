@@ -45,23 +45,25 @@ import XCTest
     func testTodayCountsPortionsAndFlipsToGrams() {
         let id = UUID().uuidString
         var app = launch(id)
-        let control = app.segmentedControls["portionSwitch"]
+        let control = app.buttons["portionSwitch-grams"]
         XCTAssertTrue(control.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(control.frame.height.rounded(), 44, "The switch is a full-size target")
+        XCTAssertTrue(app.buttons["portionSwitch-portions"].isSelected && !control.isSelected)
         XCTAssertTrue(labelled(app, "Protein portions, 1 of 5, 4 left").exists)
         XCTAssertTrue(labelled(app, "Carb portions, 1 of 6, 5 left").exists)
         XCTAssertTrue(labelled(app, "Fat portions, 0 of 3, 3 left").exists)
         keep("1-today-portions", app)
 
-        control.buttons["Grams"].tap()
+        control.tap()
         XCTAssertTrue(labelled(app, "Protein portions, 1 of 5, 4 left").waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["17 g"].exists, "Grams shows the exact protein the day holds")
         keep("2-today-grams", app)
 
         app.terminate()
         app = launch(id)
-        XCTAssertTrue(app.segmentedControls["portionSwitch"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["portionSwitch-grams"].waitForExistence(timeout: 10))
         XCTAssertFalse(labelled(app, "Protein portions, 1 of 5, 4 left").exists, "The choice is remembered")
-        app.segmentedControls["portionSwitch"].buttons["Portions"].tap()
+        app.buttons["portionSwitch-portions"].tap()
         XCTAssertTrue(labelled(app, "Protein portions, 1 of 5, 4 left").waitForExistence(timeout: 5))
 
         let row = app.buttons["mealRow"].firstMatch
@@ -78,7 +80,7 @@ import XCTest
 
     func testCountsAsCorrectsAFoodByHand() {
         let app = launch()
-        XCTAssertTrue(app.segmentedControls["portionSwitch"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["portionSwitch-grams"].waitForExistence(timeout: 10))
         openMeal(app)
         let eggs = app.buttons.matching(identifier: "editItem").matching(NSPredicate(format: "label CONTAINS %@", "Synthetic eggs")).firstMatch
         XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10)); bringIntoView(eggs, in: app); eggs.tap()
@@ -144,7 +146,7 @@ import XCTest
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
         for _ in 0..<8 where !app.buttons["doneSettings"].exists { app.swipeDown() }
         app.buttons["doneSettings"].tap()
-        XCTAssertTrue(app.segmentedControls["portionSwitch"].waitForExistence(timeout: 10), "Today counts in portions after the save")
+        XCTAssertTrue(app.buttons["portionSwitch-grams"].waitForExistence(timeout: 10), "Today counts in portions after the save")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "Protein portions, ", " of 6, ")).firstMatch.exists)
 
         openGoals(app)
@@ -171,7 +173,7 @@ import XCTest
             app.launchArguments = ["--diary-ui-test", UUID().uuidString, "--portions-fixture"] + look.arguments
             app.launch()
             XCTAssertTrue(app.buttons["logMeal"].waitForExistence(timeout: 20), look.name)
-            XCTAssertTrue(app.segmentedControls["portionSwitch"].waitForExistence(timeout: 10), look.name)
+            XCTAssertTrue(app.buttons["portionSwitch-grams"].waitForExistence(timeout: 10), look.name)
             XCTAssertTrue(app.descendants(matching: .any)["portionTiles"].exists, look.name)
             keep(look.name + "-1-today", app)
             let meal = app.buttons["mealRow"].firstMatch
@@ -209,7 +211,7 @@ import XCTest
 
     func testAPersonWithoutAPlanSeesNoSwitch() {
         let app = launch(UUID().uuidString, ["--diary-progress-fixture"])
-        XCTAssertFalse(app.segmentedControls["portionSwitch"].exists)
+        XCTAssertFalse(app.buttons["portionSwitch-grams"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["portionTiles"].exists)
         openMeal(app)
         let food = app.buttons["editItem"].firstMatch

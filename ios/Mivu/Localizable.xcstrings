@@ -37377,28 +37377,6 @@
         }
       }
     },
-    "Show nutrients as" : {
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "הצגת הרכיבים לפי"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar nutrientes como"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Показывать нутриенты как"
-          }
-        }
-      }
-    },
     "Amount eaten" : {
       "comment" : "Section heading in the food editor: how much of the food was eaten",
       "localizations" : {
@@ -37754,28 +37732,6 @@
         }
       }
     },
-    "Like a dietitian’s plan" : {
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "כמו בתוכנית תזונה מקצועית"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Como en un plan de dietista"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Как в плане диетолога"
-          }
-        }
-      }
-    },
     "portions" : {
       "comment" : "Unit under a daily portion number in onboarding, e.g. 5 portions",
       "localizations" : {
@@ -37795,28 +37751,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "порции"
-          }
-        }
-      }
-    },
-    "One portion is about 2 eggs (protein), 1 slice of bread (carbs) or 1 teaspoon of oil (fat)." : {
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "מנה אחת היא בערך 2 ביצים (חלבון), פרוסת לחם אחת (פחמימות) או כפית שמן (שומן)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una porción es más o menos 2 huevos (proteína), 1 rebanada de pan (carbohidratos) o 1 cucharadita de aceite (grasa)."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Одна порция — это примерно 2 яйца (белки), 1 ломтик хлеба (углеводы) или 1 чайная ложка масла (жиры)."
           }
         }
       }
@@ -37905,6 +37839,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Введи число от 0,1 до 1000."
+          }
+        }
+      }
+    },
+    "One portion is about 2 eggs, 1 slice of bread or 1 teaspoon of oil." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מנה אחת היא בערך 2 ביצים, פרוסת לחם אחת או כפית שמן."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una porción es más o menos 2 huevos, 1 rebanada de pan o 1 cucharadita de aceite."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Одна порция — это примерно 2 яйца, 1 ломтик хлеба или 1 чайная ложка масла."
           }
         }
       }

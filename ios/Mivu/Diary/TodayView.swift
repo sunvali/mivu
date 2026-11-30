@@ -1026,13 +1026,7 @@ struct TodayView: View {
     }
     /// Flips Today and the meal screens between portions and exact grams; it never changes the plan.
     @ViewBuilder private var portionSwitch: some View {
-        if dayPlan != nil {
-            Picker("Show nutrients as", selection: $showGrams) {
-                Text("Portions", comment: "Switch on Today: show protein, carbs and fat as portions").tag(false)
-                Text("Grams", comment: "Switch on Today: show protein, carbs and fat as exact grams").tag(true)
-            }
-            .pickerStyle(.segmented).accessibilityIdentifier("portionSwitch")
-        }
+        if dayPlan != nil { PortionSwitch(showGrams: $showGrams) }
     }
 
     @ViewBuilder private func intakeHero(totals: NutritionTotals, day: TrackingDay?, items: [FoodItem] = []) -> some View {
