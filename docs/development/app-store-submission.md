@@ -45,7 +45,7 @@ submit.
 | Data type | Collected | Linked to user | Tracking | Purpose |
 |---|---|---|---|---|
 | Photos or Videos (meal photos) | Yes | Yes | No | App Functionality |
-| Health (height, weight history, age, sex, goal, diet notes) | Yes | Yes | No | App Functionality |
+| Health (height, weight history, age, sex, goal, diet notes, the diet and health conditions you select, gluten marks on foods) | Yes | Yes | No | App Functionality |
 | Fitness (logged workouts, workouts read from Apple Health) | Yes | Yes | No | App Functionality |
 | Other User Content (meal notes, Coach messages, feedback messages you send) | Yes | Yes | No | App Functionality |
 | Email Address (only if typed into Send feedback, to reply) | Yes | Yes | No | App Functionality |
@@ -88,6 +88,13 @@ directly is submitted.** Diary data is never part of a feedback report.
 > request settings.
 >
 > Test ChatGPT account: <email> / <password>
+>
+> Gluten marks: Settings › Diary preferences › How you eat › Celiac or
+> Gluten-free. Pip then marks each food it logs as "Contains gluten", "May
+> contain gluten" or "No gluten expected". It is an AI estimate from the
+> food's name and photo, with no ingredient database, and makes no safety
+> claim. The note on the mark's sheet and under the chips says it is an
+> estimate, not medical advice, and to check the label.
 >
 > Nutrition figures are labelled as estimates, not medical advice. Weight-loss
 > targets are limited to a healthy BMI and a moderate pace.

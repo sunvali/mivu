@@ -51,6 +51,10 @@ Every food Pip logs for a person with a chip gets a small, quiet mark:
 | **May contain gluten** | Celiac chip only: soy sauce, oats, fries from a shared fryer, sauces, unknown restaurant dishes |
 | **No gluten expected** | Nothing suggests gluten |
 
+With the Gluten-free chip, a food that might hide gluten (a sauce, fried
+food, an unknown restaurant dish) gets no mark at all, rather than "No
+gluten expected".
+
 Mivu never says "safe". It says "gluten-free" only when it read those
 words on a package in the photo; that still shows as "No gluten expected",
 with the label named in the reason.
@@ -86,7 +90,8 @@ just type "bread". The owner's decision:
 - **Celiac chip**: the person is careful from day one. A plainly named food
   that has a common gluten-free version ("bread", "pasta", "pizza") is taken
   as their gluten-free version: **No gluten expected**, reason "Assumed your
-  gluten-free version."
+  gluten-free version." Only a food they named in words gets this; a food
+  known only from a photo never does.
 - **Gluten-free chip**: Pip marks plain bread as **Contains gluten** until the person
   says or corrects once that they eat gluten-free versions. Pip then
   remembers it as a line in their saved preferences (the existing free-text
