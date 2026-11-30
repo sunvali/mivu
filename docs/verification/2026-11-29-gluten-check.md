@@ -27,14 +27,14 @@ Branch `feat/gluten-check`, from `main` at `e0ff2c89`.
 
 ## Evidence
 
-Source `45bbee969ba8004c0f98414eabe56e0afedec100`. Xcode 27.2 (27B52), iOS 27.0 simulator "Mivu gluten-check 2"
+Source `b7d32b2b8662aa52037ac3d772c22ed81e724332` (the branch merged with `main` at `f5e481fb`). Xcode 27.2 (27B52), iOS 27.0 simulator "Mivu gluten-check 2"
 (iPhone 17 Pro), plain `xcodebuild test -testPlan Mivu -only-testing:...
 SWIFT_VERSION=6.0` with `TEST_RUNNER_TZ=Asia/Jerusalem`. XcodeBuildMCP was not
 offered in this session.
 
 | Run | Result |
 | --- | --- |
-| FoodChecksTests, CoachManualEngineTests, CoachToolsFixtureTests, CoachReceiptPresentationTests, DiaryPreferencesDraftTests, OnboardingSetupSaveTests, CoachEditParityTests, CoachEngineTests, CoachBatchTransactionTests, ProgressStoreTests, ProgressAnalyticsTests, LanguageTextTests, HebrewSurfaceTextTests | 209 tests in 13 suites passed |
+| FoodChecksTests, CoachManualEngineTests, CoachToolsFixtureTests, CoachReceiptPresentationTests, DiaryPreferencesDraftTests, OnboardingSetupSaveTests, CoachEditParityTests, CoachEngineTests, CoachBatchTransactionTests, ProgressStoreTests, ProgressAnalyticsTests, LanguageTextTests, HebrewSurfaceTextTests, CoachRecoveryTests, CoachConnectionTests | 234 tests in 15 suites passed |
 | FoodCheckUITests (light and dark) | 2 of 2 passed |
 | `python3 scripts/ci/languages.py check` | passed |
 
