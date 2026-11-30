@@ -8,8 +8,8 @@ extension CoachWrite {
             guard let result = try JSONSerialization.jsonObject(with: JSONEncoder().encode(value)) as? [String: Any] else { throw DiaryError.invalidData }; return result
         }
         func foods(_ items: [FoodItem]) throws -> [[String: Any]] {
-            // The estimating model is a label, not the command: a retry by the other model must match its receipt.
-            try items.map { item in var result = try object(item); result.removeValue(forKey: "id"); result.removeValue(forKey: "estimatedBy"); return result }
+            // The estimating model and its food checks are labels, not the command: a retry by the other model must match its receipt.
+            try items.map { item in var result = try object(item); result.removeValue(forKey: "id"); result.removeValue(forKey: "estimatedBy"); result.removeValue(forKey: "checks"); return result }
         }
         func workout(_ draft: WorkoutDraft) throws -> [String: Any] {
             ["kind": draft.kind.rawValue, "duration": draft.durationMinutes, "exercises": try draft.exercises.map(object), "burn": nullable(draft.estimatedBurnKcal), "source": nullable(draft.burnSource?.rawValue)]
@@ -44,7 +44,10 @@ extension CoachWrite {
             case .attach(_, let ids, let role, let revision): arguments = ["photos": ids.map(\.uuidString).sorted(), "role": role.rawValue, "revision": revision]
             case .goals(_, let targets, let weight, let clear, let credit, let revision):
                 arguments = ["targets": targets.sorted { $0.nutrient < $1.nutrient }.map { ["nutrient": $0.nutrient, "value": nullable($0.value)] }, "weight": nullable(weight), "clear": clear, "credit": nullable(credit), "revision": nullable(revision)]
-            case .preferences(let timezone, let text, let revision): arguments = ["timezone": nullable(timezone), "text": nullable(text), "revision": revision]
+            case .preferences(let timezone, let text, let revision, let dietOn, let dietOff):
+                arguments = ["timezone": nullable(timezone), "text": nullable(text), "revision": revision]
+                if !dietOn.isEmpty { arguments["dietOn"] = dietOn.sorted() }
+                if !dietOff.isEmpty { arguments["dietOff"] = dietOff.sorted() }
             case .coverage(_, let completeness): arguments = ["coverage": completeness.rawValue]
             case .undo, .open: break
             }

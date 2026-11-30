@@ -9,7 +9,6 @@ struct OnboardingView: View {
 
     private enum Step: Int, CaseIterable { case hello, height, weight, birthYear, sex, goal, pace, diet, results }
     private enum Field: Hashable { case height, weight, target, notes }
-    static let dietChoices = ["Gluten-free", "Lactose-free", "Vegetarian", "Vegan", "Type 1 diabetes", "Type 2 diabetes", "Crohn's", "IBS", "Nut allergy"]
     private static let thisYear = Calendar.current.component(.year, from: Date())
     private static let kgPerLb = 0.45359237
 
@@ -300,7 +299,7 @@ struct OnboardingView: View {
             }
             Text("Diet and health").font(.subheadline.weight(.semibold)).foregroundStyle(Color.diarySecondary)
             FlowLayout(spacing: 8) {
-                ForEach(Self.dietChoices, id: \.self) { chip($0) }
+                ForEach(ProfileAbout.dietChoices, id: \.self) { chip($0) }
             }
             card {
                 TextField("Other allergies, intolerances or dislikes", text: $about.healthNotes, axis: .vertical)

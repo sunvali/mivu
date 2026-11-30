@@ -1232,11 +1232,53 @@
       "type" : "function"
     },
     {
-      "description" : "Update explicitly requested preferences/timezone after reading complete get_preferences. Null fields preserve saved values; empty preferences clears them. expected_diary_revision protects unseen concurrent changes. Does not change historical day labels, credentials, or language.",
+      "description" : "Update explicitly requested preferences/timezone after reading complete get_preferences. Null fields preserve saved values; empty preferences clears them. diet_on and diet_off switch only the named diet chips and keep the others. expected_diary_revision protects unseen concurrent changes. Does not change historical day labels, credentials, or language.",
       "name" : "update_preferences",
       "parameters" : {
         "additionalProperties" : false,
         "properties" : {
+          "diet_off" : {
+            "items" : {
+              "enum" : [
+                "Celiac",
+                "Gluten-free",
+                "Lactose-free",
+                "Vegetarian",
+                "Vegan",
+                "Type 1 diabetes",
+                "Type 2 diabetes",
+                "Crohn's",
+                "IBS",
+                "Nut allergy"
+              ],
+              "type" : "string"
+            },
+            "type" : [
+              "array",
+              "null"
+            ]
+          },
+          "diet_on" : {
+            "items" : {
+              "enum" : [
+                "Celiac",
+                "Gluten-free",
+                "Lactose-free",
+                "Vegetarian",
+                "Vegan",
+                "Type 1 diabetes",
+                "Type 2 diabetes",
+                "Crohn's",
+                "IBS",
+                "Nut allergy"
+              ],
+              "type" : "string"
+            },
+            "type" : [
+              "array",
+              "null"
+            ]
+          },
           "expected_diary_revision" : {
             "type" : "integer"
           },
@@ -1254,6 +1296,8 @@
           }
         },
         "required" : [
+          "diet_off",
+          "diet_on",
           "expected_diary_revision",
           "preferences",
           "timezone"
