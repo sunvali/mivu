@@ -37,6 +37,12 @@ import XCTest
         meal.tap()
     }
 
+    /// A tab by name: the Duo's sideways rail is not a tab bar.
+    private func tab(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        let inBar = app.tabBars.buttons[name]
+        return inBar.exists ? inBar : app.buttons.matching(NSPredicate(format: "label == %@", name)).firstMatch
+    }
+
     /// Form headers are drawn in capitals.
     private func header(_ app: XCUIApplication, _ title: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", title)).firstMatch
@@ -213,7 +219,7 @@ import XCTest
     func testLoggingInCoachShowsWhatTheMealCostAndTodayFollows() {
         let app = launch(UUID().uuidString, ["--portions-fixture", "--coach-ui-test", "--coach-navigation-start-today", "--coach-inference-fixture"])
         XCTAssertTrue(labelled(app, "Protein portions, 1 of 5, 4 left").waitForExistence(timeout: 10))
-        app.tabBars.buttons["Coach"].tap()
+        tab("Coach", in: app).tap()
         let input = app.textFields["coachInput"]; XCTAssertTrue(input.waitForExistence(timeout: 10))
         input.tap(); input.typeText("Synthetic meal"); app.buttons["coachSend"].tap()
         let rows = app.descendants(matching: .any).matching(identifier: "coachReceiptQuantity")
@@ -222,7 +228,7 @@ import XCTest
             XCTAssertTrue(rows.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", food, ", " + cost)).firstMatch.waitForExistence(timeout: 20), "The card says what \(food) cost: \(cost)")
         }
         keep("7-coach-card", app)
-        app.tabBars.buttons["Today"].tap()
+        tab("Today", in: app).tap()
         XCTAssertTrue(labelled(app, "Protein portions, 2 of 5, 3 left").waitForExistence(timeout: 10), "Today adds the new meal")
         XCTAssertTrue(labelled(app, "Carb portions, 4 of 6, 2 left").exists)
         XCTAssertTrue(labelled(app, "Fat portions, 0 of 3, 3 left").exists)
