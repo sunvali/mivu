@@ -280,11 +280,15 @@ private fun DiaryDatabase.Tx.validateCoachWrite(write: CoachWrite, turn: CoachTu
         }
         is CoachWrite.EditWorkout -> {
             val record = workout(write.id)
+            if (record.isFromHealth) throw DiaryError.NotFound // Coach never changes Health workouts
             if (record.revision != write.revision) throw DiaryError.StaleRevision
             validateWorkout(record.edited(write.draft))
         }
         is CoachWrite.DeleteWeight -> if (weight(write.id).revision != write.revision) throw DiaryError.StaleRevision
-        is CoachWrite.DeleteWorkout -> if (workout(write.id).revision != write.revision) throw DiaryError.StaleRevision
+        is CoachWrite.DeleteWorkout -> workout(write.id).let {
+            if (it.isFromHealth) throw DiaryError.NotFound
+            if (it.revision != write.revision) throw DiaryError.StaleRevision
+        }
     }
 }
 

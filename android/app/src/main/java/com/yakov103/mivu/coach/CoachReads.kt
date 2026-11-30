@@ -94,6 +94,7 @@ private fun DiaryDatabase.Tx.coachRead(turnID: UUID, command: CoachCommand): Str
     is CoachCommand.FindMeals -> coachJSON(ListSerializer(CoachMealCandidate.serializer()), coachFindMeals(command.query, command.from, command.to))
     is CoachCommand.Progress -> coachJSON(CoachProgress.serializer(), coachProgress(command.endingOn, command.days))
     is CoachCommand.Workout -> workout(command.id).let {
+        if (it.isFromHealth) throw DiaryError.NotFound // Health data never reaches Coach
         if (size(WorkoutSession.serializer(), it) > 48_000) throw CoachError.LimitExceeded
         coachJSON(WorkoutSession.serializer(), it)
     }

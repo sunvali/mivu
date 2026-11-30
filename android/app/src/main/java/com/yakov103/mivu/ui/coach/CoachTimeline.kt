@@ -45,10 +45,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -89,6 +91,7 @@ import com.yakov103.mivu.connection.CoachProvider
 import com.yakov103.mivu.diary.CoachExchange
 import com.yakov103.mivu.diary.CoachDestination
 import com.yakov103.mivu.diary.CoachReceiptTarget
+import com.yakov103.mivu.diary.CoachReply
 import com.yakov103.mivu.diary.CoachTurn
 import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.diaryDateLabel
@@ -146,7 +149,10 @@ fun CoachExchangeRow(
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             InputBubble(turn, actions.turnPhoto, actions.openQuote) { actions.reply(turn, false) }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                turn.assistantText?.let { reply ->
+                // The engine ends a reply with Pip's question; with answer options it moves under the card, beside them.
+                val options = turn.question?.options
+                val parts = replyParts(turn.assistantText.orEmpty(), options != null)
+                parts.first.takeIf { it.isNotBlank() }?.let { reply ->
                     val text = coachReplyText(reply)
                     var reporting by rememberSaveable { mutableStateOf(false) }
                     MessageActions(text.text, { actions.reply(turn, true) }, onReport = { reporting = true }) {
@@ -155,7 +161,7 @@ fun CoachExchangeRow(
                     if (reporting) ReportReplyDialog(turn.id, text.text) { reporting = false }
                 }
                 val question = turn.question
-                if (isLatest && question != null && question.candidates.isNotEmpty()) {
+                if (isLatest && question != null && question.picksRecord) {
                     CoachQuestionChips(question, exchange.questionMeals, enabled = true, loadPhoto = actions.mealPhoto, onPick = actions.answer)
                 }
                 if (turn.state != CoachTurnState.completed) {
@@ -169,6 +175,7 @@ fun CoachExchangeRow(
                 exchange.receipts.filter { it.weightID != null }.forEach { receipt ->
                     CoachReceiptPresentation(receipt, CoachReceiptTarget.Loading).weightLabel?.let { WeightChip(it) }
                 }
+                if (options != null) OptionAnswers(turn, parts.second, options, isLatest, actions)
                 // iOS turnActions: one link per handoff destination, in CoachDestination order.
                 LINKS.filterKeys { d -> exchange.receipts.any { it.destination == d } }.forEach { (destination, title) ->
                     TextButton({ actions.openDestination(destination) }, Modifier.heightIn(min = 48.dp)) { Text(title) }
@@ -191,6 +198,31 @@ fun CoachExchangeRow(
                 }
             }
         }
+    }
+}
+
+/** The reply's prose and, when [hasOptions], its last line as Pip's question. */
+private fun replyParts(text: String, hasOptions: Boolean): Pair<String, String?> {
+    if (!hasOptions) return text to null
+    val cut = text.lastIndexOf('\n')
+    return if (cut < 0) "" to text else text.substring(0, cut) to text.substring(cut + 1)
+}
+
+/** iOS option chips: each answers Pip's question as a reply, so the original amount and meal stay in context. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OptionAnswers(turn: CoachTurn, question: String?, options: List<String>, isLatest: Boolean, actions: CoachRowActions) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        question?.let { Text(coachReplyText(it), Modifier.semantics { heading() }.testTag("coachOptionQuestion"), style = MaterialTheme.typography.titleSmall) }
+        if (!isLatest) return@Column
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            options.forEach { option ->
+                AssistChip(onClick = { actions.answer(CoachReply.Target.Message(turn.id, true), option, turn.assistantText.orEmpty()) },
+                    label = { Text(option) },
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("coachOptionChip"))
+            }
+        }
+        TextButton({ actions.reply(turn, true) }, Modifier.heightIn(min = 48.dp).testTag("coachOptionOther")) { Text("Something else? Type it") }
     }
 }
 

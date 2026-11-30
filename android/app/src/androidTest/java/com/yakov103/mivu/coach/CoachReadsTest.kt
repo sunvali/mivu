@@ -15,6 +15,10 @@ import com.yakov103.mivu.diary.WorkoutKind
 import com.yakov103.mivu.diary.applyCoachWrites
 import com.yakov103.mivu.diary.captureCoachSubmission
 import com.yakov103.mivu.diary.startDay
+import com.yakov103.mivu.diary.WorkoutSession
+import com.yakov103.mivu.diary.WorkoutBurnSource
+import com.yakov103.mivu.diary.MealTimePrecision
+import com.yakov103.mivu.diary.DiaryError
 import java.io.File
 import java.time.Instant
 import java.util.UUID
@@ -106,5 +110,16 @@ class CoachReadsTest {
         assertEquals(db.head().revision.toString(), preferences.field("diaryRevision").jsonPrimitive.content)
         assertEquals("false", read(CoachCommand.Lookup("Synthetic apple")).field("available").jsonPrimitive.content)
         try { read(CoachCommand.Write(CoachWrite.Food(today, listOf(food("Synthetic")), null))); fail() } catch (_: CoachError.InvalidArguments) {}
+    }
+
+    @Test fun coachNeverReadsOrChangesAnImportedHealthWorkout() {
+        val health = WorkoutSession(UUID.randomUUID(), db.head().activeDayID!!, at, MealTimePrecision.exact, 1, WorkoutKind.cardio, 30, emptyList(),
+            null, WorkoutBurnSource.health, "Garmin Connect")
+        db.replaceAll(db.snapshot().copy(revision = db.head().revision.toInt() + 1, workouts = listOf(health)))
+        try { read(CoachCommand.Workout(health.id)); fail() } catch (_: DiaryError.NotFound) {}
+        val draft = WorkoutDraft(WorkoutKind.cardio, 45, emptyList())
+        try { write(CoachWrite.EditWorkout(health.id, draft, 1)); fail() } catch (_: DiaryError.NotFound) {}
+        try { write(CoachWrite.DeleteWorkout(health.id, 1)); fail() } catch (_: DiaryError.NotFound) {}
+        assertEquals(listOf(health), db.snapshot().workouts)
     }
 }

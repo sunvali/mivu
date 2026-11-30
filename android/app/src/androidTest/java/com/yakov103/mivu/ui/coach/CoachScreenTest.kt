@@ -221,6 +221,36 @@ class CoachScreenTest {
         compose.waitUntil(5_000) { drains > 0 }
     }
 
+    private fun askedAbout(vararg options: String): CoachTurn {
+        val t = turn("a sandwich and some hummos")
+        db().transaction(null) { it.finishCoachTurn(t.id, "Saved \u2014 about **300** kcal.\nWhat is \u201chummos\u201d?",
+            CoachQuestion(CoachClarification.food, emptyList(), t.text, options.toList())) }
+        return t
+    }
+
+    @Test fun optionChipsUnderTheQuestionAnswerItOnTheLatestExchangeOnly() {
+        start()
+        askedAbout("Hummus", "Hamas dip"); val latest = askedAbout("Hummus", "Hamas dip")
+        launch(fontScale = 2f)
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("coachOptionChip").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("coachOptionChip").assertCountEquals(2) // the older question is no longer answerable
+        compose.onAllNodesWithTag("coachOptionChip")[0].assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithTag("coachOptionOther").assertHeightIsAtLeast(48.dp)
+        compose.onAllNodes(hasText("What is \u201chummos\u201d?"), useUnmergedTree = true).assertCountEquals(2) // once per exchange, under its card
+        compose.onAllNodesWithTag("coachOptionChip")[0].performClick()
+        compose.waitUntil(10_000) { this.latest().text == "Hummus" }
+        assertEquals(CoachReply(CoachReply.Target.Message(latest.id, true), "Saved \u2014 about **300** kcal.\nWhat is \u201chummos\u201d?"), this.latest().submissionManifest?.reply)
+        compose.waitUntil(5_000) { drains > 0 }
+    }
+
+    @Test fun portionQuestionAboutARecordShowsNoRecordChips() {
+        start(); val receipt = logged()
+        asked(receipt.mealID!!, CoachClarification.portion)
+        launch()
+        waitForText("Which one?")
+        compose.onAllNodesWithTag("coachQuestionChip").assertCountEquals(0)
+    }
+
     @Test fun mealChipWithoutPhotoShowsTheMealIcon() {
         start(); val receipt = logged()
         asked(receipt.mealID!!)
