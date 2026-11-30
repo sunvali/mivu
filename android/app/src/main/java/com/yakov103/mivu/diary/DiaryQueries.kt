@@ -98,6 +98,6 @@ fun DiaryDatabase.Tx.dayMealsWithCoachState(dayID: UUID): List<DiaryMeal> {
         "SELECT s.parent, json_extract(CAST(t.payload AS TEXT), '$.state') FROM submission s JOIN coach_turn t ON t.id = s.id " +
             "WHERE s.parent IN (SELECT id FROM meal WHERE parent = ?1) AND json_extract(CAST(t.payload AS TEXT), '$.pendingMealID') = s.parent " +
             "AND json_extract(CAST(t.payload AS TEXT), '$.state') != 'completed' ORDER BY t.ordinal LIMIT 200", listOf(dayID.swift),
-    ) { c -> buildMap { while (c.moveToNext()) put(UUID.fromString(c.getString(0)), CoachTurnState.valueOf(c.getString(1))) } } // the newest turn wins
+    ) { c -> buildMap { while (c.moveToNext()) CoachTurnState.entries.firstOrNull { it.name == c.getString(1) }?.let { put(UUID.fromString(c.getString(0)), it) } } } // the newest turn wins
     return dayMeals(dayID).map { m -> m.copy(coachState = states[m.id]) }
 }

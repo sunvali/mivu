@@ -396,10 +396,14 @@ class CoachViewModel(
         if (_sending.value || _importing.value) return false
         val kept = _draft.value
         store(CoachDraft(text.trim().take(MAX_TEXT), submissionID = submissionID))
-        val saved = sendJob()?.let { it.join(); !_draft.value.canSend } ?: false
-        if (!saved) _message.value = null
-        store(kept)
-        return saved
+        // The form can close while this waits (a rotation); the composer's own draft comes back either way.
+        try {
+            val saved = sendJob()?.let { it.join(); !_draft.value.canSend } ?: false
+            if (!saved) _message.value = null
+            return saved
+        } finally {
+            store(kept)
+        }
     }
 
     /** Saves the draft as a Coach turn; false when there is nothing to send or a send or import is running. */

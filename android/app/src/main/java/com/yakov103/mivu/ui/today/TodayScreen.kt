@@ -1,5 +1,7 @@
 package com.yakov103.mivu.ui.today
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import com.yakov103.mivu.ui.settings.MivuLinks
 import com.yakov103.mivu.ui.settings.PlanCopy
 import androidx.compose.ui.platform.LocalUriHandler
@@ -539,7 +541,8 @@ private fun BottomActions(sampleMode: Boolean, onSnapIt: () -> Unit, onLogWithPi
     val background = MaterialTheme.colorScheme.background
     Column(modifier) {
         Box(Modifier.fillMaxWidth().height(24.dp).background(Brush.verticalGradient(listOf(Color.Transparent, background))))
-        Column(Modifier.fillMaxWidth().background(background).padding(start = Gutter, end = Gutter, bottom = 4.dp),
+        // The bar is drawn over the list, so it takes the touches that miss its buttons.
+        Column(Modifier.fillMaxWidth().background(background).pointerInput(Unit) { detectTapGestures {} }.padding(start = Gutter, end = Gutter, bottom = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             val buttons = @Composable { fill: Modifier ->
                 Button(onSnapIt, fill.testTag("snapIt").heightIn(min = 52.dp)) {
