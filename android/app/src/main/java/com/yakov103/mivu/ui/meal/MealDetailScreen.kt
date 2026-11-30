@@ -96,6 +96,9 @@ import com.yakov103.mivu.diary.MealSubmission
 import com.yakov103.mivu.diary.MealTimePrecision
 import com.yakov103.mivu.diary.NutritionProvenance
 import com.yakov103.mivu.diary.SubmissionState
+import com.yakov103.mivu.connection.AccountState
+import com.yakov103.mivu.ui.settings.PlanCopy
+import com.yakov103.mivu.ui.settings.PlanLearnMore
 import com.yakov103.mivu.diary.TrackingDay
 import com.yakov103.mivu.diary.hasUnresolvedInput
 import com.yakov103.mivu.diary.nutritionTotals
@@ -169,6 +172,7 @@ fun MealDetailScreen(
     onRetryAnalysis: () -> Unit = {},
     /** An accepted review's submission, once it is saved. */
     onReviewed: (UUID) -> Unit = {},
+    account: AccountState = AccountState.connected,
 ) {
     val state = viewModel.state.collectAsStateWithLifecycle().value
     val deleted by viewModel.deleted.collectAsStateWithLifecycle()
@@ -237,7 +241,7 @@ fun MealDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item(key = "summary") {
-                    val summary = @Composable { m: Modifier -> Summary(meal, state.day, viewModel.sampleMode, busy, { scaleRevision = meal.revision }, m) }
+                    val summary = @Composable { m: Modifier -> Summary(meal, state.day, viewModel.sampleMode, busy, account, { scaleRevision = meal.revision }, m) }
                     if (hero != null) Box {
                         Hero(hero, HeroHeight + statusBar, viewModel::photoBytes) { viewing = hero.id.toString() }
                         summary(Modifier.padding(start = Gutter, end = Gutter, top = HeroHeight + statusBar - CardOverlap))
@@ -368,7 +372,7 @@ private fun Hero(photo: MealPhoto, height: Dp, load: suspend (UUID) -> ByteArray
 }
 
 @Composable
-private fun Summary(meal: DiaryMeal, day: TrackingDay?, sampleMode: Boolean, busy: Boolean, onAdjust: () -> Unit, modifier: Modifier) {
+private fun Summary(meal: DiaryMeal, day: TrackingDay?, sampleMode: Boolean, busy: Boolean, account: AccountState, onAdjust: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     val zone = day?.let { runCatching { ZoneId.of(it.timeZoneID) }.getOrNull() } ?: ZoneId.systemDefault()
@@ -411,9 +415,18 @@ private fun Summary(meal: DiaryMeal, day: TrackingDay?, sampleMode: Boolean, bus
                     Text(when (state) {
                         SubmissionState.cancelled -> "Analysis was cancelled. Your note and photos are kept."
                         SubmissionState.needsRetry -> "Your meal is saved. Retry analysis when you’re ready."
-                        SubmissionState.waitingForConnection -> "Connect ChatGPT to analyze this saved meal."
+                        SubmissionState.waitingForConnection -> when (account) {
+                            AccountState.planNotEligible -> PlanCopy.MEAL
+                            AccountState.planPermissionMissing -> "Your meal is saved. Analysis will resume when available."
+                            else -> "Connect ChatGPT to analyze this saved meal."
+                        }
                         else -> "Your meal is saved. Analysis will resume when available."
                     }, style = MaterialTheme.typography.bodyMedium, color = secondary)
+                    if (state == SubmissionState.waitingForConnection) when (account) {
+                        AccountState.planNotEligible -> PlanLearnMore()
+                        AccountState.disconnected -> Text(PlanCopy.REQUIREMENT, style = MaterialTheme.typography.bodyMedium, color = secondary)
+                        else -> {}
+                    }
                 }
             }
         }

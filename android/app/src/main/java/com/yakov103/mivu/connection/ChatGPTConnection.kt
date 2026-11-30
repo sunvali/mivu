@@ -74,6 +74,7 @@ data class ConnectionState(
     /** The saved session carries the plan scopes, so a not-eligible account can be re-checked without signing in again. */
     val planScopeGranted: Boolean = false,
     val notEligibleNoticeSeen: Boolean = false,
+    val isCheckingEligibility: Boolean = false,
 ) {
     val planAuthorized get() = account == AccountState.connected && !isConnecting && !isDisconnecting && models.any { it.slug == selectedModel }
 
@@ -100,7 +101,7 @@ data class ConnectionState(
     val coachModels get() = if (provider == CoachProvider.chatGPT && planAuthorized) models else emptyList()
     /** Only ChatGPT tunes onboarding targets; the formula estimate beats the on-device model there. */
     val tunesTargets get() = provider == CoachProvider.chatGPT && planAuthorized
-    val showsPlanWelcome get() = account == AccountState.connected && !planWelcomeSeen && !isConnecting
+    val showsPlanWelcome get() = account == AccountState.connected && !planWelcomeSeen && !isConnecting && !isCheckingEligibility
 
     /** iOS `ChatGPTConnectButton.defaultTitle`. */
     val buttonTitle get() = when {
@@ -428,6 +429,7 @@ class ChatGPTConnection(
                 owner == null || s.isDisconnecting || (!force && lastEligibilityCheck?.let { now - it < RECHECK_MS } == true)
             ) return
             lastEligibilityCheck = now
+            _state.update { it.copy(isCheckingEligibility = true) }
             Triple(generation, owner, s.selectedModel)
         }
         try {
@@ -448,6 +450,8 @@ class ChatGPTConnection(
                 ResponsesClient.Failure.NotEligible -> ifCurrent(revision) { markNotEligible(auth.snapshot()) }
                 ResponsesClient.Failure.Unauthorized, ResponsesClient.Failure.Forbidden, SessionError.InvalidRefresh -> reflectFailure(e, revision)
             }
+        } finally {
+            _state.update { it.copy(isCheckingEligibility = false) }
         }
     }
 

@@ -81,6 +81,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yakov103.mivu.R
 import com.yakov103.mivu.SampleMode
+import com.yakov103.mivu.ui.today.PlanNotEligible
 import com.yakov103.mivu.ui.today.PlanWelcome
 import com.yakov103.mivu.ui.today.TodayScreen
 import com.yakov103.mivu.ui.coach.CoachCameraScreen
@@ -402,6 +403,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                         navController.popBackStack(); selectTab(Route.Coach)
                     },
                     onAddFoodManually = { navController.navigate(Route.ManualEntry(null, mealID.toString())) },
+                    account = connectionState.account,
                     // Live analysis runs through Coach, as on iOS: the meal's own saved turn runs again.
                     onRetryAnalysis = { if (SampleMode.enabled) onMealCaptured(profileID) else coach.retryMeal(mealID) },
                     onReviewed = { if (fromToday) today.receiveReviewed(it) },
@@ -494,6 +496,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     onBack = { navController.popBackStack() },
                     onChoose = { connection?.choose(it) },
                     onDownloadNano = { connection?.startNanoDownload() },
+                    onCheckAgain = { appScope.launch { connection?.checkEligibility(force = true) } },
                 )
             }
             // Full screen over Coach: Coach is no longer resumed, so Pip hides; the draft lives in the activity's model.
@@ -567,6 +570,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
     }
     // As iOS, over any tab once no route (capture, manual entry, meal detail) covers it, so it waits instead of being dropped.
     if (connectionState.showsPlanWelcome && root != null) PlanWelcome { connection?.acknowledgePlanWelcome() }
+    if (connectionState.showsNotEligibleNotice && root != null) PlanNotEligible { connection?.acknowledgeNotEligibleNotice() }
 }
 
 /**
