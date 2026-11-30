@@ -708,12 +708,13 @@ private actor CoachInputFixture {
         #expect(completed.assistantText?.contains("420") == true)
         #expect(try await store.snapshotForExport().meals.count == 1)
     }
-    @Test(arguments: [URLError(.timedOut), ResponsesClient.Failure.http(status: 503)] as [any Error])
-    func exhaustedTransientInferenceWaitsForNetwork(_ error: any Error) async throws {
+    /// No answer may be the connection, so it waits for the network; an answering server means the phone is online.
+    @Test(arguments: zip([URLError(.timedOut), ResponsesClient.Failure.http(status: 503)] as [any Error], [CoachTurnState.waitingForNetwork, .needsRetry]))
+    func exhaustedTransientInferenceWaitsForNetworkOnlyWhenUnreachable(_ error: any Error, _ state: CoachTurnState) async throws {
         let (store, profile, turn, root) = try await fixture(); defer { try? FileManager.default.removeItem(at: root) }
         let engine = CoachEngine(store: store, infer: { _, _ in throw error })
         await #expect(throws: (any Error).self) { try await engine.run(turnID: turn.id, expectedProfileID: profile.id) }
-        #expect(try await exportedTurn(store, turnID: turn.id, expectedProfileID: profile.id).state == .waitingForNetwork)
+        #expect(try await exportedTurn(store, turnID: turn.id, expectedProfileID: profile.id).state == state)
         #expect(try await store.snapshotForExport().meals.isEmpty)
     }
 

@@ -481,7 +481,8 @@ private final class CoachNavigationReadFence: Sendable {
                                 try Task.checkCancellation()
                                 try await store.validateSelection(epoch: epoch, expectedProfileID: owner)
                             }
-                            let delays: [Duration] = [.seconds(1), .seconds(2), .seconds(4)]
+                            // A dead network gives up after three so the turn can wait for it; a busy service gets about 30 seconds.
+                            let delays: [Duration] = [.seconds(1), .seconds(2), .seconds(4), .seconds(8), .seconds(15)]
                             var attempt = 0
                             while true {
                                 try await validate()
@@ -492,7 +493,7 @@ private final class CoachNavigationReadFence: Sendable {
                                 }
                                 catch {
                                     try await validate()
-                                    guard attempt < delays.count, ProbeRunner.isTransient(error) else { throw error }
+                                    guard attempt < (ProbeRunner.isBusy(error) ? delays.count : 3), ProbeRunner.isTransient(error) else { throw error }
                                     try await sleep(delays[attempt])
                                     try await validate()
                                     attempt += 1
@@ -821,7 +822,7 @@ private final class CoachNavigationReadFence: Sendable {
         return Set(turn.receipts.compactMap(\.workoutID)).compactMap { if case .workout(let workout, _) = receiptTargets[$0] { workout } else { nil } }
     }
     private func message(for error: Error) -> String {
-        if error as? ResponsesClient.Failure == .usageUnavailable { return String(localized: "ChatGPT is busy right now. Your message is saved; try again soon.") }
+        if ProbeRunner.isBusy(error) { return String(localized: "ChatGPT is busy right now. Your message is saved; try again soon.") }
         if ProbeRunner.isTransient(error) { return String(localized: "You're offline. Your message is saved and I'll reply when you're back online.") }
         if error is CancellationError || error as? SessionError == .sessionChanged { return String(localized: "The connection changed. Your message is saved; tap Try again.") }
         if error as? ResponsesClient.Failure == .quotaReached { return String(localized: "You've reached your ChatGPT usage limit. Your message is saved; see Manage usage in Settings.") }

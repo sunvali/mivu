@@ -150,7 +150,8 @@ import Testing
         #expect(fixture.requests.count == 2)
     }
 
-    @Test(arguments: [3, 4], [200, 503])
+    /// A busy service gets five retries over about 30 seconds before the person is asked to try again.
+    @Test(arguments: [3, 6], [200, 503])
     func usageOutageRetriesBoundedRoundAndKeepsSavedInput(failures: Int, status: Int) async throws {
         let fixture = try CoachConnectionFixture(usageFailures: failures, usageFailureStatus: status, response: coachConnectionTextCompletion)
         defer { fixture.cleanup() }
@@ -167,19 +168,19 @@ import Testing
         let id = coach.draft.submissionID
         #expect(await coach.send())
         await coach.waitForWorker()
-        #expect(fixture.requests.count == 4)
-        #expect(await delays.seconds == [1, 2, 4])
+        #expect(fixture.requests.count == failures + (failures == 3 ? 1 : 0))
+        #expect(await delays.seconds == (failures == 3 ? [1, 2, 4] : [1, 2, 4, 8, 15]))
         #expect(fixture.connection.planAuthorized)
         #expect((try? await diary.store.snapshotForExport())?.coachTurns.count == 1)
         #expect((try? await diary.store.snapshotForExport())?.coachTurns.first?.id == id)
         #expect((try? await diary.store.snapshotForExport())?.coachTurns.first?.text == "Synthetic temporary usage outage")
         #expect((try? await diary.store.snapshotForExport())?.coachTurns.first?.state == (failures == 3 ? .completed : .needsRetry))
-        if failures == 4 {
+        if failures == 6 {
             coach.resume(); await coach.waitForWorker()
-            #expect(fixture.requests.count == 4)
+            #expect(fixture.requests.count == 6)
             await coach.retry(id)
             await coach.waitForWorker()
-            #expect(fixture.requests.count == 5)
+            #expect(fixture.requests.count == 7)
             #expect((try? await diary.store.snapshotForExport())?.coachTurns.first?.state == .completed)
         }
     }
