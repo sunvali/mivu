@@ -1,0 +1,30 @@
+# Android Settings support rows
+
+Send feedback, Share Mivu and Rate Mivu, ported from iOS #173/#175, #190 and #165. Branch `feat/android-support-rows`, from `main` at `3e792dc4`.
+
+## What changed
+
+- **Send feedback**: Settings › Support › Send feedback opens a form (Bug, Idea, Question; message; optional reply email; the app and device details that are sent, with "Your diary is never included."). It POSTs the iOS JSON body to `https://reports.mivuapp.com/feedback` and counts only HTTP 204 as sent. A failed send keeps the text and offers Try Again and "Send by email instead" (prefilled draft to support@mivuapp.com, without the reply address); with no email app the address can be copied or shared. A Coach turn that needs a retry offers "Report this problem" in Pip's bubble and in the turn row; it opens the form with Bug selected and a `coach_*` code.
+- **Share Mivu**: opens the share sheet (`ACTION_SEND`, `text/plain`) with the iOS invite and the Play Store link with `referrer=utm_source%3Dshare`.
+- **Rate Mivu and the prompt**: `RatingRule` is the iOS rule (3 logged days; then once per version, after 30 days or 7 more logged days). `loggedDayCount` is the iOS query. After a saved meal (composer, manual entry, Coach send), `RatingEffect` waits 1 s and, when the app is resumed, the activity window has focus (no dialog or sheet), Today or Coach shows, Coach is neither sending nor replying and it is not sample mode, records the ask and calls Play In-App Review (`review-ktx` 2.0.2) through `requestReview`, which defaults to nothing so tests never reach Play. "Rate Mivu" opens `market://details?id=com.yakov103.mivu`, else the https listing.
+- New text is English only.
+
+## Evidence
+
+- Source: `7d0f16e746b2b41d25d4275f50a8bcf804491485` (this record's own commit changes docs only).
+- Environment: macOS, Android Studio JBR, `emulator-5560` (AVD Mivu_Parity_3, `google/sdk_gphone64_arm64/emu64a:17/CE2A.260420.051.A2`, API level 37, arm64).
+- Unit: `./gradlew :app:testDebugUnitTest`: 422 tests, 1 failed, the known `CoachToolsTest.declarationsMatchIosGolden` (fails on main, fixed on another branch). New and passing: `FeedbackTest` (17 cases incl. JSON shape, limits, 204-only), `MivuInviteTest`, `RatingRuleTest`.
+- Lint: `./gradlew :app:lintDebug`: 0 errors. Release: `./gradlew :app:assembleRelease` succeeded with R8 (no extra keep rules).
+- Compose/instrumented, each `ANDROID_SERIAL=emulator-5560 ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=<class>`:
+  - `FeedbackScreenTest` 6/6, `SupportRowsTest` 4/4, `RatingStoreTest` 1/1, `ProgressQueriesTest` 9/9, `CoachScreenTest` 23/23 (includes `needsRetryRowOffersReportThisProblem`).
+  - `CoachComposerTest` 29 tests: passed 29/29 once (with `needsRetryBubbleOffersReportThisProblemOnly`, `waitingForNetworkIsNotAProblemToReport`); in three later runs 1 to 2 other send tests timed out (`sendSavesTurnAndClearsDraft`, `committedSendWithClearedCacheCountsAsSent`, `failedSendThenRemovedPhotoStillSendsOnce`), different ones each run. On main without these changes one run also failed a different test (`failedRetakeKeepsOldPhoto`). Treated as flaky; not counted as passing.
+- Tests were written before their code; the first form-logic run failed to compile before the code existed. The `RatingEffect` wiring (event to Play call) has no automated test.
+- Screenshots (emulator-5560): `docs/verification/android-support/feedback-form-light.png`, `feedback-form-dark.png`, `feedback-form-font2-light.png` (font scale 2.0), `settings-support-light.png`.
+
+## Blocked
+
+- A report sent from a real device to the live worker, and the worker's `/feedback` route accepting these fields: blocked, owner.
+- The Play In-App Review sheet and the `market://` link: blocked, owner (needs a build installed from Play; Play decides whether the sheet shows).
+- The shared text in WhatsApp and Messages on a device: blocked, owner.
+- Play Data safety answers and `https://mivuapp.com/privacy/android` mentioning Send feedback: owner task (draft in `docs/development/play-submission.md`).
+- Not ported: the Coach rule sentence about feedback (another branch edits `CoachEngine.STABLE_RULES`).
