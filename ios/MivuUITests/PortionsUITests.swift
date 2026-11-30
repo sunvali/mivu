@@ -21,6 +21,22 @@ import XCTest
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
         from.press(forDuration: 0.1, thenDragTo: to)
     }
+    /// Scrolls until the element sits clear of the floating buttons at the bottom and of the header: rows start at different
+    /// heights on the iPhone, on the Duo and at large text, and a row under a floating button still reports itself hittable.
+    private func bringIntoView(_ element: XCUIElement, in app: XCUIApplication) {
+        let floor = app.frame.maxY - 260, ceiling = app.frame.minY + 170
+        for _ in 0..<10 {
+            if element.exists, element.frame.midY < floor, element.frame.midY > ceiling { return }
+            if element.exists, element.frame.midY <= ceiling { app.swipeDown(velocity: .slow) } else { nudgeUp(app) }
+        }
+    }
+    /// Opens the first meal on Today.
+    private func openMeal(_ app: XCUIApplication) {
+        let meal = app.buttons["mealRow"].firstMatch
+        bringIntoView(meal, in: app)
+        meal.tap()
+    }
+
     /// Form headers are drawn in capitals.
     private func header(_ app: XCUIApplication, _ title: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", title)).firstMatch
@@ -34,7 +50,6 @@ import XCTest
         XCTAssertTrue(labelled(app, "Protein portions, 1 of 5, 4 left").exists)
         XCTAssertTrue(labelled(app, "Carb portions, 1 of 6, 5 left").exists)
         XCTAssertTrue(labelled(app, "Fat portions, 0 of 3, 3 left").exists)
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "1 protein · 1 carb")).firstMatch.exists, "The meal row says what the meal cost")
         keep("1-today-portions", app)
 
         control.buttons["Grams"].tap()
@@ -49,26 +64,24 @@ import XCTest
         app.segmentedControls["portionSwitch"].buttons["Portions"].tap()
         XCTAssertTrue(labelled(app, "Protein portions, 1 of 5, 4 left").waitForExistence(timeout: 5))
 
-        // The row starts under the Snap It and Log meal buttons.
-        app.swipeUp()
-        app.buttons["mealRow"].firstMatch.tap()
+        let row = app.buttons["mealRow"].firstMatch
+        bringIntoView(row, in: app)
+        XCTAssertTrue(row.label.contains("1 protein · 1 carb"), "The meal row says what the meal cost")
+        row.tap()
         let pills = app.descendants(matching: .any).matching(identifier: "portionPill")
-        XCTAssertTrue(pills.firstMatch.waitForExistence(timeout: 10))
-        for cost in ["1 protein", "1 carb"] {
-            XCTAssertTrue(pills.matching(NSPredicate(format: "label == %@", cost)).firstMatch.exists, "A food shows what it cost: \(cost)")
+        for cost in ["1 protein", "1 carb", "Free"] {
+            let pill = pills.matching(NSPredicate(format: "label == %@", cost)).firstMatch
+            XCTAssertTrue(pill.waitForExistence(timeout: 5) || { bringIntoView(pill, in: app); return pill.exists }(), "A food shows what it cost: \(cost)")
         }
-        app.swipeUp()
-        XCTAssertTrue(pills.matching(NSPredicate(format: "label == %@", "Free")).firstMatch.waitForExistence(timeout: 5), "A free food says so")
         keep("3-meal-portions", app)
     }
 
     func testCountsAsCorrectsAFoodByHand() {
         let app = launch()
         XCTAssertTrue(app.segmentedControls["portionSwitch"].waitForExistence(timeout: 10))
-        app.swipeUp()
-        app.buttons["mealRow"].firstMatch.tap()
+        openMeal(app)
         let eggs = app.buttons.matching(identifier: "editItem").matching(NSPredicate(format: "label CONTAINS %@", "Synthetic eggs")).firstMatch
-        XCTAssertTrue(eggs.waitForExistence(timeout: 10)); nudgeUp(app); eggs.tap()
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10)); bringIntoView(eggs, in: app); eggs.tap()
         XCTAssertTrue(header(app, "Amount eaten").waitForExistence(timeout: 5), "Portion means one thing in the app")
         let protein = app.buttons["countsAs-protein"], fat = app.buttons["countsAs-fat"], free = app.buttons["countsAs-free"]
         XCTAssertTrue(protein.waitForExistence(timeout: 5))
@@ -110,19 +123,27 @@ import XCTest
         portions.tap()
         XCTAssertTrue(portions.isSelected && !calories.isSelected)
         // The fixture's goal in effect is 2,100 kcal: 12 carb (960 kcal), 6 protein (840) and 7 fat (315) add up to it.
-        XCTAssertEqual(app.textFields["goalKcal"].value as? String, "2100.0", "Turning portions on keeps the calorie goal")
-        XCTAssertEqual(app.textFields["goalPortions-protein"].value as? String, "6")
-        XCTAssertEqual(app.textFields["goalPortions-carb"].value as? String, "12")
-        XCTAssertFalse(app.textFields["goalCarbs"].exists, "Gram fields are hidden, not cleared")
         keep("5-goals-portions", app)
-        let fat = app.textFields["goalPortions-fat"], size = app.textFields["goalPortionSize-protein"]
-        for _ in 0..<4 where !fat.exists { nudgeUp(app) }
-        XCTAssertEqual(fat.value as? String, "7")
-        for _ in 0..<6 where !(size.exists && size.isHittable) { nudgeUp(app) }
+        func field(_ id: String) -> String? {
+            let field = app.textFields[id]
+            for _ in 0..<8 where !field.exists { nudgeUp(app) }
+            return field.value as? String
+        }
+        XCTAssertEqual(field("goalKcal"), "2100.0", "Turning portions on keeps the calorie goal")
+        XCTAssertEqual(field("goalPortions-protein"), "6")
+        XCTAssertEqual(field("goalPortions-carb"), "12")
+        XCTAssertEqual(field("goalPortions-fat"), "7")
+        XCTAssertFalse(app.textFields["goalCarbs"].exists, "Gram fields are hidden, not cleared")
+        let size = app.textFields["goalPortionSize-protein"]
+        for _ in 0..<8 where !(size.exists && size.isHittable) { nudgeUp(app) }
         XCTAssertEqual(size.value as? String, "13")
         keep("6-goals-sizes", app)
+        // On the Duo the sheet's Cancel and Save bar scrolls away with the form.
+        for _ in 0..<8 where !app.buttons["saveGoals"].exists { app.swipeDown() }
         app.buttons["saveGoals"].tap()
-        XCTAssertTrue(app.buttons["doneSettings"].waitForExistence(timeout: 10)); app.buttons["doneSettings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+        for _ in 0..<8 where !app.buttons["doneSettings"].exists { app.swipeDown() }
+        app.buttons["doneSettings"].tap()
         XCTAssertTrue(app.segmentedControls["portionSwitch"].waitForExistence(timeout: 10), "Today counts in portions after the save")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "Protein portions, ", " of 6, ")).firstMatch.exists)
 
@@ -155,18 +176,16 @@ import XCTest
             keep(look.name + "-1-today", app)
             let meal = app.buttons["mealRow"].firstMatch
             // The row starts under the Snap It and Log meal buttons, where it still reports itself hittable; at large text it starts further down.
-            let bar = app.buttons["snapIt"]
-            for _ in 0..<8 where !(meal.exists && meal.frame.midY < bar.frame.minY - 20) { app.swipeUp() }
+            bringIntoView(meal, in: app)
             keep(look.name + "-2-today-meals", app)
             meal.tap()
             let food = app.buttons["editItem"].firstMatch
             XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10), look.name)
             sleep(1); keep(look.name + "-3-meal", app)
             // At large text the foods start below the fold of a lazy list.
-            for _ in 0..<8 where !food.exists { app.swipeUp() }
+            bringIntoView(food, in: app)
             XCTAssertTrue(food.exists, look.name)
-            nudgeUp(app); keep(look.name + "-4-meal-foods", app)
-            for _ in 0..<4 where !food.isHittable { nudgeUp(app) }
+            keep(look.name + "-4-meal-foods", app)
             food.tap()
             XCTAssertTrue(app.buttons["countsAs-protein"].waitForExistence(timeout: 10), look.name)
             keep(look.name + "-5-edit-food", app)
@@ -192,10 +211,9 @@ import XCTest
         let app = launch(UUID().uuidString, ["--diary-progress-fixture"])
         XCTAssertFalse(app.segmentedControls["portionSwitch"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["portionTiles"].exists)
-        app.swipeUp()
-        app.buttons["mealRow"].firstMatch.tap()
+        openMeal(app)
         let food = app.buttons["editItem"].firstMatch
-        XCTAssertTrue(food.waitForExistence(timeout: 10)); nudgeUp(app); food.tap()
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10)); bringIntoView(food, in: app); food.tap()
         XCTAssertTrue(header(app, "Amount eaten").waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["countsAs-protein"].exists, "No portion controls without a portions plan")
     }
