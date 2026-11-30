@@ -30,6 +30,8 @@ data class ProbeResult(val text: String)
 
 private const val ITEM_LIMIT = 1_048_576
 private const val TOTAL_LIMIT = 8_388_608
+private const val ERROR_LIMIT = 65_536
+private const val NOT_ELIGIBLE_CODE = "subscription_sharing_user_not_eligible"
 private val ITEM_TYPES = listOf("message", "reasoning", "function_call")
 
 /** Lists models and runs one streamed Responses request under the ChatGPT plan token. */
@@ -39,6 +41,7 @@ class ResponsesClient(private val base: String = "https://api.openai.com/v1/") {
         object InvalidInput : Failure("invalid input")
         object Unauthorized : Failure("unauthorized")
         object Forbidden : Failure("forbidden")
+        object NotEligible : Failure("plan not eligible")
         data class Http(val code: Int) : Failure("http $code")
         data class Malformed(val reason: String) : Failure("malformed response: $reason")
         object IncompleteResponse : Failure("incomplete response")
@@ -160,7 +163,7 @@ class ResponsesClient(private val base: String = "https://api.openai.com/v1/") {
             when (val code = conn.responseCode) {
                 200 -> return conn
                 401 -> throw Failure.Unauthorized
-                403 -> throw Failure.Forbidden
+                403 -> throw if (isNotEligible(conn)) Failure.NotEligible else Failure.Forbidden
                 429 -> throw Failure.QuotaReached
                 else -> throw Failure.Http(code)
             }
@@ -169,6 +172,17 @@ class ResponsesClient(private val base: String = "https://api.openai.com/v1/") {
             throw e
         }
     }
+
+    /** A 403 whose JSON body carries the not-eligible code; an unreadable or other body stays a plain forbidden. */
+    private fun isNotEligible(conn: HttpURLConnection): Boolean = try {
+        val body = conn.errorStream?.use { input ->
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(8192)
+            while (out.size() < ERROR_LIMIT) { val n = input.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+            out.toByteArray().toString(Charsets.UTF_8)
+        }
+        body != null && JSONObject(body).getJSONObject("error").getString("code") == NOT_ELIGIBLE_CODE
+    } catch (_: Exception) { false }
 
     private fun readLimited(input: InputStream): String {
         val out = ByteArrayOutputStream()
@@ -253,6 +267,7 @@ private class SseParser {
         if (type == "error" || type == "response.failed") {
             val err = obj.optJSONObject("response")?.optJSONObject("error") ?: obj.optJSONObject("error")
             throw when (err?.optString("code") ?: obj.optString("code")) {
+                NOT_ELIGIBLE_CODE -> ResponsesClient.Failure.NotEligible
                 "subscription_sharing_usage_limit_exceeded" -> ResponsesClient.Failure.QuotaReached
                 "subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable" -> ResponsesClient.Failure.UsageUnavailable
                 else -> ResponsesClient.Failure.ResponseFailed
