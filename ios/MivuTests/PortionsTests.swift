@@ -229,4 +229,41 @@ import Testing
         #expect(Portions.pills(groups: nil, nutrition: NutritionValues(carbs: 30, protein: 2, fat: 5), sizes: sizes) == [.counted(.carb, "2"), .counted(.fat, "1")], "a food never grouped counts from its grams")
         #expect(Portions.pills(groups: ["carb"], nutrition: NutritionValues(carbs: 2), sizes: sizes).isEmpty, "a count that shows as zero has no pill")
     }
+
+    // MARK: Fixing a count by hand
+
+    @Test func chipsToggleGroupsAndFreeClearsThem() {
+        #expect(Portions.toggling(.protein, in: nil) == ["protein"])
+        #expect(Portions.toggling(.fat, in: ["protein"]) == ["protein", "fat"])
+        #expect(Portions.toggling(.protein, in: ["carb"]) == ["protein", "carb"], "kept in one order")
+        #expect(Portions.toggling(.protein, in: ["protein"]) == [], "deselecting the last group leaves a free food")
+        #expect(Portions.toggling(.carb, in: []) == ["carb"])
+    }
+
+    @Test func handEditSavesGroupsAndARenameOrAmountChangeKeepsThem() async throws {
+        let root = URL.temporaryDirectory.appending(path: "Portions-" + UUID().uuidString); defer { try? FileManager.default.removeItem(at: root) }
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let store = DiaryStore(directory: root, currentTime: { now })
+        let profile = DiaryProfile(name: "Synthetic owner")
+        _ = try await store.createProfile(profile)
+        let day = try await store.startDay(at: now)
+        let meal = try await capturedMeal(store, text: "Synthetic cheese", photos: [], reviewFirst: false, dayID: day.id, at: now)
+        let cheese = FoodItem(name: "Synthetic cheese", quantity: 40, unit: "g", nutrition: NutritionValues(kcal: 161, carbs: 1, protein: 10, fat: 13))
+        try await store.applyAnalysis(AnalysisOutput(profileID: profile.id, mealID: meal.id, submissionID: meal.submissions[0].id, baseRevision: 0, items: [cheese]), expectedProfileID: profile.id)
+        func saved() async throws -> FoodItem { try #require(try await store.snapshotForExport().meals.first?.items.first) }
+        func edit(_ change: (inout FoodItem) -> Void) async throws {
+            let previous = try await saved(); var item = previous; change(&item)
+            let revision = try #require(try await store.snapshotForExport().meals.first?.revision)
+            try await store.editItem(mealID: meal.id, item: item.droppingChecks(ifRenamedFrom: previous), explicitNutrients: [], expectedRevision: revision, expectedProfileID: profile.id)
+        }
+        #expect(try await saved().groups == nil)
+        try await edit { $0.groups = ["protein"] }
+        #expect(try await saved().groups == ["protein"])
+        try await edit { $0.name = "Synthetic cheddar" }
+        try await edit { $0.quantity = 80 }
+        let final = try await saved()
+        #expect(final.groups == ["protein"] && final.name == "Synthetic cheddar" && final.quantity == 80)
+        try await edit { $0.groups = [] }
+        #expect(try await saved().groups == [])
+    }
 }

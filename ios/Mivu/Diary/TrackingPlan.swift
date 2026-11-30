@@ -102,7 +102,22 @@ enum Portions {
     }
 
     /// What one food shows beside its amount.
-    enum Pill: Equatable { case counted(FoodGroup, String), free }
+    enum Pill: Equatable {
+        case counted(FoodGroup, String), free
+        var text: String {
+            switch self {
+            case .counted(let group, let shown): group.counted(shown)
+            case .free: String(localized: "Free", comment: "A food that costs no portions, such as salad vegetables")
+            }
+        }
+    }
+
+    /// A tap on a group chip in the food editor: the group switches, and switching the last one off leaves a free food.
+    static func toggling(_ group: FoodGroup, in groups: [String]?) -> [String] {
+        var chosen = Set(groups ?? [])
+        if !chosen.insert(group.rawValue).inserted { chosen.remove(group.rawValue) }
+        return FoodGroup.allCases.map(\.rawValue).filter(chosen.contains)
+    }
     static func pills(groups: [String]?, nutrition: NutritionValues, sizes: PortionValues) -> [Pill] {
         if groups == [] { return [.free] }
         return FoodGroup.allCases.compactMap { group in

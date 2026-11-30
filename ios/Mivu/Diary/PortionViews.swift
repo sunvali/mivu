@@ -64,20 +64,14 @@ struct PortionPills: View {
     init(item: FoodItem, sizes: PortionValues) { self.init(groups: item.groups, nutrition: item.nutrition, sizes: sizes) }
 
     /// What VoiceOver adds to the food's row.
-    static func spoken(_ pills: [Portions.Pill]) -> String { pills.map(text).joined(separator: ", ") }
-    private static func text(_ pill: Portions.Pill) -> String {
-        switch pill {
-        case .counted(let group, let shown): group.counted(shown)
-        case .free: String(localized: "Free", comment: "A food that costs no portions, such as salad vegetables")
-        }
-    }
+    static func spoken(_ pills: [Portions.Pill]) -> String { pills.map(\.text).joined(separator: ", ") }
 
     var body: some View {
         if !pills.isEmpty {
             HStack(spacing: 6) {
                 ForEach(Array(pills.enumerated()), id: \.offset) { _, pill in
                     let color: Color = if case .counted(let group, _) = pill { group.color } else { .diaryAccent }
-                    Text(Self.text(pill)).font(.caption.weight(.semibold)).foregroundStyle(color)
+                    Text(pill.text).font(.caption.weight(.semibold)).foregroundStyle(color)
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(color.opacity(0.12), in: Capsule())
                 }

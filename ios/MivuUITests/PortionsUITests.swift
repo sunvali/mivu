@@ -16,6 +16,16 @@ import XCTest
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
+    /// A short scroll: lifts the first food row clear of the floating Ask Pip button without pushing it under the header.
+    private func nudgeUp(_ app: XCUIApplication) {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)), to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+        from.press(forDuration: 0.1, thenDragTo: to)
+    }
+    /// Form headers are drawn in capitals.
+    private func header(_ app: XCUIApplication, _ title: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", title)).firstMatch
+    }
+
     func testTodayCountsPortionsAndFlipsToGrams() {
         let id = UUID().uuidString
         var app = launch(id)
@@ -52,9 +62,41 @@ import XCTest
         keep("3-meal-portions", app)
     }
 
+    func testCountsAsCorrectsAFoodByHand() {
+        let app = launch()
+        XCTAssertTrue(app.segmentedControls["portionSwitch"].waitForExistence(timeout: 10))
+        app.swipeUp()
+        app.buttons["mealRow"].firstMatch.tap()
+        let eggs = app.buttons.matching(identifier: "editItem").matching(NSPredicate(format: "label CONTAINS %@", "Synthetic eggs")).firstMatch
+        XCTAssertTrue(eggs.waitForExistence(timeout: 10)); nudgeUp(app); eggs.tap()
+        XCTAssertTrue(header(app, "Amount eaten").waitForExistence(timeout: 5), "Portion means one thing in the app")
+        let protein = app.buttons["countsAs-protein"], fat = app.buttons["countsAs-fat"], free = app.buttons["countsAs-free"]
+        XCTAssertTrue(protein.waitForExistence(timeout: 5))
+        XCTAssertTrue(protein.isSelected && !fat.isSelected && !free.isSelected)
+        XCTAssertGreaterThanOrEqual(protein.frame.height.rounded(), 44)
+        let result = app.descendants(matching: .any)["foodCountsFor"]
+        XCTAssertEqual(result.value as? String, "1 protein")
+        free.tap()
+        XCTAssertTrue(free.isSelected && !protein.isSelected)
+        XCTAssertEqual(result.value as? String, "Free")
+        protein.tap(); fat.tap()
+        XCTAssertTrue(protein.isSelected && fat.isSelected && !free.isSelected)
+        XCTAssertEqual(result.value as? String, "1 protein · 2 fat")
+        keep("4-counts-as", app)
+        app.buttons["saveItem"].tap()
+        let pills = app.descendants(matching: .any).matching(identifier: "portionPill")
+        XCTAssertTrue(pills.matching(NSPredicate(format: "label == %@", "1 protein, 2 fat")).firstMatch.waitForExistence(timeout: 10), "The saved count shows on the meal")
+    }
+
     func testAPersonWithoutAPlanSeesNoSwitch() {
         let app = launch(UUID().uuidString, ["--diary-progress-fixture"])
         XCTAssertFalse(app.segmentedControls["portionSwitch"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["portionTiles"].exists)
+        app.swipeUp()
+        app.buttons["mealRow"].firstMatch.tap()
+        let food = app.buttons["editItem"].firstMatch
+        XCTAssertTrue(food.waitForExistence(timeout: 10)); nudgeUp(app); food.tap()
+        XCTAssertTrue(header(app, "Amount eaten").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["countsAs-protein"].exists, "No portion controls without a portions plan")
     }
 }
