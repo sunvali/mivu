@@ -101,6 +101,13 @@ fun DiaryScreen(
                 Box {
                     ToolbarButton("Add to this day", R.drawable.ic_add, "diaryAddMenu", enabled = state?.recordedDayID != null) { addMenu = true }
                     DropdownMenu(addMenu, onDismissRequest = { addMenu = false }, shape = RoundedCornerShape(16.dp)) {
+                        // Logging starts with Pip (iOS #186): the recorded day is quoted in Coach.
+                        if (!viewModel.sampleMode) DropdownMenuItem(
+                            text = { Text("Log with Pip") },
+                            onClick = { addMenu = false; state?.let { onAskPip(AskPip.Day(it.recordedDayID, it.selected.toString())) } },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = null) },
+                            modifier = Modifier.testTag("logWithPipForDay"),
+                        )
                         DropdownMenuItem(
                             text = { Text("Enter nutrition manually") },
                             onClick = { addMenu = false; state?.recordedDayID?.let(onEnterNutrition) },

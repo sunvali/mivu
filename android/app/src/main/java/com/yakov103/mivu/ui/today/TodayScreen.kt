@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -61,7 +62,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
@@ -114,6 +120,7 @@ private val CardShape = RoundedCornerShape(24.dp)
 fun TodayScreen(
     viewModel: TodayViewModel,
     onOpenMeal: ((UUID) -> Unit)?,
+    onSnapIt: () -> Unit,
     onLogWithPip: () -> Unit,
     onAddManually: (dayID: UUID?) -> Unit,
     onLogMeal: () -> Unit,
@@ -131,40 +138,42 @@ fun TodayScreen(
     val pip = rememberTodayPip(viewModel, viewport)
     // The receipt and a read failure are inserted above the summary: bring them into view.
     LaunchedEffect(state.savedReceipt != null, loadFailed) { if (state.savedReceipt != null || loadFailed) list.animateScrollToItem(0) }
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(
-                Modifier.fillMaxSize().layoutBounds(viewport),
-                state = list,
-                contentPadding = PaddingValues(start = Gutter, end = Gutter, top = 4.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (loadFailed) item(key = "loadFailed") { LoadFailure(viewModel::retry) }
-                if (state.sampleMode) item(key = "sample") { SampleBanner() }
-                state.savedReceipt?.let { id ->
-                    item(key = "receipt") { SavedReceipt(state.lateReceipt, onOpenMeal?.let { { it(id) } }) { viewModel.moveToCalendarDay(id) } }
-                }
-                // Inserted after a rollover, removed on the first meal or Close: the list fades it and slides the rest.
-                state.morning?.let { morning ->
-                    item(key = "morning") {
-                        MorningCheckInCard(morning, unit, viewModel::setWeightUnit, viewModel::saveMorningWeight, viewModel::skipMorningWeight,
-                            viewModel::dismissMorning, Modifier.animateItem())
-                    }
-                }
-                item(key = "summary") { SummaryCard(state, viewModel::startNewDay, pip, onEditGoals) }
-                item(key = "mealsHeader") {
-                    Text("Meals", Modifier.padding(top = 12.dp).semantics { heading() },
-                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                }
-                if (state.meals.isEmpty()) item(key = "empty") { FirstMealCard() }
-                items(state.meals, key = { it.id }) { meal ->
-                    MealCard(meal, viewModel::photoBytes, onOpenMeal?.let { { it(meal.id) } }, viewModel::deleteMeal, Modifier.testTag("mealRow"))
-                }
-                item(key = "weight") { WeightRow(state.weight, onAddWeight) }
+    // As iOS safeAreaBar: the bar floats over the list, which pads its end by the bar's height and fades into it.
+    var barHeight by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize().layoutBounds(viewport),
+            state = list,
+            contentPadding = PaddingValues(start = Gutter, end = Gutter, top = 4.dp, bottom = barHeight + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (loadFailed) item(key = "loadFailed") { LoadFailure(viewModel::retry) }
+            if (state.sampleMode) item(key = "sample") { SampleBanner() }
+            state.savedReceipt?.let { id ->
+                item(key = "receipt") { SavedReceipt(state.lateReceipt, onOpenMeal?.let { { it(id) } }) { viewModel.moveToCalendarDay(id) } }
             }
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(horizontal = Gutter))
+            // Inserted after a rollover, removed on the first meal or Close: the list fades it and slides the rest.
+            state.morning?.let { morning ->
+                item(key = "morning") {
+                    MorningCheckInCard(morning, unit, viewModel::setWeightUnit, viewModel::saveMorningWeight, viewModel::skipMorningWeight,
+                        viewModel::dismissMorning, Modifier.animateItem())
+                }
+            }
+            item(key = "summary") { SummaryCard(state, viewModel::startNewDay, pip, onEditGoals) }
+            item(key = "mealsHeader") {
+                Text("Meals", Modifier.padding(top = 12.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
+            if (state.meals.isEmpty()) item(key = "empty") { FirstMealCard() }
+            items(state.meals, key = { it.id }) { meal ->
+                MealCard(meal, viewModel::photoBytes, onOpenMeal?.let { { it(meal.id) } }, viewModel::deleteMeal, Modifier.testTag("mealRow"))
+            }
+            item(key = "weight") { WeightRow(state.weight, onAddWeight) }
         }
-        BottomActions(state.sampleMode, onLogWithPip, { onAddManually(state.activeDayID) }, onLogMeal)
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(start = Gutter, end = Gutter, bottom = barHeight))
+        BottomActions(state.sampleMode, onSnapIt, onLogWithPip, { onAddManually(state.activeDayID) }, onLogMeal,
+            Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = with(density) { it.height.toDp() } })
     }
 }
 
@@ -517,24 +526,37 @@ private fun LoadFailure(onRetry: () -> Unit) {
     }
 }
 
-/** Pinned above the navigation bar, as iOS safeAreaInset: Log with Pip and Add manually, or Log meal in sample mode. */
+/**
+ * iOS `captureActions`: Snap It and Chat with Pip side by side (stacked at large text), with Add manually as a quiet link
+ * under them, or Snap It and Log meal in sample mode. The list fades into the bar so it reads as scrollable.
+ */
 @Composable
-private fun BottomActions(sampleMode: Boolean, onLogWithPip: () -> Unit, onAddManually: () -> Unit, onLogMeal: () -> Unit) {
+private fun BottomActions(sampleMode: Boolean, onSnapIt: () -> Unit, onLogWithPip: () -> Unit, onAddManually: () -> Unit, onLogMeal: () -> Unit,
+    modifier: Modifier = Modifier) {
     val large = isLargeText()
-    Surface(color = MaterialTheme.colorScheme.background) {
-        val buttons = @Composable { fill: Modifier ->
-            if (sampleMode) {
-                Button(onLogMeal, fill.testTag("logMeal").heightIn(min = 56.dp)) { ActionLabel(R.drawable.ic_add_circle, "Log meal") }
-            } else {
-                Button(onLogWithPip, fill.testTag("logMeal").heightIn(min = 56.dp)) { ActionLabel(R.drawable.ic_auto_awesome, "Log with Pip") }
-                FilledTonalButton(onAddManually, fill.testTag("addManually").heightIn(min = 56.dp)) {
-                    ActionLabel(R.drawable.ic_numbers, "Add manually")
+    val background = MaterialTheme.colorScheme.background
+    Column(modifier) {
+        Box(Modifier.fillMaxWidth().height(24.dp).background(Brush.verticalGradient(listOf(Color.Transparent, background))))
+        Column(Modifier.fillMaxWidth().background(background).padding(start = Gutter, end = Gutter, bottom = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            val buttons = @Composable { fill: Modifier ->
+                Button(onSnapIt, fill.testTag("snapIt").heightIn(min = 52.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(verticalAlignment = Alignment.CenterVertically) { ActionLabel(R.drawable.ic_photo_camera, "Snap It") }
+                        Text("Instant photo log", style = MaterialTheme.typography.labelMedium, modifier = Modifier.alpha(0.85f))
+                    }
+                }
+                FilledTonalButton(if (sampleMode) onLogMeal else onLogWithPip, fill.testTag("logMeal").heightIn(min = 52.dp)) {
+                    if (sampleMode) ActionLabel(R.drawable.ic_add_circle, "Log meal") else ActionLabel(R.drawable.ic_chat_bubble, "Chat with Pip")
                 }
             }
+            if (large) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
+            else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { buttons(Modifier.weight(1f)) }
+            // Logging is text and photos first; typed numbers stay a quiet link.
+            if (!sampleMode) TextButton(onAddManually, Modifier.heightIn(min = 48.dp).testTag("addManually")) {
+                Text("Add manually", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+            }
         }
-        val padding = Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp)
-        if (large) Column(padding, verticalArrangement = Arrangement.spacedBy(12.dp)) { buttons(Modifier.fillMaxWidth()) }
-        else Row(padding, horizontalArrangement = Arrangement.spacedBy(12.dp)) { buttons(Modifier.weight(1f)) }
     }
 }
 
