@@ -115,4 +115,77 @@ import Testing
         #expect(throws: DiaryError.invalidData) { try validateItems([food(groups: [""])]) }
         #expect(throws: Never.self) { try validateItems([food(groups: ["carb", "dairy"])]) }
     }
+
+    // MARK: Pip's tools
+
+    private func call(_ name: String, _ arguments: String) -> CoachToolCall {
+        CoachToolCall(id: name, callID: name, name: name, namespace: "mivu", arguments: arguments)
+    }
+    private func logged(_ groups: String) throws -> [FoodItem] {
+        let arguments = #"{"target_local_date":"2027-01-15","items":[{"name":"Synthetic eggs","quantity":2,"unit":"piece","kcal":143,"carbs":1,"protein":13,"fat":10,"groups":\#(groups)}]}"#
+        guard case .write(.food(_, let items, _, _, _)) = try CoachTools.parse(call("log_food", arguments), meals: [], evidence: [:], receipts: []) else { throw CoachError.invalidTool }
+        return items
+    }
+    private func goalsEdit(_ plan: String) throws -> CoachPlanEdit? {
+        let arguments = #"{"effective_local_date":"2027-01-15","targets":[],"plan":\#(plan)}"#
+        guard case .write(.manual(.goals(_, _, _, _, _, _, let edit), _)) = try CoachTools.parse(call("set_goals", arguments), meals: [], evidence: [:], receipts: []) else { throw CoachError.invalidTool }
+        return edit
+    }
+
+    @Test func loggedFoodKeepsItsGroups() throws {
+        #expect(try logged(#"["protein"]"#)[0].groups == ["protein"])
+        #expect(try logged(#"["fat","carb"]"#)[0].groups == ["carb", "fat"], "stored in one order whatever the model sends")
+        #expect(try logged("[]")[0].groups == [], "an empty list is a free food")
+    }
+
+    @Test func badGroupsNeverBlockLoggingTheFood() throws {
+        for bad in [#"["dairy"]"#, #""protein""#, #"["carb","carb"]"#, #"["carb","protein","fat","carb","protein","fat","carb","protein","fat"]"#, "null", "7"] {
+            let items = try logged(bad)
+            #expect(items.count == 1 && items[0].groups == nil, "\(bad) leaves the food ungrouped")
+        }
+    }
+
+    @Test func toolsCarryGroupsOnlyForAPortionsGoal() throws {
+        let base = String(decoding: try CoachTools.declarations(), as: UTF8.self)
+        #expect(!base.contains("\"groups\"") && !base.contains("\"plan\""), "The contract shared with other ports is unchanged")
+        let grams = String(decoding: try CoachTools.declarations(checking: []), as: UTF8.self)
+        #expect(!grams.contains("\"groups\"") && grams.contains("\"plan\""), "Pip can switch portions on for a person who tracks grams")
+        let root = try #require(JSONSerialization.jsonObject(with: CoachTools.declarations(checking: [], portions: true)) as? [String: Any])
+        let tools = try #require(root["tools"] as? [[String: Any]])
+        func properties(_ name: String) throws -> [String: Any] {
+            let tool = try #require(tools.first { $0["name"] as? String == name }), parameters = try #require(tool["parameters"] as? [String: Any])
+            return try #require(parameters["properties"] as? [String: Any])
+        }
+        let items = try #require(properties("log_food")["items"] as? [String: Any]), food = try #require(items["items"] as? [String: Any])
+        #expect((food["properties"] as? [String: Any])?["groups"] != nil)
+        #expect(try properties("edit_item")["groups"] != nil)
+        #expect(try properties("append_food")["items"] != nil)
+    }
+
+    @Test func correctingOnlyTheGroupsIsAValidEdit() throws {
+        var cheese = food(groups: nil); cheese.id = UUID()
+        let meal = CoachContext.Meal(id: UUID(), dayID: UUID(), revision: 3, eatenAt: Date(timeIntervalSinceReferenceDate: 800_000_000), timePrecision: .dateOnly, items: [cheese], photos: [])
+        func edit(_ extra: String) throws -> FoodItem {
+            guard case .write(.manual(.item(_, let item, _, _, _, _, _), _)) = try CoachTools.parse(call("edit_item", #"{"meal_id":"\#(meal.id)","item_id":"\#(cheese.id)","expected_revision":3\#(extra)}"#), meals: [meal], evidence: [:], receipts: []) else { throw CoachError.invalidTool }
+            return item
+        }
+        #expect(try edit(#","groups":["protein"]"#).groups == ["protein"])
+        #expect(try edit(#","groups":[]"#).groups == [])
+        #expect(throws: CoachError.invalidArguments) { try edit("") }
+        #expect(throws: CoachError.invalidArguments) { try edit(#","groups":["dairy"]"#) }
+    }
+
+    @Test func goalsEditCarriesAPlanPatch() throws {
+        #expect(try goalsEdit(#"{"kind":"portions"}"#) == CoachPlanEdit(kind: "portions"))
+        let full = try goalsEdit(#"{"kind":"portions","budget":[{"group":"carb","value":6},{"group":"fat","value":null}],"sizes":[{"group":"protein","value":7}]}"#)
+        #expect(full == CoachPlanEdit(kind: "portions", budget: [CoachPortionEdit(group: .carb, value: 6), CoachPortionEdit(group: .fat, value: nil)], sizes: [CoachPortionEdit(group: .protein, value: 7)]))
+    }
+
+    @Test func badPlansAreRejected() {
+        for bad in [#"{"kind":"points"}"#, #"{}"#, #"{"sizes":[{"group":"protein","value":0}]}"#, #"{"sizes":[{"group":"protein","value":null}]}"#,
+                    #"{"budget":[{"group":"carb","value":-1}]}"#, #"{"budget":[{"group":"carb","value":101}]}"#, #"{"budget":[{"group":"dairy","value":2}]}"#,
+                    #"{"budget":[{"group":"carb","value":2},{"group":"carb","value":3}]}"#, #"{"kind":"portions","extra":1}"#] {
+            #expect(throws: CoachError.invalidArguments, "\(bad)") { try goalsEdit(bad) }
+        }
+    }
 }

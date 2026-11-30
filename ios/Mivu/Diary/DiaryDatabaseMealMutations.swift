@@ -326,6 +326,17 @@ extension DiaryTransaction {
             }
         }
     }
+    /// What Pip reads instead of doing the arithmetic: portions on a day whose goal counts in them, nil on any other day.
+    func coachPortions(dayID: UUID, meal: [FoodItem]? = nil) throws -> CoachPortions? {
+        let day = try database.trackingDay(id: dayID)
+        guard let plan = try goal(on: day.localDate)?.plan, plan.isPortions else { return nil }
+        let saved = try records("meal", clause: "parent = ? AND json_extract(CAST(payload AS TEXT), '$.revision') > 0", values: [.text(dayID.uuidString)], limit: 201)
+        let items = try saved.flatMap { row -> [FoodItem] in
+            guard let id = UUID(uuidString: row.id) else { throw DiaryError.invalidData }
+            return try mealItems(id: id)
+        }
+        return CoachPortions(meal: meal.map { Portions.used($0, sizes: plan.sizes) }, used: Portions.used(items, sizes: plan.sizes), budget: plan.budget)
+    }
     func mealItems(id: UUID) throws -> [FoodItem] {
         let result = try records("item", clause: "parent = ?", values: [.text(id.uuidString)], limit: 201).map { try database.decode(FoodItem.self, $0, composite: true) }
         try validateItems(result); return result
