@@ -35,6 +35,7 @@ import com.yakov103.mivu.diary.diaryDateLabel
 import com.yakov103.mivu.diary.deleteMeal
 import com.yakov103.mivu.diary.moveMeal
 import com.yakov103.mivu.diary.wakingDayTitle
+import com.yakov103.mivu.diary.dayMealsWithCoachState
 import com.yakov103.mivu.diary.nutritionTotals
 import com.yakov103.mivu.diary.startDay
 import java.text.NumberFormat
@@ -325,7 +326,7 @@ class TodayViewModel(private val repository: DiaryRepository, val profileID: UUI
         val day = tx.head.activeDayID?.let(tx::day)
         if (day == null) TodayData(null, emptyList(), emptyList(), emptyList(), null)
         else {
-            val meals = tx.dayMeals(day.id)
+            val meals = tx.dayMealsWithCoachState(day.id)
             val weight = tx.dayWeight(day.id)
             TodayData(day, meals, tx.goals(), tx.dayWorkouts(day.id), weight, if (meals.isEmpty()) tx.morning(day, weight) else null)
         }

@@ -8,6 +8,8 @@ import android.graphics.Paint
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yakov103.mivu.analysis.MealAnalysisWorker
 import com.yakov103.mivu.analysis.SampleAnalyzer
+import com.yakov103.mivu.diary.CoachTurn
+import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryProfile
 import com.yakov103.mivu.diary.DiaryRepository
@@ -67,6 +69,23 @@ object TodayFixture {
             db.captureProjection("Afternoon snack", listOf(MealPhoto(UUID.randomUUID(), plateJpeg(), now, PhotoRole.unspecified)),
                 reviewFirst = false, dayID = db.head().activeDayID!!, at = now.minus(30, ChronoUnit.MINUTES), expectedRevision = db.head().revision)
             runBlocking { MealAnalysisWorker(repository, SampleAnalyzer::analyze).drain(id) }
+        }
+        db.close()
+        return id
+    }
+
+    /** A snapped meal whose Coach turn is still analyzing (iOS `--coach-ui-test-slow`); returns the profile ID. */
+    fun thinkingMeal(context: Context, state: CoachTurnState = CoachTurnState.analyzing): UUID {
+        val id = diary(context)
+        val db = DiaryRepository(context).database(id)
+        val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+        db.startDay(now, db.head().revision)
+        val turnID = UUID.randomUUID()
+        val meal = db.captureProjection("Synthetic snapped soup", listOf(MealPhoto(UUID.randomUUID(), plateJpeg(), now, PhotoRole.unspecified)),
+            reviewFirst = false, dayID = db.head().activeDayID!!, at = now, submissionID = turnID, expectedRevision = db.head().revision)
+        db.transaction(null) { tx ->
+            tx.putCoachTurn(CoachTurn(turnID, now, "Synthetic snapped soup", emptyList(), state, null, emptyList(), ZoneId.systemDefault().id,
+                tx.head.activeDayID, meal.photos.map { it.id }, pendingMealID = meal.id, pendingMealRevision = meal.revision))
         }
         db.close()
         return id

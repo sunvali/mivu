@@ -45,6 +45,7 @@ import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.MealTimePrecision
 import com.yakov103.mivu.diary.NutritionProvenance
 import com.yakov103.mivu.diary.NutritionValues
+import com.yakov103.mivu.diary.finishCoachTurn
 import com.yakov103.mivu.diary.startDay
 import com.yakov103.mivu.diary.wakingDayTitle
 import java.time.Instant
@@ -180,6 +181,17 @@ class TodayScreenTest {
         compose.onNodeWithText("kcal recorded").assertIsDisplayed()
         compose.onNodeWithText("No meals recorded").assertIsDisplayed()
         compose.onNodeWithText("Your first meal starts here").assertIsDisplayed()
+    }
+
+    @Test fun snappedMealShowsThinkingOnTodayUntilCoachFinishes() {
+        val id = TodayFixture.thinkingMeal(context)
+        launch()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Thinking… ·", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("Captured", substring = true).assertCountEquals(0)
+        val db = repository!!.database(id)
+        val turn = db.coachTurnsWithoutPhotos().single()
+        db.transaction(null) { it.finishCoachTurn(turn.id, "Done") }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Thinking…", substring = true)).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun startNewDayCallsTheStore() {
