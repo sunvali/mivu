@@ -131,6 +131,7 @@ fun SettingsScreen(
                     SettingsRow("Privacy Policy", R.drawable.ic_shield, onClick = { uri.openUri(MivuLinks.PRIVACY) }) {
                         Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, Modifier.size(20.dp))
                     }
+                    SettingsRow("Rate Mivu", R.drawable.ic_star, modifier = Modifier.testTag("rateMivu"), onClick = { rateMivu(context::tryStart) })
                     // The system share sheet; nothing is prompted elsewhere.
                     SettingsRow("Share Mivu", R.drawable.ic_ios_share, modifier = Modifier.testTag("shareMivu"), onClick = { context.tryStart(MivuInvite.intent()) })
                 }

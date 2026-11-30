@@ -37,9 +37,23 @@ class SupportRowsTest {
 
     @Test fun supportListsFeedbackPrivacyAndShareAsFullSizeRows() {
         screen()
-        for (row in listOf("sendFeedback", "shareMivu")) compose.onNodeWithTag(row).performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        for (row in listOf("sendFeedback", "rateMivu", "shareMivu")) compose.onNodeWithTag(row).performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText("Send feedback").performClick()
         assertEquals(1, feedback)
+    }
+
+    @Test fun rateMivuOpensThePlayStoreListing() {
+        intending(hasAction(Intent.ACTION_VIEW)).respondWith(Instrumentation.ActivityResult(Activity.RESULT_OK, null))
+        screen()
+        compose.onNodeWithTag("rateMivu").performScrollTo().performClick()
+        val view = Intents.getIntents().single { it.action == Intent.ACTION_VIEW }
+        assertEquals("market://details?id=com.yakov103.mivu", view.dataString)
+    }
+
+    @Test fun rateMivuFallsBackToTheWebPageWithoutAStoreApp() {
+        val tried = mutableListOf<String?>()
+        rateMivu { tried += it.dataString; tried.size > 1 }
+        assertEquals(listOf("market://details?id=com.yakov103.mivu", "https://play.google.com/store/apps/details?id=com.yakov103.mivu"), tried)
     }
 
     @Test fun shareMivuOpensTheShareSheetWithTheInvite() {
