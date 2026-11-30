@@ -99,6 +99,21 @@ just type "bread". The owner's decision:
 - Clear evidence of real gluten always wins over the assumption: a label
   listing wheat, a restaurant menu item, "regular pizza".
 
+### The first times, and exposure over time
+
+Both were added by the owner during the build.
+
+- While the person has never answered for a plainly named food such as
+  pizza, Pip's reply after logging it invites them: "I marked the pizza as
+  containing gluten. If it was gluten-free, tell me and I'll remember." It
+  is one line in the reply, never a question that blocks anything, and it
+  stops once they have answered for that food.
+- **Progress > More > Gluten exposure** shows, for the chosen range, how
+  many days had a food marked "Contains gluten" or "May contain gluten",
+  and opens a list of those days with the foods and their marks. The row
+  appears for people with a chip or with marked foods. Pip gets the same
+  list from `get_progress`.
+
 ### Fixing a mark
 
 Two ways (owner's decision, changed during the build: marking must be easy
@@ -125,8 +140,7 @@ without the coach):
 - Other allergies now. Nut allergy, Lactose-free and the rest stay plain
   chips with no marks.
 - Marks on meals logged before the chip was on. No backfill.
-- A daily or weekly gluten summary, Pip notices about gluten, or marks in
-  the PDF report.
+- Pip notices about gluten, or marks in the PDF report.
 - Android. It follows later with its own copies.
 - Barcode or ingredient databases. The check is Pip's reading of the name,
   the photo and any label in it.

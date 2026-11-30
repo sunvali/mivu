@@ -17,17 +17,24 @@ Branch `feat/gluten-check`, from `main` at `e0ff2c89`.
   allergy is a new row plus its wording.
 - The notes and the OpenAI consent text now name diet and health conditions
   and say the mark is an estimate, not medical advice.
+- Progress > More has a **Gluten exposure** row for people with a chip or
+  with marked foods. It counts the days in the range with a food marked
+  "Contains gluten" or "May contain gluten" and opens a day-by-day list.
+  Pip reads the same list through `get_progress`.
+- While a person has never answered for a plainly named food such as pizza,
+  Pip marks it "Contains gluten" and its reply invites them to say it was
+  gluten-free, which Pip then remembers.
 
 ## Evidence
 
-Source `d0e3e2ddc2fc1af62856787b38fb505862685116`. Xcode 27.2 (27B52), iOS 27.0 simulator "Mivu gluten-check 2"
+Source `ba6cc292b4d788f3de73fa460dde5b7e182207c9`. Xcode 27.2 (27B52), iOS 27.0 simulator "Mivu gluten-check 2"
 (iPhone 17 Pro), plain `xcodebuild test -testPlan Mivu -only-testing:...
 SWIFT_VERSION=6.0` with `TEST_RUNNER_TZ=Asia/Jerusalem`. XcodeBuildMCP was not
 offered in this session.
 
 | Run | Result |
 | --- | --- |
-| FoodChecksTests, CoachManualEngineTests, CoachToolsFixtureTests, CoachReceiptPresentationTests, DiaryPreferencesDraftTests, OnboardingSetupSaveTests, CoachEditParityTests, CoachEngineTests, LanguageTextTests, HebrewSurfaceTextTests | 151 tests in 10 suites passed |
+| FoodChecksTests, CoachManualEngineTests, CoachToolsFixtureTests, CoachReceiptPresentationTests, DiaryPreferencesDraftTests, OnboardingSetupSaveTests, CoachEditParityTests, CoachEngineTests, CoachBatchTransactionTests, ProgressStoreTests, ProgressAnalyticsTests, LanguageTextTests, HebrewSurfaceTextTests | 209 tests in 13 suites passed |
 | FoodCheckUITests (light and dark) | 2 of 2 passed |
 | `python3 scripts/ci/languages.py check` | passed |
 
@@ -47,7 +54,10 @@ Named tests for the behaviour:
   `renamingAFoodDropsItsCheckButAnAmountChangeKeepsIt`, `correctingOnlyTheCheckIsAValidEdit`.
 - A corrected mark shows on the card: `cardShowsTheMarkAsItIsNowAfterACorrection`.
 - Settings draft: `dietChipsAreDraftedSavedAndKeptBesideOtherTags`.
-- The journey on screen: `testCeliacChipMarksLoggedFoodsAndExplainsWhy`.
+- Exposure list and its row: `tellingPipSwitchesTheChipThenFoodsCarryChecks`
+  (the `get_progress` window), `testCeliacChipMarksLoggedFoodsAndExplainsWhy`.
+- The journey on screen: `testCeliacChipMarksLoggedFoodsAndExplainsWhy`
+  (chips, card, meal screen, marking by hand, Progress row and list, Tell Pip).
 
 An earlier whole `MivuTests` run on this branch (1698 tests, before the last
 fixes) failed only in tests that do not touch this change: the known
@@ -58,7 +68,11 @@ CoachCameraTests, DiaryDatabaseLockTests, LoopbackCallbackTests, 36 of 36).
 
 Reviews: a design reviewer on light and dark screenshots, a QA pass on the
 simulator through the UI-test fixture (no bugs), an independent code review,
-and the App Store review skill 1.5.0 (ready with changes; see below).
+and the App Store review skill 1.5.0 (ready with changes; see below). All
+four ran before marking by hand's level choices were restyled, before the
+learn-first rule, and before the Progress row and Pip's first-times line
+were added; those later parts have tests and screenshots but no second
+review.
 
 ## Not verified
 
