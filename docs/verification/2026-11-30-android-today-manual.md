@@ -27,3 +27,12 @@ Light unless named: `today-blank-light`, `today-meals-light`, `today-coach-think
 - Snap It on Today opens the existing Coach camera (it does not log a photo without a chat), the Snap It tip, the sideways Duo layout and the scroll-indicator flash are not ported.
 - At font scale 2.0 the stacked bar takes about 40% of the screen; iOS caps its sizes, Android does not.
 - "Ask Pip" in the manual form uses `CoachViewModel.tell`, which saves the text as its own Coach message under one ID per text and leaves the composer's draft alone.
+
+## Review round (2026-11-30)
+
+Source `9086c96fa11c5dd751410c65aacd5266fc510680`, emulator `Mivu_Parity_3` (Android 17, API 37).
+
+- Unit: `./gradlew :app:testDebugUnitTest`: 403 tests, 1 failed (`CoachToolsTest.declarationsMatchIosGolden`, failing on main, fixed by the Coach contract change). Lint: 0 errors. `TodayScreenTest` 20/20, `CoachComposerTest.tellSavesItsOwnMessageAndKeepsTheComposerDraft` 1/1 (new).
+- Code review: no blocking findings. It confirmed the gap named above: Android's own captures do not link a Coach turn to a meal, so the row state appears only for turns that carry one. Fixed here: Ask Pip restores the composer's own draft when the form closes mid-send; the Today bar takes touches that miss its buttons; an unknown Coach state is skipped instead of failing the Today refresh.
+- UX/UI review of the screenshots: ship after fixes. Fixed here: at large text the Snap It button drops its second line, so more of the day stays in view. Kept as on iOS: the two buttons with "Add manually" as a link, the describe box wording and the Diary menu order.
+- Senior QA walk-through on the emulator: blocked. The device-control tool stopped answering after a host restart ("Remote daemon RPC protocol is incompatible"); the evidence above is from Compose tests and their screenshots.
