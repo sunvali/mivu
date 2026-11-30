@@ -34,7 +34,7 @@ struct FoodWatch: Equatable, Sendable {
     /// The stored diet chip.
     var tag: String
     var subject: String
-    /// Strict also counts hidden sources and cross-contact, and takes plainly named foods as the person's own version.
+    /// Strict also counts hidden sources and cross-contact as `may`.
     var strict: Bool
 
     static let all = [
@@ -77,10 +77,11 @@ extension FoodWatch {
         switch subject {
         case "gluten":
             let clear = "contains: any food normally made with wheat, barley, rye or spelt, such as ordinary bread, pasta, noodles, pizza, pastry, cake, breaded or battered food, couscous, bulgur, seitan and beer."
-            let assumed = "use none with the reason Assumed your gluten-free version, written in their language"
+            // Nobody is assumed to eat gluten-free versions until they said so or marked one by hand.
+            let own = "A plainly named food such as bread, pasta or pizza is contains, unless they said it was gluten-free, their saved preferences say they eat the gluten-free version of it, or a recent check on the same food has confirmed true and level none; then use none with the reason Assumed your gluten-free version, written in their language. A food known only from a photo never gets that assumption."
             return strict
-                ? "Subject gluten, for celiac disease, strict. Every food must carry this check, never null. \(clear) may: food that often hides gluten or shares equipment with it, such as soy sauce, oats not labelled gluten-free, fried food from a shared fryer, sauces, gravies, soups, sausages, marinated food, and restaurant dishes with unknown ingredients. none: nothing suggests gluten. This person is careful: when they plainly name, in their own words, a food that has a common gluten-free version, such as bread, pasta, pizza, crackers or cereal, and nothing shows it was the ordinary kind, \(assumed). A food known only from a photo never gets that assumption."
-                : "Subject gluten, a gluten-free preference, clear gluten only. \(clear) none: a food that plainly has no gluten grain, such as eggs, fruit, vegetables, plain meat, fish, rice or potatoes. Never use may for this person: for a food that might hide gluten, such as soy sauce, other sauces, fried food or a restaurant dish with unknown ingredients, set checks to null so it shows no mark. A plainly named food such as bread or pasta is contains, unless they said it was gluten-free or their saved preferences say they eat the gluten-free version of it; then \(assumed)."
+                ? "Subject gluten, for celiac disease, strict. Every food must carry this check, never null. \(clear) may: food that often hides gluten or shares equipment with it, such as soy sauce, oats not labelled gluten-free, fried food from a shared fryer, sauces, gravies, soups, sausages, marinated food, and restaurant dishes with unknown ingredients. none: nothing suggests gluten. \(own)"
+                : "Subject gluten, a gluten-free preference, clear gluten only. \(clear) none: a food that plainly has no gluten grain, such as eggs, fruit, vegetables, plain meat, fish, rice or potatoes. Never use may for this person: for a food that might hide gluten, such as soy sauce, other sauces, fried food or a restaurant dish with unknown ingredients, set checks to null so it shows no mark. \(own)"
         default: return ""
         }
     }

@@ -70,9 +70,8 @@ and the App Store review skill 1.5.0 (ready with changes; see below).
 
 ## Open for the owner
 
-- App Store review skill, guideline 1.4.1: with the Celiac chip, a typed
-  "pizza" is taken as the person's gluten-free version and marked "No gluten
-  expected". This is the approved careful-person rule, and it is the highest
-  review and safety risk in the feature. It no longer applies to photos.
+- Settled on 2026-11-29: the App Store review skill flagged assuming a
+  Celiac person's typed "pizza" to be gluten-free (guideline 1.4.1). The
+  owner chose "learn first" for both chips, and the prompt was changed.
 - The privacy policy on mivuapp.com should name diet and health conditions
   and the gluten marks in the stored-data and OpenAI sections.

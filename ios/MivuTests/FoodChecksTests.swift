@@ -152,6 +152,7 @@ import Testing
         let relaxed = try #require(FoodWatch.instruction(["Gluten-free"]))
         #expect(relaxed.contains("Never use may for this person") && relaxed.contains("saved preferences say") && relaxed.contains("set checks to null"))
         #expect(strict.contains("Every food must carry this check") && strict.contains("known only from a photo never gets that assumption"))
+        #expect(strict.contains("is contains, unless they said it was gluten-free") && strict.contains("saved preferences say"), "Nobody is assumed to eat gluten-free versions before they say so")
         for text in [strict, relaxed] {
             #expect(text.contains("never write or say that a food is safe") && text.contains("Never ask a question about a food check"))
             #expect(text.contains("confirmed true was set by the person") && text.contains("When edit_item changes a food's name, send fresh checks"))

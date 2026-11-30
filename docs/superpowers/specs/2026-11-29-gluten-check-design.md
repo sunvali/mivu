@@ -87,15 +87,15 @@ preferences.
 Many people with these chips eat gluten-free bread and pasta every day and
 just type "bread". The owner's decision:
 
-- **Celiac chip**: the person is careful from day one. A plainly named food
-  that has a common gluten-free version ("bread", "pasta", "pizza") is taken
-  as their gluten-free version: **No gluten expected**, reason "Assumed your
-  gluten-free version." Only a food they named in words gets this; a food
-  known only from a photo never does.
-- **Gluten-free chip**: Pip marks plain bread as **Contains gluten** until the person
-  says or corrects once that they eat gluten-free versions. Pip then
-  remembers it as a line in their saved preferences (the existing free-text
-  field, visible and editable in Settings) and assumes from then on.
+- **Both chips learn first** (owner's decision, changed after the App Store
+  review flagged assuming from day one as the top risk): Pip marks plain
+  bread as **Contains gluten** until the person says once that they eat
+  gluten-free versions, or sets that food's mark by hand. From then on that
+  food is **No gluten expected**, reason "Assumed your gluten-free version."
+  Only a food they named in words gets this; a food known only from a photo
+  never does.
+- Pip remembers a stated habit as a line in their saved preferences (the
+  existing free-text field, visible and editable in Settings).
 - Clear evidence of real gluten always wins over the assumption: a label
   listing wheat, a restaurant menu item, "regular pizza".
 
