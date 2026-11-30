@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -87,6 +88,7 @@ fun SettingsScreen(
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val uri = LocalUriHandler.current
+    val context = LocalContext.current
     var stickers by remember { mutableStateOf(false) }
     if (stickers) PipStickerSheet(onDismiss = { stickers = false })
     Scaffold(
@@ -123,12 +125,14 @@ fun SettingsScreen(
                 }
             }
             GroupHeader("Support")
-            WhiteCard(onClick = onOpenFeedback) {
-                SettingsRow("Send feedback", R.drawable.ic_feedback, modifier = Modifier.testTag("sendFeedback"))
-            }
-            WhiteCard(onClick = { uri.openUri(MivuLinks.PRIVACY) }) {
-                SettingsRow("Privacy Policy", R.drawable.ic_shield) {
-                    Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, Modifier.size(20.dp))
+            WhiteCard {
+                Column {
+                    SettingsRow("Send feedback", R.drawable.ic_feedback, modifier = Modifier.testTag("sendFeedback"), onClick = onOpenFeedback)
+                    SettingsRow("Privacy Policy", R.drawable.ic_shield, onClick = { uri.openUri(MivuLinks.PRIVACY) }) {
+                        Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, Modifier.size(20.dp))
+                    }
+                    // The system share sheet; nothing is prompted elsewhere.
+                    SettingsRow("Share Mivu", R.drawable.ic_ios_share, modifier = Modifier.testTag("shareMivu"), onClick = { context.tryStart(MivuInvite.intent()) })
                 }
             }
             Footnote("Calorie and nutrition figures are estimates, not medical advice. Check with a doctor or registered dietitian " +
