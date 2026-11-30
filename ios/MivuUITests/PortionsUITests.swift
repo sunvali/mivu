@@ -136,6 +136,58 @@ import XCTest
         XCTAssertEqual(input.value as? String, "Here is the plan from my dietitian:")
     }
 
+    /// The portion screens in dark mode, Hebrew and a large text size, kept for design review. Lookups are by identifier, so they hold in any language.
+    func testPortionScreensOpenInDarkHebrewAndLargeText() {
+        defer { XCUIDevice.shared.appearance = .light }
+        let looks: [(name: String, dark: Bool, arguments: [String])] = [
+            ("dark", true, ["--proof-english"]),
+            ("hebrew", false, ["-AppleLanguages", "(he)", "-AppleLocale", "he_IL"]),
+            ("large", false, ["--proof-english", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        ]
+        for look in looks {
+            XCUIDevice.shared.appearance = look.dark ? .dark : .light
+            let app = XCUIApplication()
+            app.launchArguments = ["--diary-ui-test", UUID().uuidString, "--portions-fixture"] + look.arguments
+            app.launch()
+            XCTAssertTrue(app.buttons["logMeal"].waitForExistence(timeout: 20), look.name)
+            XCTAssertTrue(app.segmentedControls["portionSwitch"].waitForExistence(timeout: 10), look.name)
+            XCTAssertTrue(app.descendants(matching: .any)["portionTiles"].exists, look.name)
+            keep(look.name + "-1-today", app)
+            let meal = app.buttons["mealRow"].firstMatch
+            // The row starts under the Snap It and Log meal buttons, where it still reports itself hittable; at large text it starts further down.
+            let bar = app.buttons["snapIt"]
+            for _ in 0..<8 where !(meal.exists && meal.frame.midY < bar.frame.minY - 20) { app.swipeUp() }
+            keep(look.name + "-2-today-meals", app)
+            meal.tap()
+            let food = app.buttons["editItem"].firstMatch
+            XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10), look.name)
+            sleep(1); keep(look.name + "-3-meal", app)
+            // At large text the foods start below the fold of a lazy list.
+            for _ in 0..<8 where !food.exists { app.swipeUp() }
+            XCTAssertTrue(food.exists, look.name)
+            nudgeUp(app); keep(look.name + "-4-meal-foods", app)
+            for _ in 0..<4 where !food.isHittable { nudgeUp(app) }
+            food.tap()
+            XCTAssertTrue(app.buttons["countsAs-protein"].waitForExistence(timeout: 10), look.name)
+            keep(look.name + "-5-edit-food", app)
+            app.terminate()
+
+            let goals = XCUIApplication()
+            goals.launchArguments = ["--diary-ui-test", UUID().uuidString, "--portions-fixture"] + look.arguments
+            goals.launch()
+            XCTAssertTrue(goals.buttons["logMeal"].waitForExistence(timeout: 20), look.name)
+            goals.buttons["profileSettings"].tap()
+            let row = goals.buttons["editGoals"]
+            XCTAssertTrue(goals.buttons["doneSettings"].waitForExistence(timeout: 10), look.name)
+            for _ in 0..<8 where !(row.exists && row.isHittable) { goals.swipeUp() }
+            row.tap()
+            XCTAssertTrue(goals.buttons["trackingKind-portions"].waitForExistence(timeout: 10), look.name)
+            sleep(1); keep(look.name + "-6-goals", goals)
+            goals.swipeUp(); keep(look.name + "-7-goals-sizes", goals)
+            goals.terminate()
+        }
+    }
+
     func testAPersonWithoutAPlanSeesNoSwitch() {
         let app = launch(UUID().uuidString, ["--diary-progress-fixture"])
         XCTAssertFalse(app.segmentedControls["portionSwitch"].exists)
