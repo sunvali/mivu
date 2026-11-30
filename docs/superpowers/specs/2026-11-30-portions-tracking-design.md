@@ -98,6 +98,13 @@ Portions replace grams, for days whose plan is portions, in these places:
   today, in one short line ("1 protein and 1 carb. 4 protein and 5 carb
   left today.").
 
+**The quick switch** (the owner's request, added after the mockups): a
+person in portions mode gets a small two-part control, **Portions | Grams**,
+above the tiles on Today. Grams shows the exact gram row Today has now.
+The choice also applies to the meal screens, is remembered on the device,
+and never changes the plan or the budget. Coach keeps speaking in portions.
+A person not in portions mode never sees the control.
+
 These stay in calories and grams: Progress charts and insights, widgets and
 the Live Activity, exports, and the "More details" nutrient fields in the
 food editor.
@@ -271,9 +278,9 @@ check pattern.
 **Asking before saving a read plan.** Use the smallest thing Coach already
 has for confirming before a change. The card with "Use this plan" and "Not
 now" in mockup 6 is the intent. Coach's only confirm today
-(`ask_clarification` with kind `confirm`) is tied to removing one meal;
-extend it to carry a plan question with two answers if that stays small,
-otherwise Pip asks in text and the person answers in chat. What is fixed:
+(`ask_clarification` with kind `confirm`) is a fixed question about
+removing one meal, so the first version asks in text and the person
+answers in chat; the card can follow later. What is fixed:
 Pip is told not to save before a yes, and the saved change is one undoable
 receipt. The rule lives in Pip's instructions, as the explicit-request
 rule for goals does today; the engine does not add a gate, because the
