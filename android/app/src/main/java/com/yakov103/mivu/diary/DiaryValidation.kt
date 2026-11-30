@@ -279,7 +279,9 @@ internal fun validateWeight(w: WeightEntry) = ok(
 internal fun validateWorkout(w: WorkoutSession) {
     ok(
         w.revision > 0 && w.revision < 1_000_000 && w.durationMinutes in 1..1440 && w.exercises.size <= 100 &&
-            w.estimatedBurnKcal.inRange(0.0, 100_000.0, true) && (w.burnSource == null || w.estimatedBurnKcal != null),
+            w.estimatedBurnKcal.inRange(0.0, 100_000.0, true) && (w.burnSource == null || w.isFromHealth || w.estimatedBurnKcal != null) &&
+            w.isFromHealth == (w.healthSource != null) &&
+            (w.healthSource?.let { !it.blankLikeSwift() && it.atMost(100) } ?: true),
         "workout",
     )
     for (e in w.exercises) {

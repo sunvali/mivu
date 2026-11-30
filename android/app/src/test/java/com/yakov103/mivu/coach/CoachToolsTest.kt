@@ -56,7 +56,7 @@ class CoachToolsTest {
     @Test fun declarationsMatchIosGolden() {
         val golden = SwiftJson.parseToJsonElement(resource("tools.json"))
         val ours = CoachTools.declarations()
-        assertEquals(33, ours["tools"]!!.jsonArray.size) // 15 core + 18 manual, as iOS declares
+        assertEquals(35, ours["tools"]!!.jsonArray.size) // 17 core + 18 manual, as iOS declares
         // Per tool first, so a mismatch names the tool.
         golden.jsonObject["tools"]!!.jsonArray.zip(ours["tools"]!!.jsonArray).forEach { (ios, android) ->
             assertEquals(ios.jsonObject["name"].toString(), canonical(ios).toString(), canonical(android).toString())
@@ -126,9 +126,9 @@ class CoachToolsTest {
         val four = parse("ask_clarification", """{"kind":"meal","candidates":[$one,$one,$one,$one]}""") as CoachCommand.Clarification
         assertEquals(4, four.candidates.size)
         rejects("ask_clarification", """{"kind":"meal","candidates":[$one,$one,$one,$one,$one]}""")
-        assertEquals(CoachCommand.Clarification(CoachClarification.portion, emptyList()), parse("ask_clarification", """{"kind":"portion","candidates":null}"""))
+        assertEquals(CoachCommand.Clarification(CoachClarification.portion, emptyList(), null, emptyList()), parse("ask_clarification", """{"kind":"portion","candidates":null}"""))
         // confirm names exactly one meal; a named food stands for its meal.
-        assertEquals(CoachCommand.Clarification(CoachClarification.confirm, listOf(CoachReply.Target.Meal(id(20)))),
+        assertEquals(CoachCommand.Clarification(CoachClarification.confirm, listOf(CoachReply.Target.Meal(id(20))), null, emptyList()),
             parse("ask_clarification", """{"kind":"confirm","candidates":[{"meal_id":"${s(20)}","item_id":"${s(41)}"}]}"""))
         rejects("ask_clarification", """{"kind":"confirm"}""")
         rejects("ask_clarification", """{"kind":"maybe"}""")
@@ -137,11 +137,11 @@ class CoachToolsTest {
     @Test fun candidateMustBeSeenThisTurn() {
         rejects("ask_clarification", """{"kind":"meal","candidates":[{"meal_id":"${s(99)}"}]}""")
         rejects("ask_clarification", """{"kind":"food","candidates":[{"meal_id":"${s(20)}","item_id":"${s(43)}"}]}""") // review item
-        assertEquals(CoachCommand.Clarification(CoachClarification.food, listOf(CoachReply.Target.Item(id(20), id(41)))),
+        assertEquals(CoachCommand.Clarification(CoachClarification.food, listOf(CoachReply.Target.Item(id(20), id(41))), null, emptyList()),
             parse("ask_clarification", """{"kind":"food","candidates":[{"meal_id":"${s(20)}","item_id":"${s(41).lowercase()}"}]}"""))
         val found = CoachMealCandidate(id(99), id(10), "2026-10-01", "UTC", 1, Instant.EPOCH, null,
             listOf(CoachMealCandidate.Item(id(98), "Synthetic soup", 1.0, "bowl")), 0, "Synthetic", false)
-        assertEquals(CoachCommand.Clarification(CoachClarification.meal, listOf(CoachReply.Target.Item(id(99), id(98)))),
+        assertEquals(CoachCommand.Clarification(CoachClarification.meal, listOf(CoachReply.Target.Item(id(99), id(98))), null, emptyList()),
             parse("ask_clarification", """{"kind":"meal","candidates":[{"meal_id":"${s(99)}","item_id":"${s(98)}"}]}""", found = listOf(found)))
     }
 
@@ -235,5 +235,82 @@ class CoachToolsTest {
         // Patch keys ignore expected_* guards and null fields, so a retry with the same intent matches.
         assertEquals(write("move_meal", """{"meal_id":"${s(20)}","expected_revision":3,"target_local_date":"2026-10-23"}""").target,
             write("move_meal", """{"target_local_date":"2026-10-23","expected_revision":4,"meal_id":"${s(20)}"}""").target)
+    }
+
+    private val oneRow = """{"name":"Synthetic rice","quantity":1,"unit":"cup","kcal":200,"carbs":null,"protein":null,"fat":null,"evidence_id":null,"from_label":false}"""
+
+    @Test fun unclearFoodAsksWithItsNameAndOptions() {
+        val ask = parse("ask_clarification", """{"kind":"food","candidates":null,"about":" hummos ","options":["Hummus","Hamas dip"]}""") as CoachCommand.Clarification
+        assertEquals(CoachCommand.Clarification(CoachClarification.food, emptyList(), "hummos", listOf("Hummus", "Hamas dip")), ask)
+        assertEquals(CoachCommand.Clarification(CoachClarification.food, emptyList(), null, emptyList()),
+            parse("ask_clarification", """{"kind":"food","candidates":null,"about":null,"options":null}"""))
+        val record = """{"meal_id":"${s(20)}"}"""
+        for (bad in listOf(
+            """{"kind":"food","options":["a","b","c","d"]}""", """{"kind":"food","options":["a","a"]}""", """{"kind":"food","options":[" "]}""",
+            """{"kind":"portion","options":["a"]}""", """{"kind":"food","candidates":[$record],"options":["a"]}""",
+            """{"kind":"food","about":"${"x".repeat(61)}"}""", """{"kind":"food","about":"two\nlines"}""", """{"kind":"food","about":""}""",
+        )) rejects("ask_clarification", bad)
+    }
+
+    @Test fun packageLabelValuesAreMarkedAsReadFromTheLabel() {
+        val rows = """[{"name":"Synthetic granola","quantity":40,"unit":"g","kcal":180,"carbs":26,"protein":4,"fat":7,"from_label":true},
+            {"name":"Synthetic apple","quantity":1,"unit":"piece","kcal":80,"carbs":20,"protein":0,"fat":0,"from_label":null}]"""
+        val items = (write("log_food", """{"target_local_date":"2026-10-24","items":$rows}""") as CoachWrite.Food).items
+        assertEquals(NutritionProvenance.confirmedLabel, items[0].provenance)
+        assertEquals("Read from package label", items[0].reference)
+        assertTrue("the reading and the eaten portion stay unverified", items[0].uncertain)
+        assertEquals(NutritionProvenance.estimate, items[1].provenance)
+    }
+
+    @Test fun setModelNamesTheModelAsTheyAskedForIt() {
+        assertEquals(CoachCommand.SetModel("Astra"), parse("set_model", """{"model":"Astra"}"""))
+        rejects("set_model", """{"model":""}""")
+        rejects("set_model", """{"model":"${"a".repeat(101)}"}""")
+        rejects("set_model", """{"model":"Astra","extra":1}""")
+    }
+
+    @Test fun copyMealRepeatsASavedMealWithNewItemIDs() {
+        val copied = write("copy_meal", """{"source_meal_id":"${s(20)}","expected_revision":3,"target_local_date":"2026-10-25","eaten_at":null}""") as CoachWrite.Food
+        assertEquals("2026-10-25", copied.date)
+        assertEquals(meal.items.map { it.name to it.nutrition }, copied.items.map { it.name to it.nutrition })
+        assertTrue(copied.items.map { it.id }.toSet().intersect(meal.items.map { it.id }.toSet()).isEmpty())
+        assertEquals(null, copied.eatenAt)
+        assertEquals(false, copied.reviewFirst)
+        rejects("copy_meal", """{"source_meal_id":"${s(20)}","expected_revision":2,"target_local_date":"2026-10-25"}""") // stale
+        rejects("copy_meal", """{"source_meal_id":"${s(99)}","expected_revision":3,"target_local_date":"2026-10-25"}""") // unknown
+        fun at(date: String, clock: String) = ((CoachTools.parse(CoachToolCall("c", "c", "copy_meal", "mivu",
+            """{"source_meal_id":"${s(20)}","expected_revision":3,"target_local_date":"$date","eaten_at":"$clock"}"""),
+            listOf(meal), emptyList(), zone = "UTC") as CoachCommand.Write).write as CoachWrite.Food).eatenAt
+        assertEquals(Instant.parse("2026-10-25T08:00:00Z"), at("2026-10-25", "2026-10-25 08:00"))
+        assertEquals(null, at("2026-10-25", "2026-10-20 08:00"))
+    }
+
+    @Test fun mealTitleIsOptionalTrimmedAndNeverBlocksLogging() {
+        fun title(raw: String) = (write("log_food", """{"target_local_date":"2026-10-24","items":[$oneRow],"meal_title":$raw}""") as CoachWrite.Food).title
+        assertEquals("Chicken and rice", title("\" Chicken and rice \""))
+        assertEquals(null, title("null"))
+        assertEquals(null, title("\"   \""))
+        assertEquals(null, title("\"${"x".repeat(81)}\""))
+        assertEquals("x".repeat(80), title("\"${"x".repeat(80)}\""))
+        val tail = """"meal_id":"${s(20)}","expected_revision":3"""
+        val append = (write("append_food", """{$tail,"items":[$oneRow],"meal_title":"Oats and rice"}""") as CoachWrite.Manual).edit as CoachManualEdit.Append
+        assertEquals("Oats and rice", append.title)
+        val edit = (write("edit_item", """{$tail,"item_id":"${s(41)}","quantity":2,"meal_title":"Oats and milk"}""") as CoachWrite.Manual).edit as CoachManualEdit.Item
+        assertEquals("Oats and milk", edit.title)
+        val delete = (write("delete_item", """{$tail,"item_id":"${s(41)}","meal_title":"Milk"}""") as CoachWrite.Manual).edit as CoachManualEdit.DeleteItem
+        assertEquals("Milk", delete.title)
+    }
+
+    @Test fun titleNeverChangesTheCommandFingerprint() {
+        val args = """{"target_local_date":"2026-10-24","items":[$oneRow]}"""
+        val plain = write("log_food", args)
+        val titled = write("log_food", args.dropLast(1) + ""","meal_title":"Rice bowl"}""")
+        assertEquals(plain.commandFingerprint(), titled.commandFingerprint())
+    }
+
+    @Test fun healthWorkoutsCannotBeClaimedByTheModel() {
+        val base = """"local_date":"2026-10-24","kind":"cardio","duration_minutes":30,"exercises":[],"estimated_burn_kcal":200"""
+        assertTrue(write("log_workout", """{$base,"burn_source":"modelEstimate"}""") is CoachWrite.Workout)
+        rejects("log_workout", """{$base,"burn_source":"health"}""")
     }
 }

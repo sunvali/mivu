@@ -51,7 +51,8 @@ enum class NutritionProvenance { sample, user, confirmedLabel, identifiedSource,
 enum class SubmissionState { captured, waitingForConnection, analyzing, awaitingReview, saved, needsRetry, cancelled }
 enum class MealTimePrecision { exact, dateOnly }
 enum class WorkoutKind { strength, cardio, other }
-enum class WorkoutBurnSource { userEstimate, modelEstimate }
+/** `health` marks a workout imported from Apple Health (iOS only); its [WorkoutSession.healthSource] names the source app. */
+enum class WorkoutBurnSource { userEstimate, modelEstimate, health }
 enum class ManualNutritionOperation { create, append }
 
 @Serializable
@@ -171,7 +172,31 @@ data class DiaryMeal(
     val items: List<FoodItem>,
     val photos: List<MealPhoto>,
     val submissions: List<MealSubmission>,
+    /** The Coach's name for a mixed meal; null when never titled. */
+    val title: MealTitle? = null,
 )
+
+/** A meal name plus the foods it described, so adding or removing a food anywhere drops a stale name. */
+@Serializable
+data class MealTitle(val text: String, val foods: List<String>) {
+    companion object {
+        private fun key(name: String) = name.trim().lowercase()
+        fun of(text: String, foods: List<String>) = MealTitle(text, foods.map(::key).sorted())
+    }
+    fun names(items: List<FoodItem>) = foods == items.map { key(it.name) }.sorted()
+}
+
+/**
+ * One food keeps its name; several use the Coach title while it still fits, else the first two names and a count.
+ * [spoken] says the count in words, since TalkBack reads "+2" as "plus 2".
+ */
+fun mealTitle(items: List<FoodItem>, title: MealTitle?, note: String, spoken: Boolean = false): String {
+    fun name(item: FoodItem) = if (item.provenance == NutritionProvenance.sample) "Apple (sample)" else item.name
+    if (items.size > 1 && title != null && title.names(items)) return title.text
+    if (items.size > 2) return name(items[0]) + ", " + name(items[1]) + if (spoken) " and ${items.size - 2} more" else " +${items.size - 2}"
+    if (items.isNotEmpty()) return items.joinToString(", ", transform = ::name)
+    return note.trim().ifEmpty { "Meal" }
+}
 
 @Serializable
 data class WeightEntry(
@@ -221,7 +246,10 @@ data class WorkoutSession(
     val exercises: List<WorkoutExercise>,
     val estimatedBurnKcal: Double? = null,
     val burnSource: WorkoutBurnSource? = null,
-)
+    val healthSource: String? = null,
+) {
+    val isFromHealth get() = burnSource == WorkoutBurnSource.health
+}
 
 @Serializable
 data class DiarySnapshot(
