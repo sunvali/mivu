@@ -135,7 +135,7 @@ fun FeedbackScreen(
                 }
             }
             OutlinedTextField(form.message, { form.message = it }, Modifier.fillMaxWidth().testTag("feedbackMessage"), minLines = 5, maxLines = 10,
-                label = { Text(form.kind.prompt) }, isError = form.overLimit,
+                label = { Text("Message") }, placeholder = { Text(form.kind.prompt) }, isError = form.overLimit,
                 supportingText = if (form.count > FeedbackReport.MESSAGE_LIMIT - 400) {
                     { Text("${form.count} of ${FeedbackReport.MESSAGE_LIMIT} characters", Modifier.testTag("feedbackCount")) }
                 } else null)
