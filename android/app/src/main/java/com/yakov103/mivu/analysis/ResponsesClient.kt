@@ -34,6 +34,9 @@ private const val ERROR_LIMIT = 65_536
 private const val NOT_ELIGIBLE_CODE = "subscription_sharing_user_not_eligible"
 private val ITEM_TYPES = listOf("message", "reasoning", "function_call")
 
+/** The tiny synthetic request that tells whether OpenAI lets this account's plan be used here. */
+object EligibilityCheck { const val PROMPT = "Synthetic eligibility check. Reply with OK." }
+
 /** Lists models and runs one streamed Responses request under the ChatGPT plan token. */
 class ResponsesClient(private val base: String = "https://api.openai.com/v1/") {
     // Messages are fixed local text: the token and provider bodies never reach them.

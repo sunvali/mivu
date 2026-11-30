@@ -3,6 +3,7 @@ package com.yakov103.mivu.connection
 import android.content.SharedPreferences
 import androidx.annotation.VisibleForTesting
 import com.yakov103.mivu.analysis.AvailableModel
+import com.yakov103.mivu.analysis.EligibilityCheck
 import com.yakov103.mivu.coach.CoachTools
 import com.yakov103.mivu.analysis.FoodTable
 import com.yakov103.mivu.analysis.GeminiNano
@@ -28,7 +29,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 
 @Suppress("EnumEntryName") // iOS case names
-enum class AccountState { disconnected, connected, planPermissionMissing }
+enum class AccountState { disconnected, connected, planPermissionMissing, planNotEligible }
 
 @Suppress("EnumEntryName")
 enum class ConnectionNotice(val text: String) {
@@ -37,7 +38,7 @@ enum class ConnectionNotice(val text: String) {
     unavailable("Connection unavailable. Try again."),
     offline("Can't reach ChatGPT. Check your internet connection, then try again."),
     quota("ChatGPT usage limit reached. Open Manage usage in Settings, then retry when usage is available."),
-    permission("Enable ChatGPT plan usage before sending a request."),
+    permission("You\u2019re signed in. Allow Mivu to use your ChatGPT plan for analysis."),
     revoked("Reconnect to authorize plan usage."),
     disconnected("Local credentials removed"),
     unconfirmed("Local credentials removed. Remote revocation unconfirmed."),
@@ -70,6 +71,9 @@ data class ConnectionState(
     /** Gemini Nano download progress 0..1 while one runs; it keeps running when the person leaves the screen. */
     val nanoProgress: Float? = null,
     val nanoFailed: Boolean = false,
+    /** The saved session carries the plan scopes, so a not-eligible account can be re-checked without signing in again. */
+    val planScopeGranted: Boolean = false,
+    val notEligibleNoticeSeen: Boolean = false,
 ) {
     val planAuthorized get() = account == AccountState.connected && !isConnecting && !isDisconnecting && models.any { it.slug == selectedModel }
 
@@ -78,12 +82,16 @@ data class ConnectionState(
      * phone until the person picks ChatGPT. Without a choice, on-device when this phone can run it, then ChatGPT.
      */
     val provider get() = when {
+        // A plan that can't be used in other apps hands ChatGPT's role to on-device AI while it is available.
+        account == AccountState.planNotEligible && nano == NanoStatus.available && storedProvider != CoachProvider.onDevice -> CoachProvider.onDevice
         storedProvider != null -> storedProvider
         // Someone with a saved ChatGPT connection keeps it until they pick on-device, also while it restores at launch.
         planAuthorized || registrationID != null || savedRegistration -> CoachProvider.chatGPT
         nano == NanoStatus.available -> CoachProvider.onDevice
         else -> CoachProvider.chatGPT
     }
+    /** The plan can't be used and nothing else can answer, so the person is told once. */
+    val showsNotEligibleNotice get() = account == AccountState.planNotEligible && nano != NanoStatus.available && !notEligibleNoticeSeen
     /** On-device is chosen but a Nano check says the model cannot answer; Pip points to Settings. */
     val nanoMissing get() = provider == CoachProvider.onDevice && nanoKnown && nano != NanoStatus.available
     /** Whether the current provider can answer a Coach turn now. */
@@ -92,7 +100,7 @@ data class ConnectionState(
     val coachModels get() = if (provider == CoachProvider.chatGPT && planAuthorized) models else emptyList()
     /** Only ChatGPT tunes onboarding targets; the formula estimate beats the on-device model there. */
     val tunesTargets get() = provider == CoachProvider.chatGPT && planAuthorized
-    val showsPlanWelcome get() = account == AccountState.connected && !planWelcomeSeen
+    val showsPlanWelcome get() = account == AccountState.connected && !planWelcomeSeen && !isConnecting
 
     /** iOS `ChatGPTConnectButton.defaultTitle`. */
     val buttonTitle get() = when {
@@ -133,6 +141,9 @@ class ChatGPTConnection(
     private val lock = Any()
     private var generation = 0
     private var connecting: Job? = null
+    private var lastEligibilityCheck: Long? = null
+    // The catalog of the signed-in account, so re-checks send one tiny request and nothing else.
+    private var catalog: List<AvailableModel>? = null
     // A sign-in waits for launch restoration so a late restore cannot replace the new session.
     private val restoring = Mutex()
 
@@ -147,6 +158,7 @@ class ChatGPTConnection(
             restoring.withLock { auth.restore(selection) }
             if (!ifCurrent(revision) { apply(auth.snapshot()) }) return
             if (state.value.account == AccountState.connected) loadModels(revision)
+            else if (state.value.account == AccountState.planNotEligible) checkEligibility()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -158,6 +170,12 @@ class ChatGPTConnection(
     fun recordConsent() {
         prefs.edit().putBoolean(CONSENT, true).apply()
         _state.update { it.copy(consented = true) }
+    }
+
+    fun acknowledgeNotEligibleNotice() {
+        val owner = _state.value.registrationID ?: return
+        prefs.edit().putString(NOT_ELIGIBLE_SEEN, owner).apply()
+        _state.update { it.copy(notEligibleNoticeSeen = true) }
     }
 
     fun acknowledgePlanWelcome() {
@@ -223,8 +241,9 @@ class ChatGPTConnection(
             val current = state.value
             val selection = current.registrationID ?: prefs.getString(SELECTED, null)
             val returning = store.registrations().firstOrNull { it.id == selection }
-            val attempt = OAuthAttempt.make(store.hostID(), returning?.issuedClientID, loop.start(),
-                requestPlanConsent = returning != null && current.account == AccountState.planPermissionMissing)
+            // The second consent: a signed-in account that still lacks plan permission or was refused is asked once more.
+            val askedConsent = returning != null && current.account in listOf(AccountState.planPermissionMissing, AccountState.planNotEligible)
+            val attempt = OAuthAttempt.make(store.hostID(), returning?.issuedClientID, loop.start(), requestPlanConsent = askedConsent)
             if (!ifCurrent(revision) {}) return
             open(attempt.authorizationUrl)
             val code = attempt.consumeCallback(withTimeout(5 * 60_000L) { loop.await() })
@@ -234,9 +253,17 @@ class ChatGPTConnection(
                 _state.update { it.copy(savedRegistration = true) }
                 if (prefs.getString(PAUSED, null) == session.registration.id) prefs.edit().remove(PAUSED).apply()
                 _state.update { it.copy(models = emptyList(), selectedModel = "") }
-                apply(auth.snapshot())
+                catalog = null
+                val snapshot = auth.snapshot()
+                // Asked twice and still no plan scope: OpenAI doesn't offer this plan to other apps.
+                if (snapshot?.planPermissionGranted == true) prefs.edit().remove(NOT_ELIGIBLE).apply()
+                else if (askedConsent) prefs.edit().putString(NOT_ELIGIBLE, session.registration.id).apply()
+                apply(snapshot)
             }
-            if (applied && state.value.account == AccountState.connected) loadModels(revision)
+            if (applied && state.value.account == AccountState.connected) {
+                loadModels(revision)
+                checkEligibility(force = true)
+            }
         } catch (e: Exception) {
             val notice = when (e) {
                 is CancellationException -> ConnectionNotice.cancelled // includes the five-minute timeout
@@ -300,6 +327,8 @@ class ChatGPTConnection(
             ifCurrent(revision) {
                 if (outcome != null) {
                     if (prefs.getString(SELECTED, null) == previous.registrationID) prefs.edit().remove(SELECTED).apply()
+                    prefs.edit().remove(NOT_ELIGIBLE).remove(NOT_ELIGIBLE_SEEN).apply()
+                    catalog = null
                     _state.update { it.copy(savedRegistration = prefs.getString(SELECTED, null) != null) }
                     val notice = if (outcome == RevocationOutcome.Confirmed) ConnectionNotice.disconnected else ConnectionNotice.unconfirmed
                     _state.update { it.copy(notice = notice) }
@@ -372,18 +401,61 @@ class ChatGPTConnection(
         try {
             val token = auth.accessToken(expectedRegistrationID = owner)
             if (!ifCurrent(revision) {}) return
-            val catalog = client.models(token)
-            ifCurrent(revision) {
-                _state.update { s ->
-                    s.copy(models = catalog, selectedModel = s.selectedModel.takeIf { m -> catalog.any { it.slug == m } }
-                        ?: catalog.firstOrNull()?.slug.orEmpty())
-                }
-            }
+            val fetched = client.models(token)
+            ifCurrent(revision) { adopt(fetched) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             reflectFailure(e, revision)
         }
+    }
+
+    private fun adopt(fetched: List<AvailableModel>) {
+        catalog = fetched
+        _state.update { s ->
+            s.copy(models = fetched, selectedModel = s.selectedModel.takeIf { m -> fetched.any { it.slug == m } }
+                ?: fetched.firstOrNull()?.slug.orEmpty())
+        }
+    }
+
+    /** One tiny request that tells whether OpenAI lets this account's plan be used here; temporary failures change nothing. */
+    suspend fun checkEligibility(force: Boolean = false) {
+        val (revision, owner, selected) = synchronized(lock) {
+            val s = _state.value
+            val owner = s.registrationID
+            val now = System.currentTimeMillis()
+            if ((s.account != AccountState.connected && s.account != AccountState.planNotEligible) || !s.planScopeGranted ||
+                owner == null || s.isDisconnecting || (!force && lastEligibilityCheck?.let { now - it < RECHECK_MS } == true)
+            ) return
+            lastEligibilityCheck = now
+            Triple(generation, owner, s.selectedModel)
+        }
+        try {
+            val token = auth.accessToken(expectedRegistrationID = owner)
+            val models = catalog ?: client.models(token)
+            val model = models.firstOrNull { it.slug == selected }?.slug ?: models.firstOrNull()?.slug ?: return
+            client.run(model, EligibilityCheck.PROMPT, null, null, token)
+            ifCurrent(revision) {
+                if (_state.value.account != AccountState.planNotEligible) return@ifCurrent
+                prefs.edit().remove(NOT_ELIGIBLE).apply()
+                apply(auth.snapshot())
+                if (_state.value.account == AccountState.connected) adopt(models)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            when (e) {
+                ResponsesClient.Failure.NotEligible -> ifCurrent(revision) { markNotEligible(auth.snapshot()) }
+                ResponsesClient.Failure.Unauthorized, ResponsesClient.Failure.Forbidden, SessionError.InvalidRefresh -> reflectFailure(e, revision)
+            }
+        }
+    }
+
+    private fun markNotEligible(snapshot: SessionSnapshot?) {
+        if (snapshot == null) return pause(null)
+        prefs.edit().putString(NOT_ELIGIBLE, snapshot.registrationID).apply()
+        if (prefs.getString(PAUSED, null) == snapshot.registrationID) prefs.edit().remove(PAUSED).apply()
+        _state.update { it.copy(account = AccountState.planNotEligible, models = emptyList(), selectedModel = "", notice = null) }
     }
 
     private fun reflectFailure(error: Exception, revision: Int) {
@@ -392,7 +464,8 @@ class ChatGPTConnection(
             apply(snapshot)
             val notice = when {
                 error == ResponsesClient.Failure.QuotaReached -> ConnectionNotice.quota
-                error == ResponsesClient.Failure.Forbidden -> { pause(snapshot); ConnectionNotice.permission }
+                error == ResponsesClient.Failure.NotEligible -> { markNotEligible(snapshot); null }
+                error == ResponsesClient.Failure.Forbidden -> { pause(snapshot); if (snapshot == null) ConnectionNotice.revoked else ConnectionNotice.permission }
                 error == ResponsesClient.Failure.Unauthorized -> { pause(snapshot); ConnectionNotice.revoked }
                 error == SessionError.InvalidRefresh || snapshot == null -> {
                     _state.update { it.copy(account = AccountState.disconnected, models = emptyList(), selectedModel = "") }
@@ -410,7 +483,8 @@ class ChatGPTConnection(
     }
 
     private fun pause(snapshot: SessionSnapshot?) {
-        if (snapshot != null) prefs.edit().putString(PAUSED, snapshot.registrationID).apply()
+        // A revoked or refused token no longer says anything about the plan; the next sign-in decides again.
+        if (snapshot != null) prefs.edit().putString(PAUSED, snapshot.registrationID).remove(NOT_ELIGIBLE).apply()
         _state.update {
             it.copy(account = if (snapshot == null) AccountState.disconnected else AccountState.planPermissionMissing,
                 models = emptyList(), selectedModel = "")
@@ -420,11 +494,20 @@ class ChatGPTConnection(
     private fun apply(snapshot: SessionSnapshot?) = _state.update { s ->
         val account = when {
             snapshot == null -> AccountState.disconnected
+            prefs.getString(NOT_ELIGIBLE, null) == snapshot.registrationID -> AccountState.planNotEligible
             snapshot.planPermissionGranted && prefs.getString(PAUSED, null) != snapshot.registrationID -> AccountState.connected
             else -> AccountState.planPermissionMissing
         }
         val cleared = if (account == AccountState.connected) s else s.copy(models = emptyList(), selectedModel = "")
-        cleared.copy(account = account, registrationID = snapshot?.registrationID)
+        // A sign-in without plan permission keeps explaining itself until permission is given, also after a relaunch.
+        val notice = when {
+            account == AccountState.planPermissionMissing -> s.notice ?: ConnectionNotice.permission
+            s.notice == ConnectionNotice.permission -> null
+            else -> s.notice
+        }
+        cleared.copy(account = account, registrationID = snapshot?.registrationID, notice = notice,
+            planScopeGranted = snapshot?.planPermissionGranted ?: false,
+            notEligibleNoticeSeen = snapshot != null && prefs.getString(NOT_ELIGIBLE_SEEN, null) == snapshot.registrationID)
     }
 
     /** Runs [block] under the lock only while [revision] is current; returns whether it ran. */
@@ -440,5 +523,8 @@ class ChatGPTConnection(
         const val PAUSED = "pausedRegistrationID"
         const val SELECTED = "selectedRegistrationID"
         const val PROVIDER = "aiProvider"
+        const val NOT_ELIGIBLE = "notEligibleRegistrationID"
+        const val NOT_ELIGIBLE_SEEN = "notEligibleNoticeSeenRegistrationID"
+        const val RECHECK_MS = 900_000L
     }
 }
