@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,8 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,6 +39,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,8 +55,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -88,11 +86,13 @@ import com.yakov103.mivu.coach.CoachInferenceResult
 import com.yakov103.mivu.connection.AccountState
 import com.yakov103.mivu.connection.ConnectionNotice
 import com.yakov103.mivu.connection.ConnectionState
+import com.yakov103.mivu.connection.CoachProvider
 import com.yakov103.mivu.connection.NanoStatus
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.GoalRecord
 import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.ProfileAbout
+import com.yakov103.mivu.diary.ProfileAbout.Activity
 import com.yakov103.mivu.diary.ProfileAbout.Pace
 import com.yakov103.mivu.diary.ProfileAbout.Sex
 import com.yakov103.mivu.diary.goal
@@ -114,22 +114,28 @@ import com.yakov103.mivu.pip.PipGestureLibrary
 import com.yakov103.mivu.pip.PipRigScene
 import com.yakov103.mivu.pip.rememberMotionPlayback
 import com.yakov103.mivu.ui.DialogSystemBarIcons
+import com.yakov103.mivu.ui.MeasureRuler
 import com.yakov103.mivu.ui.progress.editorFailure
 import com.yakov103.mivu.ui.progress.fieldText
 import com.yakov103.mivu.ui.progress.progressNumber
 import com.yakov103.mivu.ui.settings.ChatGPTConnectButton
 import com.yakov103.mivu.ui.settings.ChatGPTPlanHint
+import com.yakov103.mivu.ui.settings.ConnectStyle
 import com.yakov103.mivu.ui.settings.PlanCopy
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.KG_PER_LB
 import com.yakov103.mivu.ui.today.WhiteCard
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.Instant
 import java.time.LocalDate
 import java.time.Year
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
-import kotlin.math.floor
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.properties.ReadWriteProperty
 import kotlin.random.Random
@@ -145,19 +151,29 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 
-// Port of ios/Mivu/Onboarding/OnboardingView.swift: Pip asks a few questions, ChatGPT turns them into daily targets,
-// and accepting saves the profile, weight and goal. Opens once on a diary this launch created, and from Settings.
+// Port of ios/Mivu/Onboarding/OnboardingView.swift: Pip asks one question per screen, shows the formula targets at once, and
+// ChatGPT can tune them on the last screen. Saving writes the profile, weight and goal. Opens once on a diary this launch
+// created, and from Settings.
 
-private val DietChoices = listOf("Gluten-free", "Lactose-free", "Vegetarian", "Vegan", "Type 1 diabetes", "Type 2 diabetes", "Crohn's", "IBS", "Nut allergy")
+/** As iOS `ProfileAbout.dietChoices`, without the pregnancy choice, which has its own place. */
+private val DietChoices = listOf("Celiac", "Gluten-free", "Lactose-free", "Vegetarian", "Vegan", "Type 1 diabetes", "Type 2 diabetes", "Crohn's", "IBS", "Nut allergy")
 
 /** One decimal, as iOS stores weights and shows pounds. */
 private fun tenth(value: Double) = (value * 10).roundToLong() / 10.0
+
+private fun shownHeight(cm: Double, metric: Boolean) = (if (metric) cm else cm / 2.54).roundToInt().toString()
+private fun shownWeight(kg: Double, metric: Boolean) = String.format(Locale.ROOT, "%.1f", tenth(if (metric) kg else kg / KG_PER_LB))
+private fun feetAndInches(inches: Double) = inches.roundToInt().let { "${it / 12}′ ${it % 12}″" }
+private fun plain(value: Double, maxDecimals: Int) = BigDecimal(value).setScale(maxDecimals, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()
+private fun monthAndYear(at: Instant) = DateTimeFormatter.ofPattern("LLLL yyyy").withLocale(Locale.getDefault()).format(at.atZone(ZoneId.systemDefault()))
 
 /** A one-shot Pip reaction; a fresh id replays the same pose. */
 data class PipReaction(val pose: CompanionPose, val id: UUID = UUID.randomUUID())
 
 // 18, not iOS's 13: Google's ML Kit GenAI terms (Gemini Nano) bar apps likely to be used by anyone under 18.
 private const val MIN_AGE = 18
+private const val DEFAULT_HEIGHT = "170"
+private const val DEFAULT_WEIGHT = "70.0"
 
 /**
  * Setup's answers and step, kept in [savedState] so they survive process death; numbers stay as typed, in the chosen
@@ -171,7 +187,7 @@ class OnboardingViewModel(
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
     @Suppress("EnumEntryName") // iOS case names
-    enum class Step { hello, about, goal, diet, connect, results }
+    enum class Step { hello, height, weight, birthYear, sex, goal, pace, diet, results }
 
     private fun <T> saved(key: String, initial: T) = object : ReadWriteProperty<Any?, T> {
         val state = mutableStateOf(if (savedState.contains(key)) savedState.get<T>(key) as T else initial)
@@ -179,15 +195,19 @@ class OnboardingViewModel(
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) { state.value = value; savedState[key] = value }
     }
 
+    val thisYear = Year.now().value
+
     var step by saved("step", Step.hello); private set
-    var heightText by saved("height", "")
-    var feetText by saved("feet", "")
-    var inchesText by saved("inches", "")
-    var weightText by saved("weight", "")
-    var birthYearText by saved("birthYear", "")
+    // Height and weights are text in the shown unit (centimetres or inches, kilograms or pounds); values are read as metric.
+    var heightText by saved("height", DEFAULT_HEIGHT)
+    var weightText by saved("weight", DEFAULT_WEIGHT)
     var targetText by saved("target", "")
-    var sex by saved("sex", Sex.unspecified)
-    var pace by saved("pace", Pace.steady)
+    private val defaultBirthYear = (thisYear - 30).toString()
+    var birthYearText by saved("birthYear", defaultBirthYear)
+    var sex by saved("sex", Sex.unspecified); private set
+    private var sexChosen by saved("sexChosen", false)
+    var activity by saved<Activity?>("activity", null); private set
+    var pace by saved("pace", Pace.steady); private set
     private var tags by saved("dietTags", ArrayList<String>())
     var notes by saved("notes", ""); private set
     var metricHeight by saved("metricHeight", true); private set
@@ -208,65 +228,74 @@ class OnboardingViewModel(
     var reaction by mutableStateOf<PipReaction?>(PipReaction(CompanionPose.Greeting)); private set
     private var ask: Job? = null
 
-    val thisYear = Year.now().value
     val dietTags: List<String> get() = tags
+    val holdsPregnancy get() = OnboardingAnswers.PREGNANCY_TAG in tags
+    fun sexIsChosen(choice: Sex) = sexChosen && sex == choice
+    /** Activity shows as "On my feet some" until another is picked, as the estimate assumes. */
+    val shownActivity get() = activity ?: Activity.some
 
-    val heightCm: Double? get() = if (metricHeight) progressNumber(heightText)
-        else progressNumber(feetText)?.let { (it * 12 + (progressNumber(inchesText) ?: 0.0)) * 2.54 }
+    val heightCm: Double? get() = progressNumber(heightText)?.let { if (metricHeight) it else it * 2.54 }
     private fun kg(text: String) = progressNumber(text)?.let { if (metricWeight) it else it * KG_PER_LB }
     val weightKg get() = kg(weightText)
     val targetKg get() = kg(targetText)
     val birthYear get() = birthYearText.trim().toIntOrNull()
 
-    val heightValid get() = heightCm?.let { it in 50.0..272.0 }
-    val weightValid get() = weightKg?.let { it in 20.0..400.0 }
-    val targetValid get() = targetKg?.let { it in 20.0..400.0 }
-    val birthYearValid get() = birthYear?.let { it in 1900..thisYear - MIN_AGE }
+    val heightValid get() = heightCm?.let { it in 50.0..272.0 } == true
+    val weightValid get() = weightKg?.let { it in 20.0..400.0 } == true
+    val targetValid get() = targetKg?.let { it in 20.0..400.0 } == true
+    val birthYearValid get() = birthYear?.let { it in 1900..thisYear - MIN_AGE } == true
     val tooYoung get() = birthYear?.let { it in thisYear - MIN_AGE + 1..thisYear } == true
 
     val answers: OnboardingAnswers? get() {
         val height = heightCm ?: return null
         val weight = weightKg ?: return null
-        val target = targetKg ?: return null
         val year = birthYear ?: return null
-        return OnboardingAnswers(ProfileAbout(height, year, sex, pace, dietTags, notes), weight, target)
+        return OnboardingAnswers(ProfileAbout(height, year, sex, pace, dietTags, notes, activity), weight, targetKg ?: weight)
     }
 
     val targets get() = NutritionValues(progressNumber(kcalText), progressNumber(carbsText), progressNumber(proteinText), progressNumber(fatText))
 
     val canContinue: Boolean get() = when (step) {
-        Step.about -> heightValid == true && weightValid == true && birthYearValid == true
-        Step.goal -> targetValid == true && answers?.targetIsHealthy == true
-        Step.connect -> connection.value.let { !it.isConnecting && !it.isDisconnecting }
+        Step.height -> heightValid
+        Step.weight -> weightValid
+        Step.birthYear -> birthYearValid
+        Step.goal -> targetValid && answers?.targetIsHealthy == true
         Step.results -> !asking && !saving && targets.let { t -> listOf(t.kcal, t.protein, t.carbs, t.fat).all { (it ?: -1.0) >= 0 } }
         else -> true
     }
 
     init {
         if (!prefilled) prefill()
-        // As iOS: a connection made on the Connect step goes straight on to the results.
+        // As iOS: connecting from the targets screen asks ChatGPT as soon as the account is ready.
         viewModelScope.launch {
-            connection.map { it.planAuthorized }.distinctUntilChanged().collect { if (it && step == Step.connect) go(Step.results) }
+            connection.map { it.tunesTargets }.distinctUntilChanged().collect { if (it && step == Step.results && explanation == null && !asking) askChatGPT() }
         }
     }
 
-    /** What is saved, so Settings' "Redo setup with Pip" starts from it; typed answers are never replaced. */
+    /** What is saved, so Settings' "Redo setup with Pip" starts from it; answers already given are never replaced. */
     private fun prefill() = viewModelScope.launch {
         val loaded = withContext(Dispatchers.IO) {
             runCatching {
                 val db = repository.database(profileID)
                 val (profile, weight) = db.read { tx -> tx.head.profile to tx.head.activeDayID?.let(tx::dayWeight) }
                 val today = LocalDate.now(ZoneId.of(profile.timeZoneID, ZoneId.SHORT_IDS)).toString()
-                Triple(profile.about, weight, db.goal(today)?.goalWeightKg)
+                Triple(profile, weight, db.goal(today)?.goalWeightKg)
             }.getOrNull()
         } ?: return@launch
-        val (about, weight, target) = loaded
-        if (about != null && heightText.isEmpty() && feetText.isEmpty() && birthYearText.isEmpty()) {
-            heightText = fieldText(tenth(about.heightCm)); birthYearText = about.birthYear.toString()
-            sex = about.sex; pace = about.pace; tags = ArrayList(about.dietTags); notes = about.healthNotes
+        val (profile, weight, target) = loaded
+        // Only what has not been answered yet, so a slow load never replaces an answer.
+        if (heightText == DEFAULT_HEIGHT && birthYearText == defaultBirthYear && !sexChosen && activity == null && tags.isEmpty() && notes.isEmpty()) {
+            // Chips chosen in Settings or through Pip before any setup carry into the answers.
+            profile.about?.let { about ->
+                heightText = shownHeight(about.heightCm, metricHeight); birthYearText = about.birthYear.toString()
+                sex = about.sex; sexChosen = true; activity = about.activity; pace = about.pace; tags = ArrayList(about.dietTags); notes = about.healthNotes
+            }
         }
-        if (weight != null && weightText.isEmpty()) weightText = fieldText(tenth(if (weight.unit == "lb") weight.value * KG_PER_LB else weight.value))
-        if (target != null && targetText.isEmpty()) targetText = fieldText(tenth(target))
+        if (weight != null && weightText == DEFAULT_WEIGHT) {
+            metricWeight = weight.unit != "lb"
+            weightText = shownWeight(if (weight.unit == "lb") weight.value * KG_PER_LB else weight.value, metricWeight)
+        }
+        if (target != null && targetText.isEmpty()) targetText = shownWeight(target, metricWeight)
         prefilled = true
     }
 
@@ -276,17 +305,18 @@ class OnboardingViewModel(
 
     fun updateNotes(text: String) { notes = text.take(2_000) }
 
+    fun choosePace(choice: Pace) { pace = choice }
+
+    fun chooseActivity(choice: Activity) { activity = choice }
+
+    /** Picks a sex and moves on, as iOS's cards; "Skip" is the unspecified one. */
+    fun chooseSex(choice: Sex) { sex = choice; sexChosen = true; advance() }
+
     /** Converts what is typed, so the stored metric value stays put. */
     fun useMetricHeight(metric: Boolean) {
         if (metric == metricHeight) return
-        val cm = heightCm
+        heightCm?.let { heightText = shownHeight(it, metric) }
         metricHeight = metric
-        if (metric) heightText = cm?.let { fieldText(tenth(it)) }.orEmpty()
-        else {
-            val inches = cm?.let { Math.round(it / 2.54) }
-            feetText = inches?.let { (it / 12).toString() }.orEmpty()
-            inchesText = inches?.let { (it % 12).toString() }.orEmpty()
-        }
     }
 
     fun useMetricWeight(metric: Boolean) {
@@ -294,28 +324,20 @@ class OnboardingViewModel(
         val weight = weightKg
         val target = targetKg
         metricWeight = metric
-        fun shown(kg: Double?) = kg?.let { fieldText(tenth(if (metric) it else it / KG_PER_LB)) }.orEmpty()
-        weightText = shown(weight); targetText = shown(target)
+        weight?.let { weightText = shownWeight(it, metric) }
+        target?.let { targetText = shownWeight(it, metric) }
     }
 
-    fun advance() {
-        var next = Step.entries.getOrElse(step.ordinal + 1) { Step.results }
-        if (next == Step.connect && connection.value.planAuthorized) next = Step.results
-        go(next)
-    }
+    fun advance() = go(Step.entries.getOrElse(step.ordinal + 1) { Step.results })
 
-    fun back() {
-        var previous = Step.entries.getOrElse(step.ordinal - 1) { Step.hello }
-        if (previous == Step.connect && connection.value.planAuthorized) previous = Step.diet
-        go(previous)
-    }
+    fun back() = go(Step.entries.getOrElse(step.ordinal - 1) { Step.hello })
 
     fun go(next: Step) {
         val forward = next.ordinal > step.ordinal
+        if (next == Step.goal && targetText.isEmpty()) targetText = weightText
         step = next
         when (next) {
-            Step.about -> react(CompanionPose.Attentive)
-            Step.goal -> react(CompanionPose.Saved)
+            Step.height -> react(CompanionPose.Attentive)
             Step.results -> if (forward) showEstimate()
             else -> if (forward) react(CompanionPose.Saved)
         }
@@ -344,7 +366,7 @@ class OnboardingViewModel(
             try {
                 val respond = inference()
                 val result = respond(OnboardingTargets.input(answers, answers.estimate(thisYear), thisYear), null)
-                val parsed = OnboardingTargets.parse(result.text) ?: throw ResponsesClient.Failure.Malformed("setup targets")
+                val parsed = OnboardingTargets.parse(result.text, answers.floor) ?: throw ResponsesClient.Failure.Malformed("setup targets")
                 show(parsed.targets); explanation = parsed.explanation
                 react(CompanionPose.Saved)
             } catch (e: CancellationException) {
@@ -415,8 +437,11 @@ fun OnboardingScreen(
                         Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back")
                     }
                 }
+                if (step == OnboardingViewModel.Step.sex) {
+                    TextButton({ model.chooseSex(Sex.unspecified) }, Modifier.align(Alignment.CenterEnd).heightIn(min = 48.dp).testTag("onboardingSkip")) { Text("Skip") }
+                }
                 if (step == OnboardingViewModel.Step.diet) {
-                    TextButton({ model.advance() }, Modifier.align(Alignment.CenterEnd).heightIn(min = 48.dp)) { Text("Skip") }
+                    TextButton({ model.advance() }, Modifier.align(Alignment.CenterEnd).heightIn(min = 48.dp).testTag("onboardingSkip")) { Text("Skip") }
                 }
             }
             // As the mockup: hello has no progress yet, so the bar starts on the first question.
@@ -432,61 +457,45 @@ fun OnboardingScreen(
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Page(model, connection, pip, if (imeVisible) 64.dp else 96.dp)
+                Page(model, connection, pip, if (imeVisible) 64.dp else 96.dp, onAgree, onConnect, onChooseNano, onDownloadNano)
             }
-            Actions(model, connection, onAgree, onConnect, onChooseNano, onDownloadNano)
+            Actions(model)
         }
     }
 }
 
 @Composable
-private fun Actions(
-    model: OnboardingViewModel, connection: ConnectionState, onAgree: () -> Unit, onConnect: () -> Unit,
-    onChooseNano: () -> Unit, onDownloadNano: () -> Unit,
-) {
+private fun Actions(model: OnboardingViewModel) {
     val step = model.step
-    val toResults = { onChooseNano(); model.go(OnboardingViewModel.Step.results) }
+    // Sex advances on a card tap, so it has no Continue.
+    if (step == OnboardingViewModel.Step.sex) return
     Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         model.saveError?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium) }
-        if (step == OnboardingViewModel.Step.connect) {
-            ChatGPTPlanHint(connection, Modifier.padding(bottom = 4.dp))
-            ChatGPTConnectButton(connection, onAgree, onConnect)
-            val nano = connection.nano
-            if (nano == NanoStatus.available || nano == NanoStatus.downloadable) {
-                // The download carries on in the app, so the setup goes on to the results at once.
-                TextButton(if (nano == NanoStatus.available) toResults else { { onDownloadNano(); toResults() } },
-                    Modifier.heightIn(min = 48.dp).testTag("onboardingChooseNano")) {
-                    Text(if (nano == NanoStatus.available) "Use Gemini Nano instead" else "Download Gemini Nano instead")
-                }
-                Footnote("No account, but much less accurate. It only logs meals and changes amounts.")
-            }
-            TextButton({ model.go(OnboardingViewModel.Step.results) }, Modifier.heightIn(min = 48.dp).testTag("onboardingSkipConnect")) {
-                Text("Use the estimate instead")
-            }
-        } else {
-            val busy = model.saving || (model.asking && step == OnboardingViewModel.Step.results)
-            Button(
-                onClick = { if (step == OnboardingViewModel.Step.results) model.save() else model.advance() },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("onboardingNext"),
-                enabled = model.canContinue,
-            ) {
-                if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                else Text(when (step) {
-                    OnboardingViewModel.Step.hello -> "Get started"
-                    OnboardingViewModel.Step.results -> "Save my targets"
-                    else -> "Continue"
-                }, style = MaterialTheme.typography.titleMedium)
-            }
+        Button(
+            onClick = { if (step == OnboardingViewModel.Step.results) model.save() else model.advance() },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("onboardingNext"),
+            enabled = model.canContinue,
+        ) {
+            if (model.saving) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+            else Text(when (step) {
+                OnboardingViewModel.Step.hello -> "Get started"
+                OnboardingViewModel.Step.results -> "Save my targets"
+                else -> "Continue"
+            }, style = MaterialTheme.typography.titleMedium)
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Page(model: OnboardingViewModel, connection: ConnectionState, pip: SetupPip, pipSize: Dp) {
+private fun Page(
+    model: OnboardingViewModel, connection: ConnectionState, pip: SetupPip, pipSize: Dp,
+    onAgree: () -> Unit, onConnect: () -> Unit, onChooseNano: () -> Unit, onDownloadNano: () -> Unit,
+) {
     val focus = LocalFocusManager.current
+    val weightUnit = if (model.metricWeight) "kg" else "lb"
     when (model.step) {
         OnboardingViewModel.Step.hello -> {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { pip.Show(170.dp) }
@@ -494,115 +503,193 @@ private fun Page(model: OnboardingViewModel, connection: ConnectionState, pip: S
             Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Promise(R.drawable.ic_monitor_weight, "Your body and goal", "Height, weight and where you want to be.")
                 Promise(R.drawable.ic_eco, "How you eat", "Diets, allergies or conditions Coach should know.")
-                Promise(R.drawable.ic_auto_awesome, "Targets that fit", "ChatGPT tunes calories, protein, carbs and fat.")
+                Promise(R.drawable.ic_auto_awesome, "Targets that fit", "Calories, protein, carbs and fat in seconds. ChatGPT can fine-tune them.")
             }
         }
-        OnboardingViewModel.Step.about -> {
-            Header("About you", "Used only to estimate your energy needs.") { pip.Show(pipSize) }
-            val weight = remember { FocusRequester() }
-            val inches = remember { FocusRequester() }
-            val birthYear = remember { FocusRequester() }
-            val height = remember { FocusRequester() }
-            LaunchedEffect(Unit) { if (model.heightCm == null) runCatching { height.requestFocus() } }
-            WhiteCard {
-                Column {
-                    LedgerRow("Height", model.heightValid == false) {
-                        if (model.metricHeight) {
-                            NumberField(model.heightText, { model.heightText = it }, "Height in centimetres", "onboardingHeight",
-                                Modifier.focusRequester(height), onNext = { weight.requestFocus() })
-                        } else {
-                            NumberField(model.feetText, { model.feetText = it }, "Feet", "onboardingFeet", Modifier.focusRequester(height),
-                                width = 48.dp, onNext = { inches.requestFocus() })
-                            Text("ft", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            NumberField(model.inchesText, { model.inchesText = it }, "Inches", "onboardingInches", Modifier.focusRequester(inches),
-                                width = 48.dp, onNext = { weight.requestFocus() })
-                        }
-                        UnitMenu(model.metricHeight, "cm", "in", "ft, in", model::useMetricHeight)
+        OnboardingViewModel.Step.height -> {
+            Header("How tall are you?", null) { pip.Show(pipSize) }
+            if (model.metricHeight) {
+                MeasureRuler("Height", model.heightText, { model.heightText = it }, 90.0..250.0, 1.0, "cm", 170.0, "onboardingHeight")
+            } else {
+                MeasureRuler("Height", model.heightText, { model.heightText = it }, 36.0..96.0, 1.0, "", 67.0, "onboardingHeight",
+                    formatted = ::feetAndInches, majorEvery = 12)
+            }
+            UnitPicker("Height unit", model.metricHeight, "cm", "ft, in", "onboardingHeightUnit", model::useMetricHeight)
+            if (!model.heightValid) InvalidNote()
+        }
+        OnboardingViewModel.Step.weight -> {
+            Header("What do you weigh?", null) { pip.Show(pipSize) }
+            WeightRuler("Weight", model.weightText, { model.weightText = it }, model.metricWeight, model.weightKg ?: 70.0, "onboardingWeight")
+            UnitPicker("Weight unit", model.metricWeight, "kg", "lb", "onboardingWeightUnit", model::useMetricWeight)
+            if (!model.weightValid) InvalidNote()
+        }
+        OnboardingViewModel.Step.birthYear -> {
+            Header("When were you born?", "Your age changes how much energy you burn.") { pip.Show(pipSize) }
+            MeasureRuler("Birth year", model.birthYearText, { model.birthYearText = it }, 1900.0..model.thisYear.toDouble(), 1.0, "",
+                (model.thisYear - 30).toDouble(), "onboardingBirthYear", majorEvery = 10)
+            if (model.tooYoung) InvalidNote("Mivu is for ages 18 and up") else if (!model.birthYearValid) InvalidNote()
+        }
+        OnboardingViewModel.Step.sex -> {
+            Header("Your sex", "Optional. Helps estimate the energy you burn.") { pip.Show(pipSize) }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(Sex.female to "Female", Sex.male to "Male", Sex.unspecified to "Prefer not to say").forEach { (sex, name) ->
+                    val chosen = model.sexIsChosen(sex)
+                    ChoiceCard(chosen, "onboardingSex-${sex.name}", Role.Button, { model.chooseSex(sex) }, minHeight = 56.dp) {
+                        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        if (chosen) Icon(painterResource(R.drawable.ic_check_circle), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     }
-                    HorizontalDivider(Modifier.padding(start = 16.dp))
-                    LedgerRow("Weight", model.weightValid == false) {
-                        NumberField(model.weightText, { model.weightText = it }, "Weight", "onboardingWeight", Modifier.focusRequester(weight),
-                            onNext = { birthYear.requestFocus() })
-                        UnitMenu(model.metricWeight, "kg", "lb", "lb", model::useMetricWeight)
-                    }
-                    HorizontalDivider(Modifier.padding(start = 16.dp))
-                    LedgerRow("Birth year", model.birthYearValid == false,
-                        if (model.tooYoung) "Mivu is for ages 18 and up" else "Check this value") {
-                        NumberField(model.birthYearText, { text -> model.birthYearText = text.filter(Char::isDigit).take(4) }, "Birth year",
-                            "onboardingBirthYear", Modifier.focusRequester(birthYear), keyboardType = KeyboardType.Number, onNext = null)
-                    }
-                    HorizontalDivider(Modifier.padding(start = 16.dp))
-                    LedgerRow("Sex", false) { SexMenu(model.sex) { model.sex = it } }
                 }
             }
-            Footnote("Sex is optional. Skipping it uses the midpoint of both formulas.")
+            Footnote("Prefer not to say uses the midpoint of both formulas.")
         }
         OnboardingViewModel.Step.goal -> {
-            Header("Your goal", "Enter your current weight to keep it.") { pip.Show(pipSize) }
-            val target = remember { FocusRequester() }
-            LaunchedEffect(Unit) { if (model.targetKg == null) runCatching { target.requestFocus() } }
-            WhiteCard {
-                LedgerRow("Target weight", model.targetValid == false) {
-                    NumberField(model.targetText, { model.targetText = it }, "Target weight", "onboardingTarget", Modifier.focusRequester(target), onNext = null)
-                    UnitMenu(model.metricWeight, "kg", "lb", "lb", model::useMetricWeight)
+            Header("What's your goal weight?", null) { pip.Show(pipSize) }
+            WeightRuler("Goal weight", model.targetText, { model.targetText = it }, model.metricWeight, model.targetKg ?: model.weightKg ?: 70.0, "onboardingTarget")
+            val answers = model.answers
+            when {
+                answers == null || !model.targetValid -> InvalidNote()
+                !answers.targetIsHealthy -> Footnote("That target is below a healthy weight for your height, so Mivu can't set it. Choose a " +
+                    "higher target, or talk to a doctor or registered dietitian.")
+                else -> Text(goalCaption(answers, model.metricWeight), Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
+            }
+        }
+        OnboardingViewModel.Step.pace -> {
+            Header("How active, and how fast?", null) { pip.Show(pipSize) }
+            Text("Day to day, you're…", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Activity.entries.forEach { activity ->
+                    val name = when (activity) { Activity.sitting -> "Mostly sitting"; Activity.some -> "On my feet some"; Activity.active -> "Very active" }
+                    val chosen = model.shownActivity == activity
+                    ChoiceCard(chosen, "onboardingActivity-${activity.name}", Role.RadioButton, { model.chooseActivity(activity) }) {
+                        Text(name, Modifier.weight(1f), fontWeight = if (chosen) FontWeight.SemiBold else null)
+                        RadioButton(chosen, onClick = null)
+                    }
                 }
             }
             val answers = model.answers
-            when {
-                answers == null || model.targetValid != true -> Unit
-                !answers.targetIsHealthy -> Footnote("That target is below a healthy weight for your height, so Mivu can't set it. Choose a " +
-                    "higher target, or talk to a doctor or registered dietitian.")
-                !answers.keepsWeight -> {
-                    Text(if (answers.targetKg < answers.weightKg) "How quickly would you like to lose it?" else "How quickly would you like to gain it?",
-                        Modifier.padding(top = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pace.entries.forEach { PaceRow(it, model.pace == it, model.metricWeight) { model.pace = it } }
-                    }
+            if (answers != null && !answers.keepsWeight) {
+                Text(if (answers.targetKg < answers.weightKg) "How quickly would you like to lose it?" else "How quickly would you like to gain it?",
+                    Modifier.padding(top = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Pace.entries.forEach { PaceRow(it, answers, model.pace == it, model.metricWeight, model.thisYear) { model.choosePace(it) } }
                 }
-                else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (Pace.entries.any { atFloor(it, answers, model.thisYear) }) Footnote("Mivu won't go below ${String.format(Locale.getDefault(), "%,.0f", answers.floor)} kcal a day.")
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.ic_check_circle), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("We'll aim to keep your weight steady.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         OnboardingViewModel.Step.diet -> {
-            Header("How do you eat?", "Pick anything that applies. Coach keeps it in mind for every suggestion.") { pip.Show(pipSize) }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DietChoices.forEach { tag ->
-                    val chosen = tag in model.dietTags
-                    FilterChip(chosen, { model.toggleDiet(tag) }, label = { Text(tag) },
-                        leadingIcon = if (chosen) { { Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(18.dp)) } } else null)
-                }
+            Header("How do you eat?", null) { pip.Show(pipSize) }
+            Text("Right now", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            DietChip(OnboardingAnswers.PREGNANCY_TAG, model)
+            if (model.holdsPregnancy) Row(
+                Modifier.fillMaxWidth().background(MivuTheme.colors.summarySurface, RoundedCornerShape(16.dp)).padding(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_favorite), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text("Mivu will aim to keep your weight steady. Your doctor or midwife is the best guide for how much to eat right now.")
             }
+            Text("Diet and health", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { DietChoices.forEach { DietChip(it, model) } }
             OutlinedTextField(model.notes, model::updateNotes, Modifier.fillMaxWidth(), label = { Text("Other allergies, intolerances or dislikes") },
                 minLines = 2, maxLines = 5, keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }))
         }
-        OnboardingViewModel.Step.connect -> {
-            Header("Let ChatGPT tune it", "Connect your ChatGPT account to turn your answers into personal targets.") { pip.Show(pipSize) }
-            WhiteCard {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    Promise(R.drawable.ic_shield, "Private by default", "Mivu asks before sharing anything with OpenAI. Your diary stays on this phone.")
-                    HorizontalDivider()
-                    Promise(R.drawable.ic_person, "Your own plan", "Recommended. Works with your ChatGPT plan and uses its allowance. No extra cost.")
-                }
-            }
-            if (connection.isConnecting) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-                Text("Waiting for ChatGPT…")
-            }
-            if (connection.account == AccountState.planNotEligible) Footnote(PlanCopy.SHORT)
-            connection.notice?.takeUnless { it == ConnectionNotice.permission }?.let { Footnote(it.text) }
-        }
         OnboardingViewModel.Step.results -> {
             Header("Your daily targets", null) { pip.Show(pipSize) }
-            Results(model)
+            Results(model, connection, onAgree, onConnect, onChooseNano, onDownloadNano)
         }
     }
 }
 
 @Composable
-private fun Results(model: OnboardingViewModel) {
+private fun InvalidNote(text: String = "Check this value") {
+    Text(text, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+}
+
+@Composable
+private fun WeightRuler(title: String, text: String, onChange: (String) -> Unit, metric: Boolean, placeholderKg: Double, tag: String) {
+    MeasureRuler(title, text, onChange, if (metric) 30.0..250.0 else 66.0..550.0, 0.1, if (metric) "kg" else "lb",
+        tenth(if (metric) placeholderKg else placeholderKg / KG_PER_LB), tag)
+}
+
+/** A segmented unit switch; the screen's model converts what is typed when it changes. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UnitPicker(label: String, metric: Boolean, metricLabel: String, imperialLabel: String, tag: String, onMetric: (Boolean) -> Unit) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = 240.dp).fillMaxWidth().semantics { contentDescription = label }) {
+            listOf(true to metricLabel, false to imperialLabel).forEachIndexed { i, (isMetric, name) ->
+                SegmentedButton(metric == isMetric, { onMetric(isMetric) }, SegmentedButtonDefaults.itemShape(i, 2),
+                    Modifier.heightIn(min = 48.dp).testTag("$tag-${if (isMetric) "metric" else "imperial"}")) { Text(name) }
+            }
+        }
+    }
+}
+
+private fun goalCaption(answers: OnboardingAnswers, metric: Boolean): String {
+    if (answers.keepsWeight) return "Keep my weight"
+    val difference = abs(answers.targetKg - answers.weightKg) / (if (metric) 1.0 else KG_PER_LB)
+    return "${plain(difference, 1)} ${if (metric) "kg" else "lb"} to ${if (answers.targetKg < answers.weightKg) "lose" else "gain"}"
+}
+
+/** One tappable choice: a card with a border that turns to the accent when chosen. */
+@Composable
+private fun ChoiceCard(chosen: Boolean, tag: String, role: Role, onClick: () -> Unit, minHeight: Dp = 48.dp, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    Surface(
+        Modifier.fillMaxWidth().testTag(tag).selectable(chosen, role = role, onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = if (chosen) MivuTheme.colors.summarySurface else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) accent else MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(Modifier.heightIn(min = minHeight).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
+
+@Composable
+private fun DietChip(tag: String, model: OnboardingViewModel) {
+    val chosen = tag in model.dietTags
+    FilterChip(chosen, { model.toggleDiet(tag) }, label = { Text(tag) }, modifier = Modifier.heightIn(min = 48.dp).testTag("dietChip-$tag"),
+        leadingIcon = if (chosen) { { Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(18.dp)) } } else null)
+}
+
+private fun atFloor(pace: Pace, answers: OnboardingAnswers, year: Int) = answers.targetKg < answers.weightKg && answers.estimate(year, pace).kcal == answers.floor
+
+@Composable
+private fun PaceRow(pace: Pace, answers: OnboardingAnswers, chosen: Boolean, metric: Boolean, year: Int, onSelect: () -> Unit) {
+    val name = when (pace) { Pace.gentle -> "Gentle"; Pace.steady -> "Steady"; Pace.faster -> "Faster" }
+    val weekly = answers.weeklyKg(pace)
+    val amount = if (metric) "${plain(weekly, 2)} kg a week" else "${plain(weekly / KG_PER_LB, 1)} lb a week"
+    val kcal = String.format(Locale.getDefault(), "%,.0f", answers.estimate(year, pace).kcal ?: 0.0)
+    val detail = answers.goalDate(pace, year = year)?.let { "$kcal kcal a day · by ${monthAndYear(it)}" } ?: "$kcal kcal a day"
+    ChoiceCard(chosen, "onboardingPace-${pace.name}", Role.RadioButton, onSelect, minHeight = 60.dp) {
+        Column(Modifier.weight(1f)) {
+            Text("$name · $amount", fontWeight = if (chosen) FontWeight.SemiBold else null)
+            Text(detail, style = MaterialTheme.typography.bodyMedium,
+                color = if (atFloor(pace, answers, year)) MivuTheme.colors.warning else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        RadioButton(chosen, onClick = null)
+    }
+}
+
+/** What the estimate is built from, so the number is not a black box. */
+private fun basis(answers: OnboardingAnswers, year: Int): String {
+    val activity = when (answers.about.activity ?: Activity.some) { Activity.sitting -> "mostly sitting"; Activity.some -> "on your feet some"; Activity.active -> "very active" }
+    if (answers.holdsWeight) return "Based on your body and being $activity, to keep your weight steady. Tap a number to change it."
+    val date = answers.goalDate(answers.about.pace, year = year) ?: return "Based on your body and being $activity. Tap a number to change it."
+    return "Based on your body and being $activity. At this pace you'd reach your goal around ${monthAndYear(date)}. Tap a number to change it."
+}
+
+@Composable
+private fun Results(
+    model: OnboardingViewModel, connection: ConnectionState, onAgree: () -> Unit, onConnect: () -> Unit, onChooseNano: () -> Unit, onDownloadNano: () -> Unit,
+) {
     WhiteCard {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
@@ -637,12 +724,12 @@ private fun Results(model: OnboardingViewModel) {
             Macro("Fat", MivuTheme.colors.fat, model.fatText, "onboardingFat", !model.asking) { model.fatText = it }
         }
     }
-    model.explanation?.let {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(it, style = MaterialTheme.typography.bodyLarge)
-        }
-    }
+    val answers = model.answers
+    val explanation = model.explanation
+    if (explanation != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(explanation, style = MaterialTheme.typography.bodyLarge)
+    } else if (answers != null) Text(basis(answers, model.thisYear), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (model.askFailed) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Footnote("ChatGPT couldn't answer just now. You can keep the estimate or try again.")
         OutlinedButton({ model.askChatGPT() }, Modifier.heightIn(min = 48.dp)) {
@@ -650,8 +737,37 @@ private fun Results(model: OnboardingViewModel) {
             Text("Try again", Modifier.padding(start = 8.dp))
         }
     }
+    if (connection.account == AccountState.planNotEligible) Footnote(PlanCopy.SHORT)
+    if (model.explanation == null && !connection.tunesTargets && connection.account != AccountState.planNotEligible) Tune(connection, onAgree, onConnect, onChooseNano, onDownloadNano)
     Footnote("These are estimates, not medical advice. Check with a doctor or registered dietitian before big changes to how you eat, " +
         "especially if you have a health condition. You can change targets any time in Settings › Goals.")
+}
+
+/** The optional ChatGPT step, after the estimate: one tap to sign in and tune, or Gemini Nano for logging. */
+@Composable
+private fun Tune(connection: ConnectionState, onAgree: () -> Unit, onConnect: () -> Unit, onChooseNano: () -> Unit, onDownloadNano: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (connection.isConnecting) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+            Text("Waiting for ChatGPT…")
+        } else {
+            ChatGPTPlanHint(connection)
+            ChatGPTConnectButton(connection, onAgree, onConnect, if (connection.account == AccountState.planPermissionMissing) connection.buttonTitle else "Tune with ChatGPT",
+                ConnectStyle.Outlined)
+            if (connection.account != AccountState.planPermissionMissing) Footnote("Shares your answers with ChatGPT after you agree.")
+        }
+        connection.notice?.takeUnless { it == ConnectionNotice.permission }?.let { Footnote(it.text) }
+        val nano = connection.nano
+        if (connection.storedProvider == CoachProvider.onDevice) Footnote("Coach will use Gemini Nano on this phone.")
+        else if (nano == NanoStatus.available || nano == NanoStatus.downloadable) {
+            // The download carries on in the app, so setup does not wait for it.
+            TextButton({ onChooseNano(); if (nano == NanoStatus.downloadable) onDownloadNano() }, Modifier.heightIn(min = 48.dp).testTag("onboardingChooseNano")) {
+                Text(if (nano == NanoStatus.available) "Use Gemini Nano instead" else "Download Gemini Nano instead")
+            }
+            Footnote("No account, but much less accurate. It only logs meals and changes amounts.")
+        }
+    }
 }
 
 @Composable
@@ -694,19 +810,6 @@ private fun Footnote(text: String) {
     Text(text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** A ledger row: label left, value and unit right, with a hint under the label when the value is out of range. */
-@Composable
-private fun LedgerRow(label: String, invalid: Boolean, error: String = "Check this value", value: @Composable RowScope.() -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
-            if (invalid) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        }
-        value()
-    }
-}
-
 @Composable
 private fun NumberField(
     value: String,
@@ -740,59 +843,6 @@ private fun NumberField(
             }
         },
     )
-}
-
-@Composable
-private fun UnitMenu(metric: Boolean, metricUnit: String, imperialUnit: String, imperialChoice: String, onMetric: (Boolean) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val shown = if (metric) metricUnit else imperialUnit
-    Box {
-        TextButton({ open = true }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Unit, $shown" }) {
-            Text(shown)
-            Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null, Modifier.size(20.dp))
-        }
-        DropdownMenu(open, { open = false }) {
-            DropdownMenuItem({ Text(metricUnit) }, { open = false; onMetric(true) })
-            DropdownMenuItem({ Text(imperialChoice) }, { open = false; onMetric(false) })
-        }
-    }
-}
-
-@Composable
-private fun SexMenu(sex: Sex, onSelect: (Sex) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    fun name(s: Sex) = when (s) { Sex.female -> "Female"; Sex.male -> "Male"; Sex.unspecified -> "Prefer not to say" }
-    Box {
-        TextButton({ open = true }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Sex, ${name(sex)}" }) {
-            Text(name(sex))
-            Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null, Modifier.size(20.dp))
-        }
-        DropdownMenu(open, { open = false }) {
-            listOf(Sex.female, Sex.male, Sex.unspecified).forEach { DropdownMenuItem({ Text(name(it)) }, { open = false; onSelect(it) }) }
-        }
-    }
-}
-
-@Composable
-private fun PaceRow(pace: Pace, chosen: Boolean, metric: Boolean, onSelect: () -> Unit) {
-    val name = when (pace) { Pace.gentle -> "Gentle"; Pace.steady -> "Steady"; Pace.faster -> "Faster" }
-    val amount = if (metric) "${pace.kgPerWeek} kg a week" else "${"%.1f".format(pace.kgPerWeek / KG_PER_LB)} lb a week"
-    val note = when (pace) { Pace.gentle -> "Easiest to keep up"; Pace.steady -> "Right for most people"; Pace.faster -> "Takes more discipline" }
-    val accent = MaterialTheme.colorScheme.primary
-    Surface(
-        Modifier.fillMaxWidth().selectable(chosen, role = Role.RadioButton, onClick = onSelect),
-        shape = RoundedCornerShape(16.dp),
-        color = if (chosen) accent.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) accent else MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(chosen, onClick = null, Modifier.padding(8.dp))
-            Column {
-                Text("$name · $amount", fontWeight = if (chosen) FontWeight.SemiBold else null)
-                Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
 }
 
 /** Setup's one Pip: the rig once it loads (the still image until then), showing the model's latest reaction. */

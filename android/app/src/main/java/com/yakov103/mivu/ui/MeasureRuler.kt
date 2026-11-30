@@ -56,6 +56,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -64,6 +65,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -99,6 +101,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * @param formatted replaces the text field with a read-only label, for values like 5′ 7″ that do not type as one number
  * @param majorEvery steps between labelled marks; by default every whole unit for 0.1 steps, else every 10
  * @param feedbackEvery steps between haptic ticks while dragging, so fine rulers tick only on round values
+ * @param enabled false dims the control and ignores input, while what it edits is still loading
  */
 @Composable
 fun MeasureRuler(
@@ -114,6 +117,7 @@ fun MeasureRuler(
     formatted: ((Double) -> String)? = null,
     majorEvery: Int? = null,
     feedbackEvery: Int = 1,
+    enabled: Boolean = true,
 ) {
     val count = ((range.endInclusive - range.start) / step).roundToInt() + 1
     val major = majorEvery ?: if (step < 1) (1 / step).roundToInt() else 10
@@ -140,6 +144,8 @@ fun MeasureRuler(
             if ((valueAt(index) / step).roundToInt() % feedbackEvery == 0) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
         }
     }
+    val focus = LocalFocusManager.current
+    LaunchedEffect(count) { snapshotFlow { state.isScrollInProgress && !programmatic }.collect { if (it) focus.clearFocus() } }
     // Typing, or an accessibility action, moves the ruler; "Remove animations" makes it jump.
     LaunchedEffect(number) {
         val target = indexOf(number ?: return@LaunchedEffect)
@@ -154,8 +160,8 @@ fun MeasureRuler(
     val spoken = formatted?.invoke(current) ?: "${write(current).removeSuffix(".0")} $unit".trim()
     var focused by remember { mutableStateOf(false) }
 
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Readout(title, text, onTextChange, formatted?.invoke(current), unit, placeholder, step, tag)
+    Column(modifier.fillMaxWidth().graphicsLayer { alpha = if (enabled) 1f else 0.5f }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Readout(title, text, onTextChange, formatted?.invoke(current), unit, placeholder, step, tag, enabled)
         // Numbers grow to the right on a scale in every language.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             BoxWithConstraints(
@@ -163,6 +169,7 @@ fun MeasureRuler(
                     .border(if (focused) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else BorderStroke(0.dp, Color.Transparent), RoundedCornerShape(8.dp))
                     .onFocusChanged { focused = it.isFocused }
                     .onKeyEvent { event ->
+                        if (!enabled) return@onKeyEvent false
                         val by = when (event.key) { Key.DirectionRight, Key.DirectionUp -> step; Key.DirectionLeft, Key.DirectionDown -> -step; else -> return@onKeyEvent false }
                         if (event.type == KeyEventType.KeyDown) nudge(by)
                         true
@@ -170,10 +177,11 @@ fun MeasureRuler(
                     .focusable()
                     .clearAndSetSemantics {
                         contentDescription = title
+                        if (!enabled) disabled()
                         stateDescription = spoken
                         val steps = (((range.endInclusive - range.start) / swipe).roundToInt() - 1).coerceAtLeast(0)
                         progressBarRangeInfo = ProgressBarRangeInfo(current.coerceIn(range).toFloat(), range.start.toFloat()..range.endInclusive.toFloat(), steps)
-                        setProgress { adjust(it.toDouble()); true }
+                        setProgress { if (enabled) adjust(it.toDouble()); enabled }
                         customActions = listOf(
                             CustomAccessibilityAction("Increase") { adjust(current + swipe); true },
                             CustomAccessibilityAction("Decrease") { adjust(current - swipe); true },
@@ -190,7 +198,7 @@ fun MeasureRuler(
                             drawContent()
                             drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.2f to Color.Black, 0.8f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
                         },
-                        state = state, contentPadding = PaddingValues(horizontal = edge), flingBehavior = rememberSnapFlingBehavior(state),
+                        state = state, userScrollEnabled = enabled, contentPadding = PaddingValues(horizontal = edge), flingBehavior = rememberSnapFlingBehavior(state),
                     ) {
                         items(count) { i ->
                             val isMajor = i % major == 0
@@ -215,7 +223,7 @@ fun MeasureRuler(
 private val TickWidth = 10.dp
 
 @Composable
-private fun Readout(title: String, text: String, onTextChange: (String) -> Unit, fixed: String?, unit: String, placeholder: Double, step: Double, tag: String) {
+private fun Readout(title: String, text: String, onTextChange: (String) -> Unit, fixed: String?, unit: String, placeholder: Double, step: Double, tag: String, enabled: Boolean) {
     // Scales with the system font size up to 1.5x, so the largest settings still fit beside the unit.
     val fontScale = LocalDensity.current.fontScale
     val numberStyle = MaterialTheme.typography.displayLarge.copy(
@@ -237,7 +245,7 @@ private fun Readout(title: String, text: String, onTextChange: (String) -> Unit,
                     .semantics { contentDescription = "$title, $unit".trimEnd(',', ' ') }
                     // Selecting the whole number on focus lets typing replace it, like a scale's display.
                     .onFocusChanged { if (it.isFocused) field = field.copy(selection = TextRange(0, field.text.length)) },
-                singleLine = true, textStyle = numberStyle,
+                enabled = enabled, singleLine = true, textStyle = numberStyle,
                 keyboardOptions = KeyboardOptions(keyboardType = if (step < 1) KeyboardType.Decimal else KeyboardType.Number),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 decorationBox = { inner ->

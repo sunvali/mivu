@@ -572,7 +572,9 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     OnboardingViewModel(repository, profileID, connection?.state ?: MutableStateFlow(ConnectionState()),
                         { connection?.inference() ?: { _, _ -> throw SessionError.NoActiveSession } }, createSavedStateHandle())
                 }
-                OnboardingScreen(model, onAgree = { connection?.recordConsent() }, onConnect = connect,
+                // Tuning targets needs ChatGPT as the provider, as iOS's "Tune with ChatGPT" sets it before signing in.
+                OnboardingScreen(model, onAgree = { connection?.recordConsent() },
+                    onConnect = { connection?.choose(CoachProvider.chatGPT); if (connection?.state?.value?.planAuthorized != true) connect() },
                     onFinish = { repository.finishSetup(profileID); navController.popBackStack<Route.Onboarding>(inclusive = true) },
                     onChooseNano = { connection?.choose(CoachProvider.onDevice) }, onDownloadNano = { connection?.startNanoDownload() })
             }
