@@ -68,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yakov103.mivu.R
+import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.ui.coach.CoachHistoryWindow.Direction
 import com.yakov103.mivu.ui.coach.CoachHistoryWindow.EdgeState
 import com.yakov103.mivu.diary.CoachReply
@@ -104,6 +105,8 @@ fun CoachScreen(
     checkIn: TodayViewModel? = null,
     /** A quoted workout opens its detail (#45). */
     onOpenWorkout: (UUID) -> Unit = {},
+    /** "Report this problem" after a failed turn: opens the feedback form with the turn's state. */
+    onReportProblem: (CoachTurnState) -> Unit = {},
 ) {
     val state by model.timeline.collectAsStateWithLifecycle()
     val activity by model.activity.collectAsStateWithLifecycle()
@@ -117,13 +120,14 @@ fun CoachScreen(
     // A failed weigh-in save from the bubble, as Today's snackbar.
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(checkIn) { checkIn?.messages?.collect { snackbar.showSnackbar(it, withDismissAction = true) } }
-    val actions = remember(model, onOpenMeal, onSeeToday, onSeeProgress, onOpenConnection, onOpenSettings, onOpenWorkout) {
+    val actions = remember(model, onOpenMeal, onSeeToday, onSeeProgress, onOpenConnection, onOpenSettings, onOpenWorkout, onReportProblem) {
         CoachRowActions(model::undo, onOpenMeal, { model.retry(it) }, { id, previous -> model.chooseDay(id, previous) }, model::answer,
             model::finishRest, onSeeToday, onSeeProgress, model::turnPhoto, model::mealPhoto,
             // As iOS reply(to:), typing follows the quote.
             reply = { turn, fromPip -> model.replyTo(turn, fromPip); focusRequester.requestFocus() },
             openQuote = { reply -> openQuote(reply, model, onOpenMeal, onOpenWorkout) },
             openDestination = { if (it == CoachDestination.connection) onOpenConnection() else onOpenSettings() },
+            reportProblem = onReportProblem,
         )
     }
 
@@ -205,7 +209,7 @@ fun CoachScreen(
             onOpenCamera = onOpenCamera, hasCamera = hasCamera,
             // Measured outside imePadding, so the reported height includes the keyboard.
             modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { composerHeight = with(density) { it.height.toDp() } }.imePadding(),
-            connection = connection, onAgree = onAgree, onConnect = onConnect, onSeeToday = onSeeToday,
+            connection = connection, onAgree = onAgree, onConnect = onConnect, onSeeToday = onSeeToday, onReportProblem = onReportProblem,
             bubble = checkIn?.let { today -> { WeighInBubble(today) { model.updateText("My weight this morning is "); focusRequester.requestFocus() } } })
     }
 }
