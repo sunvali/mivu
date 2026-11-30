@@ -46,6 +46,7 @@ object MivuLinks {
     // Coach reply reports: sent in the app to the mivu-infra worker, with the mailbox as the fallback.
     const val REPORT_URL = "https://reports.mivuapp.com/"
     const val REPORT_EMAIL = "support@mivuapp.com"
+    const val FEEDBACK_URL = "https://reports.mivuapp.com/feedback"
 }
 
 /**

@@ -130,6 +130,9 @@ import com.yakov103.mivu.connection.ChatGPTConnection
 import com.yakov103.mivu.connection.ConnectionState
 import com.yakov103.mivu.ui.settings.BackupExportScreen
 import com.yakov103.mivu.ui.settings.ConnectionScreen
+import com.yakov103.mivu.ui.settings.FeedbackContext
+import com.yakov103.mivu.ui.settings.FeedbackKind
+import com.yakov103.mivu.ui.settings.FeedbackScreen
 import com.yakov103.mivu.ui.settings.SettingsScreen
 import com.yakov103.mivu.ui.settings.openCustomTab
 import com.yakov103.mivu.connection.SessionError
@@ -166,6 +169,8 @@ sealed interface Route {
     @Serializable data object Settings : Route
     @Serializable data object Connection : Route
     @Serializable data object BackupExport : Route
+    /** Send feedback: [kind] is a [FeedbackKind] name; [context] a [FeedbackContext] code from a failed Coach turn. */
+    @Serializable data class Feedback(val kind: String = FeedbackKind.Bug.name, val context: String? = null) : Route
     /** "Add weight manually" (today, or [dayID]) or, with [weightID], "Edit weight". */
     @Serializable data class WeightEditor(val dayID: String? = null, val weightID: String? = null) : Route
     @Serializable data class WorkoutEditor(val localDate: String, val dayID: String? = null, val sessionID: String? = null) : Route
@@ -458,6 +463,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     onOpenSettings = { navController.navigate(Route.Settings) },
                     checkIn = today, // the weigh-in bubble is Today's check-in
                     onOpenWorkout = { navController.navigate(Route.WorkoutDetail(it.toString())) },
+                    onReportProblem = { navController.navigate(Route.Feedback(FeedbackKind.Bug.name, FeedbackContext.of(it).code)) },
                 )
             }
             composable<Route.CoachHistory> {
@@ -474,7 +480,13 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     onOpenGoals = { navController.navigate(Route.Goals) },
                     onRedoSetup = { navController.navigate(Route.Onboarding) },
                     onOpenBackup = { navController.navigate(Route.BackupExport) },
+                    onOpenFeedback = { navController.navigate(Route.Feedback()) },
                     onBack = { navController.popBackStack() })
+            }
+            composable<Route.Feedback> { entry ->
+                val route = entry.toRoute<Route.Feedback>()
+                FeedbackScreen(FeedbackKind.entries.firstOrNull { it.name == route.kind } ?: FeedbackKind.Bug,
+                    FeedbackContext.fromCode(route.context), onBack = { navController.popBackStack() })
             }
             composable<Route.BackupExport> {
                 // As iOS snapshotForExport: export is the one path that reads a whole snapshot.

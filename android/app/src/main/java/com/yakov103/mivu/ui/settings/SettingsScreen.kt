@@ -83,6 +83,7 @@ fun SettingsScreen(
     onOpenGoals: () -> Unit = {},
     onRedoSetup: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
+    onOpenFeedback: () -> Unit = {},
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val uri = LocalUriHandler.current
@@ -122,6 +123,9 @@ fun SettingsScreen(
                 }
             }
             GroupHeader("Support")
+            WhiteCard(onClick = onOpenFeedback) {
+                SettingsRow("Send feedback", R.drawable.ic_feedback, modifier = Modifier.testTag("sendFeedback"))
+            }
             WhiteCard(onClick = { uri.openUri(MivuLinks.PRIVACY) }) {
                 SettingsRow("Privacy Policy", R.drawable.ic_shield) {
                     Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, Modifier.size(20.dp))
@@ -298,7 +302,7 @@ private fun ModelPicker(state: ConnectionState, onSelect: (String) -> Unit) {
 }
 
 @Composable
-private fun BackButton(onBack: () -> Unit) {
+internal fun BackButton(onBack: () -> Unit) {
     IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Navigate up") }
 }
 
