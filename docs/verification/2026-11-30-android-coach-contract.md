@@ -83,8 +83,8 @@ checks, Pip notices, side pane, quick prompts or the `f5e481fb` recovery.
 ## Screenshots for UX review
 
 Rendered through Compose tests on emulator-5556 (1080x2400, API 37), synthetic data only, by
-`android/app/src/androidTest/java/com/yakov103/mivu/ui/ContractShots.kt`. The class is skipped unless the
-instrumentation argument `shots` is set, so it never runs in a normal suite. Files are in
+`android/app/src/androidTest/java/com/yakov103/mivu/ui/ContractShots.kt`. The class carries `@FixtureSeed`, which
+`connectedDebugAndroidTest` excludes (0 tests run when it is named), and also needs the instrumentation argument `shots`. Files are in
 `docs/verification/android-coach-contract/`:
 
 | File | Shows |

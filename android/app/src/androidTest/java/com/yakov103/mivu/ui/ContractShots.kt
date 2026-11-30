@@ -79,6 +79,7 @@ import com.yakov103.mivu.ui.meal.MealDetailViewModel
 import com.yakov103.mivu.ui.progress.WorkoutDetailScreen
 import com.yakov103.mivu.ui.progress.WorkoutDetailViewModel
 import com.yakov103.mivu.ui.theme.MivuTheme
+import com.yakov103.mivu.ui.today.FixtureSeed
 import com.yakov103.mivu.ui.today.TodayFixture
 import java.io.File
 import java.time.Instant
@@ -94,9 +95,10 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * UX-review screenshots of the Coach contract port, written to the app's `files/shots`. Synthetic data only. Skipped unless run
- * with `-Pandroid.testInstrumentationRunnerArguments.shots=1`, so it never runs in a normal suite.
+ * UX-review screenshots of the Coach contract port, written to the app's `files/shots`. Synthetic data only. Excluded from
+ * `connectedDebugAndroidTest`; run it by hand with `am instrument -e class ... -e shots 1`.
  */
+@FixtureSeed // the suite excludes it (notAnnotation), like the other screenshot seeds
 @OptIn(ExperimentalMaterial3Api::class)
 class ContractShots {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
