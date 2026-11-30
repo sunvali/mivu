@@ -79,3 +79,28 @@ checks, Pip notices, side pane, quick prompts or the `f5e481fb` recovery.
   titles): blocked, owner.
 - Not ported: gluten checks, Pip notices, side pane, quick-prompt chips, `f5e481fb` recovery, `notEligible`, the
   label-photo vision copy size, per-account model memory, model-family upgrades and the undo bar, and non-English diary words for the hedged-sentence exemption.
+
+## Screenshots for UX review
+
+Rendered through Compose tests on emulator-5556 (1080x2400, API 37), synthetic data only, by
+`android/app/src/androidTest/java/com/yakov103/mivu/ui/ContractShots.kt`. The class is skipped unless the
+instrumentation argument `shots` is set, so it never runs in a normal suite. Files are in
+`docs/verification/android-coach-contract/`:
+
+| File | Shows |
+|---|---|
+| `option-chips-light.png`, `-dark.png`, `-font2.png` | Coach: saved-food card, then Pip's question "What is “hummos”?", three option chips and "Something else? Type it" |
+| `model-menu-closed-light.png`, `-dark.png`, `-font2.png` | Coach top bar with the model name beside the title (three-model catalog) |
+| `model-menu-open-light.png`, `-dark.png` | The same bar with the model menu open |
+| `today-meal-titles-light.png`, `-font2.png` | Today with a Coach-titled 3-food meal, an untitled 4-food meal ("Rice, Chicken +2") and a one-food meal |
+| `meal-screen-title-light.png` | Meal screen headed with the Coach title |
+| `meal-delete-prompt-light.png` | Its delete prompt, "Delete “Egg breakfast” on <date>?" |
+| `label-source-coach-light.png`, `label-source-meal-light.png` | A package-label food on the Coach card and on the meal screen ("From package label") |
+| `health-workout-light.png` | Read-only Health workout screen: "From Garmin Connect", "Active calories" |
+
+Notes: the model-menu bar is a test host that repeats the Coach `TopAppBar` title row (the real bar lives inside
+`MivuApp`), with the profile icon but no history button. Popups and dialogs (open menu, delete prompt) are separate
+windows, so they are composited from the window's own view over the screen image, the dialog over a dimmed screen;
+the test library's own window capture failed in this runner. Run with
+`adb shell am instrument -w -e class com.yakov103.mivu.ui.ContractShots -e shots 1 com.yakov103.mivu.test/androidx.test.runner.AndroidJUnitRunner`
+after `installDebug installDebugAndroidTest`, then pull `files/shots` with `run-as`.
