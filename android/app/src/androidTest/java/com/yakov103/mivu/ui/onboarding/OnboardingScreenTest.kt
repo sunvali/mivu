@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -499,7 +500,10 @@ class OnboardingScreenTest {
         compose.onNodeWithTag("onboardingBirthYear").assertTextContains("1990")
         next(); waitFor(heading("Your sex"))
         compose.onNodeWithTag("onboardingSex-female").assertIsDisplayed()
-        assertEquals(ProfileAbout.Activity.active, model.activity)
+        compose.onNodeWithTag("onboardingSex-female").performClick()
+        waitFor(heading("What's your goal weight?")); next()
+        waitFor(heading("How active, and how fast?"))
+        compose.onNodeWithTag("onboardingActivity-active").assertIsSelected()
     }
 
     @Test fun stepSurvivesActivityRecreation() {

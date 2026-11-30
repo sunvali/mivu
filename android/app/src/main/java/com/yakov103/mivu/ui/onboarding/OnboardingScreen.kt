@@ -57,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -574,7 +575,7 @@ private fun Page(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pace.entries.forEach { PaceRow(it, answers, model.pace == it, model.metricWeight, model.thisYear) { model.choosePace(it) } }
                 }
-                if (Pace.entries.any { atFloor(it, answers, model.thisYear) }) Footnote("Mivu won't go below ${String.format(Locale.getDefault(), "%,.0f", answers.floor)} kcal a day.")
+                if (Pace.entries.any { atFloor(it, answers, model.thisYear) }) Footnote("Mivu won't go below ${String.format(LocalConfiguration.current.locales[0], "%,.0f", answers.floor)} kcal a day.")
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.ic_check_circle), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -666,7 +667,7 @@ private fun PaceRow(pace: Pace, answers: OnboardingAnswers, chosen: Boolean, met
     val name = when (pace) { Pace.gentle -> "Gentle"; Pace.steady -> "Steady"; Pace.faster -> "Faster" }
     val weekly = answers.weeklyKg(pace)
     val amount = if (metric) "${plain(weekly, 2)} kg a week" else "${plain(weekly / KG_PER_LB, 1)} lb a week"
-    val kcal = String.format(Locale.getDefault(), "%,.0f", answers.estimate(year, pace).kcal ?: 0.0)
+    val kcal = String.format(LocalConfiguration.current.locales[0], "%,.0f", answers.estimate(year, pace).kcal ?: 0.0)
     val detail = answers.goalDate(pace, year = year)?.let { "$kcal kcal a day · by ${monthAndYear(it)}" } ?: "$kcal kcal a day"
     ChoiceCard(chosen, "onboardingPace-${pace.name}", Role.RadioButton, onSelect, minHeight = 60.dp) {
         Column(Modifier.weight(1f)) {
