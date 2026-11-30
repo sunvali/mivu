@@ -35,4 +35,12 @@ New `ConnectionScreenTest` tests: `notEligibleShowsExplanationAndCheckAgain`, `n
 
 - Live Free-account check: blocked, owner-only. Every result above uses synthetic servers and states.
 - `MainActivity.onStart` re-check wiring is read from source; the throttle and the not-eligible-only guard are covered at the `ChatGPTConnection` level.
-- No screenshot review or on-device walk-through of the new Settings, Coach and dialog surfaces yet.
+
+## Review round (2026-11-30)
+
+Source `7a14c02a7732937922155209031ab8cc9ff47264`, emulator `Mivu_Parity_2` (Android 17, API 37).
+
+- Unit: `./gradlew :app:testDebugUnitTest`: 421 tests, 1 failed (`CoachToolsTest.declarationsMatchIosGolden`, failing on main, fixed by the Coach contract change). Lint: 0 errors. `ConnectionScreenTest` 19/19.
+- Senior QA: pass with issues, none blocking. The focused suites passed (`ChatGPTConnectionTest` 37, `ResponsesClientTest` 15, `ConnectionScreenTest` 19). The not-eligible and permission-missing screens were rendered through Compose tests in light, dark and font scale 2.0, because the debug build cannot force those states; onboarding, Settings, consent, Coach and meal detail were walked through on the emulator while disconnected.
+- UX/UI review of those screenshots: ship after fixes. Fixed here: "Check again" is a filled tonal button, Coach shows "Learn more" once, and Settings no longer shows the OpenAI sharing footnote or the by-hand line where they contradict the state. Kept as on iOS: the wording, the "Requires ChatGPT Go or higher." line while plan permission is missing, and the red Disconnect button.
+- Code review: no blocking findings. Fixed here: the one-time notice waits until the phone has said whether on-device AI is available (`notEligibleFallsBackToNano`); a stale check no longer clears a newer check's progress; a check that failed on the way does not start the 15-minute wait; the notice can show again after a plan became usable and was refused again. Kept by design (plan Task 3): a second consent that still returns no plan scope marks the plan not eligible.
