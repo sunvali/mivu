@@ -137,6 +137,12 @@ struct CoachReceiptPresentation: Equatable {
         return receipt.items.map { ($0.name, "\($0.quantity.formatted(.number.grouping(.never))) \(FoodItem.shownUnit($0.unit))", $0.nutrition?.kcal.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—",
                              (live[$0.itemID] ?? $0.checks ?? []).filter { $0.label != nil }) }
     }
+    /// What each food row counts in for portions, as the meal has it now: a corrected count must never linger on the card.
+    var itemGroups: [(groups: [String]?, nutrition: NutritionValues)] {
+        var live: [UUID: FoodItem] = [:]
+        if case .meal(let meal, _) = target { for item in meal.items { live[item.id] = item } }
+        return receipt.items.map { (live[$0.itemID]?.groups ?? $0.groups, live[$0.itemID]?.nutrition ?? $0.nutrition ?? NutritionValues()) }
+    }
     /// What VoiceOver reads for one food row, its check marks included.
     static func spoken(_ row: (name: String, amount: String, kcal: String, checks: [FoodCheck])) -> String {
         let food = row.kcal == "—" ? String(localized: "\(row.name), \(row.amount), calories unknown") : String(localized: "\(row.name), \(row.amount), \(row.kcal) calories")
@@ -179,6 +185,7 @@ struct CoachReceiptView: View {
     var undo: () -> Void = {}
     let open: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ShownPortions private var portions
     private var presentation: CoachReceiptPresentation { CoachReceiptPresentation(receipt: receipt, target: target) }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -187,7 +194,9 @@ struct CoachReceiptView: View {
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 12) { receiptStatus; Spacer(minLength: 0); committedDate }
             }
-            ForEach(Array(presentation.itemRows.enumerated()), id: \.offset) { _, row in
+            let groups = presentation.itemGroups
+            ForEach(Array(presentation.itemRows.enumerated()), id: \.offset) { index, row in
+                let pills = portions.map { Portions.pills(groups: groups[index].groups, nutrition: groups[index].nutrition, sizes: $0.sizes) } ?? []
                 VStack(alignment: .leading, spacing: 2) {
                     if dynamicTypeSize.isAccessibilitySize {
                         VStack(alignment: .leading, spacing: 2) { Text(row.name).directionFromContent(row.name); Text(row.amount).foregroundStyle(Color.diarySecondary); Text("\(row.kcal) kcal").monospacedDigit() }
@@ -199,11 +208,12 @@ struct CoachReceiptView: View {
                             Text(row.kcal).monospacedDigit().foregroundStyle(Color.diarySecondary)
                         }
                     }
+                    if let plan = portions { PortionPills(groups: groups[index].groups, nutrition: groups[index].nutrition, sizes: plan.sizes) }
                     ForEach(Array(row.checks.enumerated()), id: \.offset) { _, check in FoodCheckMark(check: check) }
                 }
                 .padding(.vertical, 2)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(CoachReceiptPresentation.spoken(row))
+                .accessibilityLabel(([CoachReceiptPresentation.spoken(row)] + (pills.isEmpty ? [] : [PortionPills.spoken(pills)])).joined(separator: ", "))
                 .accessibilityAddTraits(.isStaticText)
                 .accessibilityIdentifier("coachReceiptQuantity")
             }

@@ -191,6 +191,10 @@ enum DiaryCaptureResult: Equatable, Sendable {
                 _ = try await store.importProfile(QuickPromptsUITestFixture.snapshot())
                 profiles = try await store.profiles()
             }
+            if PortionsUITestFixture.isEnabled, profiles.isEmpty {
+                _ = try await store.importProfile(PortionsUITestFixture.snapshot())
+                profiles = try await store.profiles()
+            }
             if ProgressUITestFixture.isEnabled, profiles.isEmpty {
                 _ = try await store.importProfile(ProgressUITestFixture.snapshot())
                 profiles = try await store.profiles()

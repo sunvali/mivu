@@ -248,6 +248,8 @@ struct GoalRecord: Codable, Equatable, Sendable, Identifiable {
     var exerciseCreditEnabled: Bool
     /// How the person tracks from this date; nil is calories and grams.
     var plan: TrackingPlan? = nil
+    /// The plan when this goal counts in portions; nil for calories and grams.
+    var portionPlan: TrackingPlan? { plan?.isPortions == true ? plan : nil }
 }
 
 enum WorkoutKind: String, Codable, Sendable { case strength, cardio, other }

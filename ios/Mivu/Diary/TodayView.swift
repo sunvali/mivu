@@ -171,6 +171,8 @@ struct DiaryRootView: View {
     @Environment(\.scenePhase) private var phase
     var body: some View {
         lifecycleView
+        // Today's plan for every tab; a past day in the Diary tab sets its own.
+        .environment(\.portionPlan, model.readModel?.activeGoal?.portionPlan)
         .accessibilityHidden(appUpdate.isBlocked)
         .overlay { if appUpdate.isBlocked { UpdateRequiredView(model: model) } }
         .onChange(of: appUpdate.isBlocked, initial: true) { _, blocked in
@@ -723,6 +725,8 @@ struct TodayView: View {
     @State private var savedMealID: UUID?
     @State private var choosingZone = false
     @AppStorage("morningCardDismissedDay") private var dismissedMorningDay = ""
+    @Environment(\.portionPlan) private var dayPlan
+    @AppStorage("portionsShowGrams", store: DiaryLaunch.defaults) private var showGrams = false
     /// Read here so turning Pip's observations off in Settings redraws Today at once.
     @AppStorage(PipNoticeStore.enabledKey, store: DiaryLaunch.defaults) private var pipNoticesOn = true
     @State private var pipOfferID = UUID()
@@ -779,7 +783,7 @@ struct TodayView: View {
                         }
                     } else { summaryDate }
                     if let day = model.activeDay {
-                        intakeHero(totals: snapshot.totals.zeroIfEmpty, day: day)
+                        intakeHero(totals: snapshot.totals.zeroIfEmpty, day: day, items: snapshot.meals.filter(\.isSaved).flatMap(\.items))
                         if snapshot.activeGoal != nil {
                             todayGoal(snapshot: snapshot, day: day)
                         }
@@ -1012,10 +1016,23 @@ struct TodayView: View {
                 companionVisible = visible; reportCompanionContext()
             }
     }
-    @ViewBuilder private func intakeHero(totals: NutritionTotals, day: TrackingDay?) -> some View {
+    /// Flips Today and the meal screens between portions and exact grams; it never changes the plan.
+    @ViewBuilder private var portionSwitch: some View {
+        if dayPlan != nil {
+            Picker("Show nutrients as", selection: $showGrams) {
+                Text("Portions", comment: "Switch on Today: show protein, carbs and fat as portions").tag(false)
+                Text("Grams", comment: "Switch on Today: show protein, carbs and fat as exact grams").tag(true)
+            }
+            .pickerStyle(.segmented).accessibilityIdentifier("portionSwitch")
+        }
+    }
+
+    @ViewBuilder private func intakeHero(totals: NutritionTotals, day: TrackingDay?, items: [FoodItem] = []) -> some View {
+        let used = dayPlan.flatMap { showGrams ? nil : Portions.used(items, sizes: $0.sizes) }
         if typeSize.isAccessibilitySize {
             companionArt
-            NutritionSummary(totals: totals)
+            portionSwitch
+            NutritionSummary(totals: totals, used: used, budget: dayPlan?.budget)
         } else {
             HStack(alignment: .center, spacing: 8) {
                 companionArt
@@ -1031,7 +1048,9 @@ struct TodayView: View {
                     if day == nil { Text("No meals recorded").font(.caption).foregroundStyle(Color.diarySecondary) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
-            DiaryMacroRow(protein: totals.protein, carbs: totals.carbs, fat: totals.fat)
+            portionSwitch
+            if let used { PortionTiles(used: used, budget: dayPlan?.budget) }
+            else { DiaryMacroRow(protein: totals.protein, carbs: totals.carbs, fat: totals.fat) }
             if totals.unknownItemCount > 0 {
                 Text("Some nutrients are unknown. Recorded totals may be incomplete.")
                     .font(.caption).foregroundStyle(Color.diarySecondary)

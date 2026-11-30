@@ -19,6 +19,7 @@ struct MealDetailView: View {
     @State private var movedDayID: UUID?
     @State private var viewingPhoto: DiaryPhotoReference?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ShownPortions private var portions
     var body: some View {
         Group {
             if let meal = model.meal(mealID), let snapshot = model.readModel {
@@ -40,7 +41,7 @@ struct MealDetailView: View {
                         Section("Review estimate") {
                             Text("Check the portions before marking this reviewed. This proposal does not count in totals until you save it.")
                                 .font(.subheadline).foregroundStyle(Color.diarySecondary)
-                            NutritionSummary(totals: nutritionTotals(proposal.items), title: "Estimated totals")
+                            NutritionSummary(totals: nutritionTotals(proposal.items), title: "Estimated totals", used: portions.map { Portions.used(proposal.items, sizes: $0.sizes) })
                             ForEach(proposal.items, id: \.id) { item in itemRow(item, editable: true, reviewSubmissionID: review.id) }
                         }.listRowBackground(Color.diarySurface)
                     }
@@ -277,6 +278,7 @@ struct MealDetailView: View {
     private func foodRow(_ item: FoodItem, meal: MealReadModel) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             foodRowActions(item, meal: meal)
+            if let plan = portions { PortionPills(item: item, sizes: plan.sizes).padding(.bottom, 8) }
             FoodCheckButton(item) { checkedItem = item }
         }
     }
@@ -341,7 +343,7 @@ struct MealDetailView: View {
                     .font(.subheadline).foregroundStyle(meal.state.color)
             }
             if model.sampleMode { Text("Apple sample estimate — not food recognition").font(.caption).foregroundStyle(Color.diarySecondary) }
-            if meal.isSaved { NutritionSummary(totals: meal.totals) }
+            if meal.isSaved { NutritionSummary(totals: meal.totals, used: portions.map { Portions.used(meal.items, sizes: $0.sizes) }) }
             else if meal.state != .awaitingReview {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Nutrition").font(.headline)
@@ -384,6 +386,7 @@ struct MealDetailView: View {
                             Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(Color.diarySecondary).accessibilityHidden(true)
                         }
                     }
+                    if let plan = portions { PortionPills(item: item, sizes: plan.sizes) }
                     Text(item.sourceCaption).font(.caption).foregroundStyle(Color.diarySecondary)
                     if item.uncertain { Text("Portion or nutrients are uncertain").font(.caption).foregroundStyle(Color.diarySecondary) }
                 }.frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).contentShape(Rectangle())

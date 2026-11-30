@@ -9,6 +9,20 @@ enum FoodGroup: String, Codable, CaseIterable, Sendable {
         switch self { case .protein: nutrition.protein; case .carb: nutrition.carbs; case .fat: nutrition.fat }
     }
 
+    /// The group's name as Today already titles it.
+    var title: String {
+        switch self { case .protein: String(localized: "Protein"); case .carb: String(localized: "Carbs"); case .fat: String(localized: "Fat") }
+    }
+
+    /// The group's portions as a field or spoken title. Whole strings, so no language has to glue a group name to "portions".
+    var portionsTitle: String {
+        switch self {
+        case .protein: String(localized: "Protein portions")
+        case .carb: String(localized: "Carb portions")
+        case .fat: String(localized: "Fat portions")
+        }
+    }
+
     /// "2 protein": a count with its group, noun-free so it translates.
     func counted(_ shown: String) -> String {
         switch self {
@@ -77,12 +91,42 @@ enum Portions {
     static func used(_ items: [FoodItem], sizes: PortionValues) -> PortionValues {
         var total = PortionValues(carb: 0, protein: 0, fat: 0)
         for item in items {
-            for group in FoodGroup.allCases where item.groups?.contains(group.rawValue) ?? true {
-                guard let grams = group.grams(item.nutrition), let size = sizes[group], size > 0 else { continue }
-                total[group] = (total[group] ?? 0) + grams / size
-            }
+            for group in FoodGroup.allCases { total[group] = (total[group] ?? 0) + used(group, groups: item.groups, nutrition: item.nutrition, sizes: sizes) }
         }
         return total
+    }
+
+    private static func used(_ group: FoodGroup, groups: [String]?, nutrition: NutritionValues, sizes: PortionValues) -> Double {
+        guard groups?.contains(group.rawValue) ?? true, let grams = group.grams(nutrition), let size = sizes[group], size > 0 else { return 0 }
+        return grams / size
+    }
+
+    /// What one food shows beside its amount.
+    enum Pill: Equatable { case counted(FoodGroup, String), free }
+    static func pills(groups: [String]?, nutrition: NutritionValues, sizes: PortionValues) -> [Pill] {
+        if groups == [] { return [.free] }
+        return FoodGroup.allCases.compactMap { group in
+            let shown = shown(used(group, groups: groups, nutrition: nutrition, sizes: sizes))
+            return shown == "0" ? nil : .counted(group, shown)
+        }
+    }
+
+    /// Budget minus the number shown, so "3 of 5" always reads "2 left".
+    private static func gap(used: Double, budget: Double) -> Double { budget - (used * 2).rounded() / 2 }
+    static func isOver(used: Double, budget: Double?) -> Bool { budget.map { gap(used: used, budget: $0) < 0 } ?? false }
+
+    /// "2 left" or "½ over"; nil for a group without a budget.
+    static func caption(used: Double, budget: Double?) -> String? {
+        guard let budget else { return nil }
+        let gap = gap(used: used, budget: budget)
+        return gap < 0 ? String(localized: "\(shown(gap)) over", comment: "Portions eaten past the day's budget for one food group, e.g. ½ over")
+            : String(localized: "\(shown(gap)) left", comment: "Portions left in the day's budget for one food group, e.g. 2 left")
+    }
+
+    /// One VoiceOver sentence for a tile: "Fat portions, 3½ of 3, ½ over". The count follows the noun, so one and a half never need a plural.
+    static func spoken(_ group: FoodGroup, used: Double, budget: Double?) -> String {
+        guard let budget, let caption = caption(used: used, budget: budget) else { return "\(group.portionsTitle), \(shown(used))" }
+        return String(localized: "\(group.portionsTitle), \(shown(used)) of \(shown(budget)), \(caption)", comment: "VoiceOver: a food group's portions, eaten of the budget, then what is left or over, e.g. Fat portions, 3½ of 3, ½ over")
     }
 
     /// To the nearest half: "0", "½", "1", "1½".

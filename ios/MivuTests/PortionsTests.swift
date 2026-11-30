@@ -206,4 +206,27 @@ import Testing
         #expect(CoachEngine.stableRules.contains("plan with set_goals"))
         #expect(CoachEngine.stableRules.contains("only after they agree"))
     }
+
+    // MARK: What the person reads
+
+    @Test func tileCaptionSaysWhatIsLeftOrOver() {
+        #expect(Portions.caption(used: 3, budget: 5) == "2 left")
+        #expect(Portions.caption(used: 3.2, budget: 5) == "2 left", "left follows the number shown, not the raw sum")
+        #expect(Portions.caption(used: 3.5, budget: 3) == "½ over")
+        #expect(Portions.caption(used: 3, budget: 3) == "0 left")
+        #expect(Portions.caption(used: 3, budget: nil) == nil)
+        #expect(Portions.isOver(used: 3.5, budget: 3) && !Portions.isOver(used: 3, budget: 3) && !Portions.isOver(used: 9, budget: nil))
+    }
+
+    @Test func tileReadsAsOneSentence() {
+        #expect(Portions.spoken(.fat, used: 3.5, budget: 3) == "Fat portions, 3½ of 3, ½ over")
+        #expect(Portions.spoken(.protein, used: 1, budget: nil) == "Protein portions, 1", "no plural to get wrong for one or a half")
+    }
+
+    @Test func aFoodsPillsNameWhatItCost() {
+        #expect(Portions.pills(groups: ["protein"], nutrition: NutritionValues(carbs: 1, protein: 13, fat: 10), sizes: sizes) == [.counted(.protein, "1")])
+        #expect(Portions.pills(groups: [], nutrition: NutritionValues(carbs: 8), sizes: sizes) == [.free])
+        #expect(Portions.pills(groups: nil, nutrition: NutritionValues(carbs: 30, protein: 2, fat: 5), sizes: sizes) == [.counted(.carb, "2"), .counted(.fat, "1")], "a food never grouped counts from its grams")
+        #expect(Portions.pills(groups: ["carb"], nutrition: NutritionValues(carbs: 2), sizes: sizes).isEmpty, "a count that shows as zero has no pill")
+    }
 }

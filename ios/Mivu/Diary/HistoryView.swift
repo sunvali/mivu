@@ -230,6 +230,7 @@ private struct DaySections: View {
     /// Sideways the summary and the records sit in separate columns.
     enum Part { case all, summary, records }
     var part = Part.all
+    @AppStorage("portionsShowGrams", store: DiaryLaunch.defaults) private var showGrams = false
 
     var body: some View {
         Group {
@@ -238,6 +239,8 @@ private struct DaySections: View {
                 if part != .summary { records(snapshot) }
             }
         }
+        // This day's own plan, not today's: a day before the switch to portions stays in grams.
+        .environment(\.portionPlan, model.dayDetail(dayID)?.goal?.portionPlan)
     }
 
     @ViewBuilder private func records(_ snapshot: DiaryDayReadModel) -> some View {
@@ -247,7 +250,7 @@ private struct DaySections: View {
                 Text("No meals recorded for this day.").foregroundStyle(Color.diarySecondary).diarySummaryCard()
             }
             ForEach(meals, id: \.id) { meal in
-                NavigationLink { MealDetailView(model: model, mealID: meal.id) } label: { MealRow(meal: meal, model: model) }
+                NavigationLink { MealDetailView(model: model, mealID: meal.id).environment(\.portionPlan, snapshot.goal?.portionPlan) } label: { MealRow(meal: meal, model: model) }
                     .modifier(MealRowDeletion(meal: meal, model: model))
                     .accessibilityIdentifier("historyMeal")
                     .diarySummaryCard()
@@ -287,7 +290,8 @@ private struct DaySections: View {
                     coverage(snapshot)
                 }
             }
-            NutritionSummary(totals: totals)
+            let plan = showGrams ? nil : snapshot.goal?.portionPlan
+            NutritionSummary(totals: totals, used: plan.map { Portions.used(snapshot.meals.filter { $0.dayID == dayID && $0.isSaved }.flatMap(\.items), sizes: $0.sizes) }, budget: plan?.budget)
             if let target = snapshot.goal?.targets.kcal, target > 0, let kcal = totals.kcal {
                 VStack(alignment: .leading, spacing: 6) {
                     ProgressView(value: min(kcal, target), total: target).tint(.diaryAccent).accessibilityHidden(true)
