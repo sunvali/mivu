@@ -23,6 +23,15 @@ enum FoodGroup: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// The field title for this group's portion size.
+    var sizeTitle: String {
+        switch self {
+        case .protein: String(localized: "Protein in one portion (g)")
+        case .carb: String(localized: "Carbs in one portion (g)")
+        case .fat: String(localized: "Fat in one portion (g)")
+        }
+    }
+
     /// "2 protein": a count with its group, noun-free so it translates.
     func counted(_ shown: String) -> String {
         switch self {
@@ -61,10 +70,21 @@ struct TrackingPlan: Codable, Equatable, Sendable {
 
     var isPortions: Bool { kind == "portions" }
 
+    /// The unsent Coach message the "send my plan" buttons leave for the person to add a photo or text to.
+    static var planDraft: String { String(localized: "Here is the plan from my dietitian:") }
+
+    /// A first budget for the person to correct, to the nearest half portion.
+    /// It follows the calorie goal, because portions count by food type: a protein food brings its own fat, so dividing
+    /// gram targets by portion sizes would hand out far more food than the calories allow. Energy per portion is the
+    /// exchange lists' (80 kcal for 15 g of carbs, 75 kcal for 7 g of protein, 45 kcal for 5 g of fat), shared 45 / 40 / 15.
+    /// Without a calorie goal there is nothing to add up to, and gram targets are divided by the sizes.
     static func suggestedBudget(_ targets: NutritionValues, sizes: PortionValues) -> PortionValues {
+        let plan: [FoodGroup: (share: Double, kcalPerGram: Double)] = [.carb: (0.45, 80.0 / 15), .protein: (0.40, 75.0 / 7), .fat: (0.15, 9)]
         var budget = PortionValues()
         for group in FoodGroup.allCases {
-            if let grams = group.grams(targets), let size = sizes[group], size > 0 { budget[group] = (grams / size * 2).rounded() / 2 }
+            guard let size = sizes[group], size > 0, let rule = plan[group] else { continue }
+            let portions = targets.kcal.map { $0 * rule.share / (size * rule.kcalPerGram) } ?? group.grams(targets).map { $0 / size }
+            budget[group] = portions.map { ($0 * 2).rounded() / 2 }
         }
         return budget
     }

@@ -18,6 +18,8 @@ enum DiaryCaptureResult: Equatable, Sendable {
 }
 
 @MainActor @Observable final class DiaryViewModel {
+    /// A message a sheet or setup wants left unsent in Coach; the root view opens Coach with it and clears it.
+    var pendingCoachDraft: String?
     let store: DiaryStore
     let sampleMode: Bool
     let photoWorkLimiter: PhotoWorkLimiter

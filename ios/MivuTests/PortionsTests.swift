@@ -64,7 +64,16 @@ import Testing
 
     // MARK: Plan
 
-    @Test func suggestedBudgetDividesTargetsBySizes() {
+    @Test func suggestedBudgetAddsUpToTheCalorieGoal() {
+        // 45% of energy from carb portions (80 kcal each), 40% from protein (140) and 15% from fat (45): 800 + 700 + 270 = 1,770 of 1,800 kcal.
+        #expect(TrackingPlan.suggestedBudget(NutritionValues(kcal: 1800, carbs: 200, protein: 130, fat: 60), sizes: sizes) == PortionValues(carb: 10, protein: 5, fat: 6))
+        #expect(TrackingPlan.suggestedBudget(NutritionValues(kcal: 1540, carbs: 142, protein: 128, fat: 51), sizes: sizes) == PortionValues(carb: 8.5, protein: 4.5, fat: 5),
+                "never the 10 protein, 9.5 carb and 10 fat that gram targets alone would give")
+        // A smaller protein portion holds less energy, so more of them fit.
+        #expect(TrackingPlan.suggestedBudget(NutritionValues(kcal: 1800), sizes: PortionValues(carb: 15, protein: 6.5, fat: 5)).protein == 10.5)
+    }
+
+    @Test func withoutACalorieGoalTheBudgetDividesGramTargetsBySizes() {
         #expect(TrackingPlan.suggestedBudget(NutritionValues(carbs: 90, protein: 65, fat: 15), sizes: sizes) == PortionValues(carb: 6, protein: 5, fat: 3))
         #expect(TrackingPlan.suggestedBudget(NutritionValues(carbs: 100), sizes: sizes) == PortionValues(carb: 6.5, protein: nil, fat: nil))
     }

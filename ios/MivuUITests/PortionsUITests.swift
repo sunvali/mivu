@@ -88,6 +88,54 @@ import XCTest
         XCTAssertTrue(pills.matching(NSPredicate(format: "label == %@", "1 protein, 2 fat")).firstMatch.waitForExistence(timeout: 10), "The saved count shows on the meal")
     }
 
+    private func openGoals(_ app: XCUIApplication) {
+        app.buttons["profileSettings"].tap()
+        XCTAssertTrue(app.buttons["doneSettings"].waitForExistence(timeout: 10))
+        // Settings is a lazy list: the row exists only once it is scrolled near.
+        let goals = app.buttons["editGoals"]
+        for _ in 0..<6 where !(goals.exists && goals.isHittable) { app.swipeUp() }
+        goals.tap()
+        XCTAssertTrue(app.buttons["trackingKind-portions"].waitForExistence(timeout: 10))
+        // The rows unlock once the saved goal has loaded.
+        let loaded = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: app.buttons["trackingKind-portions"])
+        wait(for: [loaded], timeout: 10)
+    }
+
+    func testChoosingPortionsInGoalsCountsOnTodayAndSendsThePlanToPip() {
+        let app = launch(UUID().uuidString, ["--diary-progress-fixture"])
+        openGoals(app)
+        let portions = app.buttons["trackingKind-portions"], calories = app.buttons["trackingKind-calories"]
+        XCTAssertTrue(calories.isSelected && !portions.isSelected)
+        XCTAssertFalse(app.textFields["goalPortions-protein"].exists)
+        portions.tap()
+        XCTAssertTrue(portions.isSelected && !calories.isSelected)
+        // The fixture's goal in effect is 2,100 kcal: 12 carb (960 kcal), 6 protein (840) and 7 fat (315) add up to it.
+        XCTAssertEqual(app.textFields["goalKcal"].value as? String, "2100.0", "Turning portions on keeps the calorie goal")
+        XCTAssertEqual(app.textFields["goalPortions-protein"].value as? String, "6")
+        XCTAssertEqual(app.textFields["goalPortions-carb"].value as? String, "12")
+        XCTAssertFalse(app.textFields["goalCarbs"].exists, "Gram fields are hidden, not cleared")
+        keep("5-goals-portions", app)
+        let fat = app.textFields["goalPortions-fat"], size = app.textFields["goalPortionSize-protein"]
+        for _ in 0..<4 where !fat.exists { nudgeUp(app) }
+        XCTAssertEqual(fat.value as? String, "7")
+        for _ in 0..<6 where !(size.exists && size.isHittable) { nudgeUp(app) }
+        XCTAssertEqual(size.value as? String, "13")
+        keep("6-goals-sizes", app)
+        app.buttons["saveGoals"].tap()
+        XCTAssertTrue(app.buttons["doneSettings"].waitForExistence(timeout: 10)); app.buttons["doneSettings"].tap()
+        XCTAssertTrue(app.segmentedControls["portionSwitch"].waitForExistence(timeout: 10), "Today counts in portions after the save")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "Protein portions, ", " of 6, ")).firstMatch.exists)
+
+        openGoals(app)
+        XCTAssertTrue(app.buttons["trackingKind-portions"].isSelected, "The choice is saved")
+        let send = app.buttons["sendPlanToPip"]
+        for _ in 0..<8 where !(send.exists && send.isHittable) { app.swipeUp() }
+        send.tap()
+        let input = app.textFields["coachInput"]
+        XCTAssertTrue(input.waitForExistence(timeout: 20), "Settings closes and Coach opens")
+        XCTAssertEqual(input.value as? String, "Here is the plan from my dietitian:")
+    }
+
     func testAPersonWithoutAPlanSeesNoSwitch() {
         let app = launch(UUID().uuidString, ["--diary-progress-fixture"])
         XCTAssertFalse(app.segmentedControls["portionSwitch"].exists)

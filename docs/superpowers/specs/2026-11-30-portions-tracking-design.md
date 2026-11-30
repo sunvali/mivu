@@ -57,10 +57,14 @@ portion budget and sizes are kept for the next time.
 - **Sizes are adjustable** in Settings > Goals ("One portion has") and by
   telling Pip, because dietitians' lists differ.
 - **Suggested budget:** when the switch is turned on and there is no budget
-  yet, Mivu fills it from the person's gram targets divided by the sizes,
-  rounded to the nearest half. The person can overwrite every number. No
-  extra ChatGPT call is made for this; in onboarding the gram targets it
-  converts are the ones ChatGPT already tuned.
+  yet, Mivu fills one that adds up to the person's calorie goal, rounded to
+  the nearest half: 45% of the energy from carb portions, 40% from protein
+  and 15% from fat, at the exchange lists' energy per portion (about 80 kcal
+  for a carb portion, 140 for a protein portion, 45 for a fat portion at the
+  default sizes). 1,800 kcal gives 10 carb, 5 protein and 6 fat. The person
+  can overwrite every number. No extra ChatGPT call is made for this; in
+  onboarding the calorie goal it uses is the one ChatGPT already tuned.
+  Only without a calorie goal are the gram targets divided by the sizes.
 - **Calories stay.** The calorie goal, its progress bar and the exercise
   credit are unchanged.
 
@@ -299,9 +303,10 @@ change is undoable.
   used. A plan with no numbers at all still shows the three tiles.
 - When the switch is turned on and a budget already exists from an earlier
   time, it is brought back rather than re-suggested.
-- The suggested budget comes from gram targets, which count every gram,
-  while portions count by food type, so it is slightly generous. The
-  calorie goal is the backstop; the person or their plan can tighten it.
+- The suggested budget follows the calorie goal, not the gram targets
+  (found during the build): portions count by food type, and a protein food
+  brings its own fat, so dividing gram targets by portion sizes suggested
+  about 2,200 kcal of food for a 1,540 kcal goal.
 - Halves are shown with the half sign (1½), as in the mockups.
 - Wording stays noun-free so it translates: "2 protein", "4 protein and 5
   carb left today", never "proteins".

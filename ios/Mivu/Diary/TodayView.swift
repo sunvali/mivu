@@ -173,6 +173,13 @@ struct DiaryRootView: View {
         lifecycleView
         // Today's plan for every tab; a past day in the Diary tab sets its own.
         .environment(\.portionPlan, model.readModel?.activeGoal?.portionPlan)
+        .onChange(of: model.pendingCoachDraft) { _, draft in
+            guard let draft, let selection = model.selection else { return }
+            model.pendingCoachDraft = nil
+            // Settings and setup sit over the tabs; close them so the person lands in Coach.
+            routes.route = nil; showOnboarding = false
+            openCoachAction(nil, draft: draft, expectedSelection: selection)
+        }
         .accessibilityHidden(appUpdate.isBlocked)
         .overlay { if appUpdate.isBlocked { UpdateRequiredView(model: model) } }
         .onChange(of: appUpdate.isBlocked, initial: true) { _, blocked in

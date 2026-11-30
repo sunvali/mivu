@@ -25,6 +25,10 @@ struct OnboardingView: View {
     @State private var metricHeight: Bool
     @State private var metricWeight: Bool
     @State private var targets = NutritionValues()
+    /// Track in portions: the switch on the targets step, its three numbers, and whether the person typed one.
+    @State private var portionsOn = false
+    @State private var budget = PortionValues()
+    @State private var budgetEdited = false
     @State private var reply: OnboardingTargets.Reply?
     @State private var asking = false
     @State private var askFailed = false
@@ -112,6 +116,12 @@ struct OnboardingView: View {
         .openAIConsent(isPresented: $askSharingConsent, connection: connection) { connectChatGPT() }
         .sensoryFeedback(.selection, trigger: step)
         .sensoryFeedback(.success, trigger: savedCount)
+        .onAppear {
+            // Redoing setup starts from the plan the person already follows.
+            if let plan = model.readModel?.activeGoal?.portionPlan { portionsOn = true; budget = plan.budget; budgetEdited = true }
+        }
+        .onChange(of: portionsOn) { _, _ in suggestBudget() }
+        .onChange(of: targets) { _, _ in suggestBudget() }
         .task {
             await runtime.select(CharacterCatalog.bundled.resolve("pip"))
             await runtime.attach(eligible: true)
@@ -453,10 +463,17 @@ struct OnboardingView: View {
                         }
                     }
                     Divider()
+                    Toggle(isOn: $portionsOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Track in portions").font(.body.weight(.medium)).foregroundStyle(Color.diaryText)
+                            Text("Like a dietitian’s plan").font(.footnote).foregroundStyle(Color.diarySecondary)
+                        }
+                    }
+                    .tint(.diaryAccent).frame(minHeight: 44).accessibilityIdentifier("onboardingPortions")
                     if typeSize.isAccessibilitySize {
-                        VStack(alignment: .leading, spacing: 12) { macros }
+                        VStack(alignment: .leading, spacing: 12) { targetFields }
                     } else {
-                        HStack(spacing: 12) { macros }
+                        HStack(alignment: .top, spacing: 12) { targetFields }
                     }
                 }
                 .disabled(asking)
@@ -466,6 +483,14 @@ struct OnboardingView: View {
                     .foregroundStyle(Color.diaryText)
             } else if let answers {
                 Text(basis(answers)).foregroundStyle(Color.diarySecondary)
+            }
+            if portionsOn {
+                footnote(String(localized: "One portion is about 2 eggs (protein), 1 slice of bread (carbs) or 1 teaspoon of oil (fat)."))
+                VStack(spacing: 6) {
+                    Button { Task { await save(sendPlan: true) } } label: { Text("I have a plan from my dietitian").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(.glass).tint(.diaryAccent).disabled(!canContinue).accessibilityIdentifier("onboardingDietitianPlan")
+                    Text("Pip asks for it next, before your first day.").font(.footnote).foregroundStyle(Color.diarySecondary)
+                }
             }
             if askFailed {
                 VStack(alignment: .leading, spacing: 8) {
@@ -495,6 +520,28 @@ struct OnboardingView: View {
         return String(localized: "Based on your body and being \(activity). At this pace you'd reach your goal around \(date.formatted(.dateTime.month(.wide).year())). Tap a number to change it.")
     }
 
+    @ViewBuilder private var targetFields: some View {
+        if portionsOn { ForEach(FoodGroup.allCases, id: \.self) { portion($0) } } else { macros }
+    }
+
+    /// Fills the portion numbers from the gram targets until the person types one of their own.
+    private func suggestBudget() {
+        guard portionsOn, !budgetEdited else { return }
+        budget = TrackingPlan.suggestedBudget(targets, sizes: TrackingPlan.defaultSizes)
+    }
+
+    private func portion(_ group: FoodGroup) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label { Text(group.title) } icon: { Circle().fill(group.color).frame(width: 8, height: 8) }
+                .font(.subheadline.weight(.medium)).foregroundStyle(Color.diarySecondary)
+            TextField("0", value: Binding(get: { budget[group] }, set: { budget[group] = $0; budgetEdited = true }), format: .number.precision(.fractionLength(0...1)))
+                .keyboardType(.decimalPad).font(.title2.weight(.semibold).monospacedDigit()).fixedSize()
+                .accessibilityLabel(group.portionsTitle).accessibilityIdentifier("onboardingPortions-" + group.rawValue)
+            Text("portions", comment: "Unit under a daily portion number in onboarding, e.g. 5 portions").font(.footnote).foregroundStyle(Color.diarySecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     @ViewBuilder private var macros: some View {
         macro(String(localized: "Protein"), $targets.protein, .diaryProtein)
         macro(String(localized: "Carbs"), $targets.carbs, .diaryCarbs)
@@ -521,6 +568,7 @@ struct OnboardingView: View {
         case .weight: weightValid(weightKg)
         case .goal: weightValid(targetKg) && answers?.targetIsHealthy == true
         case .results: !asking && !saving && [targets.kcal, targets.protein, targets.carbs, targets.fat].allSatisfy { ($0 ?? -1) >= 0 }
+            && (!portionsOn || FoodGroup.allCases.allSatisfy { budget[$0].map { (0...100).contains($0) } ?? true })
         default: true
         }
     }
@@ -578,20 +626,24 @@ struct OnboardingView: View {
         asking = false
     }
 
-    private func save() async {
+    /// `sendPlan` also leaves an unsent message in Coach, where Pip reads the dietitian's plan.
+    private func save(sendPlan: Bool = false) async {
         guard let answers, let profile = model.readModel?.profile else { return }
         saving = true
-        let targets = targets
+        let targets = targets, portions = portionsOn ? budget : nil
         let savedWeight = model.readModel?.weight.map { $0.unit == "lb" ? $0.value * Self.kgPerLb : $0.value }
         let saved = await model.change {
-            try await Self.saveSetup(answers, targets: targets, savedWeightKg: savedWeight, profile: profile, store: model.store)
+            try await Self.saveSetup(answers, targets: targets, savedWeightKg: savedWeight, profile: profile, store: model.store, portions: portions)
         }
         saving = false
-        if saved { savedCount += 1; onFinish() }
+        if saved {
+            savedCount += 1; onFinish()
+            if sendPlan { model.pendingCoachDraft = TrackingPlan.planDraft }
+        }
     }
 
     static func saveSetup(_ answers: OnboardingAnswers, targets: NutritionValues, savedWeightKg savedWeight: Double?,
-                          profile: DiaryProfile, store: DiaryStore, at now: Date = Date()) async throws {
+                          profile: DiaryProfile, store: DiaryStore, at now: Date = Date(), portions: PortionValues? = nil) async throws {
         let today = wakingDateLabel(now, zone: profile.timeZoneID) // The waking day Today reads, not the calendar date.
         // The stored profile, not the cached one: Coach may have edited it, or a failed save already wrote `about`.
         let latest = try await store.diaryHead(expectedProfileID: profile.id).profile
@@ -602,8 +654,13 @@ struct OnboardingView: View {
             _ = try await store.recordWeight(value: (answers.weightKg * 10).rounded() / 10, at: now, expectedProfileID: profile.id)
         }
         let existing = try await store.goal(on: today, exact: true, expectedProfileID: profile.id)
+        // The plan sits beside the gram targets. The switch decides its kind; the budget and sizes stay for the next time.
+        var plan = try await (existing?.plan ?? store.goal(on: today, expectedProfileID: profile.id)?.plan)
+        if let portions {
+            plan = TrackingPlan(kind: "portions", budget: portions, sizes: plan?.sizes ?? TrackingPlan.defaultSizes)
+        } else if plan?.isPortions == true { plan?.kind = "calories" }
         let goal = GoalRecord(id: existing?.id ?? UUID(), effectiveLocalDate: today, timeZoneID: profile.timeZoneID, targets: targets,
-                              goalWeightKg: (answers.targetKg * 10).rounded() / 10, exerciseCreditEnabled: existing?.exerciseCreditEnabled ?? false)
+                              goalWeightKg: (answers.targetKg * 10).rounded() / 10, exerciseCreditEnabled: existing?.exerciseCreditEnabled ?? false, plan: plan)
         _ = try await store.setGoals(goal, expectedRevision: existing?.revision, expectedProfileID: profile.id)
     }
 

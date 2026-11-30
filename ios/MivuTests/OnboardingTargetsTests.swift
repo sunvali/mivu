@@ -159,4 +159,23 @@ import Testing
         let saved = try await store.diaryHead(expectedProfileID: profile.id).profile
         #expect(saved.looseDietTags == nil && saved.about?.dietTags == ["Celiac", "Vegan"] && saved.dietTags == ["Celiac", "Vegan"])
     }
+
+    @Test func setupSavesAPortionsPlanBesideTheGramTargetsAndTheSwitchTurnsItOff() async throws {
+        let store = DiaryStore(directory: URL.temporaryDirectory.appending(path: "OnboardingPortions-" + UUID().uuidString))
+        let profile = DiaryProfile(name: "Synthetic setup", timeZoneID: "Asia/Jerusalem")
+        _ = try await store.createProfile(profile)
+        let answers = OnboardingAnswers(about: ProfileAbout(heightCm: 165, birthYear: 1990, sex: .female, pace: .steady), weightKg: 70, targetKg: 62)
+        let targets = NutritionValues(kcal: 1800, carbs: 90, protein: 65, fat: 15), budget = PortionValues(carb: 6, protein: 5, fat: 3)
+        func goal() async throws -> GoalRecord { try #require(try await store.diaryReadModel(expectedProfileID: profile.id).activeGoal) }
+
+        try await OnboardingView.saveSetup(answers, targets: targets, savedWeightKg: nil, profile: profile, store: store)
+        #expect(try await goal().plan == nil, "setup without the switch saves no plan")
+
+        try await OnboardingView.saveSetup(answers, targets: targets, savedWeightKg: 70, profile: profile, store: store, portions: budget)
+        #expect(try await goal().plan == TrackingPlan(kind: "portions", budget: budget))
+        #expect(try await goal().targets == targets, "the plan sits beside the gram targets")
+
+        try await OnboardingView.saveSetup(answers, targets: targets, savedWeightKg: 70, profile: profile, store: store)
+        #expect(try await goal().plan == TrackingPlan(kind: "calories", budget: budget), "redoing setup with the switch off keeps the budget for later")
+    }
 }

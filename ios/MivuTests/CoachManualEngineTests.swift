@@ -134,7 +134,7 @@ private actor RevisionCoachReplies {
         let on = try await goals("Track me in portions", ["effective_local_date": "2027-01-15", "expected_revision": 1, "targets": [], "plan": ["kind": "portions"]])
         let first = try await saved("2027-01-15")
         #expect(on.receipts.count == 1)
-        #expect(first.plan == TrackingPlan(kind: "portions", budget: PortionValues(carb: 6, protein: 5, fat: 3)))
+        #expect(first.plan == TrackingPlan(kind: "portions", budget: PortionValues(carb: 10, protein: 5, fat: 6)), "suggested from the 1,800 kcal goal")
         #expect(first.targets == NutritionValues(kcal: 1800, carbs: 90, protein: 65, fat: 15), "the plan never rewrites gram targets")
 
         _ = try await goals("2000 kcal from the 20th", ["effective_local_date": "2027-01-20", "targets": [["nutrient": "kcal", "value": 2000]]])
@@ -148,7 +148,7 @@ private actor RevisionCoachReplies {
         _ = try await goals("Portions again with 4 carbs and a 7 g protein portion", ["effective_local_date": "2027-01-20", "expected_revision": 2, "targets": [],
             "plan": ["kind": "portions", "budget": [["group": "carb", "value": 4]], "sizes": [["group": "protein", "value": 7]]]])
         let again = try await saved("2027-01-20")
-        #expect(again.plan == TrackingPlan(kind: "portions", budget: PortionValues(carb: 4, protein: 5, fat: 3), sizes: PortionValues(carb: 15, protein: 7, fat: 5)))
+        #expect(again.plan == TrackingPlan(kind: "portions", budget: PortionValues(carb: 4, protein: 5, fat: 6), sizes: PortionValues(carb: 15, protein: 7, fat: 5)))
         #expect(again.targets.carbs == 90)
     }
 

@@ -45,12 +45,18 @@ enum ProgressDate {
 struct GoalEditorValues: Equatable {
     let localDate: String
     let original: GoalRecord?
+    /// The goal in effect on a date that has no record of its own; nil when the date has one.
+    let inEffect: GoalRecord?
     var kcal: String
     var carbs: String
     var protein: String
     var fat: String
     var weight: String
     var exerciseCredit: Bool
+    /// A `TrackingPlan` kind; anything but "portions" reads as calories and grams.
+    var kind: String
+    var budget: [FoodGroup: String]
+    var sizes: [FoodGroup: String]
 
     var expectedRevision: Int? { original?.revision }
 
@@ -58,35 +64,71 @@ struct GoalEditorValues: Equatable {
         self.init(goal: snapshot?.goals.first { $0.effectiveLocalDate == localDate }, localDate: localDate)
     }
 
-    init(goal: GoalRecord?, localDate: String) {
+    init(goal: GoalRecord?, localDate: String, inEffect: GoalRecord? = nil) {
         self.localDate = localDate
         original = goal
-        kcal = original?.targets.kcal.map { String($0) } ?? ""
-        carbs = original?.targets.carbs.map { String($0) } ?? ""
-        protein = original?.targets.protein.map { String($0) } ?? ""
-        fat = original?.targets.fat.map { String($0) } ?? ""
-        weight = original?.goalWeightKg.map { String($0) } ?? ""
-        exerciseCredit = original?.exerciseCreditEnabled ?? false
+        self.inEffect = goal == nil ? inEffect : nil
+        // A portions plan carries forward, so a date without its own record starts from the goal in effect. Without one it starts blank, as before.
+        let source = goal ?? (inEffect?.portionPlan != nil ? inEffect : nil)
+        kcal = source?.targets.kcal.map { String($0) } ?? ""
+        carbs = source?.targets.carbs.map { String($0) } ?? ""
+        protein = source?.targets.protein.map { String($0) } ?? ""
+        fat = source?.targets.fat.map { String($0) } ?? ""
+        weight = source?.goalWeightKg.map { String($0) } ?? ""
+        exerciseCredit = source?.exerciseCreditEnabled ?? false
+        kind = source?.plan?.kind ?? "calories"
+        budget = Self.texts(source?.plan?.budget ?? PortionValues())
+        sizes = Self.texts(source?.plan?.sizes ?? TrackingPlan.defaultSizes)
     }
+
+    private static func texts(_ values: PortionValues) -> [FoodGroup: String] {
+        Dictionary(uniqueKeysWithValues: FoodGroup.allCases.map { group in
+            // "6", not "6.0": a portion count is read far more often than typed.
+            (group, values[group].map { $0 == $0.rounded() ? String(Int($0)) : String($0) } ?? "")
+        })
+    }
+    private static func numbers(_ texts: [FoodGroup: String]) -> PortionValues {
+        var values = PortionValues()
+        for group in FoodGroup.allCases { values[group] = ProgressDate.number(texts[group] ?? "") }
+        return values
+    }
+    static func validBudget(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ProgressDate.number(text).map { $0.isFinite && (0...100).contains($0) } == true
+    }
+    static func validSize(_ text: String) -> Bool { ProgressDate.number(text).map { $0.isFinite && $0 > 0 && $0 <= 1000 } == true }
 
     var valid: Bool {
         [kcal, carbs, protein, fat, weight].allSatisfy(ProgressDate.validOptional)
+            && FoodGroup.allCases.allSatisfy { Self.validBudget(budget[$0] ?? "") && Self.validSize(sizes[$0] ?? "") }
     }
 
-    var hasEditedTargets: Bool {
-        kcal != (original?.targets.kcal.map { String($0) } ?? "")
-            || carbs != (original?.targets.carbs.map { String($0) } ?? "")
-            || protein != (original?.targets.protein.map { String($0) } ?? "")
-            || fat != (original?.targets.fat.map { String($0) } ?? "")
-            || weight != (original?.goalWeightKg.map { String($0) } ?? "")
-            || exerciseCredit != (original?.exerciseCreditEnabled ?? false)
+    var hasEditedTargets: Bool { self != GoalEditorValues(goal: original, localDate: localDate, inEffect: inEffect) }
+
+    /// Switches how the person tracks. Portions suggests a budget the first time, and never drops targets the date has not saved yet.
+    mutating func select(_ newKind: String) {
+        kind = newKind
+        guard newKind == "portions" else { return }
+        if original == nil, let targets = inEffect?.targets {
+            if kcal.isEmpty { kcal = targets.kcal.map { String($0) } ?? "" }
+            if carbs.isEmpty { carbs = targets.carbs.map { String($0) } ?? "" }
+            if protein.isEmpty { protein = targets.protein.map { String($0) } ?? "" }
+            if fat.isEmpty { fat = targets.fat.map { String($0) } ?? "" }
+        }
+        if budget.values.allSatisfy(\.isEmpty) { budget = Self.texts(TrackingPlan.suggestedBudget(targets, sizes: Self.numbers(sizes))) }
+    }
+
+    private var targets: NutritionValues {
+        NutritionValues(kcal: ProgressDate.number(kcal), carbs: ProgressDate.number(carbs), protein: ProgressDate.number(protein), fat: ProgressDate.number(fat))
+    }
+    /// The plan to save: none for a person who never chose one; otherwise the budget and sizes stay whichever kind is on.
+    private var plan: TrackingPlan? {
+        if (original ?? inEffect)?.plan == nil, kind != "portions" { return nil }
+        return TrackingPlan(kind: kind, budget: Self.numbers(budget), sizes: Self.numbers(sizes))
     }
 
     func record(zone: String) -> GoalRecord {
-        GoalRecord(id: original?.id ?? UUID(), effectiveLocalDate: localDate, timeZoneID: zone,
-                   targets: NutritionValues(kcal: ProgressDate.number(kcal), carbs: ProgressDate.number(carbs),
-                                            protein: ProgressDate.number(protein), fat: ProgressDate.number(fat)),
-                   goalWeightKg: ProgressDate.number(weight), exerciseCreditEnabled: exerciseCredit)
+        GoalRecord(id: original?.id ?? UUID(), effectiveLocalDate: localDate, timeZoneID: zone, targets: targets,
+                   goalWeightKg: ProgressDate.number(weight), exerciseCreditEnabled: exerciseCredit, plan: plan)
     }
 }
 
@@ -136,6 +178,11 @@ struct GoalEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("How you track") {
+                    trackingRow("calories", title: String(localized: "Calories and grams"), detail: String(localized: "Grams of protein, carbs and fat"))
+                    trackingRow("portions", title: String(localized: "Portions", comment: "Tracking in portions: the switch on Today and the choice in Goals"),
+                                detail: String(localized: "Protein, carb and fat portions, like a dietitian’s plan"))
+                }
                 Section("Effective date") {
                     DatePicker("Starting on", selection: Binding(get: { date }, set: requestDate), displayedComponents: .date)
                     if loading { ProgressView("Loading saved goals…") }
@@ -183,11 +230,34 @@ struct GoalEditorView: View {
                 }
                 Section("Daily targets") {
                     field(String(localized: "Energy (kcal)"), text: $values.kcal, id: "goalKcal")
-                    field(String(localized: "Carbs (g)"), text: $values.carbs, id: "goalCarbs")
-                    field(String(localized: "Protein (g)"), text: $values.protein, id: "goalProtein")
-                    field(String(localized: "Fat (g)"), text: $values.fat, id: "goalFat")
+                    if values.kind == "portions" {
+                        // The gram targets keep their saved values while portions are shown.
+                        ForEach(FoodGroup.allCases, id: \.self) { group in
+                            portionField(group.portionsTitle, text: Binding(get: { values.budget[group] ?? "" }, set: { values.budget[group] = $0 }), id: "goalPortions-" + group.rawValue,
+                                         valid: GoalEditorValues.validBudget, message: String(localized: "Enter a number from 0 to 100, or leave this blank."))
+                        }
+                    } else {
+                        field(String(localized: "Carbs (g)"), text: $values.carbs, id: "goalCarbs")
+                        field(String(localized: "Protein (g)"), text: $values.protein, id: "goalProtein")
+                        field(String(localized: "Fat (g)"), text: $values.fat, id: "goalFat")
+                    }
                     Text("Leave a nutrient blank if you have no target for it.")
                         .font(.subheadline).foregroundStyle(Color.diarySecondary)
+                }
+                if values.kind == "portions" {
+                    Section {
+                        ForEach(FoodGroup.allCases, id: \.self) { group in
+                            portionField(group.sizeTitle, text: Binding(get: { values.sizes[group] ?? "" }, set: { values.sizes[group] = $0 }), id: "goalPortionSize-" + group.rawValue,
+                                         valid: GoalEditorValues.validSize, message: String(localized: "Enter a number above zero."))
+                        }
+                    } header: { Text("One portion has") } footer: {
+                        Text("About 2 eggs, 1 slice of bread or 1 teaspoon of oil. Changes apply from today. Earlier days keep their own plan.")
+                    }
+                    Section {
+                        Button { save(sendPlan: true) } label: { Label("Send my dietitian’s plan to Pip", systemImage: "sparkles").frame(minHeight: 44) }
+                            .disabled(!values.valid || !goalLoaded || loading || saving || model.isChangingProfile)
+                            .accessibilityIdentifier("sendPlanToPip")
+                    }
                 }
                 Section("Optional weight goal") {
                     weightRuler(String(localized: "Weight (kg)"), text: $values.weight, unit: "kg", id: "goalWeight",
@@ -267,6 +337,32 @@ struct GoalEditorView: View {
         }
     }
 
+    /// One way of tracking; a later plan is another row.
+    private func trackingRow(_ kind: String, title: String, detail: String) -> some View {
+        let selected = kind == "portions" ? values.kind == "portions" : values.kind != "portions"
+        return Button { values.select(kind) } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(Color.diaryText)
+                    Text(detail).font(.subheadline).foregroundStyle(Color.diarySecondary)
+                }
+                Spacer(minLength: 8)
+                if selected { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.diaryAccent).accessibilityHidden(true) }
+            }
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(!goalLoaded)
+        .accessibilityElement(children: .combine).accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("trackingKind-" + kind)
+    }
+
+    private func portionField(_ title: String, text: Binding<String>, id: String, valid: (String) -> Bool, message: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            progressNumberField(title, text: text, id: id, focus: $focusedField).disabled(!goalLoaded)
+            if !valid(text.wrappedValue) { Text(message).font(.subheadline).foregroundStyle(.red) }
+        }
+    }
+
     private func requestDate(_ chosen: Date) {
         guard ProgressDate.label(chosen, zone: zone) != values.localDate else { return }
         if values.hasEditedTargets {
@@ -302,9 +398,10 @@ struct GoalEditorView: View {
         loading = true; goalLoaded = false
         do {
             let goal = try await model.store.goal(on: label, exact: true, expectedProfileID: ownerID)
+            let inEffect = goal == nil ? try await model.store.goal(on: label, expectedProfileID: ownerID) : nil
             guard !Task.isCancelled, model.selection == ownership, model.changeGeneration == generation,
                   goalRequest == request, values == draft, ProgressDate.label(date, zone: zone) == label else { return }
-            let loaded = GoalEditorValues(goal: goal, localDate: label)
+            let loaded = GoalEditorValues(goal: goal, localDate: label, inEffect: inEffect)
             values = loaded; originalValues = loaded; goalLoaded = true; loading = false; saveError = nil
         } catch {
             guard !Task.isCancelled, model.selection == ownership, model.changeGeneration == generation, goalRequest == request else { return }
@@ -326,7 +423,7 @@ struct GoalEditorView: View {
         }
     }
 
-    private func save() {
+    private func save(sendPlan: Bool = false) {
         guard goalLoaded, !loading, values.valid, model.selection == ownership && ownership != nil else { return }
         let label = ProgressDate.label(date, zone: zone)
         guard values.localDate == label else { return }
@@ -338,8 +435,10 @@ struct GoalEditorView: View {
             guard model.selection == ownership, ownership != nil else { saving = false; return }
             let success = await model.change { _ = try await model.store.setGoals(goal, expectedRevision: expectedRevision, expectedProfileID: ownerID) }
             saving = false
-            if success && model.selection == ownership && ownership != nil { dismiss() }
-            else if model.selection == ownership && ownership != nil {
+            if success && model.selection == ownership && ownership != nil {
+                if sendPlan { model.pendingCoachDraft = TrackingPlan.planDraft }
+                dismiss()
+            } else if model.selection == ownership && ownership != nil {
                 saveError = model.errorMessage ?? String(localized: "Could not save these goals. Your entries are preserved.")
                 model.errorMessage = nil
             }
