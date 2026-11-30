@@ -74,6 +74,16 @@ learn-first rule, and before the Progress row and Pip's first-times line
 were added; those later parts have tests and screenshots but no second
 review.
 
+A second code review then covered those later commits (`4893ef6c..d4c2dc69`)
+and found nothing blocking. Three fixes followed in `75f7abab`: Pip records
+which version of a food the person eats when they answer, so "I'll remember"
+holds beyond one meal; the instruction states once that a rule may leave a
+food unmarked; and the empty Progress row reads "No marked foods", not "None
+yet". Rerun on `75f7abab`: FoodChecksTests, CoachManualEngineTests,
+ProgressStoreTests and LanguageTextTests (59 tests in 4 suites passed) and
+FoodCheckUITests (2 of 2). Not done from that review: a test of the Progress
+query's edge cases (deleted meals, days outside the range, the row limit).
+
 ## Not verified
 
 - A live ChatGPT account. Every run used the UI-test inference fixture, so
@@ -87,5 +97,5 @@ review.
 - Settled on 2026-11-29: the App Store review skill flagged assuming a
   Celiac person's typed "pizza" to be gluten-free (guideline 1.4.1). The
   owner chose "learn first" for both chips, and the prompt was changed.
-- The privacy policy on mivuapp.com should name diet and health conditions
-  and the gluten marks in the stored-data and OpenAI sections.
+- The privacy policy text is updated in sunvali/mivu-site#11 (merged
+  2026-11-30). It still has to be deployed to mivuapp.com.
