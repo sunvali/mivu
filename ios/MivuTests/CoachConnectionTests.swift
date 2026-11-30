@@ -176,10 +176,8 @@ import Testing
         #expect((try? await diary.store.snapshotForExport())?.coachTurns.first?.text == "Synthetic temporary usage outage")
         #expect((try? await diary.store.snapshotForExport())?.coachTurns.first?.state == (failures == 3 ? .completed : .needsRetry))
         if failures == 6 {
+            // The next wake retries the newest failed message once, without a tap.
             coach.resume(); await coach.waitForWorker()
-            #expect(fixture.requests.count == 6)
-            await coach.retry(id)
-            await coach.waitForWorker()
             #expect(fixture.requests.count == 7)
             #expect((try? await diary.store.snapshotForExport())?.coachTurns.first?.state == .completed)
         }

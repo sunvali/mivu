@@ -22,11 +22,11 @@ private actor RecoveryCalls {
     private func turn(_ diary: DiaryViewModel) async throws -> CoachTurn {
         try #require(try await diary.store.snapshotForExport().coachTurns.first)
     }
-    private func coach(_ diary: DiaryViewModel, calls: RecoveryCalls,
+    private func coach(_ diary: DiaryViewModel, calls: RecoveryCalls, retryPause: Duration = .seconds(20),
                        reply: @escaping @Sendable (Int) async throws -> String) -> CoachViewModel {
         CoachViewModel(diary: diary, connection: ChatGPTConnection(), inference: { { _, _ in
             CoachInferenceResult(model: "fixture", text: try await reply(await calls.next()), calls: [], outputItems: [])
-        } }, sleep: { await calls.record($0) })
+        } }, sleep: { await calls.record($0) }, retryPause: retryPause)
     }
 
     /// An expired background lease calls enterBackground; coming back calls enterForeground.
@@ -119,5 +119,89 @@ private actor RecoveryCalls {
         coach.draft.text = "Synthetic question"
         #expect(await coach.send()); await coach.waitForWorker()
         #expect(try await turn(diary).assistantText == "Sushi added to rice is a common mix.")
+    }
+
+    @Test func failedNewestMessageIsRetriedOnceWithoutATap() async throws {
+        let (diary, path) = try await fixture(); defer { try? FileManager.default.removeItem(at: path) }
+        let calls = RecoveryCalls()
+        let coach = coach(diary, calls: calls, retryPause: .milliseconds(1)) { call in
+            if call == 1 { throw ResponsesClient.Failure.http(status: 400) }
+            return "Synthetic guidance"
+        }
+        coach.draft.text = "Synthetic toast"
+        #expect(await coach.send()); await coach.waitForWorker()
+        await coach.waitForAutoRetry()
+        #expect(try await turn(diary).assistantText == "Synthetic guidance")
+        #expect(coach.errorMessage == nil && !coach.companionNeedsRecovery)
+    }
+
+    @Test func messageThatKeepsFailingIsRetriedOnlyOnce() async throws {
+        let (diary, path) = try await fixture(); defer { try? FileManager.default.removeItem(at: path) }
+        let calls = RecoveryCalls()
+        let coach = coach(diary, calls: calls, retryPause: .milliseconds(1)) { _ in throw ResponsesClient.Failure.http(status: 400) }
+        coach.draft.text = "Synthetic toast"
+        #expect(await coach.send()); await coach.waitForWorker()
+        await coach.waitForAutoRetry()
+        // Reopening the app does not spend another attempt either.
+        coach.enterForeground(); await coach.waitForWorker()
+        #expect(await calls.count == 2)
+        #expect(try await turn(diary).state == .needsRetry, "Try again stays for the person")
+    }
+
+    @Test func usageLimitIsNotRetried() async throws {
+        let (diary, path) = try await fixture(); defer { try? FileManager.default.removeItem(at: path) }
+        let calls = RecoveryCalls()
+        let coach = coach(diary, calls: calls, retryPause: .milliseconds(1)) { _ in throw ResponsesClient.Failure.quotaReached }
+        coach.draft.text = "Synthetic toast"
+        #expect(await coach.send()); await coach.waitForWorker()
+        await coach.waitForAutoRetry()
+        #expect(await calls.count == 1)
+    }
+
+    /// The person may have sent it again or logged it by hand, so only the newest message retries by itself.
+    @Test func olderFailureWaitsForTryAgain() async throws {
+        let (diary, path) = try await fixture(); defer { try? FileManager.default.removeItem(at: path) }
+        let calls = RecoveryCalls()
+        let coach = coach(diary, calls: calls) { call in
+            if call == 1 { throw ResponsesClient.Failure.http(status: 400) }
+            return "Synthetic guidance"
+        }
+        coach.draft.text = "Synthetic toast"
+        #expect(await coach.send()); await coach.waitForWorker()
+        coach.draft.text = "Synthetic toast again"
+        #expect(await coach.send()); await coach.waitForWorker()
+        let turns = try await diary.store.snapshotForExport().coachTurns
+        #expect(await calls.count == 2)
+        #expect(turns.map(\.state).sorted { $0.rawValue < $1.rawValue } == [.completed, .needsRetry])
+    }
+
+    /// Food logged by hand after the failure means the person did not wait; a retry could save it twice.
+    @Test func handLoggedFoodAfterTheFailureStopsTheRetry() async throws {
+        let (diary, path) = try await fixture(); defer { try? FileManager.default.removeItem(at: path) }
+        let owner = try #require(diary.readModel?.profile.id)
+        let day = try await diary.store.startDay(expectedProfileID: owner)
+        try await diary.refresh(profileID: owner)
+        let calls = RecoveryCalls()
+        let coach = coach(diary, calls: calls) { _ in throw ResponsesClient.Failure.http(status: 400) }
+        coach.draft.text = "Synthetic toast"
+        #expect(await coach.send()); await coach.waitForWorker()
+        let item = FoodItem(name: "Synthetic toast", quantity: 1, unit: "slice", nutrition: NutritionValues(kcal: 100), provenance: .user, reference: "Entered", uncertain: false)
+        let payload = ManualNutritionPayload(profileID: owner, mealID: UUID(), submissionID: UUID(), operation: .create,
+            target: .recorded(dayID: day.id, localDate: day.localDate, timeZoneID: day.timeZoneID), capturedAt: Date(), eatenAt: Date(), timePrecision: .exact, expectedMealRevision: nil, items: [item])
+        _ = try await diary.store.saveManualNutrition(payload, expectedSelection: try #require(diary.selection), expectedProfileID: owner)
+        try await diary.refresh(profileID: owner)
+        coach.enterForeground(); await coach.waitForWorker()
+        #expect(await calls.count == 1)
+    }
+
+    @Test func tryAgainThatFailsIsNotFollowedByAnUnaskedRetry() async throws {
+        let (diary, path) = try await fixture(); defer { try? FileManager.default.removeItem(at: path) }
+        let calls = RecoveryCalls()
+        let coach = coach(diary, calls: calls) { _ in throw ResponsesClient.Failure.http(status: 400) }
+        coach.draft.text = "Synthetic toast"
+        #expect(await coach.send()); await coach.waitForWorker()
+        await coach.retry(try await turn(diary).id); await coach.waitForWorker()
+        coach.enterForeground(); await coach.waitForWorker()
+        #expect(await calls.count == 2)
     }
 }
