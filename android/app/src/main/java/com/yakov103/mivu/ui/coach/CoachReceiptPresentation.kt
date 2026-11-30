@@ -45,6 +45,7 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
 
     val estimateLabel: String? get() = when {
         receipt.items.isEmpty() -> null
+        receipt.items.all { it.provenance == NutritionProvenance.confirmedLabel } -> "From package label"
         receipt.items.any { it.uncertain == true || it.provenance == NutritionProvenance.estimate } -> "Estimated nutrition"
         receipt.items.any { it.provenance == null } -> "Nutrition provenance unknown"
         else -> null

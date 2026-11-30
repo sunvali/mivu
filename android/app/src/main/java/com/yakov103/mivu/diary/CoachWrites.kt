@@ -280,11 +280,15 @@ private fun DiaryDatabase.Tx.validateCoachWrite(write: CoachWrite, turn: CoachTu
         }
         is CoachWrite.EditWorkout -> {
             val record = workout(write.id)
+            if (record.isFromHealth) throw DiaryError.NotFound // Coach never changes Health workouts
             if (record.revision != write.revision) throw DiaryError.StaleRevision
             validateWorkout(record.edited(write.draft))
         }
         is CoachWrite.DeleteWeight -> if (weight(write.id).revision != write.revision) throw DiaryError.StaleRevision
-        is CoachWrite.DeleteWorkout -> if (workout(write.id).revision != write.revision) throw DiaryError.StaleRevision
+        is CoachWrite.DeleteWorkout -> workout(write.id).let {
+            if (it.isFromHealth) throw DiaryError.NotFound
+            if (it.revision != write.revision) throw DiaryError.StaleRevision
+        }
     }
 }
 
@@ -319,6 +323,17 @@ private fun addedCoachItems(items: List<FoodItem>, meal: DiaryMeal, turnID: UUID
     val names = previous.map { it.name.trim().lowercase() }.toSet()
     if (items.any { it.id in ids || it.name.trim().lowercase() in names }) throw DiaryError.InvalidData("repeated food")
     return (previous + items).also(::validateItems)
+}
+
+/**
+ * Names the meal for its foods as they stand after this write, including foods still awaiting review.
+ * shortcut: Coach undo restores items only, so an undone retitle shows the food names; keep the title in coach_undo if owners miss it.
+ */
+private fun DiaryDatabase.Tx.titleMeal(id: UUID, text: String?) {
+    if (text == null) return
+    val meal = mealRecord(id)
+    val review = meal.submissions.lastOrNull { it.state == SubmissionState.awaitingReview }?.proposal?.items
+    saveMeal(meal.copy(title = MealTitle.of(text, (review ?: meal.items).map { it.name })))
 }
 
 private fun DiaryDatabase.Tx.applyCoachWrite(write: CoachWrite, batch: CoachBatch): CoachReceipt {
@@ -356,6 +371,7 @@ private fun DiaryDatabase.Tx.applyCoachWrite(write: CoachWrite, batch: CoachBatc
             val photos = turn.photos.filter { it.id !in batch.moved }
             saveMeal(meal.copy(photos = meal.photos + photos.filter { p -> meal.photos.none { it.id == p.id } }))
             batch.moved += photos.map { it.id }
+            titleMeal(meal.id, write.title)
             receipt = receipt.copy(dayID = day.id, mealID = meal.id, resultJSON = mealResult(meal.id))
         }
         is CoachWrite.Correction -> {
@@ -434,6 +450,7 @@ private fun DiaryDatabase.Tx.applyManual(edit: CoachManualEdit, batch: CoachBatc
     return when (edit) {
         is CoachManualEdit.Item -> {
             editItem(edit.mealID, edit.item, edit.explicitNutrients, edit.submissionID, null)
+            titleMeal(edit.mealID, edit.title)
             mealReceipt(edit.mealID, edit.item.id)
         }
         is CoachManualEdit.Append -> {
@@ -441,6 +458,7 @@ private fun DiaryDatabase.Tx.applyManual(edit: CoachManualEdit, batch: CoachBatc
             val submissionID = UUID.randomUUID()
             save(m.copy(submissions = m.submissions + MealSubmission(submissionID, m.revision, turn.text, emptyList(), false, SubmissionState.captured)))
             applyAnalysis(AnalysisOutput(1, head.profile.id, m.id, submissionID, m.revision, m.items + edit.items))
+            titleMeal(m.id, edit.title)
             mealReceipt(m.id)
         }
         is CoachManualEdit.Accept -> { acceptReview(edit.mealID, edit.submissionID, null); mealReceipt(edit.mealID) }
@@ -468,7 +486,7 @@ private fun DiaryDatabase.Tx.applyManual(edit: CoachManualEdit, batch: CoachBatc
             save(target)
             mealReceipt(edit.mealID)
         }
-        is CoachManualEdit.DeleteItem -> { deleteItem(edit.mealID, edit.itemID, null); mealReceipt(edit.mealID, edit.itemID) }
+        is CoachManualEdit.DeleteItem -> { deleteItem(edit.mealID, edit.itemID, null); titleMeal(edit.mealID, edit.title); mealReceipt(edit.mealID, edit.itemID) }
         is CoachManualEdit.ScaleMeal -> { scaleMeal(edit.mealID, edit.targetKcal, null); mealReceipt(edit.mealID) }
         is CoachManualEdit.DeletePhoto -> {
             val dayID = mealInfo(edit.mealID).dayID

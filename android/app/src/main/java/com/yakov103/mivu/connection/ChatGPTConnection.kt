@@ -3,6 +3,7 @@ package com.yakov103.mivu.connection
 import android.content.SharedPreferences
 import androidx.annotation.VisibleForTesting
 import com.yakov103.mivu.analysis.AvailableModel
+import com.yakov103.mivu.coach.CoachTools
 import com.yakov103.mivu.analysis.FoodTable
 import com.yakov103.mivu.analysis.GeminiNano
 import com.yakov103.mivu.analysis.OnDeviceInference
@@ -87,6 +88,8 @@ data class ConnectionState(
     val nanoMissing get() = provider == CoachProvider.onDevice && nanoKnown && nano != NanoStatus.available
     /** Whether the current provider can answer a Coach turn now. */
     val canInfer get() = if (provider == CoachProvider.onDevice) nano == NanoStatus.available else planAuthorized
+    /** The models Coach may list: only the Coach AI chosen in Settings, never the other provider's. */
+    val coachModels get() = if (provider == CoachProvider.chatGPT && planAuthorized) models else emptyList()
     /** Only ChatGPT tunes onboarding targets; the formula estimate beats the on-device model there. */
     val tunesTargets get() = provider == CoachProvider.chatGPT && planAuthorized
     val showsPlanWelcome get() = account == AccountState.connected && !planWelcomeSeen
@@ -256,6 +259,29 @@ class ChatGPTConnection(
     }
 
     fun selectModel(slug: String) = _state.update { s -> if (s.models.any { it.slug == slug }) s.copy(selectedModel = slug) else s }
+
+    // A switch asked for in chat: its slug and the account it was asked under, applied once that turn finishes.
+    private var queuedModel: Pair<String, String?>? = null
+
+    /**
+     * iOS `CoachViewModel.requestModel`: matches what the person named against this plan's models and queues the switch;
+     * nothing changes until [finishModelRequest]. Apple versus ChatGPT is a Settings choice, so chat never crosses it.
+     */
+    fun requestModel(name: String): String {
+        val s = _state.value
+        fun json(vararg fields: Pair<String, Any>) = JsonObject(fields.associate { (key, value) -> key to CoachTools.json(value) }).toString()
+        val available = s.coachModels
+        if (available.isEmpty()) return json("changed" to false, "reason" to "Coach AI is switched in Settings")
+        val model = ModelFamily.match(name, available) ?: return json("available" to available.map { it.displayName }, "changed" to false)
+        synchronized(lock) { queuedModel = model.slug to s.registrationID }
+        return json("applies" to "next message", "changed" to true, "model" to model.displayName)
+    }
+
+    /** Applies the queued switch when the turn completed, and always forgets it. A switch asked under one account never lands on another. */
+    fun finishModelRequest(applied: Boolean) {
+        val queued = synchronized(lock) { queuedModel.also { queuedModel = null } } ?: return
+        if (applied && queued.second == _state.value.registrationID) selectModel(queued.first)
+    }
 
     /** iOS `disconnect`: state clears first, then the session is deleted and revoked. */
     suspend fun disconnect() {

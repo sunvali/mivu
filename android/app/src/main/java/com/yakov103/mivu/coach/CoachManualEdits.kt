@@ -26,12 +26,12 @@ import kotlinx.serialization.json.JsonPrimitive
 data class CoachNutrientEdit(val nutrient: String, val value: Double?)
 
 sealed interface CoachManualEdit {
-    data class Item(override val mealID: UUID, val item: FoodItem, val revision: Int, val submissionID: UUID?, val explicitNutrients: Set<String>, val original: FoodItem) : CoachManualEdit
-    data class Append(override val mealID: UUID, val items: List<FoodItem>, val revision: Int) : CoachManualEdit
+    data class Item(override val mealID: UUID, val item: FoodItem, val revision: Int, val submissionID: UUID?, val explicitNutrients: Set<String>, val original: FoodItem, val title: String? = null) : CoachManualEdit
+    data class Append(override val mealID: UUID, val items: List<FoodItem>, val revision: Int, val title: String? = null) : CoachManualEdit
     data class Accept(override val mealID: UUID, val submissionID: UUID, val revision: Int) : CoachManualEdit
     data class Move(override val mealID: UUID, val date: String, val revision: Int, val originalDayID: UUID) : CoachManualEdit
     data class DeleteMeal(override val mealID: UUID, val revision: Int) : CoachManualEdit
-    data class DeleteItem(override val mealID: UUID, val itemID: UUID, val revision: Int) : CoachManualEdit
+    data class DeleteItem(override val mealID: UUID, val itemID: UUID, val revision: Int, val title: String? = null) : CoachManualEdit
     data class ScaleMeal(override val mealID: UUID, val targetKcal: Double, val revision: Int) : CoachManualEdit
     data class Attach(override val mealID: UUID, val photoIDs: List<UUID>, val role: PhotoRole, val revision: Int) : CoachManualEdit
     data class DeletePhoto(override val mealID: UUID, val photoID: UUID, val revision: Int) : CoachManualEdit
@@ -73,7 +73,7 @@ fun NutritionValues.set(edit: CoachNutrientEdit): NutritionValues = when (edit.n
     else -> this
 }
 
-internal fun manualSchemas(food: Map<String, Any?>): List<Triple<String, String, Map<String, Any?>>> {
+internal fun manualSchemas(food: Map<String, Any?>, mealTitle: Map<String, Any?>): List<Triple<String, String, Map<String, Any?>>> {
     val obj = CoachTools::obj
     val string = mapOf("type" to "string")
     val integer = mapOf("type" to "integer")
@@ -85,12 +85,12 @@ internal fun manualSchemas(food: Map<String, Any?>): List<Triple<String, String,
     val meal = mapOf("meal_id" to string, "expected_revision" to integer)
     fun mealObject(extra: Map<String, Any?>, required: List<String>) = obj(meal + extra, listOf("meal_id", "expected_revision") + required)
     return listOf(
-        Triple("edit_item", "Patch only named fields on a retrieved saved or review item. Null name/quantity/unit means unchanged. nutrients lists only changed nutrient totals; a null value clears that nutrient. Preserve other items. Use review_submission_id for an unaccepted proposal; this does not accept it.", mealObject(mapOf("item_id" to string, "review_submission_id" to string, "name" to string, "quantity" to number, "unit" to string, "nutrients" to nutrients), listOf("item_id"))),
-        Triple("append_food", "Append only new foods to an explicitly retrieved existing saved meal; never repeat its current foods. Group all additions to this meal into one call per turn; retries replay that first addition. Returns the committed meal. Use log_food for a new meal.", mealObject(mapOf("items" to mapOf("type" to "array", "items" to food)), listOf("items"))),
+        Triple("edit_item", "Patch only named fields on a retrieved saved or review item. Null name/quantity/unit means unchanged. nutrients lists only changed nutrient totals; a null value clears that nutrient. Preserve other items. Use review_submission_id for an unaccepted proposal; this does not accept it.", mealObject(mapOf("item_id" to string, "review_submission_id" to string, "name" to string, "quantity" to number, "unit" to string, "nutrients" to nutrients, "meal_title" to mealTitle), listOf("item_id"))),
+        Triple("append_food", "Append only new foods to an explicitly retrieved existing saved meal; never repeat its current foods. Group all additions to this meal into one call per turn; retries replay that first addition. Returns the committed meal. Use log_food for a new meal.", mealObject(mapOf("items" to mapOf("type" to "array", "items" to food), "meal_title" to mealTitle), listOf("items"))),
         Triple("accept_review", "Save an explicitly accepted retrieved meal proposal into totals. Use its submission ID and current meal revision. Never accept an estimate just because the user requests an edit.", mealObject(mapOf("submission_id" to string), listOf("submission_id"))),
         Triple("move_meal", "Move an existing retrieved meal's tracking date to target_local_date (yyyy-MM-dd), preserving active waking day and its original capture/eating time and precision. A 04:00 meal can belong to the previous waking day.", mealObject(mapOf("target_local_date" to string), listOf("target_local_date"))),
         Triple("delete_meal", "Delete an explicitly requested retrieved meal and its photos. Use its real ID/revision; never delete to compensate for eating.", mealObject(emptyMap(), emptyList())),
-        Triple("delete_item", "Delete one explicitly requested food from a retrieved saved meal using its real item ID and meal revision. If it is the meal's only food, do not call this; for the only food use ask_clarification kind confirm with that meal.", mealObject(mapOf("item_id" to string), listOf("item_id"))),
+        Triple("delete_item", "Delete one explicitly requested food from a retrieved saved meal using its real item ID and meal revision. If it is the meal's only food, do not call this; for the only food use ask_clarification kind confirm with that meal.", mealObject(mapOf("item_id" to string, "meal_title" to mealTitle), listOf("item_id"))),
         Triple("scale_meal", "Change the whole saved meal's portions proportionally so its known calories total target_kcal (ratio 0.1 to 3 of the current total). Use for requests like \"make this meal 650 kcal\" or \"I only ate about two thirds\"; use edit_item for one food. Needs a retrieved saved meal and its revision; refused for unaccepted estimates or meals with 0 known kcal.", mealObject(mapOf("target_kcal" to number), listOf("target_kcal"))),
         Triple("attach_photos", "Attach current turn's actual attachedPhotoIDs to a retrieved meal, preserving the original photo bytes. Choose before/after only when supplied. Does not change food totals; pair with explicit food edits when needed.", mealObject(mapOf("photo_ids" to mapOf("type" to "array", "items" to string), "role" to mapOf("type" to "string", "enum" to PhotoRole.entries.map { it.name })), listOf("photo_ids", "role"))),
         Triple("delete_photo", "Delete an explicitly requested photo using a retrieved meal's photo ID and revision. Removes retained copies, without deleting the food.", mealObject(mapOf("photo_id" to string), listOf("photo_id"))),
@@ -137,7 +137,7 @@ internal fun parseManual(call: CoachToolCall, args: CoachTools.Args, meals: List
         "get_goals" -> { args.keys(setOf("local_date"), setOf("local_date")); return CoachCommand.Goals(date("local_date")) }
         "get_preferences" -> { args.keys(emptySet(), emptySet()); return CoachCommand.Preferences }
         "edit_item" -> {
-            args.keys(mealFields + setOf("item_id", "review_submission_id", "name", "quantity", "unit", "nutrients"), mealFields + "item_id")
+            args.keys(mealFields + setOf("item_id", "review_submission_id", "name", "quantity", "unit", "nutrients", "meal_title"), mealFields + "item_id")
             val mealID = id("meal_id")
             val itemID = id("item_id")
             val expected = revision(allowZero = true)
@@ -155,11 +155,11 @@ internal fun parseManual(call: CoachToolCall, args: CoachTools.Args, meals: List
             if (listOf("name", "unit", "quantity").none(::optional) && nutrients.isEmpty()) invalid()
             item = item.copy(nutrition = nutrients.fold(item.nutrition) { values, edit -> values.set(edit) })
             validateItems(listOf(item))
-            CoachManualEdit.Item(mealID, item, expected, submission, nutrients.map { it.nutrient }.toSet(), original)
+            CoachManualEdit.Item(mealID, item, expected, submission, nutrients.map { it.nutrient }.toSet(), original, CoachTools.mealTitle(args))
         }
         "append_food" -> {
-            args.keys(mealFields + "items", mealFields + "items")
-            CoachManualEdit.Append(id("meal_id"), CoachTools.foodItems(args["items"]), revision(allowZero = true))
+            args.keys(mealFields + setOf("items", "meal_title"), mealFields + "items")
+            CoachManualEdit.Append(id("meal_id"), CoachTools.foodItems(args["items"]), revision(allowZero = true), CoachTools.mealTitle(args))
         }
         "accept_review" -> {
             args.keys(mealFields + "submission_id", mealFields + "submission_id")
@@ -173,14 +173,14 @@ internal fun parseManual(call: CoachToolCall, args: CoachTools.Args, meals: List
         }
         "delete_meal" -> { args.keys(mealFields, mealFields); CoachManualEdit.DeleteMeal(id("meal_id"), revision(allowZero = true)) }
         "delete_item" -> {
-            args.keys(mealFields + "item_id", mealFields + "item_id")
+            args.keys(mealFields + setOf("item_id", "meal_title"), mealFields + "item_id")
             val mealID = id("meal_id")
             val itemID = id("item_id")
             // A committed delete replays even though the food is already gone from context.
             val replay = receipts.any { it.operationKey.endsWith("/delete_item/${mealID.swift}/${itemID.swift}") }
             val deletable = meals.firstOrNull { it.id == mealID }?.let { meal -> meal.items.any { it.id == itemID } && meal.items.size > 1 } == true
             if (!replay && !deletable) invalid()
-            CoachManualEdit.DeleteItem(mealID, itemID, revision(allowZero = true))
+            CoachManualEdit.DeleteItem(mealID, itemID, revision(allowZero = true), CoachTools.mealTitle(args))
         }
         "scale_meal" -> {
             args.keys(mealFields + "target_kcal", mealFields + "target_kcal")

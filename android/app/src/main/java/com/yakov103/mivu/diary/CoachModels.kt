@@ -121,4 +121,13 @@ data class CoachMealCandidate(
 
 /** An unanswered Coach question; the next reply is resolved against it. */
 @Serializable
-data class CoachQuestion(val kind: CoachClarification, val candidates: List<CoachReply.Target>, val originalText: String)
+data class CoachQuestion(
+    val kind: CoachClarification,
+    val candidates: List<CoachReply.Target>,
+    val originalText: String,
+    /** Likely foods for an unclear name, shown as one-tap answers. */
+    val options: List<String>? = null,
+) {
+    /** Only a which-record question is answered by picking one; on a portion, food or day question the candidates just name the record. */
+    val picksRecord: Boolean get() = candidates.isNotEmpty() && kind in setOf(CoachClarification.meal, CoachClarification.workout, CoachClarification.confirm)
+}

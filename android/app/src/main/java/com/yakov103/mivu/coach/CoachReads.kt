@@ -94,13 +94,14 @@ private fun DiaryDatabase.Tx.coachRead(turnID: UUID, command: CoachCommand): Str
     is CoachCommand.FindMeals -> coachJSON(ListSerializer(CoachMealCandidate.serializer()), coachFindMeals(command.query, command.from, command.to))
     is CoachCommand.Progress -> coachJSON(CoachProgress.serializer(), coachProgress(command.endingOn, command.days))
     is CoachCommand.Workout -> workout(command.id).let {
+        if (it.isFromHealth) throw DiaryError.NotFound // Health data never reaches Coach
         if (size(WorkoutSession.serializer(), it) > 48_000) throw CoachError.LimitExceeded
         coachJSON(WorkoutSession.serializer(), it)
     }
     is CoachCommand.Goals -> coachJSON(Goals.serializer(), Goals(exactGoal(command.date), effectiveGoal(command.date), head.revision.toInt()))
     is CoachCommand.Preferences -> coachJSON(Preferences.serializer(), Preferences(head.profile, head.revision.toInt()))
     is CoachCommand.Lookup -> COACH_LOOKUP_UNAVAILABLE
-    is CoachCommand.Clarification, is CoachCommand.Write -> throw CoachError.InvalidArguments
+    is CoachCommand.Clarification, is CoachCommand.SetModel, is CoachCommand.Write -> throw CoachError.InvalidArguments
 }
 
 private const val DAY_DATE = "json_extract(CAST(d.payload AS TEXT), '$.localDate')"
@@ -150,7 +151,9 @@ private fun DiaryDatabase.Tx.coachCandidate(id: UUID): CoachMealCandidate {
  * iOS `progressRange`: reports over a horizon of at least 37 days for the weight trend. The Coach asks for 1, 7 or 30
  * days; only the Progress screen ([includeDailyReports]) adds a quarter or a year and the display fields.
  */
-internal fun DiaryDatabase.Tx.coachProgress(endingOn: String, days: Int, includeDailyReports: Boolean = false): CoachProgress {
+internal fun DiaryDatabase.Tx.coachProgress(
+    endingOn: String, days: Int, includeDailyReports: Boolean = false, includeHealth: Boolean = includeDailyReports,
+): CoachProgress {
     if (!validLocalDate(endingOn) || days !in (if (includeDailyReports) setOf(1, 7, 30, 91, 365) else setOf(1, 7, 30))) {
         throw CoachError.InvalidArguments
     }
@@ -172,7 +175,8 @@ internal fun DiaryDatabase.Tx.coachProgress(endingOn: String, days: Int, include
             if (meals.any { it.revision > 0 }) savedFoodDates += label
             totals += dayNutritionTotals(meals, day.completeness == DayCompleteness.complete)
             weights += ordered("weight", day.id, WeightEntry.serializer()).map { (ordinal, w) -> ordinal to CoachWeightReference(label, w) }
-            val sessions = ordered("workout", day.id, WorkoutSession.serializer())
+            // Coach never sees Apple Health workouts or their calories; the Today and Progress screens do.
+            val sessions = ordered("workout", day.id, WorkoutSession.serializer()).filter { includeHealth || !it.second.isFromHealth }
             dailyWorkouts += sessions.size
             burn = if (sessions.any { it.second.estimatedBurnKcal == null }) null else burn?.plus(sessions.sumOf { it.second.estimatedBurnKcal!! })
             if (label >= first) {

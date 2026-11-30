@@ -44,6 +44,13 @@ class CoachReceiptPresentationTest {
         assertNull(p.changeNotice)
     }
 
+    @Test fun labelOnlyMealsSayTheyCameFromThePackage() {
+        val label = committed(item.copy(provenance = NutritionProvenance.confirmedLabel))
+        assertEquals("From package label", CoachReceiptPresentation(receipt(listOf(label)), CoachReceiptTarget.Loading).estimateLabel)
+        val mixed = receipt(listOf(label, committed(item.copy(id = UUID.randomUUID()))))
+        assertEquals("Estimated nutrition", CoachReceiptPresentation(mixed, CoachReceiptTarget.Loading).estimateLabel)
+    }
+
     @Test fun unknownNutrientLabelled() {
         val partial = item.copy(nutrition = NutritionValues(kcal = 160.0))
         val p = CoachReceiptPresentation(receipt(listOf(committed(partial))), CoachReceiptTarget.Loading)
