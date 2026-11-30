@@ -104,3 +104,13 @@ windows, so they are composited from the window's own view over the screen image
 the test library's own window capture failed in this runner. Run with
 `adb shell am instrument -w -e class com.yakov103.mivu.ui.ContractShots -e shots 1 com.yakov103.mivu.test/androidx.test.runner.AndroidJUnitRunner`
 after `installDebug installDebugAndroidTest`, then pull `files/shots` with `run-as`.
+
+## Review round (2026-11-30)
+
+Product source `a05829c252fa6cf65f2e119ec15bd3709eca1fdc` (later commits add screenshots, their test host and this record), emulator `Mivu_Parity_1` (Android 17, API 37).
+
+- Unit: `./gradlew :app:testDebugUnitTest`: 429 tests, 0 failed, including `CoachToolsTest.declarationsMatchIosGolden`, which fails on main. Lint: 0 errors.
+- Code review against the iOS source: two blocking findings, both fixed. Health workouts from an imported iPhone diary reached Coach's context and `get_progress` (`CoachReadsTest.healthWorkoutsAreAbsentFromCoachContextAndProgressButShownOnScreens`); the reply number check missed non-Latin digits and comma decimals (`CoachReplyCheckTest`). Also fixed: the hedged-sentence exemption applies only to clearly English prose, and `about`, `options` and `meal_title` trim and count like Swift.
+- UX/UI review of the 15 screenshots: ship after fixes. Its one blocking finding, chip labels invisible in dark theme, was the screenshot host missing the app's page colour; the host now has it and the three dark shots were retaken. Kept as on iOS: the delete prompt wording with the stored date, the "+2" short form, and the food row captions.
+- Senior QA: the focused classes passed (`CoachScreenTest` 24, `CoachModelMenuTest` 4, `MealTitleRowTest` 2, `MealDetailScreenTest` 14, `CoachReplyFollowTest` 3 when run alone). The walk-through on the emulator is blocked: the device-control tool stopped answering after a host restart ("Remote daemon RPC protocol is incompatible").
+- Not verified: anything with a live ChatGPT account (blocked, owner).
