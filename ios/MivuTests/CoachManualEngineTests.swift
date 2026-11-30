@@ -11,6 +11,25 @@ private actor ManualCoachReplies {
     }
 }
 
+/// Keeps what the first request of a turn sent, so a test can read Pip's instructions and tools.
+private actor RecordingCoachReplies {
+    private var replies: [CoachInferenceResult]
+    private(set) var developer: [String] = []
+    private(set) var tools = ""
+    init(_ replies: [CoachInferenceResult]) { self.replies = replies }
+    func next(_ input: [CoachInferenceInput], _ tools: Data) throws -> CoachInferenceResult {
+        if developer.isEmpty {
+            developer = input.compactMap { item -> String? in
+                if case .message(role: .developer, text: let text, images: _) = item { return text }
+                return nil
+            }
+            self.tools = String(decoding: tools, as: UTF8.self)
+        }
+        guard !replies.isEmpty else { throw CoachError.limitExceeded }
+        return replies.removeFirst()
+    }
+}
+
 private actor RevisionCoachReplies {
     private var isFirst = true
     private let goal: CoachToolCall?
@@ -148,6 +167,39 @@ private actor RevisionCoachReplies {
         #expect(portions["meal"] as? [String: Double] == ["carb": 1, "protein": 1, "fat": 0])
         #expect(portions["dayUsed"] as? [String: Double] == ["carb": 1, "protein": 1, "fat": 0])
         #expect(portions["dayLeft"] as? [String: Double] == ["carb": 5, "protein": 4], "a group without a budget has nothing left to report")
+    }
+
+    @Test func onlyAPortionsGoalGetsPortionRulesAndGroups() async throws {
+        let (store, profile, _, root) = try await fixture(); defer { try? FileManager.default.removeItem(at: root) }
+        func sent(_ text: String) async throws -> (developer: [String], tools: String) {
+            let replies = RecordingCoachReplies([result()])
+            let turn = try await capturedTurn(store, text: text, photos: [], at: now, expectedProfileID: profile.id)
+            _ = try await CoachEngine(store: store, infer: { try await replies.next($0, $1) }).run(turnID: turn.id, expectedProfileID: profile.id)
+            return (await replies.developer, await replies.tools)
+        }
+        let grams = try await sent("Hello")
+        #expect(!grams.tools.contains("\"groups\"") && grams.tools.contains("\"plan\""), "Pip can turn portions on, and nothing else is added")
+        #expect(!grams.developer.contains { $0.hasPrefix("Portions:") })
+
+        let goalTurn = try await capturedTurn(store, text: "Portions please", photos: [], at: now, expectedProfileID: profile.id)
+        _ = try await run(store, profile, goalTurn, [try call("set_goals", ["effective_local_date": "2027-01-01", "targets": [],
+            "plan": ["kind": "portions", "budget": [["group": "carb", "value": 6]]]])])
+        let counted = try await sent("Hello again")
+        #expect(counted.tools.contains("\"groups\""))
+        #expect(counted.developer.contains { $0.hasPrefix("Portions:") })
+        #expect(counted.developer.last?.contains("\"dayLeft\"") == true, "the context carries what is left today")
+    }
+
+    @Test func aPlanPhotoIsNeverLoggedAsAMeal() async throws {
+        let (store, profile, _, root) = try await fixture(); defer { try? FileManager.default.removeItem(at: root) }
+        let photo = MealPhoto(data: Data([255, 216, 255, 224]), role: .unspecified)
+        let turn = try await capturedTurn(store, text: "Here is the plan from my dietitian", photos: [photo], at: now, expectedProfileID: profile.id)
+        let done = try await run(store, profile, turn, [try call("set_goals", ["effective_local_date": "2027-01-01", "targets": [],
+            "plan": ["kind": "portions", "budget": [["group": "carb", "value": 6], ["group": "protein", "value": 5], ["group": "fat", "value": 3]]]])])
+        let snapshot = try await store.snapshotForExport()
+        #expect(done.receipts.count == 1 && done.receipts[0].mealID == nil)
+        #expect(snapshot.meals.isEmpty, "the photo of a plan is not a meal")
+        #expect(snapshot.goals.first?.plan?.budget == PortionValues(carb: 6, protein: 5, fat: 3))
     }
 
     @Test func goalsAndPreferencesDoNotFabricateTrackingDays() async throws {

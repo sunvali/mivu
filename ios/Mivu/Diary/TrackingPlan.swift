@@ -55,6 +55,15 @@ struct TrackingPlan: Codable, Equatable, Sendable {
         return budget
     }
 
+    /// The one extra developer message for a person whose goal counts in portions; nil for everyone else.
+    static func instruction(_ goal: GoalRecord?) -> String? {
+        guard let plan = goal?.plan, plan.isPortions else { return nil }
+        func number(_ value: Double?) -> String? { value.map { $0.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "en_US_POSIX"))) } }
+        let sizes = "\(number(plan.sizes.protein) ?? "13") g of protein, \(number(plan.sizes.carb) ?? "15") g of carbs and \(number(plan.sizes.fat) ?? "5") g of fat in one portion"
+        let budget = FoodGroup.allCases.map { "\($0.rawValue) \(number(plan.budget[$0]) ?? "no number")" }.joined(separator: ", ")
+        return "Portions: this person counts food in portions, like a dietitian's exchange list, instead of grams. On every item in log_food and append_food set groups to the portion groups that food counts in, by its food type and not by its grams: carb for bread, rice, pasta, cereals, potato, corn, legumes, fruit, sweets and sugary drinks; protein for meat, poultry, fish, eggs, cheese, milk, yogurt and tofu; fat for oil, butter, nuts, seeds, avocado, tahini, mayonnaise and cream. A food counts only in the group its type belongs to, even when it holds other nutrients: eggs are protein only and bread is carb only. Use an empty list for a free food: non-starchy vegetables, water, and coffee or tea without sugar or milk. A mixed dish logged as one item lists every group that is a real part of it, for example pizza is carb, protein and fat. Never compute a portion count yourself: the app divides the food's grams by this person's portion sizes, \(sizes). Their budget in portions a day is \(budget). The results of log_food, append_food and edit_item carry portions, where meal is what that meal cost, dayUsed is the day so far and dayLeft is what remains, negative when over; context.portions has dayUsed and dayLeft for today. After logging, add one short line with what the meal cost and what is left today, read from those numbers and never calculated, in this form: 1 protein and 1 carb. 4 protein and 5 carb left today. Say a count with its group name as written, never proteins or carbs, and write a half as ½. Speak in portions rather than grams unless asked for grams. When the person says their list counts a food differently, correct it at once with edit_item groups and confirm in one short line. Portions are only a way of counting food: never relate them to insulin, medication or any dose, and never present them as medical advice."
+    }
+
     /// Switches to portions, suggesting a budget only when none was ever set.
     mutating func turnOn(targets: NutritionValues) {
         kind = "portions"

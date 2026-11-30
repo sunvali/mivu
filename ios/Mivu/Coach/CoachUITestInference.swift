@@ -93,7 +93,10 @@ enum CoachUITestInference {
             let checks: [(String, String)] = [("none", "Eggs have no gluten."), ("contains", "Bread is usually made with wheat."), ("may", "Salad dressing can contain gluten.")]
             let checked = FoodWatch.active(context.profile.dietTags).isEmpty || items.count != checks.count ? items
                 : zip(items, checks).map { item, check in item.merging(["checks": [["about": "gluten", "level": check.0, "reason": check.1]]]) { old, _ in old } }
-            name = "log_food"; arguments = ["target_local_date": localDate, "items": checked, "review_first": reviewFirst, "meal_title": items.count > 1 ? "Egg breakfast" : NSNull()]
+            // A portions goal gets the groups a real reply would carry: protein, carb and a free food.
+            let grouped = context.goal?.plan?.isPortions != true || checked.count != 3 ? checked
+                : zip(checked, [["protein"], ["carb"], [String]()]).map { item, groups in item.merging(["groups": groups]) { old, _ in old } }
+            name = "log_food"; arguments = ["target_local_date": localDate, "items": grouped, "review_first": reviewFirst, "meal_title": items.count > 1 ? "Egg breakfast" : NSNull()]
         }
         let argumentsJSON = String(data: try JSONSerialization.data(withJSONObject: arguments, options: .sortedKeys), encoding: .utf8)!
         let id = UUID().uuidString

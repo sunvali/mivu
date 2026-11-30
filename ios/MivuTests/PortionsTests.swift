@@ -188,4 +188,22 @@ import Testing
             #expect(throws: CoachError.invalidArguments, "\(bad)") { try goalsEdit(bad) }
         }
     }
+
+    // MARK: Pip's instructions
+
+    @Test func onlyAPortionsGoalGetsPortionRules() throws {
+        #expect(TrackingPlan.instruction(nil) == nil)
+        #expect(TrackingPlan.instruction(goal()) == nil)
+        #expect(TrackingPlan.instruction(goal(TrackingPlan(kind: "calories", budget: PortionValues(carb: 6)))) == nil)
+        let rules = try #require(TrackingPlan.instruction(goal(TrackingPlan(kind: "portions", budget: PortionValues(carb: 6, protein: 5, fat: nil)))))
+        #expect(rules.hasPrefix("Portions:"))
+        #expect(rules.contains("groups") && rules.contains("13 g of protein") && rules.contains("15 g of carbs") && rules.contains("5 g of fat"))
+        #expect(rules.contains("carb 6") && rules.contains("protein 5") && rules.contains("fat no number"))
+        #expect(rules.contains("insulin") && rules.contains("dayLeft"))
+    }
+
+    @Test func stableRulesLetPipSwitchThePlanAndReadADietitiansPlan() {
+        #expect(CoachEngine.stableRules.contains("plan with set_goals"))
+        #expect(CoachEngine.stableRules.contains("only after they agree"))
+    }
 }
