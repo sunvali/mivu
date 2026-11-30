@@ -371,7 +371,7 @@ internal fun todayUiState(
     fun grams(value: Double?) = value?.let { "${it.text()} g" }
 
     val progress = day?.let { dailyProgress(listOf(it), meals, goals, workouts, it.localDate) }
-    val totals = progress?.foodTotals ?: nutritionTotals(emptyList())
+    val totals = (progress?.foodTotals ?: nutritionTotals(emptyList())).zeroIfEmpty
     val goal = progress?.goal?.targets?.kcal?.let { target ->
         val recorded = progress.foodTotals?.kcal
         val left = progress.remainingFromRecorded.kcal

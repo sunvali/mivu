@@ -12,7 +12,10 @@ data class NutritionTotals(
     val protein: Double?,
     val fat: Double?,
     val unknownItemCount: Int,
-)
+) {
+    /** Nothing logged yet reads 0; a logged-but-unknown nutrient stays null. */
+    val zeroIfEmpty: NutritionTotals get() = if (this == nutritionTotals(emptyList())) NutritionTotals(0.0, 0.0, 0.0, 0.0, 0) else this
+}
 
 data class DailyProgress(
     val foodTotals: NutritionTotals?,

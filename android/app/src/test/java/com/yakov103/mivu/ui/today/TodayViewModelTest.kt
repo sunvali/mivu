@@ -88,8 +88,10 @@ class TodayViewModelTest {
     @Test fun emptyDay() {
         val s = state(goals = listOf(goal(null)))
         assertTrue(s.hasDay)
-        assertNull(s.kcal)
-        assertNull(s.protein)
+        assertEquals("0", s.kcal) // a blank day reads 0, not a dash (iOS #133)
+        assertEquals("0 g", s.protein)
+        assertEquals("0 g", s.carbs)
+        assertEquals("0 g", s.fat)
         assertFalse(s.unknownNote)
         assertTrue(s.meals.isEmpty())
         assertNull(s.goal) // no kcal target: nothing to measure against
@@ -99,7 +101,7 @@ class TodayViewModelTest {
         val s = state(day = null, goals = listOf(goal(2000.0)))
         assertEquals("Your waking day", s.displayDate)
         assertFalse(s.hasDay)
-        assertNull(s.kcal)
+        assertEquals("0", s.kcal)
         assertNull(s.goal)
     }
 

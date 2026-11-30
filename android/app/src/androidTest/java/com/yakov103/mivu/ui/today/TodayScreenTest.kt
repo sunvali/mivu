@@ -169,12 +169,14 @@ class TodayScreenTest {
         compose.onNodeWithText("129 g").assertIsDisplayed() // carbs stay known
     }
 
-    @Test fun kcalIsDashWhenNull() {
+    @Test fun blankDayReadsZero() {
         TodayFixture.diary(context)
         launch()
         waitFor("todayDayActions")
-        // kcal and the three macros: unknown, never 0
-        compose.onAllNodesWithText("—").assertCountEquals(4).apply { (0 until 4).forEach { get(it).assertIsDisplayed() } }
+        // Nothing logged reads 0 kcal and 0 g, never a dash (iOS #133); an unknown nutrient on a logged day still shows "—".
+        compose.onNodeWithText("0").assertIsDisplayed()
+        compose.onAllNodesWithText("0 g").assertCountEquals(3).apply { (0 until 3).forEach { get(it).assertIsDisplayed() } }
+        compose.onAllNodesWithText("—").assertCountEquals(0)
         compose.onNodeWithText("kcal recorded").assertIsDisplayed()
         compose.onNodeWithText("No meals recorded").assertIsDisplayed()
         compose.onNodeWithText("Your first meal starts here").assertIsDisplayed()
