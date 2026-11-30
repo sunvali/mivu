@@ -28,3 +28,13 @@ Send feedback, Share Mivu and Rate Mivu, ported from iOS #173/#175, #190 and #16
 - The shared text in WhatsApp and Messages on a device: blocked, owner.
 - Play Data safety answers and `https://mivuapp.com/privacy/android` mentioning Send feedback: owner task (draft in `docs/development/play-submission.md`).
 - Not ported: the Coach rule sentence about feedback (another branch edits `CoachEngine.STABLE_RULES`).
+
+## Review round (2026-11-30)
+
+Source `5eb22b706d96abf5f76a9aad8ce34fe1cf453d6a`, emulator `Mivu_Parity_3` (Android 17, API 37).
+
+- Unit: `./gradlew :app:testDebugUnitTest`: 422 tests, 1 failed (`CoachToolsTest.declarationsMatchIosGolden`, failing on main, fixed by the Coach contract change). Lint: 0 errors. `FeedbackScreenTest` 6/6, `SupportRowsTest` 4/4.
+- Senior QA on the emulator: pass, four minor issues. One real report was sent ("QA test from the Android emulator, please ignore.") and the worker answered 204. Checked: empty, over-limit and invalid-email input, the offline failure, the email fallback with and without an email app, the keyboard, landscape, dark theme and font scale 2.0, Share Mivu and Rate Mivu with and without the Play Store. `CoachComposerTest` 29/29 in that run.
+- UX/UI review of the QA screenshots: ship after fixes. Fixed here: "Your diary is never included." comes first under its heading, "Try again" casing, and the Android share icon. Kept as on iOS: the row order, the invite text and the character counter.
+- Code review: no blocking findings. Fixed here: the rating check no longer skips while Coach is replying; a delivered report clears its draft when the form closes mid-send.
+- Known and left: the form forgets the chosen type on rotation (the message is kept), and Rate Mivu does nothing when the phone has neither the Play Store nor a browser.
