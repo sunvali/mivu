@@ -2,6 +2,7 @@ package com.yakov103.mivu.coach
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.yakov103.mivu.analysis.OnDeviceInference
 import com.yakov103.mivu.analysis.ResponsesClient
 import com.yakov103.mivu.diary.CoachCaptureContext
 import com.yakov103.mivu.diary.CoachClarification
@@ -12,6 +13,8 @@ import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryProfile
 import com.yakov103.mivu.diary.MealPhoto
 import com.yakov103.mivu.diary.PhotoRole
+import com.yakov103.mivu.diary.SubmissionState
+import com.yakov103.mivu.diary.swift
 import com.yakov103.mivu.diary.applyCoachWrites
 import com.yakov103.mivu.diary.captureCoachSubmission
 import com.yakov103.mivu.diary.failCoachTurn
@@ -71,6 +74,7 @@ class CoachEngineTest {
                 put("namespace", "mivu"); put("arguments", c.arguments); put("status", "completed") }.toString()
         })
     }
+    private fun resultBy(model: String, text: String): () -> CoachInferenceResult = { CoachInferenceResult(model, text, emptyList(), emptyList()) }
     private fun failing(error: Throwable): () -> CoachInferenceResult = { throw error }
     private val logFood = """{"target_local_date":"$today","items":[{"name":"Synthetic sandwich","quantity":1,"unit":"piece","kcal":300,"carbs":null,"protein":null,"fat":null}]}"""
 
@@ -114,7 +118,7 @@ class CoachEngineTest {
         assertEquals(listOf("fixture-model"), meal.items.map { it.estimatedBy })
         val first = script.inputs[0]
         assertEquals(CoachInferenceInput.Message(CoachInferenceInput.Role.developer, CoachEngine.STABLE_RULES), first[0])
-        assertTrue((first[1] as CoachInferenceInput.Message).text.startsWith("The current waking day is $today; "))
+        assertTrue((first[1] as CoachInferenceInput.Message).text.startsWith("The app language is English. The captured local clock is "))
         assertEquals(CoachInferenceInput.Message(CoachInferenceInput.Role.user, t.text), first.last())
         // The next round replays the call and answers it with the receipt.
         val second = script.inputs[1]
@@ -289,5 +293,84 @@ class CoachEngineTest {
         db.transaction(null) { it.failCoachTurn(t.id, CoachTurnState.needsRetry, failureReason = "a" + "😀".repeat(100)) }
         val stored = stored(t.id).failureReason!!
         assertEquals("a" + "😀".repeat(49), stored) // 197 bytes; one more emoji would be 201
+    }
+
+    @Test fun markerNeverReachesStoredTextAndEnglishClaimsStillNeedAReceipt() {
+        val done = run(Script(result(call("log_food", logFood)), result(text = "Logged **300** kcal.\n<saved/>")), turn().id)
+        assertEquals("Logged **300** kcal.", done.assistantText)
+        assertEquals(CoachError.UngroundedConfirmation, failure(Script(result(text = "I've saved your lunch.")), turn("Synthetic lunch").id))
+        assertEquals(CoachError.UngroundedConfirmation, failure(Script(result(text = "Hecho.\n<saved/>")), turn("Synthetic dinner").id))
+        val weight = """{"local_date":"$today","value":70,"unit":"kg","weight_id":null,"expected_revision":null,"measured_at":null}"""
+        val marked = run(Script(result(call("log_weight", weight)), result(text = "Logged 70 kg, nice and steady.\n<saved/>")), turn("Synthetic weigh-in").id)
+        assertEquals("Logged 70 kg, nice and steady.", marked.assistantText)
+    }
+
+    @Test fun planFoodQuestionKeepsGeneralFacts() {
+        val prose = "Plain Greek yogurt has about 10 g protein per 100 g. A pot of around 170 g makes an easy snack."
+        val done = run(Script(result(text = prose)), turn("How much protein is in Greek yogurt?").id)
+        assertEquals(prose, done.assistantText)
+        assertTrue(done.receipts.isEmpty())
+    }
+
+    @Test fun planQuestionRephrasesOnceAfterAnInventedDiaryNumber() {
+        val prose = "Grilled fish with salad is a light pick, about 400 kcal."
+        val script = Script(result(text = "You have about 600 kcal left, so try fish."), result(text = prose))
+        assertEquals(prose, run(script, turn("What should I eat tonight?").id).assistantText)
+        assertEquals(2, script.inputs.size)
+        assertTrue((script.inputs[1].last() as CoachInferenceInput.Message).text.startsWith("That reply was not shown because a number in it could not be verified."))
+        // A second invented number falls back to the fact line.
+        val twice = Script(result(text = "9999 remaining"), result(text = "Still 9999 remaining"))
+        assertTrue(run(twice, turn("What is my remaining budget?").id).assistantText!!.contains("9999").not())
+        assertEquals(2, twice.inputs.size)
+    }
+
+    @Test fun unclearEatingQuestionAnswersAndLeavesTheFoodInReview() {
+        val food = """{"target_local_date":"$today","review_first":true,"items":[{"name":"Synthetic pizza","quantity":1,"unit":"slice","kcal":285,"carbs":36,"protein":12,"fat":10}]}"""
+        val prose = "Sure, a slice is typically about 280 kcal, fine as a treat."
+        val done = run(Script(result(call("log_food", food)), result(text = prose)), turn("About to have a slice of pizza, is that ok?").id)
+        assertEquals(prose + "\nYour estimate is ready for review.", done.assistantText)
+        assertEquals(SubmissionState.awaitingReview, coachCommittedReceipt(done.receipts.single()).submissionState)
+    }
+
+    @Test fun onDeviceFoodQuestionStaysStrict() {
+        val script = Script(resultBy(OnDeviceInference.MODEL, "Greek yogurt has about 10 g protein per 100 g."))
+        val done = run(script, turn("How much protein is in Greek yogurt?").id)
+        assertTrue(done.assistantText!!.contains("Greek yogurt").not())
+        assertEquals(1, script.inputs.size)
+    }
+
+    @Test fun clearFoodsAreSavedBeforeTheUnclearOneIsAskedAbout() {
+        val ask = """{"kind":"food","candidates":null,"about":"hummos","options":["Hummus","Hamas dip"]}"""
+        val script = Script(result(call("log_food", logFood)), result(call("ask_clarification", ask, "q")))
+        val done = run(script, turn("a sandwich and some hummos").id)
+        assertEquals(CoachTurnState.completed, done.state)
+        assertEquals(1, done.receipts.size)
+        assertTrue(done.assistantText!!.endsWith("\nWhat is \u201chummos\u201d?"))
+        assertEquals(CoachClarification.food, done.question?.kind)
+        assertEquals(listOf("Hummus", "Hamas dip"), done.question?.options)
+        // A question with no options stores none, and a portion question about a record still asks how much.
+        val plain = run(Script(result(call("ask_clarification", """{"kind":"food"}"""))), turn("Synthetic mystery").id)
+        assertEquals("What food did you eat?", plain.assistantText)
+        assertEquals(null, plain.question?.options)
+        val meal = done.receipts.single().mealID!!
+        val item = db.snapshot().meals.single().items.single().id
+        val portion = run(Script(result(call("ask_clarification", """{"kind":"portion","candidates":[{"meal_id":"${meal.swift}","item_id":"${item.swift}"}]}"""))), turn("This was full").id)
+        assertEquals("How much did you eat? Give grams, a serving size, or a container size.", portion.assistantText)
+        assertEquals(false, portion.question?.picksRecord)
+    }
+
+    @Test fun modelAskedForInChatIsQueuedAndReported() {
+        val asked = mutableListOf<String>()
+        val reply = """{"changed":true,"model":"GPT-6.2 Astra","applies":"next message"}"""
+        val script = Script(result(call("set_model", """{"model":"Astra"}""")), result(text = "Done. I'll use GPT-6.2 Astra from your next message."))
+        val done = runBlocking { CoachEngine(db, script::infer, chooseModel = { asked += it; reply }).run(turn("Use Astra from now on").id) }
+        assertEquals(listOf("Astra"), asked)
+        assertEquals("Done. I'll use GPT-6.2 Astra from your next message.", done.assistantText)
+        assertEquals(reply, (script.inputs[1].last() as CoachInferenceInput.FunctionOutput).output)
+        assertEquals(null, db.read { it.coachTurnWithoutPhotos(done.id) }!!.question)
+        // Without a chooser the tool answers that it is unavailable.
+        val bare = Script(result(call("set_model", """{"model":"Astra"}""")), result(text = "I can't switch models here."))
+        run(bare, turn("Use Astra").id)
+        assertEquals("""{"changed":false,"reason":"unavailable"}""", (bare.inputs[1].last() as CoachInferenceInput.FunctionOutput).output)
     }
 }

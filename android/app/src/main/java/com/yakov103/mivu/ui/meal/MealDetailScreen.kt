@@ -138,7 +138,7 @@ internal val FoodItem.sourceCaption: String
         when (provenance) {
             NutritionProvenance.sample -> "Synthetic apple estimate"
             NutritionProvenance.user -> "Edited by you"
-            NutritionProvenance.confirmedLabel -> "Confirmed label values"
+            NutritionProvenance.confirmedLabel -> "From package label"
             NutritionProvenance.identifiedSource -> "Retrieved nutrition source"
             NutritionProvenance.estimate -> "Estimated nutrition"
         },
@@ -210,7 +210,7 @@ fun MealDetailScreen(
                 actions = {
                     if (meal != null) MealActions(meal, collapsed, busy,
                         onMove = { moveFrom = listOf(meal.revision.toString(), meal.dayID.toString()) }, onRetry = onRetryAnalysis) {
-                        deletion = Deletion.Meal(meal.revision, mealTitle(meal), state.day?.localDate.orEmpty())
+                        deletion = Deletion.Meal(meal.revision, mealTitle(meal, spoken = true), state.day?.localDate.orEmpty())
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor, scrolledContainerColor = barColor),
@@ -257,7 +257,7 @@ fun MealDetailScreen(
                     FoodsCard(meal, busy, onEdit = { viewModel.edit(it, meal.revision, null) }, onAskPip = { onAskPip(askFood(meal, it, state.day)) }, onDelete = {
                         // A meal's only food deletes the meal, as the food editor does.
                         deletion = if (meal.items.size > 1) Deletion.Food(it, meal.revision)
-                        else Deletion.Meal(meal.revision, mealTitle(meal), state.day?.localDate.orEmpty())
+                        else Deletion.Meal(meal.revision, mealTitle(meal, spoken = true), state.day?.localDate.orEmpty())
                     })
                 }
                 if (meal.revision > 0 && !meal.hasUnresolvedInput) item(key = "add") {
@@ -374,7 +374,7 @@ private fun Summary(meal: DiaryMeal, day: TrackingDay?, sampleMode: Boolean, bus
     val zone = day?.let { runCatching { ZoneId.of(it.timeZoneID) }.getOrNull() } ?: ZoneId.systemDefault()
     WhiteCard(modifier) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(mealTitle(meal), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(mealTitle(meal), Modifier.semantics { heading(); contentDescription = mealTitle(meal, spoken = true) }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             if (meal.timePrecision == MealTimePrecision.dateOnly) {
                 Text(day?.localDate?.let { LocalDate.parse(it).format(pattern("EEEdMMMy")) } ?: "Historical meal",
                     style = MaterialTheme.typography.bodyMedium, color = secondary)

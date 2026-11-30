@@ -15,6 +15,11 @@ import com.yakov103.mivu.diary.WorkoutKind
 import com.yakov103.mivu.diary.applyCoachWrites
 import com.yakov103.mivu.diary.captureCoachSubmission
 import com.yakov103.mivu.diary.startDay
+import com.yakov103.mivu.diary.WorkoutSession
+import com.yakov103.mivu.diary.WorkoutBurnSource
+import com.yakov103.mivu.diary.MealTimePrecision
+import com.yakov103.mivu.diary.DiaryError
+import com.yakov103.mivu.diary.SwiftJson
 import java.io.File
 import java.time.Instant
 import java.util.UUID
@@ -106,5 +111,37 @@ class CoachReadsTest {
         assertEquals(db.head().revision.toString(), preferences.field("diaryRevision").jsonPrimitive.content)
         assertEquals("false", read(CoachCommand.Lookup("Synthetic apple")).field("available").jsonPrimitive.content)
         try { read(CoachCommand.Write(CoachWrite.Food(today, listOf(food("Synthetic")), null))); fail() } catch (_: CoachError.InvalidArguments) {}
+    }
+
+    @Test fun coachNeverReadsOrChangesAnImportedHealthWorkout() {
+        val health = WorkoutSession(UUID.randomUUID(), db.head().activeDayID!!, at, MealTimePrecision.exact, 1, WorkoutKind.cardio, 30, emptyList(),
+            null, WorkoutBurnSource.health, "Garmin Connect")
+        db.replaceAll(db.snapshot().copy(revision = db.head().revision.toInt() + 1, workouts = listOf(health)))
+        try { read(CoachCommand.Workout(health.id)); fail() } catch (_: DiaryError.NotFound) {}
+        val draft = WorkoutDraft(WorkoutKind.cardio, 45, emptyList())
+        try { write(CoachWrite.EditWorkout(health.id, draft, 1)); fail() } catch (_: DiaryError.NotFound) {}
+        try { write(CoachWrite.DeleteWorkout(health.id, 1)); fail() } catch (_: DiaryError.NotFound) {}
+        assertEquals(listOf(health), db.snapshot().workouts)
+    }
+
+    @Test fun healthWorkoutsAreAbsentFromCoachContextAndProgressButShownOnScreens() {
+        val own = write(CoachWrite.Workout(today, WorkoutDraft(WorkoutKind.cardio, 20, emptyList(), 200.0, WorkoutBurnSource.userEstimate))).single().workoutID!!
+        val health = WorkoutSession(UUID.randomUUID(), db.head().activeDayID!!, at, MealTimePrecision.exact, 1, WorkoutKind.cardio, 30, emptyList(),
+            500.0, WorkoutBurnSource.health, "Garmin Connect")
+        db.replaceAll(db.snapshot().let { it.copy(revision = db.head().revision.toInt() + 1, workouts = it.workouts + health) })
+        val progress = read(CoachCommand.Progress(today, 7))
+        assertEquals(listOf(own.toString().uppercase()), progress.field("workouts").jsonArray.map { it.field("id").jsonPrimitive.content })
+        assertEquals(1, progress.field("daily").field("workoutCount").jsonPrimitive.content.toInt())
+        assertEquals(200.0, progress.field("daily").field("estimatedBurnKcal").jsonPrimitive.content.toDouble(), 0.0)
+        assertEquals(1, progress.field("period").field("workoutCount").jsonPrimitive.content.toInt())
+        val context = db.coachInferenceContext(turn().id)
+        assertEquals(listOf(own), context.workouts!!.map { it.id })
+        assertEquals(0, context.omittedWorkoutCount ?: 0)
+        assertTrue(health.id.toString().uppercase() !in SwiftJson.encodeToString(CoachContext.serializer(), context))
+        // The Today and Progress screens keep Health workouts and their calories.
+        val screen = db.read { it.coachProgress(today, 7, includeDailyReports = true) }
+        assertEquals(2, screen.daily.workoutCount)
+        assertEquals(700.0, screen.daily.estimatedBurnKcal!!, 0.0)
+        assertEquals(2, screen.workouts.size)
     }
 }

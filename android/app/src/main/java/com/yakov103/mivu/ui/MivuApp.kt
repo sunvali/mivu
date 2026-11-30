@@ -35,6 +35,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -83,6 +84,7 @@ import com.yakov103.mivu.SampleMode
 import com.yakov103.mivu.ui.today.PlanWelcome
 import com.yakov103.mivu.ui.today.TodayScreen
 import com.yakov103.mivu.ui.coach.CoachCameraScreen
+import com.yakov103.mivu.ui.coach.CoachModelMenu
 import com.yakov103.mivu.ui.coach.CoachScreen
 import com.yakov103.mivu.ui.coach.CoachViewModel
 import com.yakov103.mivu.ui.coach.CoachHistoryScreen
@@ -317,8 +319,11 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
             // Diary has its own actions; pushed screens such as meal detail bring their own bar.
             if (root != null && root != Tab.Diary) TopAppBar(
                 title = {
-                    Text(current.label, Modifier.semantics { heading() },
-                        style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(current.label, Modifier.semantics { heading() },
+                            style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        if (root == Tab.Coach) CoachModelMenu(connectionState, Modifier.weight(1f, fill = false)) { connection?.selectModel(it) }
+                    }
                 },
                 actions = {
                     if (root == Tab.Coach) CoachHistoryButton(coach) { navController.navigate(Route.CoachHistory) }

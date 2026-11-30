@@ -222,7 +222,8 @@ fun WorkoutDetailScreen(
                     Text("${session.durationMinutes} minutes", style = body)
                     Text(if (session.timePrecision == MealTimePrecision.dateOnly) "Time unspecified"
                         else session.performedAt.atZone(ZoneId.of(day.timeZoneID)).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)), style = body)
-                    Text(session.estimatedBurnKcal?.let { "Estimated burn: ${number.format(it)} kcal" } ?: "Estimated burn: unknown", style = body)
+                    session.healthSource?.let { Text("From $it", style = body) }
+                    Text(session.burnLine(number), style = body)
                     EditorSection("Exercises", Modifier.padding(top = 8.dp))
                     if (session.exercises.isEmpty()) Text("No exercise details recorded.", style = body)
                     session.exercises.forEach { exercise ->
@@ -233,7 +234,7 @@ fun WorkoutDetailScreen(
                             }
                         }
                     }
-                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!session.isFromHealth) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton({ onEdit(day.localDate, session.id) }, Modifier.heightIn(min = 48.dp).testTag("editWorkout"),
                             enabled = !model.deleting) { Text("Edit") }
                         OutlinedButton({ onAskPip(AskPip.Workout(session.id, workoutExcerpt(session, day.localDate))) },
@@ -273,4 +274,11 @@ private fun DeleteConfirmation(session: WorkoutSession, localDate: String, onDis
         },
         dismissButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
     )
+}
+
+/** iOS `WorkoutDetailPresentation.burnLine`: an imported Health workout reports active calories, not an estimate. */
+internal fun WorkoutSession.burnLine(number: NumberFormat): String = when {
+    estimatedBurnKcal == null -> if (isFromHealth) "No calories from Health" else "Estimated burn: unknown"
+    isFromHealth -> "Active calories: ${number.format(estimatedBurnKcal)} kcal"
+    else -> "Estimated burn: ${number.format(estimatedBurnKcal)} kcal"
 }

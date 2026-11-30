@@ -44,6 +44,10 @@ private fun Char.swiftSpace() = code in 9..13 || code == 0x85 || Character.getTy
     it == Character.SPACE_SEPARATOR || it == Character.LINE_SEPARATOR || it == Character.PARAGRAPH_SEPARATOR
 }
 internal fun String.blankLikeSwift() = all { it.swiftSpace() }
+/** Swift `trimmingCharacters(in: .whitespacesAndNewlines)`. */
+internal fun String.trimmedLikeSwift() = dropWhile { it.swiftSpace() }.dropLastWhile { it.swiftSpace() }
+/** Swift `Character.isNewline`: LF, VT, FF, CR, NEL, LS and PS. */
+internal fun String.hasNewlineLikeSwift() = any { it.code in 10..13 || it.code == 0x85 || it.code == 0x2028 || it.code == 0x2029 }
 private fun String.utf8Size() = toByteArray(Charsets.UTF_8).size
 /** The longest prefix of whole code points within [bytes] UTF-8 bytes. */
 internal fun String.utf8Prefix(bytes: Int): String {
@@ -279,7 +283,9 @@ internal fun validateWeight(w: WeightEntry) = ok(
 internal fun validateWorkout(w: WorkoutSession) {
     ok(
         w.revision > 0 && w.revision < 1_000_000 && w.durationMinutes in 1..1440 && w.exercises.size <= 100 &&
-            w.estimatedBurnKcal.inRange(0.0, 100_000.0, true) && (w.burnSource == null || w.estimatedBurnKcal != null),
+            w.estimatedBurnKcal.inRange(0.0, 100_000.0, true) && (w.burnSource == null || w.isFromHealth || w.estimatedBurnKcal != null) &&
+            w.isFromHealth == (w.healthSource != null) &&
+            (w.healthSource?.let { !it.blankLikeSwift() && it.atMost(100) } ?: true),
         "workout",
     )
     for (e in w.exercises) {

@@ -33,6 +33,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -57,11 +58,9 @@ import kotlinx.coroutines.withContext
 /** iOS `MealReadModel.state`: the latest submission's state; a meal with none is saved. */
 val DiaryMeal.state: SubmissionState get() = submissions.lastOrNull()?.state ?: SubmissionState.saved
 
-internal fun mealTitle(meal: DiaryMeal): String {
-    val text = meal.submissions.firstOrNull()?.text?.trim().orEmpty()
-    return meal.items.firstOrNull()?.let { if (it.provenance == NutritionProvenance.sample) "Apple (sample)" else it.name }
-        ?: text.ifEmpty { "Meal" }
-}
+/** iOS `MealReadModel.displayTitle`; [spoken] says the count in words for TalkBack. */
+internal fun mealTitle(meal: DiaryMeal, spoken: Boolean = false): String =
+    com.yakov103.mivu.diary.mealTitle(meal.items, meal.title, meal.submissions.firstOrNull()?.text.orEmpty(), spoken)
 
 val SubmissionState.title: String
     get() = when (this) {
@@ -100,7 +99,7 @@ fun MealRow(meal: DiaryMeal, loadPhoto: suspend (mealID: UUID, photoID: UUID) ->
     val text = @Composable { m: Modifier ->
         Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(mealTitle(meal), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge,
+                Text(mealTitle(meal), Modifier.weight(1f, fill = false).semantics { contentDescription = mealTitle(meal, spoken = true) }, style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold, maxLines = if (large) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
                 if (needsReview) Box(Modifier.size(8.dp).background(MivuTheme.colors.warning, CircleShape))
             }

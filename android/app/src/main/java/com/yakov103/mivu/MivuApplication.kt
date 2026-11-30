@@ -155,7 +155,7 @@ class MivuApplication : Application() {
         CoachWorker(repository, {
             if (onDevice && !isForeground) throw OnDeviceFailure.Paused // never bind Nano in a job: the turn stays captured
             coachInferenceForTest?.invoke() ?: chatGPT.inference()
-        }, scope = scope)
+        }, scope = scope, chooseModel = chatGPT::requestModel, onTurnEnd = chatGPT::finishModelRequest)
     }
     private val watchingNetwork = AtomicBoolean(false)
 

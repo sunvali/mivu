@@ -126,7 +126,7 @@ class MealDetailScreenTest {
         val meal = savedMeal(food("Greek yogurt", 190.0, 17.0, 8.0, 5.0, 200.0, "g"), food("Blueberries", 46.0, 0.6, 11.5, 0.3, 80.0, "g"),
             food("Honey", 74.0, 0.4, 13.0, 3.8, 1.0, "tbsp", uncertain = true))
         open(meal.id)
-        waitFor(hasText("Greek yogurt") and isHeading())
+        waitFor(hasText("Greek yogurt, Blueberries +1") and isHeading()) // a mixed meal reads as its first two foods and a count
         compose.onNodeWithText("Saved on this phone").assertIsDisplayed()
         compose.onNodeWithText("310").assertIsDisplayed()
         compose.onNodeWithText("18.0 g").assertIsDisplayed()
@@ -295,7 +295,7 @@ class MealDetailScreenTest {
         compose.onNodeWithTag("saveManualNutrition").performClick()
         waitGone(hasTestTag("manualFoodName"))
         waitFor(hasText("Blueberries"))
-        compose.onNode(hasText("Greek yogurt") and isHeading()).assertIsDisplayed()
+        compose.onNode(hasText("Greek yogurt, Blueberries") and isHeading()).assertIsDisplayed()
         assertEquals(listOf("Greek yogurt", "Blueberries"), meal(meal.id)!!.items.map { it.name })
     }
 
