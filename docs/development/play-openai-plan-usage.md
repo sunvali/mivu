@@ -59,5 +59,6 @@ person can disconnect in Settings › Coach AI. The policy is at
 - OpenAI describes this flow as a preview, and its terms may change.
 - This is the developer's reading of OpenAI's public documents, not a written
   answer from OpenAI.
-- Only eligible ChatGPT accounts can use their plan. The diary works without
-  any account.
+- OpenAI decides which ChatGPT plans can be used in other apps (currently Plus
+  and Pro). Other accounts can sign in; Mivu explains that the plan can't be
+  used and the diary keeps working.
