@@ -80,7 +80,7 @@ class FeedbackScreenTest {
         compose.onNodeWithTag("feedbackSend").performClick()
         compose.waitUntil(5_000) { compose.onNodeWithTag("feedbackError").isDisplayedSafely() }
         compose.onNodeWithTag("feedbackMessage").assertTextContains("Synthetic test message")
-        compose.onNodeWithText("Try Again").assertIsEnabled()
+        compose.onNodeWithText("Try again").assertIsEnabled()
         compose.onNodeWithTag("feedbackEmailFallback").assertHeightIsAtLeast(48.dp).performClick()
         val draft = mail.single()
         assertEquals(arrayOf("support@mivuapp.com").toList(), draft.getStringArrayExtra(Intent.EXTRA_EMAIL)!!.toList())

@@ -10,6 +10,8 @@ import androidx.compose.runtime.setValue
 import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.ui.coach.postJson
 import java.util.Locale
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 // Port of iOS Feedback.swift and FeedbackForm.
@@ -137,7 +139,9 @@ class FeedbackForm(kind: FeedbackKind, val context: FeedbackContext?, val diagno
         val report = report ?: return
         if (phase == FeedbackPhase.Sending) return
         phase = FeedbackPhase.Sending
-        phase = if (send(report)) { FeedbackDraft.clear(); message = ""; email = ""; FeedbackPhase.Sent } else FeedbackPhase.Failed
+        // A request already on the wire still arrives after the screen closes, so its draft is cleared either way.
+        val sent = withContext(NonCancellable) { send(report).also { if (it) FeedbackDraft.clear() } }
+        phase = if (sent) { message = ""; email = ""; FeedbackPhase.Sent } else FeedbackPhase.Failed
     }
 
     /** Opening a draft is not sending, so this never reaches [FeedbackPhase.Sent]. */

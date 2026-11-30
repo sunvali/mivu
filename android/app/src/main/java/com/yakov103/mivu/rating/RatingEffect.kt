@@ -32,7 +32,7 @@ object PlayReview {
 
 /**
  * A save is the happy moment (iOS `considerRating`): wait past Pip's reaction, and skip, without recording, when anything
- * else is going on: the app is not in front, no dialog or sheet may hold the window, Coach is sending or replying, or
+ * else is going on: the app is not in front, a dialog or sheet holds the window, Coach is sending a message, or
  * neither Today nor Coach shows. Sample mode never asks.
  */
 @Composable
@@ -50,7 +50,7 @@ internal fun RatingEffect(
             val onTab = showing?.hasRoute(Route.Today::class) == true || showing?.hasRoute(Route.Coach::class) == true
             // A Compose dialog or bottom sheet is its own window, so the activity's loses focus while one is open.
             if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || !host.hasWindowFocus() || !onTab ||
-                coach.sending.value || coach.activity.value != null) return@collectLatest
+                coach.sending.value) return@collectLatest
             val days = runCatching { withContext(Dispatchers.IO) { repository.database(profileID).loggedDayCount() } }.getOrNull() ?: return@collectLatest
             val store = RatingStore(repository.preferences)
             val now = Instant.now()

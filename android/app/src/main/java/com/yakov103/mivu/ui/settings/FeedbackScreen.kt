@@ -113,7 +113,7 @@ fun FeedbackScreen(
                             Button({ scope.launch { form.submit() } }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("feedbackSend"), enabled = form.canSend) {
                                 if (form.phase == FeedbackPhase.Sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp,
                                     color = MaterialTheme.colorScheme.onPrimary)
-                                Text(if (form.phase == FeedbackPhase.Failed) "Try Again" else "Send", Modifier.padding(start = 8.dp))
+                                Text(if (form.phase == FeedbackPhase.Failed) "Try again" else "Send", Modifier.padding(start = 8.dp))
                             }
                             if (form.phase == FeedbackPhase.Failed) TextButton({ mail(form.report) }, Modifier.heightIn(min = 48.dp).testTag("feedbackEmailFallback")) {
                                 Text("Send by email instead")
@@ -144,9 +144,10 @@ fun FeedbackScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 supportingText = { Text(if (form.emailInvalid) "Enter a valid email address, or leave it empty." else "Add it if you'd like a reply.") })
             GroupHeader("Included with your report")
+            // The reassurance comes first, so it stays in view when large text pushes the details down.
+            Footnote("Your diary is never included.")
             Text(form.includedLines.joinToString(" · "), Modifier.testTag("feedbackIncluded"), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Footnote("Your diary is never included.")
         }
     }
 }

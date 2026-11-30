@@ -133,7 +133,7 @@ fun SettingsScreen(
                     }
                     SettingsRow("Rate Mivu", R.drawable.ic_star, modifier = Modifier.testTag("rateMivu"), onClick = { rateMivu(context::tryStart) })
                     // The system share sheet; nothing is prompted elsewhere.
-                    SettingsRow("Share Mivu", R.drawable.ic_ios_share, modifier = Modifier.testTag("shareMivu"), onClick = { context.tryStart(MivuInvite.intent()) })
+                    SettingsRow("Share Mivu", R.drawable.ic_share, modifier = Modifier.testTag("shareMivu"), onClick = { context.tryStart(MivuInvite.intent()) })
                 }
             }
             Footnote("Calorie and nutrition figures are estimates, not medical advice. Check with a doctor or registered dietitian " +
