@@ -126,6 +126,19 @@ class TodayFixtureSeed {
         TodayFixture.seed(context)
     }
 
+    /** A blank started day and a meal waiting on Coach; run with `-e seedToday blank|thinking`. */
+    @Test fun seedTodayStates() {
+        val which = InstrumentationRegistry.getArguments().getString("seedToday")
+        assumeTrue(which != null)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        TodayFixture.wipe(context)
+        when (which) {
+            "blank" -> DiaryRepository(context).database(TodayFixture.diary(context)).let { db -> db.startDay(Instant.now(), db.head().revision); db.close() }
+            "thinking" -> TodayFixture.thinkingMeal(context)
+            else -> error("unknown seedToday $which")
+        }
+    }
+
     /** The Diary screenshots' synthetic week; run with `-e seedDiaryFixture true`. */
     @Test fun seedDiaryFixture() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("seedDiaryFixture") == "true")

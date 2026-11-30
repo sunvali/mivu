@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -409,7 +411,7 @@ private fun FirstMealCard() {
             Icon(painterResource(R.drawable.ic_today), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Your first meal starts here", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("Add photos or a note.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Snap a photo, or chat with Pip to describe it.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -551,7 +553,7 @@ private fun BottomActions(sampleMode: Boolean, onSnapIt: () -> Unit, onLogWithPi
                 }
             }
             if (large) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
-            else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { buttons(Modifier.weight(1f)) }
+            else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) { buttons(Modifier.weight(1f).fillMaxHeight()) }
             // Logging is text and photos first; typed numbers stay a quiet link.
             if (!sampleMode) TextButton(onAddManually, Modifier.heightIn(min = 48.dp).testTag("addManually")) {
                 Text("Add manually", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)

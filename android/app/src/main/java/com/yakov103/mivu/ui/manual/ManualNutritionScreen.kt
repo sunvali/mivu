@@ -160,6 +160,7 @@ private fun DescribeSection(
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     )
     // Stacked at large text so the labels never break mid-word.
+    val large = isLargeText()
     val buttons = @Composable { fill: Modifier ->
         if (onPhoto != null) TextButton(onPhoto, fill.heightIn(min = 48.dp).testTag("manualSnapIt"), enabled = !asking) {
             Icon(painterResource(R.drawable.ic_photo_camera), contentDescription = null, Modifier.size(20.dp))
@@ -172,9 +173,9 @@ private fun DescribeSection(
             Text("Ask Pip")
         }
     }
-    if (isLargeText()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
-    else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        buttons(Modifier); // Photo at the start, Ask Pip at the end
+    if (large) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
+    else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        buttons(Modifier) // Photo at the start, Ask Pip at the end
     }
     if (failed) Text("Could not send to Pip. Your text is still here.", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
