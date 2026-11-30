@@ -14,12 +14,15 @@ import java.math.RoundingMode
  */
 object CoachReplyCheck {
     private val uuid = Regex("[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
-    private val number = Regex("""-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?""")
+    // Groups of three after a comma or a thin or no-break space ("1,240", "1 240"); a comma before one or two digits is a
+    // decimal ("73,5"), as many languages write it.
+    private val number = Regex("""-?\d{1,3}(?:[, \u202F\u00A0]\d{3}(?!\d))+(?:[.,]\d{1,2}(?!\d)|\.\d+)?|-?\d+(?:,\d{1,2}(?!\d)|\.\d+)?""")
+    private val groupSeparators = Regex("""[ \u202F\u00A0]|,(?=\d{3})""")
     private val nutrients = listOf(NutritionValues::kcal, NutritionValues::carbs, NutritionValues::protein, NutritionValues::fat)
 
     fun allowedNumbers(sources: List<String>, receipts: List<CoachCommittedReceipt>): Set<BigDecimal> {
         // IDs are digit soup: their fragments would ground almost any number.
-        val values = sources.flatMap { numbers(it.replace(uuid, "")) }.toMutableList()
+        val values = sources.flatMap { numbers(it.replace(uuid, "")).filterNotNull() }.toMutableList()
         for (receipt in receipts) {
             for (item in receipt.items) {
                 values += decimal(item.quantity)
@@ -36,12 +39,28 @@ object CoachReplyCheck {
             .map(::normalized).toSet()
     }
 
-    fun numbers(text: String): List<BigDecimal> = number.findAll(text).mapNotNull { match ->
-        var token = match.value.replace(",", "")
-        // A hyphen joining date parts or a range is not a minus sign.
-        if (token.startsWith("-") && match.range.first > 0 && text[match.range.first - 1].isDigit()) token = token.drop(1)
-        token.toBigDecimalOrNull()
-    }.toList()
+    /** Numbers in [text]; null marks one that cannot be read, which never counts as grounded. */
+    fun numbers(text: String): List<BigDecimal?> {
+        // Digits in any script (Arabic-Indic, Devanagari…) read as 0–9, with Arabic separators as "." and ",".
+        val plain = StringBuilder()
+        text.codePoints().forEach { cp ->
+            when {
+                cp == '\u066B'.code -> plain.append('.')
+                cp == '\u066C'.code -> plain.append(',')
+                Character.getType(cp) == Character.DECIMAL_DIGIT_NUMBER.toInt() -> plain.append(Character.digit(cp, 10))
+                else -> plain.appendCodePoint(cp)
+            }
+        }
+        val converted = plain.toString()
+        return number.findAll(converted).map { match ->
+            var token = match.value.replace(groupSeparators, "").replace(",", ".")
+            // A hyphen joining date parts or a range is not a minus sign.
+            if (token.startsWith("-") && match.range.first > 0 && isNumeric(converted[match.range.first - 1])) token = token.drop(1)
+            token.toBigDecimalOrNull() // an unreadable number fails closed
+        }.toList()
+    }
+
+    private fun isNumeric(c: Char) = Character.getType(c).toByte() in setOf(Character.DECIMAL_DIGIT_NUMBER, Character.LETTER_NUMBER, Character.OTHER_NUMBER)
 
     /** The model ends a reply with this line when the reply says something was saved, in any language. */
     const val SAVE_MARKER = "<saved/>"
@@ -58,7 +77,10 @@ object CoachReplyCheck {
     private val diaryWords = Regex(
         """\b(?:left|remaining|to go|so far|today|yesterday|this week|goal|target|budget|average|you're|you are|you've|you have|you had|you ate|your)\b""",
         RegexOption.IGNORE_CASE)
-    private val englishWords = Regex("""\b(?:the|is|are|has|have|of|and|per|you|to|in|it|that|with)\b""", RegexOption.IGNORE_CASE)
+    // Words English does not share with German, Dutch, Italian, Spanish or French; "in", "is" and "per" are left out on purpose.
+    private val englishOnlyWords = Regex("""\b(?:the|and|are|has|have|you|your|with|that|this|about|around|roughly|typically|usually|nearly|approximately|makes|adds|fits|left|today)\b""")
+    private fun clearlyEnglish(prose: String) =
+        prose.all { it.code < 128 || it in "\u2019\u2013\u2014\u2026" } && englishOnlyWords.findAll(prose.lowercase()).map { it.value }.toSet().size >= 2
 
     /** [generalFacts] lets a read-only answer use typical food values in hedged sentences that do not describe the diary. */
     fun passes(prose: String, allowed: Set<BigDecimal>, receipts: List<CoachCommittedReceipt>, claimsSave: Boolean = false, generalFacts: Boolean = false): Boolean {
@@ -69,13 +91,14 @@ object CoachReplyCheck {
             val lowered = prose.lowercase()
             if (claimsSave || "logged" in lowered || "saved" in lowered) return false
         }
-        fun grounded(text: String) = numbers(text).all { normalized(it.abs()) in allowed }
+        fun grounded(text: String) = numbers(text).all { it != null && normalized(it.abs()) in allowed }
         // A review-only turn counts nothing toward the day, so it may answer the question like a read-only turn.
         if (!generalFacts || !receipts.all { it.mealID != null && it.submissionState == SubmissionState.awaitingReview }) return grounded(prose)
         // A hedged sentence may skip grounding only when it doesn't describe the diary, and only in a language whose diary
         // words are known; any other language grounds every number.
-        // shortcut: English only on Android (its UI is English-only); add a language's diary words when it ships.
-        if (!englishWords.containsMatchIn(prose)) return grounded(prose)
+        // shortcut: English only on Android (its UI is English-only), and only when the prose is clearly English: ASCII with two
+        // words English does not share with its neighbours. In doubt every number is grounded.
+        if (!clearlyEnglish(prose)) return grounded(prose)
         return prose.split(Regex("""[.!?]\s+|\n+""")).filter { it.isNotBlank() }.all { sentence ->
             val plain = sentence.replace('\u2019', '\'')
             grounded(plain) || (hedge.containsMatchIn(plain) && !diaryWords.containsMatchIn(plain))

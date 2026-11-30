@@ -313,4 +313,25 @@ class CoachToolsTest {
         assertTrue(write("log_workout", """{$base,"burn_source":"modelEstimate"}""") is CoachWrite.Workout)
         rejects("log_workout", """{$base,"burn_source":"health"}""")
     }
+
+    @Test fun wordsAreTrimmedAndCheckedLikeSwift() {
+        fun ask(options: String) = parse("ask_clarification", """{"kind":"food","options":$options}""") as CoachCommand.Clarification
+        // iOS trims whitespace and newlines first, so a padded name is accepted, trimmed, and still counts as a duplicate.
+        assertEquals(listOf("hummus", "tahini"), ask("""[" hummus\u00a0","\u2003tahini\n"]""").options)
+        rejects("ask_clarification", """{"kind":"food","options":["hummus","hummus "]}""")
+        // Every newline character inside the words is refused, not only LF and CR.
+        for (newline in listOf("\\n", "\\r", "\\u000b", "\\u000c", "\\u0085", "\\u2028", "\\u2029")) {
+            rejects("ask_clarification", """{"kind":"food","options":["hum${newline}mus"]}""")
+            rejects("ask_clarification", """{"kind":"food","about":"hum${newline}mus"}""")
+        }
+        // 60 graphemes, not code points: an emoji family is one.
+        val family = "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67"
+        assertEquals(60, (parse("ask_clarification", """{"kind":"food","about":"${family.repeat(60)}"}""") as CoachCommand.Clarification).about!!.length / family.length)
+        rejects("ask_clarification", """{"kind":"food","about":"${family.repeat(61)}"}""")
+        val title = { raw: String -> (write("log_food", """{"target_local_date":"2026-10-24","items":[$oneRow],"meal_title":"$raw"}""") as CoachWrite.Food).title }
+        assertEquals("Rice bowl", title("\\u2003Rice bowl\\u0085"))
+        assertEquals(null, title("\\u2028 \\u000b"))
+        assertEquals(family.repeat(80), title(family.repeat(80)))
+        assertEquals(null, title(family.repeat(81)))
+    }
 }

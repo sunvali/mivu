@@ -62,6 +62,16 @@ class CoachReplyCheckTest {
         assertFalse(general("Aujourd'hui une pomme contient environ ~95 kcal.", source))
     }
 
+    @Test fun hedgedNumbersOutsideClearlyEnglishProseStayGrounded() {
+        val source = """{"kcal":500}"""
+        // German, Dutch and Italian share words such as "in", "is" and "per" with English.
+        assertFalse(general("Heute sind in der Schale ~3000 kcal.", source))
+        assertFalse(general("Het is in de schaal ~3000 kcal per dag.", source))
+        assertFalse(general("Per oggi hai ~3000 kcal in totale.", source))
+        assertFalse(general("In der Schale sind ca. ~3000 kcal, \u00fcber den Tag.", source))
+        assertTrue(general("Plain Greek yogurt has about 10 g protein per 100 g.", source))
+    }
+
     @Test fun savedTurnsStayStrictEvenWithGeneralFacts() {
         val receipts = listOf(receipt(335.0))
         assertFalse(general("Dinner is about 700 kcal.", "{}", receipts))
@@ -90,5 +100,35 @@ class CoachReplyCheckTest {
         val allowed = CoachReplyCheck.allowedNumbers(emptyList(), review())
         assertFalse(CoachReplyCheck.passes("Waiting for you.", allowed, review(), claimsSave = true))
         assertTrue(CoachReplyCheck.passes("Waiting for your review.", allowed, review(), claimsSave = false))
+    }
+
+    private fun numbers(text: String) = CoachReplyCheck.numbers(text).map { it?.toPlainString() }
+
+    @Test fun commaDecimalReadsAsOneNumber() {
+        assertEquals(listOf("73.5"), numbers("73,5 \u043a\u0433"))
+        assertEquals(listOf("2.25"), numbers("2,25"))
+        assertEquals(listOf("1240"), numbers("1,240 kcal"))
+        assertEquals(listOf("1240"), numbers("1\u202F240 kcal"))
+        assertEquals(listOf("1240.5"), numbers("1\u00A0240,5"))
+        assertEquals(listOf("3", "4", "5"), numbers("3, 4 and 5"))
+        assertEquals(listOf("1240"), numbers("1 240 kcal"))
+        assertEquals(listOf("2", "300"), numbers("2 eggs, 300 g"))
+    }
+
+    @Test fun readsDigitsInAnyScript() {
+        assertEquals(listOf("740"), numbers("\u0667\u0664\u0660 kcal"))
+        assertEquals(listOf("740"), numbers("\u096d\u096a\u0966 kcal"))
+        assertEquals(listOf("73.6"), numbers("\u0667\u0663\u066b\u0666 \u0643\u063a"))
+        assertEquals(listOf("1240"), numbers("\u0661\u066c\u0662\u0664\u0660"))
+    }
+
+    @Test fun ungroundedForeignDigitsFail() {
+        assertFalse(CoachReplyCheck.passes("\u0667\u0664\u0660 kcal", emptySet(), emptyList()))
+        assertTrue(CoachReplyCheck.passes("\u0667\u0664\u0660 kcal", CoachReplyCheck.allowedNumbers(listOf("""{"kcal":740}"""), emptyList()), emptyList()))
+    }
+
+    @Test fun hyphenBetweenDigitsIsNotAMinus() {
+        assertEquals(listOf("450", "460"), numbers("Between 450-460 kcal."))
+        assertEquals(listOf("-5"), numbers("down -5 kg"))
     }
 }

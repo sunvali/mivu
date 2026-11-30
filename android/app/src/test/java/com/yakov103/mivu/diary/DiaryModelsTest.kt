@@ -161,4 +161,16 @@ class DiaryModelsTest {
         org.junit.Assert.assertThrows(DiaryError.InvalidData::class.java) { snapshot.copy(workouts = listOf(health.copy(healthSource = null))).validate() }
         org.junit.Assert.assertThrows(DiaryError.InvalidData::class.java) { snapshot.copy(workouts = listOf(health.copy(burnSource = null))).validate() }
     }
+
+    @Test fun titleFoodsAreTrimmedLoweredAndSortedLikeSwift() {
+        assertEquals(listOf("chicken", "rice", "\u00e9"), MealTitle.of("x", listOf(" Rice\u00a0", "\u2003chicken\n", "\u00c9")).foods)
+        // Swift orders by Unicode scalar: U+FF21 sorts before U+1F600, though UTF-16 puts the emoji's surrogate first.
+        assertEquals(listOf("\uff41", "\ud83d\ude00"), MealTitle.of("x", listOf("\ud83d\ude00", "\uff21")).foods)
+        val foods = listOf(food("\ud83d\ude00 snack"), food("\uff21 snack"))
+        assert(MealTitle.of("Snacks", foods.map { it.name }).names(foods))
+        // The JSON key set an iOS archive carries: {"text":…,"foods":[…sorted…]}.
+        val decoded = SwiftJson.decodeFromString(MealTitle.serializer(), """{"text":"Chicken and rice","foods":["chicken","rice"]}""")
+        assert(decoded.names(listOf(food("Rice"), food("Chicken"))))
+        assertEquals("""{"text":"Chicken and rice","foods":["chicken","rice"]}""", SwiftJson.encodeToString(MealTitle.serializer(), decoded))
+    }
 }

@@ -18,6 +18,8 @@ import com.yakov103.mivu.diary.atMost
 import com.yakov103.mivu.diary.blankLikeSwift
 import com.yakov103.mivu.diary.diaryDateLabel
 import com.yakov103.mivu.diary.diaryLocalInstant
+import com.yakov103.mivu.diary.hasNewlineLikeSwift
+import com.yakov103.mivu.diary.trimmedLikeSwift
 import com.yakov103.mivu.diary.wakingDateLabel
 import com.yakov103.mivu.diary.swift
 import com.yakov103.mivu.diary.strictJsonContainer
@@ -281,8 +283,8 @@ object CoachTools {
                 // Removing a whole meal needs one explicit meal to name; a named food stands for its meal.
                 if (kind == CoachClarification.confirm && candidates.size != 1) invalid()
                 fun words(element: JsonElement?): String =
-                    ((element as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim())
-                        ?.takeIf { it.isNotEmpty() && it.codePointCount(0, it.length) <= 60 && '\n' !in it && '\r' !in it } ?: invalid()
+                    ((element as? JsonPrimitive)?.takeIf { it.isString }?.content?.trimmedLikeSwift())
+                        ?.takeIf { it.isNotEmpty() && it.atMost(60) && !it.hasNewlineLikeSwift() } ?: invalid()
                 val about = if (args.present("about")) words(args["about"]) else null
                 var options = emptyList<String>()
                 if (args.present("options")) {
@@ -384,7 +386,7 @@ object CoachTools {
     }
 
     /** An optional model-named meal title; a missing, blank or oversized one is dropped so it never blocks logging. */
-    internal fun mealTitle(args: Args): String? = args.text("meal_title")?.trim()?.takeIf { it.codePointCount(0, it.length) in 1..80 }
+    internal fun mealTitle(args: Args): String? = args.text("meal_title")?.trimmedLikeSwift()?.takeIf { it.isNotEmpty() && it.atMost(80) }
 
     // shortcut: Android has no nutrition evidence source yet, so any evidence_id is refused as iOS refuses an unknown one.
     internal fun foodItems(raw: JsonElement?): List<FoodItem> {

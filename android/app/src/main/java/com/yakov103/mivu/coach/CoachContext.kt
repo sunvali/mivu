@@ -249,8 +249,10 @@ internal fun DiaryDatabase.Tx.coachInferenceContext(turnID: UUID): CoachContext 
     val focus = if (lastChanged != null || pendingQuestion != null) CoachContext.Focus(lastChanged, pendingQuestion) else null
 
     val weightRows = boundedRecords("weight", WeightEntry.serializer(), null, emptyList(), "ordinal DESC, id DESC", 41)
+    // Health data never reaches Coach.
+    val notHealth = "COALESCE(json_extract(CAST(w.payload AS TEXT), '$.burnSource'), '') <> 'health'"
     val workoutRows = query("SELECT w.id, w.parent, json_extract(CAST(w.payload AS TEXT), '$.revision'), json_extract(CAST(w.payload AS TEXT), '$.kind'), " +
-        "json_extract(CAST(w.payload AS TEXT), '$.durationMinutes') FROM workout w ORDER BY w.ordinal DESC, w.id DESC LIMIT 101", emptyList()) { c ->
+        "json_extract(CAST(w.payload AS TEXT), '$.durationMinutes') FROM workout w WHERE $notHealth ORDER BY w.ordinal DESC, w.id DESC LIMIT 101", emptyList()) { c ->
         buildList { while (c.moveToNext()) add(listOf(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4))) }
     }
     val workouts = workoutRows.take(100).map { (id, dayID, revision, kind, minutes) ->
@@ -268,7 +270,7 @@ internal fun DiaryDatabase.Tx.coachInferenceContext(turnID: UUID): CoachContext 
     }
     val preferencesTruncated = profile.preferences != head.profile.preferences
     var context = CoachContext(profile, work.capturedAt, work.captureTimeZoneID, activeDayID, days, meals, weightRows.take(40).reversed(), recent,
-        goal = goal, workouts = workouts, omittedWorkoutCount = maxOf(0, count("SELECT COUNT(*) FROM workout", emptyList()) - 100),
+        goal = goal, workouts = workouts, omittedWorkoutCount = maxOf(0, count("SELECT COUNT(*) FROM workout w WHERE $notHealth", emptyList()) - 100),
         omittedWeightCount = maxOf(0, count("SELECT COUNT(*) FROM weight", emptyList()) - 40),
         pendingMealID = work.pendingMealID, pendingMealRevision = work.pendingMealRevision, additionalMealCount = additionalMealCount,
         omittedMeals = omittedMeals,
@@ -307,6 +309,7 @@ private fun DiaryDatabase.Tx.replyContext(reply: CoachReply): CoachContext.Reply
             is CoachReply.Target.Day -> value.also { trackingDay(target.dayID) }
             is CoachReply.Target.Weight -> value.copy(weight = byID("weight", WeightEntry.serializer(), target.weightID))
             is CoachReply.Target.Workout -> byID("workout", WorkoutSession.serializer(), target.workoutID)
+                .also { if (it.isFromHealth) throw DiaryError.NotFound } // Health data never reaches Coach
                 .let { if (size(WorkoutSession.serializer(), it) <= 8192) value.copy(workout = it) else value } // else ids only
         }
     } catch (e: DiaryError) {

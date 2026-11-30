@@ -180,10 +180,15 @@ data class DiaryMeal(
 @Serializable
 data class MealTitle(val text: String, val foods: List<String>) {
     companion object {
-        private fun key(name: String) = name.trim().lowercase()
-        fun of(text: String, foods: List<String>) = MealTitle(text, foods.map(::key).sorted())
+        private fun key(name: String) = name.trimmedLikeSwift().lowercase()
+        // Swift sorts strings by Unicode scalar, Kotlin's own order is by UTF-16 unit.
+        private val byScalar = Comparator<String> { a, b ->
+            val x = a.codePoints().toArray(); val y = b.codePoints().toArray()
+            x.indices.firstOrNull { it < y.size && x[it] != y[it] }?.let { x[it].compareTo(y[it]) } ?: x.size.compareTo(y.size)
+        }
+        fun of(text: String, foods: List<String>) = MealTitle(text, foods.map(::key).sortedWith(byScalar))
     }
-    fun names(items: List<FoodItem>) = foods == items.map { key(it.name) }.sorted()
+    fun names(items: List<FoodItem>) = foods == items.map { key(it.name) }.sortedWith(byScalar)
 }
 
 /**

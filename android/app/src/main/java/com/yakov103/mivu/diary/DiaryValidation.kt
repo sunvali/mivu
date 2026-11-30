@@ -44,6 +44,10 @@ private fun Char.swiftSpace() = code in 9..13 || code == 0x85 || Character.getTy
     it == Character.SPACE_SEPARATOR || it == Character.LINE_SEPARATOR || it == Character.PARAGRAPH_SEPARATOR
 }
 internal fun String.blankLikeSwift() = all { it.swiftSpace() }
+/** Swift `trimmingCharacters(in: .whitespacesAndNewlines)`. */
+internal fun String.trimmedLikeSwift() = dropWhile { it.swiftSpace() }.dropLastWhile { it.swiftSpace() }
+/** Swift `Character.isNewline`: LF, VT, FF, CR, NEL, LS and PS. */
+internal fun String.hasNewlineLikeSwift() = any { it.code in 10..13 || it.code == 0x85 || it.code == 0x2028 || it.code == 0x2029 }
 private fun String.utf8Size() = toByteArray(Charsets.UTF_8).size
 /** The longest prefix of whole code points within [bytes] UTF-8 bytes. */
 internal fun String.utf8Prefix(bytes: Int): String {
