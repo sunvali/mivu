@@ -34,10 +34,11 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Walks setup over a synthetic diary and saves a real screenshot of each step, for the verification record. Run with
- * `-Pandroid.testInstrumentationRunnerArguments.shots=<prefix>`; `only=ruler` keeps to the height and weight rulers, as the
+ * Walks setup over a synthetic diary and saves a real screenshot of each step, for the verification record. Run with `adb shell am instrument -w -e class <this class>
+ * -e shots <prefix> com.yakov103.mivu.test/androidx.test.runner.AndroidJUnitRunner`; `only=ruler` keeps to the height and weight rulers, as the
  * dark and large-text passes do. Files land in /sdcard/Pictures/mivu-onboarding on the device; pull them with adb.
  */
+@com.yakov103.mivu.ui.today.FixtureSeed // a record-keeping run, not a check: `connectedDebugAndroidTest` skips it
 class OnboardingScreenshotTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val calendarDay = CalendarDayRule()
@@ -72,8 +73,6 @@ class OnboardingScreenshotTest {
     private fun next() = compose.onNodeWithTag("onboardingNext").performClick()
 
     @Test fun everyStep() {
-        // A record-keeping run, not a check: it only runs when asked for.
-        org.junit.Assume.assumeTrue(args.getString("shots") != null)
         val id = TodayFixture.diary(context)
         val repo = DiaryRepository(context).also { repository = it }
         val infer: suspend (List<CoachInferenceInput>, JsonObject?) -> CoachInferenceResult = { _, _ -> error("no inference expected") }
