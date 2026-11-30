@@ -209,6 +209,25 @@ import XCTest
         }
     }
 
+    /// Coach with the fixture model, which groups its three foods the way a real reply would under a portions goal.
+    func testLoggingInCoachShowsWhatTheMealCostAndTodayFollows() {
+        let app = launch(UUID().uuidString, ["--portions-fixture", "--coach-ui-test", "--coach-navigation-start-today", "--coach-inference-fixture"])
+        XCTAssertTrue(labelled(app, "Protein portions, 1 of 5, 4 left").waitForExistence(timeout: 10))
+        app.tabBars.buttons["Coach"].tap()
+        let input = app.textFields["coachInput"]; XCTAssertTrue(input.waitForExistence(timeout: 10))
+        input.tap(); input.typeText("Synthetic meal"); app.buttons["coachSend"].tap()
+        let rows = app.descendants(matching: .any).matching(identifier: "coachReceiptQuantity")
+        // Eggs hold 12 g of protein (1 portion of 13 g), three slices of bread 45 g of carbs (3 portions), and salad is free.
+        for (food, cost) in [("Eggs", "1 protein"), ("Bread", "3 carb"), ("Salad", "Free")] {
+            XCTAssertTrue(rows.matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH %@", food, ", " + cost)).firstMatch.waitForExistence(timeout: 20), "The card says what \(food) cost: \(cost)")
+        }
+        keep("7-coach-card", app)
+        app.tabBars.buttons["Today"].tap()
+        XCTAssertTrue(labelled(app, "Protein portions, 2 of 5, 3 left").waitForExistence(timeout: 10), "Today adds the new meal")
+        XCTAssertTrue(labelled(app, "Carb portions, 4 of 6, 2 left").exists)
+        XCTAssertTrue(labelled(app, "Fat portions, 0 of 3, 3 left").exists)
+    }
+
     func testAPersonWithoutAPlanSeesNoSwitch() {
         let app = launch(UUID().uuidString, ["--diary-progress-fixture"])
         XCTAssertFalse(app.buttons["portionSwitch-grams"].exists)
