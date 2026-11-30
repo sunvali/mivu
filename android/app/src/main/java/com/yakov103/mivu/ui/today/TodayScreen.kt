@@ -548,7 +548,8 @@ private fun BottomActions(sampleMode: Boolean, onSnapIt: () -> Unit, onLogWithPi
                 Button(onSnapIt, fill.testTag("snapIt").heightIn(min = 52.dp)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(verticalAlignment = Alignment.CenterVertically) { ActionLabel(R.drawable.ic_photo_camera, "Snap It") }
-                        Text("Instant photo log", style = MaterialTheme.typography.labelMedium, modifier = Modifier.alpha(0.85f))
+                        // Large text stacks the buttons; the second line would leave too little of the day in view.
+                        if (!large) Text("Instant photo log", style = MaterialTheme.typography.labelMedium, modifier = Modifier.alpha(0.85f))
                     }
                 }
                 FilledTonalButton(if (sampleMode) onLogMeal else onLogWithPip, fill.testTag("logMeal").heightIn(min = 52.dp)) {
