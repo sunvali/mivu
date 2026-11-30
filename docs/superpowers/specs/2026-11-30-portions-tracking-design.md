@@ -32,9 +32,9 @@ Three ways, all the owner's decision:
 
 1. **Onboarding.** The existing "Your daily targets" step gets a **Track in
    portions** switch, off by default. Off, the step looks as it does today.
-   On, the three gram fields become three editable portion numbers, with one
-   line explaining what a portion is, and a button **I have a plan from my
-   dietitian** (mockup 4).
+   On, the three gram fields become three editable portion numbers and a
+   button **I have a plan from my dietitian** appears under them (mockup 4).
+   The line explaining what a portion is sits under the switch's title.
 2. **Settings > Goals.** A new first section, **How you track**, lists
    "Calories and grams" and "Portions", each with a one-line description
    (mockup 5). This list is where later plans appear.
@@ -55,7 +55,8 @@ portion budget and sizes are kept for the next time.
   bread), one protein portion 13 g of protein (about two eggs), one fat
   portion 5 g of fat (about a teaspoon of oil).
 - **Sizes are adjustable** in Settings > Goals ("One portion has") and by
-  telling Pip, because dietitians' lists differ.
+  telling Pip, because dietitians' lists differ. A size is between 0.1 and
+  1000 grams.
 - **Suggested budget:** when the switch is turned on and there is no budget
   yet, Mivu fills one that adds up to the person's calorie goal, rounded to
   the nearest half: 45% of the energy from carb portions, 40% from protein
@@ -103,8 +104,9 @@ Portions replace grams, for days whose plan is portions, in these places:
   left today.").
 
 **The quick switch** (the owner's request, added after the mockups): a
-person in portions mode gets a small two-part control, **Portions | Grams**,
-above the tiles on Today. Grams shows the exact gram row Today has now.
+person in portions mode gets a two-button control, **Portions | Grams**,
+above the tiles on Today (two full-size buttons, so it meets the 44-point
+rule and grows with the text size). Grams shows the exact gram row Today has now.
 The choice also applies to the meal screens, is remembered on the device,
 and never changes the plan or the budget. Coach keeps speaking in portions.
 A person not in portions mode never sees the control.
@@ -114,7 +116,10 @@ the Live Activity, exports, and the "More details" nutrient fields in the
 food editor.
 
 A day shows portions when the goal in effect on that day has a portions
-plan. Days before the switch keep showing grams.
+plan. Days before the switch keep showing grams. A meal or Coach card from
+another day never borrows today's plan: it shows portions only where that
+day's own goal is at hand (today, or a day open in the Diary tab) and grams
+otherwise.
 
 ### The dietitian's plan
 
