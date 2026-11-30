@@ -76,9 +76,11 @@ struct GoalEditorValues: Equatable {
         fat = source?.targets.fat.map { String($0) } ?? ""
         weight = source?.goalWeightKg.map { String($0) } ?? ""
         exerciseCredit = source?.exerciseCreditEnabled ?? false
-        kind = source?.plan?.kind ?? "calories"
-        budget = Self.texts(source?.plan?.budget ?? PortionValues())
-        sizes = Self.texts(source?.plan?.sizes ?? TrackingPlan.defaultSizes)
+        // The plan itself always comes along, switched on or off, so a budget kept for later is never wiped by a save on a new date.
+        let plan = (goal ?? inEffect)?.plan
+        kind = plan?.kind ?? "calories"
+        budget = Self.texts(plan?.budget ?? PortionValues())
+        sizes = Self.texts(plan?.sizes ?? TrackingPlan.defaultSizes)
     }
 
     private static func texts(_ values: PortionValues) -> [FoodGroup: String] {
@@ -95,7 +97,7 @@ struct GoalEditorValues: Equatable {
     static func validBudget(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ProgressDate.number(text).map { $0.isFinite && (0...100).contains($0) } == true
     }
-    static func validSize(_ text: String) -> Bool { ProgressDate.number(text).map { $0.isFinite && $0 > 0 && $0 <= 1000 } == true }
+    static func validSize(_ text: String) -> Bool { ProgressDate.number(text).map(TrackingPlan.sizeRange.contains) == true }
 
     var valid: Bool {
         [kcal, carbs, protein, fat, weight].allSatisfy(ProgressDate.validOptional)
@@ -248,7 +250,7 @@ struct GoalEditorView: View {
                     Section {
                         ForEach(FoodGroup.allCases, id: \.self) { group in
                             portionField(group.sizeTitle, text: Binding(get: { values.sizes[group] ?? "" }, set: { values.sizes[group] = $0 }), id: "goalPortionSize-" + group.rawValue,
-                                         valid: GoalEditorValues.validSize, message: String(localized: "Enter a number above zero."))
+                                         valid: GoalEditorValues.validSize, message: String(localized: "Enter a number from 0.1 to 1000."))
                         }
                     } header: { Text("One portion has") } footer: {
                         Text("About 2 eggs, 1 slice of bread or 1 teaspoon of oil. Changes apply from today. Earlier days keep their own plan.")

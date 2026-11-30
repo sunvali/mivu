@@ -173,6 +173,7 @@ struct DiaryRootView: View {
         lifecycleView
         // Today's plan for every tab; a past day in the Diary tab sets its own.
         .environment(\.portionPlan, model.readModel?.activeGoal?.portionPlan)
+        .environment(\.portionDayID, model.readModel?.activeDay?.id)
         .onChange(of: model.pendingCoachDraft) { _, draft in
             guard let draft, let selection = model.selection else { return }
             model.pendingCoachDraft = nil

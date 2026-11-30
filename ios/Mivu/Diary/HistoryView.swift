@@ -250,7 +250,7 @@ private struct DaySections: View {
                 Text("No meals recorded for this day.").foregroundStyle(Color.diarySecondary).diarySummaryCard()
             }
             ForEach(meals, id: \.id) { meal in
-                NavigationLink { MealDetailView(model: model, mealID: meal.id).environment(\.portionPlan, snapshot.goal?.portionPlan) } label: { MealRow(meal: meal, model: model) }
+                NavigationLink { MealDetailView(model: model, mealID: meal.id) } label: { MealRow(meal: meal, model: model) }
                     .modifier(MealRowDeletion(meal: meal, model: model))
                     .accessibilityIdentifier("historyMeal")
                     .diarySummaryCard()

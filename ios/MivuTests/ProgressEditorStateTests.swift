@@ -259,4 +259,15 @@ import Testing
         #expect(grams.kcal == "1800.0" && grams.budget == [.carb: "10", .protein: "5", .fat: "6"], "turning portions on never drops the calorie goal")
         #expect(grams.record(zone: "Asia/Jerusalem").targets == NutritionValues(kcal: 1800, carbs: 90, protein: 65, fat: 15))
     }
+
+    @Test func aNewDateKeepsABudgetThatWasSwitchedOffEarlier() {
+        let off = TrackingPlan(kind: "calories", budget: portions.budget, sizes: portions.sizes)
+        var values = GoalEditorValues(goal: nil, localDate: "2026-02-01", inEffect: goal(off))
+        #expect(values.kind == "calories" && values.kcal == "" && !values.hasEditedTargets, "targets still start blank for a person tracking grams")
+        #expect(values.budget[.carb] == "6" && values.sizes[.protein] == "7", "the kept budget and sizes come along")
+        values.kcal = "2000"
+        #expect(values.record(zone: "Asia/Jerusalem").plan == off, "saving a calorie goal on the new date does not wipe them")
+        values.select("portions")
+        #expect(values.record(zone: "Asia/Jerusalem").plan == portions, "switching back on returns the earlier budget and sizes")
+    }
 }

@@ -46,6 +46,11 @@ struct OnboardingView: View {
         self.connection = connection
         self.onFinish = onFinish
         let saved = model.readModel
+        // Redoing setup starts from the plan the person already has, once: a budget kept while switched off is not re-suggested.
+        let plan = saved?.activeGoal?.plan
+        _portionsOn = State(initialValue: plan?.isPortions == true)
+        _budget = State(initialValue: plan?.budget ?? PortionValues())
+        _budgetEdited = State(initialValue: plan.map { $0.budget != PortionValues() } ?? false)
         let imperial = Locale.current.measurementSystem == .us
         let savedAbout = saved?.profile.about
         let weightKg = saved?.weight.map { $0.unit == "lb" ? $0.value * Self.kgPerLb : $0.value } ?? 70
@@ -116,10 +121,6 @@ struct OnboardingView: View {
         .openAIConsent(isPresented: $askSharingConsent, connection: connection) { connectChatGPT() }
         .sensoryFeedback(.selection, trigger: step)
         .sensoryFeedback(.success, trigger: savedCount)
-        .onAppear {
-            // Redoing setup starts from the plan the person already follows.
-            if let plan = model.readModel?.activeGoal?.portionPlan { portionsOn = true; budget = plan.budget; budgetEdited = true }
-        }
         .onChange(of: portionsOn) { _, _ in suggestBudget() }
         .onChange(of: targets) { _, _ in suggestBudget() }
         .task {

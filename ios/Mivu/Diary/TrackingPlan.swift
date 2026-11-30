@@ -60,6 +60,8 @@ struct TrackingPlan: Codable, Equatable, Sendable {
     /// The kinds this build offers under "How you track".
     static let kinds = ["calories", "portions"]
     static let defaultSizes = PortionValues(carb: 15, protein: 13, fat: 5)
+    /// Grams a portion may hold. The floor keeps a count finite: a size near zero would make one food thousands of portions.
+    static let sizeRange = 0.1...1000.0
 
     /// A string, so a backup from a newer build with another kind still loads; an unknown kind reads as calories.
     var kind: String
@@ -164,9 +166,17 @@ enum Portions {
         return String(localized: "\(group.portionsTitle), \(shown(used)) of \(shown(budget)), \(caption)", comment: "VoiceOver: a food group's portions, eaten of the budget, then what is left or over, e.g. Fat portions, 3½ of 3, ½ over")
     }
 
+    /// The plan to draw a meal or card with: today's plan only for today's own records. Another day shows portions only
+    /// where its own goal is at hand, and grams otherwise, never today's count.
+    static func plan(_ plan: TrackingPlan?, forDay dayID: UUID?, activeDay: UUID?) -> TrackingPlan? {
+        dayID != nil && dayID == activeDay ? plan : nil
+    }
+
     /// To the nearest half: "0", "½", "1", "1½".
     static func shown(_ value: Double) -> String {
-        let halves = Int((abs(value) * 2).rounded()), whole = halves / 2
+        guard value.isFinite else { return "0" }
+        // Capped so a stored size from another build can never overflow the integer.
+        let halves = Int((min(abs(value), 100_000) * 2).rounded()), whole = halves / 2
         if halves % 2 == 0 { return whole.formatted() }
         return whole == 0 ? "½" : "\(whole.formatted())½"
     }

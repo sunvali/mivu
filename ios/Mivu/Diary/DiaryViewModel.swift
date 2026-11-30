@@ -146,6 +146,10 @@ enum DiaryCaptureResult: Equatable, Sendable {
     func meal(_ id: UUID) -> MealReadModel? { readModel?.meals.first { $0.id == id } ?? exactMeals[id] }
     func day(_ id: UUID) -> TrackingDay? { activeDay?.id == id ? activeDay : exactDays[id]?.day }
     func dayDetail(_ id: UUID) -> DiaryDayReadModel? { exactDays[id] }
+    /// The portions plan of the day a meal belongs to: today's goal for today, a loaded Diary day's own goal, and nil (grams) for any other day.
+    func portionPlan(forDay dayID: UUID) -> TrackingPlan? {
+        Portions.plan(readModel?.activeGoal?.portionPlan, forDay: dayID, activeDay: readModel?.activeDay?.id) ?? exactDays[dayID]?.goal?.portionPlan
+    }
     func loadMeal(_ id: UUID) async {
         guard let token = selection, !Task.isCancelled else { return }
         let generation = changeGeneration, request = UUID()

@@ -591,7 +591,7 @@ func validateGoalFields(_ goal: GoalRecord) throws {
     guard !plan.kind.isEmpty, plan.kind.count <= 40,
           FoodGroup.allCases.allSatisfy({ group in
               // A size divides, so it must exist and be positive; a budget may be missing or zero.
-              (plan.sizes[group].map { $0.isFinite && $0 > 0 && $0 <= 1000 } ?? false)
+              (plan.sizes[group].map(TrackingPlan.sizeRange.contains) ?? false)
                   && (plan.budget[group].map { $0.isFinite && $0 >= 0 && $0 <= 100 } ?? true)
           }) else { throw DiaryError.invalidData }
 }

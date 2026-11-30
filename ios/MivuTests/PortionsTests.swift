@@ -89,6 +89,14 @@ import Testing
         #expect(fresh.sizes == TrackingPlan.defaultSizes)
     }
 
+    @Test func onlyAGoalSetToPortionsShowsPortionsAndTheSwitch() {
+        // Views and the Portions | Grams switch read `portionPlan`: nil means the person sees nothing of this feature.
+        #expect(goal().portionPlan == nil)
+        #expect(goal(TrackingPlan(kind: "calories", budget: PortionValues(carb: 6, protein: 5, fat: 3))).portionPlan == nil, "switched back to calories and grams")
+        #expect(goal(TrackingPlan(kind: "points")).portionPlan == nil)
+        #expect(goal(TrackingPlan(kind: "portions")).portionPlan != nil)
+    }
+
     // MARK: Stored data
 
     @Test func goalAndFoodSavedBeforePortionsStillDecode() throws {
@@ -274,5 +282,24 @@ import Testing
         #expect(final.groups == ["protein"] && final.name == "Synthetic cheddar" && final.quantity == 80)
         try await edit { $0.groups = [] }
         #expect(try await saved().groups == [])
+    }
+
+    // MARK: Found in review
+
+    @Test func aTinyPortionSizeIsRejectedAndAHugeCountNeverCrashes() throws {
+        var tiny = TrackingPlan(kind: "portions"); tiny.sizes.fat = 0.05
+        #expect(throws: DiaryError.invalidData) { try validateGoalFields(goal(tiny)) }
+        #expect(throws: CoachError.invalidArguments) { try goalsEdit(#"{"sizes":[{"group":"fat","value":1e-320}]}"#) }
+        #expect(!GoalEditorValues.validSize("0.05") && GoalEditorValues.validSize("0.1"))
+        #expect(Portions.shown(.infinity) == "0" && Portions.shown(.nan) == "0")
+        #expect(!Portions.shown(1e300).isEmpty)
+    }
+
+    @Test func anotherDaysMealOrCardNeverUsesTodaysPlan() {
+        let today = UUID(), earlier = UUID(), plan = TrackingPlan(kind: "portions")
+        #expect(Portions.plan(plan, forDay: today, activeDay: today) == plan)
+        #expect(Portions.plan(plan, forDay: earlier, activeDay: today) == nil, "an earlier day shows what it was logged under, never today's portions")
+        #expect(Portions.plan(plan, forDay: nil, activeDay: today) == nil)
+        #expect(Portions.plan(plan, forDay: nil, activeDay: nil) == nil)
     }
 }

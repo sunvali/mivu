@@ -3,6 +3,8 @@ import SwiftUI
 extension EnvironmentValues {
     /// The portions plan of the day on screen; nil when that day counts calories and grams.
     @Entry var portionPlan: TrackingPlan? = nil
+    /// The day `portionPlan` belongs to at the root: today's. A card for another day must not borrow it.
+    @Entry var portionDayID: UUID? = nil
 }
 
 /// The plan to draw portions with, or nil to draw grams: the day's plan unless the person flipped the Portions | Grams switch.

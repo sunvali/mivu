@@ -37710,28 +37710,6 @@
         }
       }
     },
-    "Enter a number above zero." : {
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "יש להזין מספר גדול מאפס."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Introduce un número mayor que cero."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Введи число больше нуля."
-          }
-        }
-      }
-    },
     "Enter a number from 0 to 100, or leave this blank." : {
       "localizations" : {
         "he" : {
@@ -37905,6 +37883,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вот план от моего диетолога:"
+          }
+        }
+      }
+    },
+    "Enter a number from 0.1 to 1000." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "יש להזין מספר בין 0.1 ל-1000."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introduce un número del 0,1 al 1000."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введи число от 0,1 до 1000."
           }
         }
       }

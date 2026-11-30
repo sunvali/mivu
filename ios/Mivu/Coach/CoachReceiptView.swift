@@ -185,7 +185,10 @@ struct CoachReceiptView: View {
     var undo: () -> Void = {}
     let open: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ShownPortions private var portions
+    @ShownPortions private var todaysPortions
+    @Environment(\.portionDayID) private var today
+    /// Today's plan only for a card of today's records; an earlier day's card stays in grams.
+    private var portions: TrackingPlan? { Portions.plan(todaysPortions, forDay: receipt.dayID, activeDay: today) }
     private var presentation: CoachReceiptPresentation { CoachReceiptPresentation(receipt: receipt, target: target) }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {

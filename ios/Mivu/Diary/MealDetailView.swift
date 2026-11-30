@@ -19,7 +19,10 @@ struct MealDetailView: View {
     @State private var movedDayID: UUID?
     @State private var viewingPhoto: DiaryPhotoReference?
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ShownPortions private var portions
+    @AppStorage("portionsShowGrams", store: DiaryLaunch.defaults) private var showGrams = false
+    /// This meal's own day decides, wherever the meal was opened from.
+    private var dayPlan: TrackingPlan? { model.meal(mealID).flatMap { model.portionPlan(forDay: $0.dayID) } }
+    private var portions: TrackingPlan? { showGrams ? nil : dayPlan }
     var body: some View {
         Group {
             if let meal = model.meal(mealID), let snapshot = model.readModel {
@@ -205,7 +208,7 @@ struct MealDetailView: View {
             let meal = model.meal(mealID)
             let saved = editingSubmissionID == nil && meal?.state == .saved
             let several = (meal?.items.count ?? 0) > 1
-            FoodItemEditor(item: item, errorMessage: { model.errorMessage },
+            FoodItemEditor(item: item, plan: dayPlan, errorMessage: { model.errorMessage },
                            deleteFood: saved && several ? { await deleteFood(item, revision: editingRevision) } : nil,
                            deleteMeal: saved && !several ? { await deleteMeal() } : nil,
                            askPip: meal.map { meal in { askPip(about: item, in: meal) } }) { updated, explicitNutrients in
@@ -563,15 +566,15 @@ private struct FoodItemEditor: View {
     @State private var explicitNutrients: Set<String> = []
     /// The portion groups as chosen here; nil until a chip is touched on a food that was never grouped.
     @State private var groups: [String]?
-    /// The day's plan whichever way Today is flipped: a count can be fixed while reading grams.
-    @Environment(\.portionPlan) private var plan
+    /// The plan of the meal's day, whichever way Today is flipped: a count can be fixed while reading grams.
+    let plan: TrackingPlan?
     @State private var saving = false
     @State private var showDiscard = false
     @FocusState private var editingField: String?
     @Environment(\.dynamicTypeSize) private var typeSize
-    init(item: FoodItem, errorMessage: @escaping () -> String?, deleteFood: (() async -> Bool)? = nil, deleteMeal: (() async -> Bool)? = nil,
+    init(item: FoodItem, plan: TrackingPlan? = nil, errorMessage: @escaping () -> String?, deleteFood: (() async -> Bool)? = nil, deleteMeal: (() async -> Bool)? = nil,
          askPip: (() -> Void)? = nil, save: @escaping (FoodItem, Set<String>) async -> Bool) {
-        self.item = item; self.save = save; self.errorMessage = errorMessage
+        self.item = item; self.plan = plan; self.save = save; self.errorMessage = errorMessage
         self.deleteFood = deleteFood; self.deleteMeal = deleteMeal; self.askPip = askPip
         _name = State(initialValue: item.name); _quantity = State(initialValue: String(item.quantity)); _unit = State(initialValue: item.unit)
         _kcal = State(initialValue: item.nutrition.kcal.map { String($0) } ?? "")

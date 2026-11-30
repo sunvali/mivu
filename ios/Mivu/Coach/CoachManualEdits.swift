@@ -89,7 +89,7 @@ extension CoachTools {
             edit.kind = name
         }
         edit.budget = try portions("budget") { $0.map { (0...100).contains($0) } ?? true }
-        edit.sizes = try portions("sizes") { $0.map { $0 > 0 && $0 <= 1000 } ?? false }
+        edit.sizes = try portions("sizes") { $0.map(TrackingPlan.sizeRange.contains) ?? false }
         guard edit != CoachPlanEdit() else { throw CoachError.invalidArguments }
         return edit
     }
