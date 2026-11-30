@@ -58,6 +58,21 @@ import XCTest
         keep("4-reason-sheet", app)
         app.buttons["foodCheckSet-none"].tap()
         XCTAssertTrue(gluten.waitForNonExistence(timeout: 10), "The mark changes at once, with no chat")
+
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Progress"].tap()
+        let exposure = app.buttons["progressExposure-gluten"]
+        XCTAssertTrue(exposure.waitForExistence(timeout: 10))
+        for _ in 0..<6 where !exposure.isHittable { app.swipeUp() }
+        XCTAssertTrue(exposure.label.contains("Days: 1"), exposure.label)
+        keep("6-progress-row", app)
+        exposure.tap()
+        XCTAssertTrue(app.staticTexts["Salad"].waitForExistence(timeout: 5), "The day lists the food still marked")
+        XCTAssertFalse(app.staticTexts["Bread"].exists, "A food marked as no gluten by hand is not an exposure")
+        keep("7-exposure-list", app)
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Diary"].tap()
+        XCTAssertTrue(meal.waitForExistence(timeout: 10)); meal.tap()
         let own = marks.matching(NSPredicate(format: "label == %@", "No gluten expected")).element(boundBy: 1)
         XCTAssertTrue(own.waitForExistence(timeout: 5)); own.tap()
         XCTAssertTrue(app.staticTexts["You marked this yourself."].waitForExistence(timeout: 5))
@@ -66,5 +81,6 @@ import XCTest
         app.buttons["foodCheckTellPip"].tap()
         XCTAssertTrue(app.buttons["coachReplyCancel"].waitForExistence(timeout: 10), "Coach opens quoting the food to correct")
         keep("5-tell-pip", app)
+
     }
 }

@@ -434,5 +434,10 @@ extension CoachManualEngineTests {
         #expect(try DiaryArchive.decode(DiaryArchive.encode(snapshot), expectedProfileID: profile.id) == snapshot, "Checks and chips survive a backup")
         let committed = DiaryDatabase.coachCommittedReceipt(done.receipts[0])
         #expect(committed.items.map { $0.checks?.first?.label } == ["Contains gluten", "May contain gluten"])
+
+        let week = try await store.coachProgress(endingOn: "2027-01-15", days: 7, expectedProfileID: profile.id)
+        #expect(week.exposures?.map(\.name) == ["Synthetic toast", "Synthetic soy sauce"] && week.exposures?.map(\.check.level) == [.contains, .may])
+        #expect(FoodWatch.exposureSubjects(tags: ["Celiac"], exposures: []) == ["gluten"] && FoodWatch.exposureSubjects(tags: [], exposures: week.exposures ?? []) == ["gluten"])
+        #expect(FoodWatch.exposureSubjects(tags: ["Vegan"], exposures: []).isEmpty, "No row for a person who watches nothing")
     }
 }

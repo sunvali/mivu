@@ -313,6 +313,8 @@ struct CoachProgress: Codable, Equatable, Sendable {
     var latestWeight: CoachWeightReference? = nil
     var workoutTotal: Int? = nil
     var savedFoodDates: [String]? = nil
+    /// Saved foods in the window marked as containing, or possibly containing, something watched; newest day first.
+    var exposures: [FoodExposure]? = nil
 }
 
 extension NutritionTotals: Codable {

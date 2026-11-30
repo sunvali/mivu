@@ -368,6 +368,29 @@
         }
       }
     },
+    "Days: %lld" : {
+      "comment" : "Count of days, shown as a row value",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ימים: %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Días: %lld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дней: %lld"
+          }
+        }
+      }
+    },
     "Dinner time?" : {
       "comment" : "Pip's short line in the evening beside the quick prompts",
       "localizations" : {
@@ -431,6 +454,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Подставляет текст в сообщение"
+          }
+        }
+      }
+    },
+    "Foods marked as containing gluten, or possibly containing it. These are estimates from your log, not medical advice." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מזונות שסומנו כמכילים גלוטן או כעלולים להכיל אותו. אלה הערכות לפי היומן, ולא ייעוץ רפואי."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alimentos marcados porque contienen gluten o pueden contenerlo. Son estimaciones a partir de tu registro, no un consejo médico."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Блюда, отмеченные как содержащие или возможно содержащие глютен. Это оценка по твоим записям, а не медицинская рекомендация."
           }
         }
       }
@@ -563,6 +608,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На обед было: %@"
+          }
+        }
+      }
+    },
+    "Gluten exposure" : {
+      "comment" : "Progress row and page title: days with foods marked as gluten",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חשיפה לגלוטן"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exposición al gluten"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Воздействие глютена"
           }
         }
       }
@@ -1097,6 +1165,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Глютен не ожидается"
+          }
+        }
+      }
+    },
+    "No marked foods in this range." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אין מזונות מסומנים בתקופה הזו."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay alimentos marcados en este periodo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В этом периоде нет отмеченных блюд."
           }
         }
       }

@@ -102,6 +102,14 @@ extension DiaryDatabase {
                     newestWeight = CoachWeightReference(localDate: date, record: value)
                 }
             }
+            // Coach gets the newest few; the Progress screen lists a whole range.
+            let exposed = try domainStatement("SELECT json_extract(CAST(d.payload AS TEXT), '$.localDate'), trim(json_extract(CAST(i.payload AS TEXT), '$.name')), c.value FROM item i JOIN meal m ON m.id = i.parent JOIN day d ON d.id = m.parent, json_each(CAST(i.payload AS TEXT), '$.checks') c WHERE json_extract(CAST(m.payload AS TEXT), '$.revision') > 0 AND json_extract(CAST(d.payload AS TEXT), '$.localDate') BETWEEN ? AND ? AND json_extract(c.value, '$.level') IN ('contains', 'may') ORDER BY 1 DESC, m.ordinal DESC, i.ordinal LIMIT ?", [.text(labels[0]), .text(endingOn), .integer(includeDailyReports ? 1000 : 60)])
+            defer { sqlite3_finalize(exposed) }
+            var exposures: [FoodExposure] = []
+            while try mutationStep(exposed) {
+                guard let check = try? JSONDecoder().decode(FoodCheck.self, from: Data(mutationText(exposed, 2).utf8)) else { continue }
+                exposures.append(FoodExposure(localDate: try mutationText(exposed, 0), name: try mutationText(exposed, 1), check: check))
+            }
             return CoachProgress(startLocalDate: labels[0], endLocalDate: endingOn, daily: reports[endingOn]!,
                 period: days == 1 ? nil : ProgressAnalytics.period(endingOn: endingOn, days: days, reports: labels.compactMap { reports[$0] }),
                 weight: ProgressAnalytics.weight(endingOn: endingOn, zone: zone, latest: latest, completeKcalDays: complete),
@@ -110,7 +118,8 @@ extension DiaryDatabase {
                 displayWeights: includeDailyReports ? labels.compactMap { label in latest[label].map { CoachWeightReference(localDate: label, record: $0) } } : nil,
                 latestWeight: newestWeight,
                 workoutTotal: includeDailyReports ? try mutationInteger("SELECT rowCount FROM storage_row_count WHERE tableName = 'workout'") : nil,
-                savedFoodDates: includeDailyReports ? labels.filter { savedFoodDates.contains($0) } : nil)
+                savedFoodDates: includeDailyReports ? labels.filter { savedFoodDates.contains($0) } : nil,
+                exposures: exposures.isEmpty ? nil : exposures)
         }
     }
 }

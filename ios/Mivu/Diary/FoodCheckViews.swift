@@ -129,3 +129,39 @@ struct FoodCheckSheet: View {
         .presentationDetents([.medium, .large])
     }
 }
+
+/// The marked foods of a Progress range, day by day, newest first.
+struct FoodExposureDetail: View {
+    let title: String
+    let exposures: [FoodExposure]
+    private var days: [(date: String, foods: [FoodExposure])] {
+        Dictionary(grouping: exposures, by: \.localDate).sorted { $0.key > $1.key }.map { ($0.key, $0.value) }
+    }
+    var body: some View {
+        List {
+            if exposures.isEmpty {
+                Section { ProgressPlaceholder(symbol: "checkmark.circle", text: String(localized: "No marked foods in this range.")) }
+            }
+            ForEach(days, id: \.date) { day in
+                Section(DiaryWeek.format(day.date, "EEE d MMM")) {
+                    ForEach(Array(day.foods.enumerated()), id: \.offset) { _, food in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(food.name).foregroundStyle(Color.diaryText).directionFromContent(food.name)
+                            FoodCheckMark(check: food.check)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            Section {} footer: {
+                Text("Foods marked as containing gluten, or possibly containing it. These are estimates from your log, not medical advice.")
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden).background(Color.diaryCanvas)
+        .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .accessibilityIdentifier("foodExposureList")
+    }
+}

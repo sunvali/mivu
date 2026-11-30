@@ -155,6 +155,8 @@ import Testing
         #expect(strict.contains("is contains, unless they said it was gluten-free") && strict.contains("saved preferences say"), "Nobody is assumed to eat gluten-free versions before they say so")
         for text in [strict, relaxed] {
             #expect(text.contains("never write or say that a food is safe") && text.contains("Never ask a question about a food check"))
+            #expect(text.contains("If it was gluten-free, tell me and I'll remember") && text.contains("only while the person has never answered for that food"))
+            #expect(text.contains("get_progress returns exposures"))
             #expect(text.contains("confirmed true was set by the person") && text.contains("When edit_item changes a food's name, send fresh checks"))
         }
     }
