@@ -105,6 +105,20 @@ class DiaryModelsTest {
         assertNull(decode(JsonObject(json + ("profile" to profile))).profile.about)
     }
 
+    @Test fun activityRoundTripsAndAbsentActivityStaysAbsent() {
+        val json = snapshotJson("ios-v4-full")
+        val about = JsonObject(json["profile"]!!.jsonObject["about"]!!.jsonObject + ("activity" to JsonPrimitive("active")))
+        val withActivity = JsonObject(json + ("profile" to JsonObject(json["profile"]!!.jsonObject + ("about" to about))))
+        val decoded = decode(withActivity)
+        assertEquals(ProfileAbout.Activity.active, decoded.profile.about!!.activity)
+        val encoded = SwiftJson.encodeToJsonElement(DiarySnapshot.serializer(), decoded)
+        assertEquals(normalized(withActivity), normalized(encoded))
+        // An archive without the key (older iOS, older Android) decodes to null and is written back without it.
+        val plain = SwiftJson.encodeToJsonElement(DiarySnapshot.serializer(), decode(json)).jsonObject["profile"]!!.jsonObject["about"]!!.jsonObject
+        assertNull(decode(json).profile.about!!.activity)
+        assertEquals(false, "activity" in plain)
+    }
+
     @Test fun olderFixturesDefaultMissingProgressKeys() {
         for (name in listOf("ios-v1", "ios-v2")) {
             val s = decode(snapshotJson(name))
