@@ -302,6 +302,7 @@ struct OnboardingView: View {
             FlowLayout(spacing: 8) {
                 ForEach(ProfileAbout.dietChoices, id: \.self) { chip($0) }
             }
+            FoodWatchNote(tags: about.dietTags)
             card {
                 TextField("Other allergies, intolerances or dislikes", text: $about.healthNotes, axis: .vertical)
                     .lineLimit(2...5).focused($focus, equals: .notes)

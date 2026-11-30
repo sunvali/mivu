@@ -32,7 +32,7 @@ import Testing
     @Test func labelsNeverPromiseSafety() {
         #expect(FoodCheck(about: "gluten", level: .contains, reason: "r").label == "Contains gluten")
         #expect(FoodCheck(about: "gluten", level: .may, reason: "r").label == "May contain gluten")
-        #expect(FoodCheck(about: "gluten", level: .none, reason: "r").label == "No gluten expected")
+        #expect(FoodCheck(about: "gluten", level: .notExpected, reason: "r").label == "No gluten expected")
         #expect(FoodCheck(about: "a later allergen", level: .contains, reason: "r").label == nil, "An unknown subject shows nothing")
     }
 
@@ -84,7 +84,10 @@ import Testing
     }
 
     @Test func toolsCarryChecksOnlyForAWatchedProfile() throws {
-        #expect(!String(decoding: try CoachTools.declarations(), as: UTF8.self).contains("\"checks\""))
+        let base = String(decoding: try CoachTools.declarations(), as: UTF8.self)
+        #expect(!base.contains("\"checks\"") && !base.contains("diet_on"), "The contract shared with other ports is unchanged")
+        let unwatched = String(decoding: try CoachTools.declarations(checking: []), as: UTF8.self)
+        #expect(!unwatched.contains("\"checks\"") && unwatched.contains("diet_on"), "Pip can switch a chip on for a person who has none")
         let root = try #require(JSONSerialization.jsonObject(with: CoachTools.declarations(checking: ["gluten"])) as? [String: Any])
         let tools = try #require(root["tools"] as? [[String: Any]])
         func properties(_ name: String) throws -> [String: Any] {
@@ -96,8 +99,6 @@ import Testing
         #expect(try properties("edit_item")["checks"] != nil)
         let chips = try #require(properties("update_preferences")["diet_on"] as? [String: Any])
         #expect(((chips["items"] as? [String: Any])?["enum"] as? [String])?.contains("Celiac") == true)
-        let always = try #require(JSONSerialization.jsonObject(with: CoachTools.declarations()) as? [String: Any])
-        #expect(String(describing: always).contains("diet_on"), "Pip can switch a chip on for a person who has none")
     }
 
     @Test func correctingOnlyTheCheckIsAValidEdit() throws {
@@ -107,9 +108,15 @@ import Testing
             try CoachTools.parse(call("edit_item", #"{"meal_id":"\#(meal.id)","item_id":"\#(bread.id)","expected_revision":3\#(extra)}"#), meals: [meal], evidence: [:], receipts: [])
         }
         guard case .write(.manual(.item(_, let item, _, _, _, _, _), _)) = try edit(#","checks":[{"about":"gluten","level":"none","reason":"It was gluten-free bread."}]"#) else { Issue.record("not an item edit"); return }
-        #expect(item.checks == [FoodCheck(about: "gluten", level: .none, reason: "It was gluten-free bread.")])
+        #expect(item.checks == [FoodCheck(about: "gluten", level: .notExpected, reason: "It was gluten-free bread.")])
         #expect(throws: CoachError.invalidArguments) { try edit("") }
         #expect(throws: CoachError.invalidArguments) { try edit(#","checks":[{"about":"gluten","level":"contains","reason":"Bread is usually made with wheat."}]"#) }
+        func renamed(_ extra: String) throws -> FoodItem? {
+            guard case .write(.manual(.item(_, let item, _, _, _, _, _), _)) = try edit(#","name":"Synthetic rye toast"\#(extra)"#) else { return nil }
+            return item
+        }
+        #expect(try renamed("")?.checks == nil, "A rename without checks leaves the food unchecked")
+        #expect(try renamed(#","checks":[{"about":"gluten","level":"contains","reason":"Bread is usually made with wheat."}]"#)?.checks == [gluten], "Checks sent with a rename stand, even unchanged")
     }
 
     @Test func chipSwitchNamesOnlyKnownChips() throws {
@@ -126,15 +133,13 @@ import Testing
     @Test func renamingAFoodDropsItsCheckButAnAmountChangeKeepsIt() throws {
         let bread = food([gluten])
         var renamed = bread; renamed.name = "Synthetic rice cake"
-        #expect(try diaryCorrectedItem(renamed, previous: bread, explicitNutrients: []).checks == nil)
+        #expect(renamed.droppingChecks(ifRenamedFrom: bread).checks == nil)
         var more = bread; more.quantity = 3; more.nutrition = bread.nutrition.scaled(by: 1.5)
-        #expect(try diaryCorrectedItem(more, previous: bread, explicitNutrients: ["kcal"]).checks == [gluten])
-        var mine = bread; mine.checks = [FoodCheck(about: "gluten", level: .none, reason: "", confirmed: true)]
+        #expect(try diaryCorrectedItem(more.droppingChecks(ifRenamedFrom: bread), previous: bread, explicitNutrients: ["kcal"]).checks == [gluten])
+        var mine = bread; mine.checks = [FoodCheck(about: "gluten", level: .notExpected, reason: "", confirmed: true)]
         let marked = try diaryCorrectedItem(mine, previous: bread, explicitNutrients: [])
         #expect(marked.checks == mine.checks && marked.checks?[0].shownReason == "You marked this yourself.", "A level set by hand needs no reason")
         #expect(marked.nutrition == bread.nutrition && marked.provenance == bread.provenance, "Marking by hand changes nothing else")
-        var recheck = renamed; recheck.checks = [FoodCheck(about: "gluten", level: .none, reason: "Rice has no gluten.")]
-        #expect(try diaryCorrectedItem(recheck, previous: bread, explicitNutrients: []).checks == recheck.checks, "A rename that brings its own check keeps it")
     }
 
     // MARK: Pip's instructions
@@ -145,10 +150,11 @@ import Testing
         #expect(strict.contains("for celiac disease, strict") && strict.contains("may: food that often hides gluten") && strict.contains("Assumed your gluten-free version"))
         #expect(!strict.contains("Never use may"), "The stricter chip decides when both are on")
         let relaxed = try #require(FoodWatch.instruction(["Gluten-free"]))
-        #expect(relaxed.contains("Never use may for this person") && relaxed.contains("saved preferences say"))
+        #expect(relaxed.contains("Never use may for this person") && relaxed.contains("saved preferences say") && relaxed.contains("set checks to null"))
+        #expect(strict.contains("Every food must carry this check") && strict.contains("known only from a photo never gets that assumption"))
         for text in [strict, relaxed] {
             #expect(text.contains("never write or say that a food is safe") && text.contains("Never ask a question about a food check"))
-            #expect(text.contains("confirmed true was set by the person"))
+            #expect(text.contains("confirmed true was set by the person") && text.contains("When edit_item changes a food's name, send fresh checks"))
         }
     }
 }

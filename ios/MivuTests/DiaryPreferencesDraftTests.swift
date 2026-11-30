@@ -92,5 +92,8 @@ import Testing
         #expect(draft.conflicts(with: profile))
         draft.synchronize(profile, restoreGeneration: 0)
         #expect(draft.hasConflict && draft.dietTags.contains("Vegan"), "The draft is kept, never silently replaced")
+        profile.preferences = "Synthetic change elsewhere"
+        draft.synchronize(profile, restoreGeneration: 0)
+        #expect(draft.hasConflict && draft.applying(to: profile).dietTags == ["Gluten-free"], "A later text change never lets the draft overwrite the switched chip")
     }
 }

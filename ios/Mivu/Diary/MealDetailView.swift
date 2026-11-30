@@ -209,7 +209,7 @@ struct MealDetailView: View {
                            deleteMeal: saved && !several ? { await deleteMeal() } : nil,
                            askPip: meal.map { meal in { askPip(about: item, in: meal) } }) { updated, explicitNutrients in
             guard let owner = model.readModel?.profile.id else { return false }
-            return await model.change { try await model.store.editItem(mealID: mealID, item: updated, explicitNutrients: explicitNutrients, reviewSubmissionID: editingSubmissionID, expectedRevision: editingRevision, expectedProfileID: owner) }
+            return await model.change { try await model.store.editItem(mealID: mealID, item: updated.droppingChecks(ifRenamedFrom: item), explicitNutrients: explicitNutrients, reviewSubmissionID: editingSubmissionID, expectedRevision: editingRevision, expectedProfileID: owner) }
         } }
         .alert(deletionTitle, isPresented: Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } }), presenting: deletion) { target in
             switch target {
@@ -269,10 +269,10 @@ struct MealDetailView: View {
     }
     /// The person's own level for one check; the food's nutrition and amount stay as they are.
     private func setCheck(_ check: FoodCheck, to level: FoodCheck.Level, on item: FoodItem) async {
-        guard let owner = model.readModel?.profile.id, let revision = model.meal(mealID)?.revision else { return }
-        var updated = item
-        updated.checks = item.checks?.map { $0 == check ? FoodCheck(about: check.about, level: level, reason: "", confirmed: true) : $0 }
-        _ = await model.change { try await model.store.editItem(mealID: mealID, item: updated, explicitNutrients: [], expectedRevision: revision, expectedProfileID: owner) }
+        // The food as it is now, not as it was when the sheet opened, so nothing else is written back.
+        guard let owner = model.readModel?.profile.id, let meal = model.meal(mealID), var updated = meal.items.first(where: { $0.id == item.id }) else { return }
+        updated.checks = updated.checks?.map { $0.about == check.about ? FoodCheck(about: check.about, level: level, reason: "", confirmed: true) : $0 }
+        _ = await model.change { try await model.store.editItem(mealID: mealID, item: updated, explicitNutrients: [], expectedRevision: meal.revision, expectedProfileID: owner) }
     }
     private func foodRow(_ item: FoodItem, meal: MealReadModel) -> some View {
         VStack(alignment: .leading, spacing: 0) {

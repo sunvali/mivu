@@ -702,8 +702,6 @@ func diaryCorrectedItem(_ item: FoodItem, previous: FoodItem, explicitNutrients:
     guard explicitNutrients.isSubset(of: Set(nutrients.map(\.0))) else { throw DiaryError.invalidData }
     let conversion = diaryUnitConversion(from: previous.unit, to: item.unit)
     var edited = item
-    // A renamed food is no longer what Pip checked, unless the rename came with new checks.
-    if item.name != previous.name, item.checks == previous.checks { edited.checks = nil }
     edited.nutrientSources = previous.nutrientSources
     var basis = NutritionValues()
     for (name, field) in nutrients {

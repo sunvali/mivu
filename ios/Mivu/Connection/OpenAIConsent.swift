@@ -30,7 +30,7 @@ extension View {
             Button("Agree and Continue") { connection.recordSharingConsent(); onAgree() }
             Button("Not Now", role: .cancel) {}
         } message: {
-            Text("To estimate nutrition and answer Coach, Mivu sends OpenAI, through your ChatGPT account, what you record: meals, photos, messages, weights, workouts, goals and profile details. If you add a USDA key, food searches go to USDA FoodData Central. Your diary stays on this iPhone, and you can disconnect any time in Settings.")
+            Text("To estimate nutrition and answer Coach, Mivu sends OpenAI, through your ChatGPT account, what you record: meals, photos, messages, weights, workouts, goals and profile details, including the diet and health conditions you choose. If you add a USDA key, food searches go to USDA FoodData Central. Your diary stays on this iPhone, and you can disconnect any time in Settings.")
         }
     }
 }

@@ -6,14 +6,14 @@ extension FoodCheck.Level {
         switch self {
         case .contains: "exclamationmark.triangle"
         case .may: "questionmark.circle"
-        case .none: "checkmark.circle"
+        case .notExpected: "checkmark.circle"
         }
     }
     var tone: Color {
         switch self {
         case .contains: .diaryError
         case .may: .diaryWarning
-        case .none: .diarySecondary
+        case .notExpected: .diarySecondary
         }
     }
 }
@@ -26,10 +26,22 @@ struct FoodCheckMark: View {
             // An HStack, not a Label: a Label's icon column is too wide for a caption.
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Image(systemName: check.level.symbol).foregroundStyle(check.level.tone).accessibilityHidden(true)
-                Text(label).foregroundStyle(check.level == .none ? Color.diarySecondary : Color.diaryText)
+                Text(label).foregroundStyle(check.level == .notExpected ? Color.diarySecondary : Color.diaryText)
             }
             .font(.caption.weight(.medium))
             .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// What a watched chip switches on, shown where the chips are chosen. Empty without one.
+struct FoodWatchNote: View {
+    let tags: [String]
+    var body: some View {
+        if !FoodWatch.active(tags).isEmpty {
+            Text("Pip marks gluten on the foods it logs. It is an estimate, not medical advice, so check the label when it matters.")
+                .font(.subheadline).foregroundStyle(Color.diarySecondary).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("foodWatchNote")
         }
     }
 }
@@ -103,7 +115,7 @@ struct FoodCheckSheet: View {
                             .background(RoundedRectangle(cornerRadius: 16).fill(Color.diarySurface))
                         }
                     }
-                    Text("This is an estimate from the food's name and photo. Mivu cannot prove what a food contains, so check the label when it matters.")
+                    Text("This is an estimate from the food's name and photo, not medical advice. Mivu cannot prove what a food contains, so check the label and follow your doctor's or dietitian's guidance.")
                         .font(.footnote).foregroundStyle(Color.diarySecondary)
                     DiaryManualAction(title: "Not right? Tell Pip", systemImage: "sparkles", identifier: "foodCheckTellPip") { dismiss(); tellPip() }
                 }

@@ -796,7 +796,8 @@ struct DiaryPreferencesDraft {
     private var savedPreferences = ""
     private(set) var timezoneConflict = false
     private(set) var preferencesConflict = false
-    var hasConflict: Bool { timezoneConflict || preferencesConflict }
+    private(set) var dietConflict = false
+    var hasConflict: Bool { timezoneConflict || preferencesConflict || dietConflict }
     var isDirty: Bool { timezone != savedTimezone || preferences != savedPreferences || dietTags != savedDietTags }
 
     mutating func synchronize(_ profile: DiaryProfile?, restoreGeneration: Int) {
@@ -819,7 +820,7 @@ struct DiaryPreferencesDraft {
         }
         let currentDietTags = profile?.dietTags ?? []
         if currentDietTags != savedDietTags {
-            if dietTags == savedDietTags || dietTags == currentDietTags { dietTags = currentDietTags } else { preferencesConflict = true }
+            if dietTags == savedDietTags || dietTags == currentDietTags { dietTags = currentDietTags; dietConflict = false } else { dietConflict = true }
             savedDietTags = currentDietTags
         }
     }
@@ -828,7 +829,7 @@ struct DiaryPreferencesDraft {
         preferences = profile?.preferences ?? ""
         dietTags = profile?.dietTags ?? []
         savedTimezone = timezone; savedPreferences = preferences; savedDietTags = dietTags
-        timezoneConflict = false; preferencesConflict = false
+        timezoneConflict = false; preferencesConflict = false; dietConflict = false
     }
     func conflicts(with profile: DiaryProfile) -> Bool {
         hasConflict || (timezone != savedTimezone && profile.timeZoneID != savedTimezone && profile.timeZoneID != timezone)
@@ -839,7 +840,7 @@ struct DiaryPreferencesDraft {
         var updated = profile
         if !timezoneConflict && timezone != savedTimezone { updated.timeZoneID = timezone }
         if !preferencesConflict && preferences != savedPreferences { updated.preferences = preferences }
-        if !preferencesConflict && dietTags != savedDietTags { updated.dietTags = dietTags }
+        if !dietConflict && dietTags != savedDietTags { updated.dietTags = dietTags }
         return updated
     }
 }

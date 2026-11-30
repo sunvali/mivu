@@ -231,10 +231,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("How you eat").font(.subheadline.weight(.semibold))
                         FlowLayout(spacing: 8) { ForEach(ProfileAbout.dietChoices, id: \.self) { DietChip(tag: $0, tags: $fields.dietTags) } }
-                        if !FoodWatch.active(fields.dietTags).isEmpty {
-                            Text("Pip marks gluten on each food you log. It is an estimate, so check the label when it matters.")
-                                .font(.subheadline).foregroundStyle(Color.diarySecondary).accessibilityIdentifier("foodWatchNote")
-                        }
+                        FoodWatchNote(tags: fields.dietTags)
                     }.padding(.vertical, 4)
                     TextField("Dietary preferences and restrictions", text: $fields.preferences, axis: .vertical).lineLimit(3...6).accessibilityIdentifier("dietaryPreferences")
                     Text("A photo cannot prove that food meets a dietary restriction.").font(.subheadline).foregroundStyle(Color.diarySecondary)

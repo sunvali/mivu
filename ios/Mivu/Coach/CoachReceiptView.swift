@@ -113,6 +113,7 @@ struct CoachReceiptPresentation: Equatable {
                         || original.nutrition.map { $0 != item.nutrition } == true
                         || original.provenance.map { $0 != item.provenance } == true
                         || original.uncertain.map { $0 != item.uncertain } == true
+                        || (original.checks ?? []) != (item.checks ?? [])
                 }
             }
         }
@@ -130,8 +131,11 @@ struct CoachReceiptPresentation: Equatable {
         return String(localized: "Carbs \(grams(carbs)) · Protein \(grams(protein)) · Fat \(grams(fat))")
     }
     var itemRows: [(name: String, amount: String, kcal: String, checks: [FoodCheck])] {
-        receipt.items.map { ($0.name, "\($0.quantity.formatted(.number.grouping(.never))) \(FoodItem.shownUnit($0.unit))", $0.nutrition?.kcal.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—",
-                             ($0.checks ?? []).filter { $0.label != nil }) }
+        // The meal's marks as they are now: a corrected mark must never linger on the card.
+        var live: [UUID: [FoodCheck]] = [:]
+        if case .meal(let meal, _) = target { for item in meal.items { live[item.id] = item.checks ?? [] } }
+        return receipt.items.map { ($0.name, "\($0.quantity.formatted(.number.grouping(.never))) \(FoodItem.shownUnit($0.unit))", $0.nutrition?.kcal.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—",
+                             (live[$0.itemID] ?? $0.checks ?? []).filter { $0.label != nil }) }
     }
     /// What VoiceOver reads for one food row, its check marks included.
     static func spoken(_ row: (name: String, amount: String, kcal: String, checks: [FoodCheck])) -> String {

@@ -55,7 +55,7 @@ enum CoachManualEdit: Sendable {
 }
 
 extension CoachTools {
-    static func manualSchemas(food: [String: Any], checks: [String: Any]? = nil) -> [(String, String, [String: Any])] {
+    static func manualSchemas(food: [String: Any], checks: [String: Any]? = nil, dietChips: Bool = false) -> [(String, String, [String: Any])] {
         let string: [String: Any] = ["type": "string"], integer: [String: Any] = ["type": "integer"]
         let number: [String: Any] = ["type": "number"], boolean: [String: Any] = ["type": "boolean"]
         let nutrients: [String: Any] = ["type": "array", "items": object([
@@ -65,7 +65,7 @@ extension CoachTools {
         func mealObject(_ extra: [String: Any], required: [String]) -> [String: Any] {
             object(meal.merging(extra) { _, new in new }, required: ["meal_id", "expected_revision"] + required)
         }
-        let diet: [String: Any] = ["type": "array", "items": ["type": "string", "enum": ProfileAbout.dietChoices]]
+        let diet: [String: Any] = ["type": "array", "description": "Switches only the named diet chips and keeps the others.", "items": ["type": "string", "enum": ProfileAbout.dietChoices]]
         return [
             ("edit_item", "Patch only named fields on a retrieved saved or review item. Null name/quantity/unit means unchanged. nutrients lists only changed nutrient totals; a null value clears that nutrient. Preserve other items. Use review_submission_id for an unaccepted proposal; this does not accept it.", mealObject((checks.map { ["checks": $0] } ?? [:]).merging(["item_id": string, "review_submission_id": string, "name": string, "quantity": number, "unit": string, "nutrients": nutrients, "meal_title": mealTitleSchema]) { _, new in new }, required: ["item_id"])),
             ("append_food", "Append only new foods to an explicitly retrieved existing saved meal; never repeat its current foods. Group all additions to this meal into one call per turn; retries replay that first addition. Returns the committed meal. Use log_food for a new meal.", mealObject(["items": ["type": "array", "items": food], "meal_title": mealTitleSchema], required: ["items"])),
@@ -80,7 +80,7 @@ extension CoachTools {
             ("get_goals", "Read exact dated goal settings and the goal effective on local_date (yyyy-MM-dd), plus diary revision. Exact goal null means use null expected_revision to create a setting for that date.", object(["local_date": string], required: ["local_date"])),
             ("get_preferences", "Read complete saved dietary preferences and timezone plus diary revision before editing. Context preferences may be truncated; do not replace omitted text.", object([:], required: [])),
             ("set_goals", "Apply only explicit user-requested target changes, never an inferred prescription. First get_goals for this effective_local_date. targets is a patch: omitted nutrients remain; null value unsets a target. Null goal_weight_kg keeps it; clear_goal_weight true unsets it. Unspecified exercise credit remains unchanged. Existing exact date requires expected_revision; new date uses null. Returns saved settings; creates no intake day.", object(["effective_local_date": string, "expected_revision": integer, "targets": nutrients, "goal_weight_kg": number, "clear_goal_weight": boolean, "exercise_credit_enabled": boolean], required: ["effective_local_date", "targets"])),
-            ("update_preferences", "Update explicitly requested preferences/timezone after reading complete get_preferences. Null fields preserve saved values; empty preferences clears them. diet_on and diet_off switch only the named diet chips and keep the others. expected_diary_revision protects unseen concurrent changes. Does not change historical day labels, credentials, or language.", object(["expected_diary_revision": integer, "timezone": string, "preferences": string, "diet_on": diet, "diet_off": diet], required: ["expected_diary_revision"])),
+            ("update_preferences", "Update explicitly requested preferences/timezone after reading complete get_preferences. Null fields preserve saved values; empty preferences clears them. expected_diary_revision protects unseen concurrent changes. Does not change historical day labels, credentials, or language.", object(["expected_diary_revision": integer, "timezone": string, "preferences": string].merging(dietChips ? ["diet_on": diet, "diet_off": diet] : [:]) { _, new in new }, required: ["expected_diary_revision"])),
             ("start_day", "Explicitly start the current waking day from the persisted capture clock. Read fresh context for expected_diary_revision. Delayed captures cannot reverse a newer waking-day choice.", object(["expected_diary_revision": integer], required: ["expected_diary_revision"])),
             ("set_day_coverage", "Mark a local date skipped so it stays out of statistics, or count it again. Days close on their own at the waking-day rollover; this never closes or activates a day.", object(["local_date": string, "skipped": boolean], required: ["local_date", "skipped"])),
             ("undo_change", "Undo one earlier Coach change by the operation key from its [saved key=…] line or a delete's undo_key: log_food, append_food, edit_item, correct_item, scale_meal, delete_item, delete_meal, delete_photo, delete_weight or delete_workout. A food change restores the meal exactly as it was before that change (an undone log_food removes the meal), refused if anything changed the meal since. A delete, including an undone log_food, comes back under a new ID, refused after the next message or ten minutes. Not for goals or settings.", object(["operation_key": string], required: ["operation_key"])),
@@ -142,7 +142,8 @@ extension CoachTools {
             if optional("unit") { item.unit = try string("unit", maximum: 100) }
             if optional("quantity") { guard let value = number(args["quantity"]) else { throw CoachError.invalidArguments }; item.quantity = value }
             let nutrients = try edits("nutrients")
-            if let corrected = checks(args["checks"]) { item.checks = corrected }
+            // Checks sent with the edit stand, even unchanged; a rename without them leaves the food unchecked.
+            if let corrected = checks(args["checks"]) { item.checks = corrected } else { item = item.droppingChecks(ifRenamedFrom: original) }
             guard ["name", "unit", "quantity"].contains(where: optional) || !nutrients.isEmpty || item.checks != original.checks else { throw CoachError.invalidArguments }
             for edit in nutrients { item.nutrition.set(edit) }
             try validateItems([item])
