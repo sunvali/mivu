@@ -27,7 +27,7 @@ Branch `feat/gluten-check`, from `main` at `e0ff2c89`.
 
 ## Evidence
 
-Source `ba6cc292b4d788f3de73fa460dde5b7e182207c9`. Xcode 27.2 (27B52), iOS 27.0 simulator "Mivu gluten-check 2"
+Source `45bbee969ba8004c0f98414eabe56e0afedec100`. Xcode 27.2 (27B52), iOS 27.0 simulator "Mivu gluten-check 2"
 (iPhone 17 Pro), plain `xcodebuild test -testPlan Mivu -only-testing:...
 SWIFT_VERSION=6.0` with `TEST_RUNNER_TZ=Asia/Jerusalem`. XcodeBuildMCP was not
 offered in this session.
