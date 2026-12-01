@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.10.0](https://github.com/sunvali/mivu/compare/ios-v1.9.1...ios-v1.10.0) (2026-12-01)
+
+
+### Features
+
+* **coach:** gluten marks for people with celiac or a gluten-free diet ([#199](https://github.com/sunvali/mivu/issues/199)) ([3e792dc](https://github.com/sunvali/mivu/commit/3e792dc43af67df32498c08f82907c0c7c400568))
+* **coach:** Pip notices patterns in your diary ([#196](https://github.com/sunvali/mivu/issues/196)) ([e0ff2c8](https://github.com/sunvali/mivu/commit/e0ff2c89722dd1115fd17a639ab48919e08c1d2a))
+
+
+### Bug Fixes
+
+* **coach:** recover from failed replies without a false error or a tap ([#198](https://github.com/sunvali/mivu/issues/198)) ([f5e481f](https://github.com/sunvali/mivu/commit/f5e481fb2ece1724fa3fcf70be1c5345cef158ae))
+
 ## [1.9.1](https://github.com/sunvali/mivu/compare/ios-v1.9.0...ios-v1.9.1) (2026-11-24)
 
 
