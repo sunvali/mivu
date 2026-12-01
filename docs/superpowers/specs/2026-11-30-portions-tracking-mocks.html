@@ -1,0 +1,232 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 12px;padding:4px 0}
+  .cell{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .tag{font:600 13px var(--font-sans,system-ui);color:var(--foreground,#111);text-align:center;max-width:222px}
+  .tag small{display:block;font-weight:400;color:var(--muted-foreground,#666);font-size:12px;margin-top:2px;line-height:1.35}
+  .frame{width:222px;height:470px;overflow:hidden;border-radius:30px;box-shadow:0 0 0 6px #1b1d1f,0 6px 18px rgba(0,0,0,.25)}
+  .phone{width:390px;height:826px;transform:scale(.5693);transform-origin:top left;position:relative;background:#F5F8F8;
+    font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;color:#142023;overflow:hidden}
+  .sb{height:54px;display:flex;justify-content:space-between;align-items:center;padding:0 34px;font:600 17px -apple-system,system-ui}
+  .nav{display:flex;align-items:center;justify-content:space-between;padding:6px 20px 0}
+  .title{font:700 34px -apple-system,system-ui}
+  .inline{display:flex;align-items:center;justify-content:space-between;padding:8px 16px;font-size:17px}
+  .inline b{font-weight:600}.inline .a{color:#006D75}
+  .glassbtn{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 0 0 1px rgba(0,0,0,.08),0 2px 6px rgba(0,0,0,.06);
+    display:inline-flex;align-items:center;justify-content:center;font-size:20px}
+  .sec{color:#53646B}
+  .card{margin:10px 16px;background:#fff;border-radius:22px;padding:16px 18px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .big{font:700 52px -apple-system,system-ui;letter-spacing:-2px;line-height:1}
+  .pipart{width:104px;height:104px;border-radius:50%;flex:none;
+    background:radial-gradient(circle at 50% 52%,#F4A35B 0 40%,transparent 41%),radial-gradient(circle at 50% 84%,#2C8C8F 0 30%,transparent 31%)}
+  .row{display:flex;align-items:center}
+  .tiles{display:flex;gap:8px;margin-top:8px}
+  .tile{flex:1;padding-right:8px;border-right:1px solid #D5DFE1}.tile:last-child{border:0}
+  .tile .t{font-size:12px;display:flex;align-items:center;gap:4px}
+  .dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+  .p{background:#195DC2}.c{background:#925000}.f{background:#7740AD}
+  .tp{color:#195DC2}.tc{color:#925000}.tf{color:#7740AD}
+  .tile .v{font:600 21px -apple-system,system-ui;margin-top:5px}.tile .v span{font-weight:400;color:#53646B;font-size:15px}
+  .bar{height:5px;border-radius:3px;background:#E3EAEB;margin-top:7px;overflow:hidden}.bar i{display:block;height:100%;border-radius:3px}
+  .tile .l{font-size:12px;color:#53646B;margin-top:5px}
+  .cap{font-size:12px;color:#53646B;text-transform:uppercase;letter-spacing:.4px}
+  .goal{display:flex;justify-content:space-between;font-size:15px}
+  .h{font:700 20px -apple-system,system-ui;margin:16px 20px 4px}
+  .meal{display:flex;gap:12px;align-items:center;margin:8px 16px;background:#fff;border-radius:20px;padding:10px 14px 10px 10px}
+  .ph{width:56px;height:56px;border-radius:14px;flex:none;background:linear-gradient(135deg,#F2D7A6,#D98F4E)}
+  .ph.g{background:linear-gradient(135deg,#CFE6B8,#6FA85A)}
+  .meal .n{font:600 16px -apple-system,system-ui}.meal .s{font-size:13px;color:#53646B;margin-top:3px}
+  .meal .k{margin-left:auto;font:600 15px -apple-system,system-ui;white-space:nowrap}.meal .k small{font-weight:400;color:#53646B}
+  .tabs{position:absolute;left:14px;right:14px;bottom:14px;height:62px;border-radius:31px;background:rgba(255,255,255,.85);box-shadow:0 0 0 1px rgba(0,0,0,.08);
+    display:flex;justify-content:space-around;align-items:center;font-size:11px;color:#222}
+  .tabs div{text-align:center}.tabs .on{color:#006D75;background:#e8eced;border-radius:24px;padding:6px 18px}
+  .pill{display:inline-block;border-radius:11px;padding:3px 9px;font:600 12px -apple-system,system-ui;margin-right:5px}
+  .pill.p{background:rgba(25,93,194,.12);color:#195DC2}.pill.c{background:rgba(146,80,0,.12);color:#925000}
+  .pill.f{background:rgba(119,64,173,.12);color:#7740AD}.pill.free{background:#EAF5F3;color:#006D75}
+  .list{margin:8px 16px;background:#fff;border-radius:22px;padding:2px 18px}
+  .li{padding:13px 0;border-bottom:1px solid #E6ECED}.li:last-child{border:0}
+  .li .top{display:flex;justify-content:space-between;font-size:17px;font-weight:500}.li .top span:last-child{font-weight:400;color:#53646B}
+  .li .m{margin-top:7px}
+  .lr{display:flex;justify-content:space-between;align-items:center;padding:13px 0;border-bottom:1px solid #E6ECED;font-size:17px;min-height:24px}
+  .lr:last-child{border:0}.lr .r{color:#53646B}.lr small{display:block;font-size:13px;color:#53646B;margin-top:2px}
+  .tight .lr{padding:7px 0}.tight .sh{margin-top:12px}
+  .sh{font-size:13px;color:#53646B;text-transform:uppercase;letter-spacing:.3px;margin:16px 34px 2px}
+  .sf{font-size:13px;color:#53646B;margin:6px 34px 0;line-height:1.35}
+  .chips{display:flex;gap:8px;padding:10px 0 4px}
+  .chip{flex:1;text-align:center;border-radius:16px;padding:13px 0;font:600 14px -apple-system,system-ui;background:#EEF2F3;color:#53646B}
+  .chip.on.p{background:#195DC2;color:#fff}
+  .tog{width:51px;height:31px;border-radius:16px;background:#237448;position:relative;flex:none}
+  .tog:after{content:"";position:absolute;right:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+  .btn{display:block;text-align:center;border-radius:26px;padding:15px;font:600 17px -apple-system,system-ui;background:#006D75;color:#fff;margin:0 16px}
+  .btn.g{background:rgba(255,255,255,.85);color:#006D75;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+  .q{font:700 28px -apple-system,system-ui;margin:10px 20px 6px}
+  .day{display:flex;align-items:center;gap:10px;margin:16px 20px 8px;color:#53646B;font-size:14px}
+  .day:before,.day:after{content:"";flex:1;height:1px;background:#C9D4D6}
+  .user{margin:8px 20px 4px auto;max-width:270px;background:#007987;color:#fff;border-radius:22px;padding:11px 16px;font-size:16px;width:fit-content}
+  .shot{width:120px;height:86px;border-radius:14px;margin:0 20px 0 auto;background:repeating-linear-gradient(#fff 0 9px,#DDE4E6 9px 10px);box-shadow:0 0 0 1px rgba(0,0,0,.1)}
+  .reply{margin:10px 20px;font-size:16px;line-height:1.35}
+  .composer{position:absolute;left:0;right:0;bottom:88px;padding:0 16px;display:flex;gap:10px;align-items:center}
+  .field{flex:1;height:52px;border-radius:26px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.06);display:flex;align-items:center;padding:0 18px;color:#9AA7AB;font-size:17px}
+  .cam{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 0 1px rgba(0,0,0,.08);display:flex;align-items:center;justify-content:center;font-size:20px}
+</style></head><body>
+<div class="grid">
+
+  <!-- 1 Today -->
+  <div class="cell">
+    <div class="frame"><div class="phone">
+      <div class="sb"><span>9:41</span><span style="letter-spacing:2px">▂▄▆ ▭</span></div>
+      <div class="nav"><span class="title">Today</span><span class="glassbtn">⚙</span></div>
+      <div class="card">
+        <div class="row" style="gap:10px"><div class="pipart"></div>
+          <div><div class="big">1,240</div><div style="font-size:15px;margin-top:4px">kcal recorded</div></div></div>
+        <div class="cap" style="margin-top:16px">Portions</div>
+        <div class="tiles">
+          <div class="tile"><div class="t"><i class="dot p"></i>Protein</div><div class="v">3 <span>of 5</span></div><div class="bar"><i class="p" style="width:60%"></i></div><div class="l">2 left</div></div>
+          <div class="tile"><div class="t"><i class="dot c"></i>Carbs</div><div class="v">4 <span>of 6</span></div><div class="bar"><i class="c" style="width:67%"></i></div><div class="l">2 left</div></div>
+          <div class="tile"><div class="t"><i class="dot f"></i>Fat</div><div class="v">3½ <span>of 3</span></div><div class="bar"><i class="f" style="width:100%"></i></div><div class="l" style="color:#142023;font-weight:600">ⓘ ½ over</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="goal"><span>1,800 kcal goal</span><span>560 to goal</span></div>
+        <div class="bar" style="height:6px;margin-top:10px"><i style="width:69%;background:#006D75"></i></div>
+      </div>
+      <div class="h">Meals</div>
+      <div class="meal"><div class="ph"></div><div><div class="n">Breakfast</div><div class="s">1 protein · 1 carb · 1 fat</div></div><div class="k">310 <small>kcal</small></div></div>
+      <div class="meal"><div class="ph g"></div><div><div class="n">Lunch</div><div class="s">2 protein · 2 carb · 1 fat</div></div><div class="k">620 <small>kcal</small></div></div>
+      <div class="tabs"><div class="on">🍴<br>Today</div><div>📄<br>Diary</div><div>📊<br>Progress</div><div>💬<br>Coach</div></div>
+    </div></div>
+    <div class="tag">1 · Today<small>Calories stay. Grams become portions used, with what is left or over.</small></div>
+  </div>
+
+  <!-- 2 Meal -->
+  <div class="cell">
+    <div class="frame"><div class="phone">
+      <div class="sb"><span>9:41</span><span style="letter-spacing:2px">▂▄▆ ▭</span></div>
+      <div class="inline"><span class="a">‹ Today</span><b>Meal</b><span class="a">Edit</span></div>
+      <div class="card">
+        <div class="sec" style="font-size:14px">Lunch · 12:40</div>
+        <div style="font:700 34px -apple-system,system-ui;margin-top:4px">620 <span style="font:400 17px -apple-system,system-ui" class="sec">kcal</span></div>
+        <div class="tiles" style="margin-top:12px">
+          <div class="tile"><div class="t"><i class="dot p"></i>Protein</div><div class="v">2</div></div>
+          <div class="tile"><div class="t"><i class="dot c"></i>Carbs</div><div class="v">2</div></div>
+          <div class="tile"><div class="t"><i class="dot f"></i>Fat</div><div class="v">1</div></div>
+        </div>
+        <div class="l sec" style="font-size:12px;margin-top:8px">portions in this meal</div>
+      </div>
+      <div class="h">Foods</div>
+      <div class="list">
+        <div class="li"><div class="top"><span>Grilled chicken</span><span>150 g ›</span></div><div class="m"><span class="pill p">2 protein</span></div></div>
+        <div class="li"><div class="top"><span>Rice</span><span>⅔ cup ›</span></div><div class="m"><span class="pill c">2 carb</span></div></div>
+        <div class="li"><div class="top"><span>Olive oil</span><span>1 tsp ›</span></div><div class="m"><span class="pill f">1 fat</span></div></div>
+        <div class="li"><div class="top"><span>Tomato and cucumber</span><span>1 bowl ›</span></div><div class="m"><span class="pill free">Free</span></div></div>
+      </div>
+    </div></div>
+    <div class="tag">2 · A meal<small>Every food shows what it cost. Salad vegetables are free.</small></div>
+  </div>
+
+  <!-- 3 Edit food -->
+  <div class="cell">
+    <div class="frame"><div class="phone" style="background:#EDF1F2">
+      <div class="sb"><span>9:41</span><span style="letter-spacing:2px">▂▄▆ ▭</span></div>
+      <div class="inline"><span class="a">Cancel</span><b>Edit food</b><span class="a"><b>Save</b></span></div>
+      <div class="sh">Amount eaten</div>
+      <div class="list">
+        <div class="lr" style="font:600 22px -apple-system,system-ui">Cheddar cheese</div>
+        <div class="lr"><span>Amount</span><span class="r">40</span></div>
+        <div class="lr"><span>Unit</span><span class="r">g</span></div>
+      </div>
+      <div class="sh">Counts as</div>
+      <div class="list">
+        <div class="chips"><div class="chip">Carb</div><div class="chip on p">✓ Protein</div><div class="chip">Fat</div><div class="chip">Free</div></div>
+        <div class="lr" style="border:0"><span>Counts for</span><span class="r">1 protein</span></div>
+      </div>
+      <div class="sf">Counted by food type, not by grams. Pick every group your plan counts this food in.</div>
+      <div class="sh">This food</div>
+      <div class="list"><div class="lr"><span>161 kcal</span><span class="r">P 10 g · C 1 g · F 13 g</span></div></div>
+      <div class="list" style="margin-top:18px"><div class="lr a" style="color:#006D75">✨ Ask Pip to fix this</div></div>
+    </div></div>
+    <div class="tag">3 · Edit food<small>New “Counts as” row to match your dietitian’s list; Coach can do the same by chat. “Portion” header becomes “Amount eaten”.</small></div>
+  </div>
+
+  <!-- 4 Onboarding -->
+  <div class="cell">
+    <div class="frame"><div class="phone">
+      <div class="sb"><span>9:41</span><span style="letter-spacing:2px">▂▄▆ ▭</span></div>
+      <div class="row" style="padding:0 20px;gap:10px"><span class="glassbtn">‹</span><div class="bar" style="flex:1;margin:0"><i style="width:100%;background:#006D75"></i></div></div>
+      <div class="q">Your daily targets</div>
+      <div class="card">
+        <div class="sec" style="font-size:14px">✨ Tuned by ChatGPT</div>
+        <div class="sec" style="font-size:15px;font-weight:500;margin-top:12px">Calories</div>
+        <div class="row" style="gap:6px;align-items:baseline"><span style="font:600 44px ui-rounded,-apple-system,system-ui">1,800</span><span class="sec" style="font-size:20px">kcal a day</span><span class="sec" style="margin-left:auto">✎</span></div>
+        <div style="height:1px;background:#D5DFE1;margin:14px 0"></div>
+        <div class="row" style="justify-content:space-between"><div><div style="font:500 17px -apple-system,system-ui">Track in portions</div><div class="sec" style="font-size:13px;margin-top:2px">Like a dietitian’s plan</div></div><div class="tog"></div></div>
+        <div class="tiles" style="margin-top:16px">
+          <div class="tile"><div class="t sec"><i class="dot p"></i>Protein</div><div class="v" style="font-size:24px">5 <span style="font-size:13px">✎</span></div><div class="l">portions</div></div>
+          <div class="tile"><div class="t sec"><i class="dot c"></i>Carbs</div><div class="v" style="font-size:24px">6 <span style="font-size:13px">✎</span></div><div class="l">portions</div></div>
+          <div class="tile"><div class="t sec"><i class="dot f"></i>Fat</div><div class="v" style="font-size:24px">3 <span style="font-size:13px">✎</span></div><div class="l">portions</div></div>
+        </div>
+      </div>
+      <div class="sf" style="margin:8px 22px">One portion is about 2 eggs (protein), 1 slice of bread (carb) or 1 tsp of oil (fat). Tap a number to change it.</div>
+      <div class="btn g" style="margin-top:14px">I have a plan from my dietitian</div>
+      <div class="sf" style="margin:8px 22px;text-align:center">Pip asks for it next, before your first day.</div>
+      <div class="btn" style="position:absolute;left:0;right:0;bottom:34px">Save my targets</div>
+    </div></div>
+    <div class="tag">4 · Onboarding<small>One switch on the existing targets step. Off by default; when off the step looks as it does today.</small></div>
+  </div>
+
+  <!-- 5 Goals -->
+  <div class="cell">
+    <div class="frame"><div class="phone tight" style="background:#EDF1F2">
+      <div class="sb"><span>9:41</span><span style="letter-spacing:2px">▂▄▆ ▭</span></div>
+      <div class="inline"><span class="a">Cancel</span><b>Goals</b><span class="a"><b>Save</b></span></div>
+      <div class="sh">How you track</div>
+      <div class="list">
+        <div class="lr"><span>Calories and grams<small>Grams of protein, carbs and fat</small></span><span></span></div>
+        <div class="lr"><span>Portions<small>Protein, carb and fat portions, like a dietitian’s plan</small></span><span style="color:#006D75;font-weight:700">✓</span></div>
+      </div>
+      <div class="sh">Daily targets</div>
+      <div class="list">
+        <div class="lr"><span>Energy (kcal)</span><span class="r">1800</span></div>
+        <div class="lr"><span>Protein portions</span><span class="r">5</span></div>
+        <div class="lr"><span>Carb portions</span><span class="r">6</span></div>
+        <div class="lr"><span>Fat portions</span><span class="r">3</span></div>
+      </div>
+      <div class="sh">One portion has</div>
+      <div class="list">
+        <div class="lr"><span>Protein<small>about 2 eggs</small></span><span class="r">13 g protein</span></div>
+        <div class="lr"><span>Carb<small>about 1 slice of bread</small></span><span class="r">15 g carbs</span></div>
+        <div class="lr"><span>Fat<small>about 1 tsp of oil</small></span><span class="r">5 g fat</span></div>
+      </div>
+      <div class="sf">Changes apply from today. Earlier days keep their own plan.</div>
+      <div class="list" style="margin-top:12px"><div class="lr" style="color:#006D75">✨ Send my dietitian’s plan to Pip</div></div>
+    </div></div>
+    <div class="tag">5 · Settings › Goals<small>The “How you track” list is where future diets would be added.</small></div>
+  </div>
+
+  <!-- 6 Coach -->
+  <div class="cell">
+    <div class="frame"><div class="phone">
+      <div class="sb"><span>9:41</span><span style="letter-spacing:2px">▂▄▆ ▭</span></div>
+      <div class="nav"><span class="title">Coach</span><span class="glassbtn">◯</span></div>
+      <div class="day">Today</div>
+      <div class="shot"></div>
+      <div class="user">Here’s the plan from my dietitian</div>
+      <div class="reply">I read it. Your plan is 5 protein, 6 carb and 3 fat portions a day, and it counts 2 eggs as one protein.</div>
+      <div class="card" style="margin:6px 20px">
+        <b style="font-size:15px">Portion plan</b>
+        <div style="margin-top:8px"><span class="pill p">5 protein</span><span class="pill c">6 carb</span><span class="pill f">3 fat</span></div>
+        <div class="sec" style="font-size:13px;margin-top:8px">Switches you to portions. Calories stay 1,800 kcal.</div>
+        <div class="row" style="gap:8px;margin-top:12px"><div class="btn" style="flex:1;margin:0;padding:11px;font-size:15px">Use this plan</div><div class="btn g" style="flex:1;margin:0;padding:11px;font-size:15px">Not now</div></div>
+        <div class="sec" style="font-size:13px;margin-top:10px;text-align:center">Or tell me what to change.</div>
+      </div>
+      <div class="user">Two eggs and toast</div>
+      <div class="reply">Logged: 1 protein and 1 carb, 260 kcal. 4 protein and 5 carb left today.</div>
+      <div class="composer"><div class="field">Message Coach</div><div class="cam">📷</div></div>
+      <div class="tabs"><div>🍴<br>Today</div><div>📄<br>Diary</div><div>📊<br>Progress</div><div class="on">💬<br>Coach</div></div>
+    </div></div>
+    <div class="tag">6 · Coach<small>Reads a photographed or typed plan, asks before saving, then talks in portions.</small></div>
+  </div>
+
+</div>
+</body></html>

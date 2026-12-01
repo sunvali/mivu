@@ -101,13 +101,18 @@ struct DiaryManualAction: View {
 struct NutritionSummary: View {
     let totals: NutritionTotals
     let title: LocalizedStringKey
+    /// Portions to show in place of grams, with the day's budget when there is one.
+    let used: PortionValues?
+    let budget: PortionValues?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var energySize = 48.0
 
-    init(totals: NutritionTotals, title: LocalizedStringKey = "Recorded intake") {
+    init(totals: NutritionTotals, title: LocalizedStringKey = "Recorded intake", used: PortionValues? = nil, budget: PortionValues? = nil) {
         self.totals = totals
         self.title = title
+        self.used = used
+        self.budget = budget
     }
 
     var body: some View {
@@ -124,7 +129,9 @@ struct NutritionSummary: View {
                     Text("kcal").font(.title3.weight(.medium)).foregroundStyle(Color.diarySecondary)
                 }
             }
-            if typeSize.isAccessibilitySize {
+            if let used {
+                PortionTiles(used: used, budget: budget)
+            } else if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 16) {
                     metric("Protein", totals.protein, color: .diaryProtein)
                     metric("Carbs", totals.carbs, color: .diaryCarbs)
@@ -317,6 +324,7 @@ struct MealRow: View {
     var model: DiaryViewModel? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var thumbnail = 56.0
+    @ShownPortions private var portions
     private var title: String { meal.displayTitle }
     private var needsReview: Bool { meal.state == .awaitingReview }
     /// A saved meal keeps its numbers; only live work replaces its status, so a stale failed turn can't mislabel it.
@@ -372,6 +380,9 @@ struct MealRow: View {
                 else if let spokenStatus { statusText.accessibilityLabel(spokenStatus) } else { statusText }
             }
             .font(.subheadline).foregroundStyle(coachState?.rowColor ?? (meal.state == .saved ? Color.diarySecondary : meal.state.color))
+            if meal.isSaved, let plan = portions, let line = Portions.line(Portions.used(meal.items, sizes: plan.sizes)) {
+                Text(line).font(.caption).foregroundStyle(Color.diarySecondary).accessibilityIdentifier("mealPortions")
+            }
         }
     }
     var body: some View {

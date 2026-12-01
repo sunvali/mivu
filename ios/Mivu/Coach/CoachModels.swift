@@ -188,6 +188,24 @@ enum CoachCaptureReconciliation: Equatable, Sendable {
     case absent, accepted(CoachExchangeSummary), conflictingPayload
 }
 
+/// Portions for Pip, already rounded to the half the person sees. `dayLeft` is negative when over and omits a group without a budget.
+struct CoachPortions: Codable, Equatable, Sendable {
+    var meal: PortionValues?
+    var dayUsed: PortionValues
+    var dayLeft: PortionValues
+
+    init(meal: PortionValues?, used: PortionValues, budget: PortionValues) {
+        func half(_ value: Double) -> Double { (value * 2).rounded() / 2 }
+        func rounded(_ values: PortionValues) -> PortionValues {
+            var result = PortionValues()
+            for group in FoodGroup.allCases { result[group] = values[group].map(half) }
+            return result
+        }
+        self.meal = meal.map(rounded); dayUsed = rounded(used); dayLeft = PortionValues()
+        for group in FoodGroup.allCases { dayLeft[group] = budget[group].map { $0 - (dayUsed[group] ?? 0) } }
+    }
+}
+
 struct CoachContext: Codable, Equatable, Sendable {
     struct Turn: Codable, Equatable, Sendable {
         var id: UUID
@@ -220,6 +238,8 @@ struct CoachContext: Codable, Equatable, Sendable {
         var photos: [Photo]? = nil
         var review: Review? = nil
         var omittedPhotoCount: Int? = nil
+        /// Set on a write's result for a portions day, so Pip can say what the meal cost and what is left.
+        var portions: CoachPortions? = nil
     }
     var profile: DiaryProfile
     var capturedAt: Date
@@ -230,6 +250,8 @@ struct CoachContext: Codable, Equatable, Sendable {
     var weights: [WeightEntry]
     var recentTurns: [Turn]
     var goal: GoalRecord? = nil
+    /// The capture day's portions when its goal counts in them.
+    var portions: CoachPortions? = nil
     var workouts: [WorkoutReference]? = nil
     var omittedWorkoutCount: Int? = nil
     var omittedWeightCount: Int? = nil

@@ -88,14 +88,17 @@ enum CoachTools {
     /// With no argument, the base contract shared with other ports (`fixtures/coach/tools.json`).
     /// The iOS engine passes the subjects the person's diet chips make Pip check: that adds the chip
     /// switch to update_preferences, and `checks` on foods when there is a subject.
-    static func declarations(checking watched: [String]? = nil) throws -> Data {
+    /// `portions` adds `groups` on foods, for a person whose goal counts in portions.
+    static func declarations(checking watched: [String]? = nil, portions: Bool = false) throws -> Data {
         let subjects = watched ?? []
+        let groups: [String: Any]? = portions ? ["type": "array", "description": "The portion groups this food counts in, following the portion rules. Empty for a free food.",
+            "items": ["type": "string", "enum": FoodGroup.allCases.map(\.rawValue)]] : nil
         let string: [String: Any] = ["type": "string"]
         let number: [String: Any] = ["type": ["number", "null"]]
         let checks: [String: Any]? = subjects.isEmpty ? nil : ["type": "array", "description": "One entry per watched subject for this food, following the food check rules.",
             "items": object(["about": ["type": "string", "enum": subjects], "level": ["type": "string", "enum": FoodCheck.Level.allCases.map(\.rawValue)],
                              "reason": ["type": "string", "description": "One short sentence, at most \(FoodCheck.maximumReason) characters."]], required: ["about", "level", "reason"])]
-        let food = object((checks.map { ["checks": $0] } ?? [:]).merging(["name": string, "quantity": ["type":"number"], "unit": string,
+        let food = object((checks.map { ["checks": $0] } ?? [:]).merging(groups.map { ["groups": $0] } ?? [:]) { _, new in new }.merging(["name": string, "quantity": ["type":"number"], "unit": string,
             "kcal": number, "carbs": number, "protein": number, "fat": number,
             "evidence_id": ["type":["integer", "null"]],
             "from_label": ["type": "boolean", "description": "True only when kcal and macros were read from a nutrition label visible in this turn's photos and scaled to the eaten amount."]]) { _, new in new }, required: ["name", "quantity", "unit", "kcal", "carbs", "protein", "fat"])
@@ -122,7 +125,7 @@ enum CoachTools {
             ("log_food", "Log all new foods for this turn/date once, keeping new intake distinct from earlier reviews. For a clear repeat, reuse the most recent matching committed quantity/unit as an uncertain estimate, never an unaccepted proposal. Explicit current amounts or labels and visible changed food or serving override history; a same-food photo without a measurable amount keeps a clear matching committed portion. Interpret photos with their description. For photo-only intake, estimate the visible serving first, then a labelled typical serving when identified but unmeasurable, without claiming unseen mixture ratios are verified. On a saved manual meal append only newly named foods, preserving every existing item; correct existing foods with correct_item. Nutrition numbers are portion totals; for a photographed nutrition label set from_label true. Only retrieved evidence_id with grams replaces estimates. Without eaten_at, food for today's date is stamped with the send time and other dates stay date-only. Set review_first true when the user wants a proposal before totals.", object(["target_local_date":string, "items":["type":"array", "items":food], "eaten_at":["type": "string", "description": "Local wall clock yyyy-MM-dd HH:mm (24-hour, real calendar date) of eating, only when the user stated a time (\"at 8\", \"yesterday at noon\") or a relative one (\"an hour ago\"), worked out from the captured local clock; otherwise null. Never guess a time from a meal name."], "review_first":["type":"boolean"], "meal_title": mealTitle], required: ["target_local_date", "items"])),
             ("copy_meal", "Log again, unchanged, a saved meal the user quoted to repeat when their message keeps the same foods and amounts. Call get_meal on it first. Copies its items and nutrition exactly as a new meal on target_local_date. If they changed foods or amounts, or get_meal fails, use log_food instead.", object(["source_meal_id": string, "expected_revision": ["type": "integer"], "target_local_date": string, "eaten_at": ["type": "string", "description": "Same rules as log_food eaten_at; otherwise null."]], required: ["source_meal_id", "expected_revision", "target_local_date"])),
             ("correct_item", "Correct only quantity on a retrieved actual item, preserving its nutrition basis and sources.", object(["meal_id":string,"item_id":string,"expected_revision":["type":"integer"],"quantity":["type":"number"]], required: ["meal_id","item_id","expected_revision","quantity"])),
-        ] + manualSchemas(food: food, checks: checks, dietChips: watched != nil)
+        ] + manualSchemas(food: food, checks: checks, groups: groups, dietChips: watched != nil)
         let tools = schemas.map { ["type":"function", "name":$0.0, "description":$0.1, "parameters":$0.2, "strict":true] as [String: Any] }
         return try JSONSerialization.data(withJSONObject: ["type":"namespace", "name":namespace, "description":"Private local diary and progress operations", "tools":tools])
     }
@@ -294,7 +297,7 @@ enum CoachTools {
     static func foodItems(_ raw: Any?, evidence: [Int: FoodEvidenceRecord]) throws -> [FoodItem] {
             guard let rows = raw as? [[String: Any]], !rows.isEmpty, rows.count <= 200 else { throw CoachError.invalidArguments }
             return try rows.map { row -> FoodItem in
-                guard Set(row.keys).isSubset(of: ["name","quantity","unit","kcal","carbs","protein","fat","evidence_id","from_label","checks"]),
+                guard Set(row.keys).isSubset(of: ["name","quantity","unit","kcal","carbs","protein","fat","evidence_id","from_label","checks","groups"]),
                       let name = row["name"] as? String, let quantity = number(row["quantity"]),
                       let unit = row["unit"] as? String else { throw CoachError.invalidArguments }
                 func nutrient(_ key: String) throws -> Double? {
@@ -316,7 +319,7 @@ enum CoachTools {
                     // A known food source does not verify its identification or portion.
                     item.uncertain = true
                 }
-                item.checks = checks(row["checks"])
+                item.checks = checks(row["checks"]); item.groups = groups(row["groups"])
                 try validateItems([item]); return item
             }
     }
@@ -333,6 +336,11 @@ enum CoachTools {
             return FoodCheck(about: about, level: level, reason: String(reason.prefix(FoodCheck.maximumReason)))
         }
         return checks.isEmpty ? nil : checks
+    }
+    /// The portion groups in one stored order, or nil for anything else: a bad value leaves the food ungrouped and never blocks logging it.
+    static func groups(_ raw: Any?) -> [String]? {
+        guard let names = raw as? [String], Set(names).count == names.count, names.allSatisfy({ FoodGroup(rawValue: $0) != nil }) else { return nil }
+        return FoodGroup.allCases.map(\.rawValue).filter(names.contains)
     }
     static func number(_ value: Any?) -> Double? {
         guard let value = value as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID(), value.doubleValue.isFinite else { return nil }

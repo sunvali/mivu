@@ -20,6 +20,7 @@ struct CoachCommittedItem: Codable, Equatable, Sendable {
     var provenance: NutritionProvenance? = nil
     var uncertain: Bool? = nil
     var checks: [FoodCheck]? = nil
+    var groups: [String]? = nil
 }
 
 /// Committed linkage for presentation. Replay continues to use CoachReceipt.

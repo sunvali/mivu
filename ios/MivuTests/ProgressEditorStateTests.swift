@@ -207,4 +207,67 @@ import Testing
         }
         #expect(try await store.snapshotForExport().goals.first { $0.id == older.id }?.targets.kcal == 1_900)
     }
+
+    // MARK: Tracking plan
+
+    private func goal(_ plan: TrackingPlan? = nil) -> GoalRecord {
+        var goal = GoalRecord(effectiveLocalDate: "2026-01-01", timeZoneID: "Asia/Jerusalem", targets: NutritionValues(kcal: 1800, carbs: 90, protein: 65, fat: 15), goalWeightKg: nil, exerciseCreditEnabled: false)
+        goal.plan = plan
+        return goal
+    }
+    private let portions = TrackingPlan(kind: "portions", budget: PortionValues(carb: 6, protein: 5, fat: nil), sizes: PortionValues(carb: 15, protein: 7, fat: 5))
+
+    @Test func portionsGoalRoundTripsAndACalorieEditKeepsThePlan() {
+        var values = GoalEditorValues(goal: goal(portions), localDate: "2026-01-01")
+        #expect(values.kind == "portions" && values.budget[.carb] == "6" && values.budget[.fat] == "" && values.sizes[.protein] == "7")
+        #expect(values.record(zone: "Asia/Jerusalem").plan == portions && !values.hasEditedTargets)
+        values.kcal = "2000"
+        let edited = values.record(zone: "Asia/Jerusalem")
+        #expect(edited.plan == portions && edited.targets == NutritionValues(kcal: 2000, carbs: 90, protein: 65, fat: 15), "hidden gram targets keep their values")
+        values.select("calories")
+        #expect(values.hasEditedTargets)
+        #expect(values.record(zone: "Asia/Jerusalem").plan == TrackingPlan(kind: "calories", budget: portions.budget, sizes: portions.sizes), "switching off keeps the budget and sizes")
+    }
+
+    @Test func choosingPortionsSuggestsABudgetOnlyTheFirstTime() {
+        var values = GoalEditorValues(goal: goal(), localDate: "2026-01-01")
+        #expect(values.kind == "calories" && values.record(zone: "Asia/Jerusalem").plan == nil, "a person who never chose a plan gets none saved")
+        values.select("portions")
+        #expect(values.budget == [.carb: "10", .protein: "5", .fat: "6"] && values.sizes == [.carb: "15", .protein: "13", .fat: "5"])
+        #expect(values.record(zone: "Asia/Jerusalem").plan == TrackingPlan(kind: "portions", budget: PortionValues(carb: 10, protein: 5, fat: 6)))
+        values.budget[.carb] = "4"; values.select("calories"); values.select("portions")
+        #expect(values.budget[.carb] == "4")
+    }
+
+    @Test func invalidPortionFieldsBlockSaving() {
+        var values = GoalEditorValues(goal: goal(portions), localDate: "2026-01-01")
+        #expect(values.valid)
+        for bad in ["0", "", "abc", "1001", "-3"] { values.sizes[.protein] = bad; #expect(!values.valid, "size \(bad)") }
+        values.sizes[.protein] = "13"
+        for bad in ["101", "-1", "abc"] { values.budget[.carb] = bad; #expect(!values.valid, "budget \(bad)") }
+        for fine in ["", "0", "6.5"] { values.budget[.carb] = fine; #expect(values.valid, "budget \(fine)") }
+    }
+
+    @Test func aDateWithoutItsOwnGoalStartsFromThePortionsPlanInEffect() {
+        let values = GoalEditorValues(goal: nil, localDate: "2026-02-01", inEffect: goal(portions))
+        let record = values.record(zone: "Asia/Jerusalem")
+        #expect(values.kind == "portions" && values.kcal == "1800.0" && values.expectedRevision == nil && !values.hasEditedTargets)
+        #expect(record.plan == portions && record.targets.kcal == 1800 && record.effectiveLocalDate == "2026-02-01" && record.id != goal(portions).id)
+        var grams = GoalEditorValues(goal: nil, localDate: "2026-02-01", inEffect: goal())
+        #expect(grams.kcal == "" && grams.kind == "calories", "without a plan a new date starts blank, as before")
+        grams.select("portions")
+        #expect(grams.kcal == "1800.0" && grams.budget == [.carb: "10", .protein: "5", .fat: "6"], "turning portions on never drops the calorie goal")
+        #expect(grams.record(zone: "Asia/Jerusalem").targets == NutritionValues(kcal: 1800, carbs: 90, protein: 65, fat: 15))
+    }
+
+    @Test func aNewDateKeepsABudgetThatWasSwitchedOffEarlier() {
+        let off = TrackingPlan(kind: "calories", budget: portions.budget, sizes: portions.sizes)
+        var values = GoalEditorValues(goal: nil, localDate: "2026-02-01", inEffect: goal(off))
+        #expect(values.kind == "calories" && values.kcal == "" && !values.hasEditedTargets, "targets still start blank for a person tracking grams")
+        #expect(values.budget[.carb] == "6" && values.sizes[.protein] == "7", "the kept budget and sizes come along")
+        values.kcal = "2000"
+        #expect(values.record(zone: "Asia/Jerusalem").plan == off, "saving a calorie goal on the new date does not wipe them")
+        values.select("portions")
+        #expect(values.record(zone: "Asia/Jerusalem").plan == portions, "switching back on returns the earlier budget and sizes")
+    }
 }

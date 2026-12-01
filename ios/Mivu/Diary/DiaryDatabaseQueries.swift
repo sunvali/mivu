@@ -326,7 +326,7 @@ extension DiaryDatabase {
         }
         do { try validateItems(items) } catch { return value }
         value.items = items.map { CoachCommittedItem(itemID: $0.id, name: $0.name, quantity: $0.quantity, unit: $0.unit,
-            nutrition: $0.nutrition, provenance: $0.provenance, uncertain: $0.uncertain, checks: $0.checks) }
+            nutrition: $0.nutrition, provenance: $0.provenance, uncertain: $0.uncertain, checks: $0.checks, groups: $0.groups) }
         return value
     }
 
