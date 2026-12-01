@@ -19,6 +19,9 @@ a specific UI journey only when needed. Do not rerun unchanged passing checks,
 or expand to all unit/UI tests after a focused pass. The default `MivuQuick`
 plan runs just smoke. Reserve the full `Mivu` plan for releases, broad regressions
 or an explicit request. This supersedes full-suite instructions in older plans.
+Check every iOS change on both a regular iPhone and an iPhone Duo simulator:
+look at visible changes on both (Duo closed and open); otherwise at least launch
+the app on both and confirm the changed flow works.
 Never use another agent's simulator; set `MIVU_TEST_SIMULATOR_ID` for push hooks.
 When changing non-test files under `ios/`, `android/`, `fixtures/` or
 `design-system/mivu/`, update `docs/parity.md` or add

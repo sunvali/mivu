@@ -58,6 +58,12 @@ for this native app. No web frontend is required.
   changed behavior needs it. Do not run every UI journey or all unit tests on
   every edit, PR, review or handoff. Do not repeat unchanged passing checks or
   broaden a passing focused run without a concrete new risk/failure.
+- The iOS app ships on the regular iPhone and on the iPhone Duo; check every
+  change on both simulators (the Duo needs iOS 27.1 or newer). For anything
+  visible (screens, layout, navigation, text), look at it on the regular iPhone
+  and on the Duo closed and open. For other changes, at least launch the app on
+  both and confirm the changed flow still works. Name both simulators in the
+  evidence; a check on one device does not cover the other.
 - `MivuQuick` is the default smoke-only Xcode plan. Keep the complete `Mivu`
   unit/UI plan for release candidates, broad regressions or an explicit request.
   This policy supersedes older plans/skills that demand a full run each time.
