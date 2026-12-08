@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.0](https://github.com/sunvali/mivu/compare/ios-v1.10.0...ios-v1.11.0) (2026-12-08)
+
+
+### Features
+
+* **goals:** track protein, carbs and fat in dietitian-style portions ([#202](https://github.com/sunvali/mivu/issues/202)) ([122bf77](https://github.com/sunvali/mivu/commit/122bf77204c9fd3906bb9e1f8ad4e051629cba4a))
+
 ## [1.10.0](https://github.com/sunvali/mivu/compare/ios-v1.9.1...ios-v1.10.0) (2026-12-01)
 
 
