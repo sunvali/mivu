@@ -99,16 +99,36 @@ Named tests for the behaviour:
   text; it is now two 44-point buttons. On the onboarding targets step the
   page showed through the pinned buttons; they now have a backing, and the
   dietitian button sits inside the card.
-- **QA**: the tests above. The hands-on walkthrough did not happen (see
-  Blocked).
+- **QA**: automated tests above plus a hands-on walkthrough on 2026-12-08
+  with `agent-device 0.21.41` on the exact iOS source (`e8f92fc515735e307278be9ec9e946d56c5f6a80`,
+  unchanged in `ios/Mivu/` through merge with `origin/main`):
+  - **iPhone (`Mivu portions`, iPhone 17 Pro, iOS 27.0):** walked through
+    onboarding to Targets, turned on "Track in portions" (2,220 kcal, 6.5 P /
+    12.5 C / 7.5 F portions, "I have a plan from my dietitian" inside the card,
+    solid pinned footer), saved to Today, toggled Portions ↔ Grams, logged a
+    manual meal (Chicken breast, 240 kcal / 39 g protein → `3 of 6½`, `3½ left`
+    and `3 protein` on the meal row and meal screen), opened Edit food
+    ("Amount eaten" header, "Counts as" chips), marked it `Free` and confirmed
+    Today dropped back to `0 of 6½` while keeping `240 kcal`, opened Settings ›
+    Goals (Portions selected, 13/15/5 g sizes), and tapped "Send my dietitian's
+    plan to Pip" → opened Coach with `"Here is the plan from my dietitian:"`
+    unsent.
+  - **iPhone Duo (`Mivu portions Duo`, iPhone Duo, iOS 27.1), closed and
+    open:**
+    - **Closed (hinge 0°, 466×678 pt outer panel):** walked through onboarding
+      Targets with "Track in portions" on (scrolls cleanly behind pinned
+      footer), saved to Today, toggled Portions ↔ Grams, checked 3 portion
+      tiles and Settings › Goals.
+    - **Open (hinge 180°, 669×951 pt inner panel / 951×669 pt window):**
+      verified Today two-column layout with Portions | Grams switch and 3
+      tiles on the left and Meals on the right, toggled Portions ↔ Grams,
+      opened Settings › Goals (all portions targets and 13/15/5 g sizes), and
+      tapped "Send my dietitian's plan to Pip" → landed in the Coach split view
+      with Today's Portions card on the left and Coach pre-filled with the
+      unsent dietitian-plan draft on the right.
 
 ## Blocked or not checked
 
-- **Hands-on QA and the Duo's closed and open poses.** The T3 device tool
-  failed on every command with "Remote daemon RPC protocol is incompatible"
-  (running agent-device 0.21.36, client 0.21.41). On the Duo the UI tests
-  ran and screenshots were looked at in the simulator's default pose only.
-  AGENTS.md asks for the Duo closed and open; that check is still owed.
 - **A real plan photo read by ChatGPT.** No account is connected on the
   simulators. The plan-reading flow rests on Pip's instructions, the
   fixture model and `aPlanPhotoIsNeverLoggedAsAMeal`.
