@@ -19,6 +19,10 @@ struct MealDetailView: View {
     @State private var movedDayID: UUID?
     @State private var viewingPhoto: DiaryPhotoReference?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage("portionsShowGrams", store: DiaryLaunch.defaults) private var showGrams = false
+    /// This meal's own day decides, wherever the meal was opened from.
+    private var dayPlan: TrackingPlan? { model.meal(mealID).flatMap { model.portionPlan(forDay: $0.dayID) } }
+    private var portions: TrackingPlan? { showGrams ? nil : dayPlan }
     var body: some View {
         Group {
             if let meal = model.meal(mealID), let snapshot = model.readModel {
@@ -40,7 +44,7 @@ struct MealDetailView: View {
                         Section("Review estimate") {
                             Text("Check the portions before marking this reviewed. This proposal does not count in totals until you save it.")
                                 .font(.subheadline).foregroundStyle(Color.diarySecondary)
-                            NutritionSummary(totals: nutritionTotals(proposal.items), title: "Estimated totals")
+                            NutritionSummary(totals: nutritionTotals(proposal.items), title: "Estimated totals", used: portions.map { Portions.used(proposal.items, sizes: $0.sizes) })
                             ForEach(proposal.items, id: \.id) { item in itemRow(item, editable: true, reviewSubmissionID: review.id) }
                         }.listRowBackground(Color.diarySurface)
                     }
@@ -204,7 +208,7 @@ struct MealDetailView: View {
             let meal = model.meal(mealID)
             let saved = editingSubmissionID == nil && meal?.state == .saved
             let several = (meal?.items.count ?? 0) > 1
-            FoodItemEditor(item: item, errorMessage: { model.errorMessage },
+            FoodItemEditor(item: item, plan: dayPlan, errorMessage: { model.errorMessage },
                            deleteFood: saved && several ? { await deleteFood(item, revision: editingRevision) } : nil,
                            deleteMeal: saved && !several ? { await deleteMeal() } : nil,
                            askPip: meal.map { meal in { askPip(about: item, in: meal) } }) { updated, explicitNutrients in
@@ -277,6 +281,7 @@ struct MealDetailView: View {
     private func foodRow(_ item: FoodItem, meal: MealReadModel) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             foodRowActions(item, meal: meal)
+            if let plan = portions { PortionPills(item: item, sizes: plan.sizes).padding(.bottom, 8) }
             FoodCheckButton(item) { checkedItem = item }
         }
     }
@@ -341,7 +346,7 @@ struct MealDetailView: View {
                     .font(.subheadline).foregroundStyle(meal.state.color)
             }
             if model.sampleMode { Text("Apple sample estimate — not food recognition").font(.caption).foregroundStyle(Color.diarySecondary) }
-            if meal.isSaved { NutritionSummary(totals: meal.totals) }
+            if meal.isSaved { NutritionSummary(totals: meal.totals, used: portions.map { Portions.used(meal.items, sizes: $0.sizes) }) }
             else if meal.state != .awaitingReview {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Nutrition").font(.headline)
@@ -384,6 +389,7 @@ struct MealDetailView: View {
                             Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(Color.diarySecondary).accessibilityHidden(true)
                         }
                     }
+                    if let plan = portions { PortionPills(item: item, sizes: plan.sizes) }
                     Text(item.sourceCaption).font(.caption).foregroundStyle(Color.diarySecondary)
                     if item.uncertain { Text("Portion or nutrients are uncertain").font(.caption).foregroundStyle(Color.diarySecondary) }
                 }.frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).contentShape(Rectangle())
@@ -558,19 +564,24 @@ private struct FoodItemEditor: View {
     @State private var protein: String
     @State private var fat: String
     @State private var explicitNutrients: Set<String> = []
+    /// The portion groups as chosen here; nil until a chip is touched on a food that was never grouped.
+    @State private var groups: [String]?
+    /// The plan of the meal's day, whichever way Today is flipped: a count can be fixed while reading grams.
+    let plan: TrackingPlan?
     @State private var saving = false
     @State private var showDiscard = false
     @FocusState private var editingField: String?
     @Environment(\.dynamicTypeSize) private var typeSize
-    init(item: FoodItem, errorMessage: @escaping () -> String?, deleteFood: (() async -> Bool)? = nil, deleteMeal: (() async -> Bool)? = nil,
+    init(item: FoodItem, plan: TrackingPlan? = nil, errorMessage: @escaping () -> String?, deleteFood: (() async -> Bool)? = nil, deleteMeal: (() async -> Bool)? = nil,
          askPip: (() -> Void)? = nil, save: @escaping (FoodItem, Set<String>) async -> Bool) {
-        self.item = item; self.save = save; self.errorMessage = errorMessage
+        self.item = item; self.plan = plan; self.save = save; self.errorMessage = errorMessage
         self.deleteFood = deleteFood; self.deleteMeal = deleteMeal; self.askPip = askPip
         _name = State(initialValue: item.name); _quantity = State(initialValue: String(item.quantity)); _unit = State(initialValue: item.unit)
         _kcal = State(initialValue: item.nutrition.kcal.map { String($0) } ?? "")
         _carbs = State(initialValue: item.nutrition.carbs.map { String($0) } ?? "")
         _protein = State(initialValue: item.nutrition.protein.map { String($0) } ?? "")
         _fat = State(initialValue: item.nutrition.fat.map { String($0) } ?? "")
+        _groups = State(initialValue: item.groups)
     }
     var body: some View {
         NavigationStack {
@@ -580,7 +591,8 @@ private struct FoodItemEditor: View {
                     nutrientField(String(localized: "Amount"), text: $quantity, identifier: "itemQuantity")
                     LabeledContent("Unit") { TextField("Unit", text: $unit).multilineTextAlignment(.trailing).focused($editingField, equals: "Unit") }
                     portionChips
-                } header: { Text("Portion") }
+                } header: { Text("Amount eaten") }
+                if let plan { countsAs(plan) }
                 Section { preview } header: { Text("This food") }
                 Section {
                     Button { withAnimation(.snappy) { showDetails.toggle() } } label: {
@@ -661,6 +673,34 @@ private struct FoodItemEditor: View {
             }
         }
     }
+    /// Which portion groups this food counts in, for a person whose list differs from Pip's.
+    private func countsAs(_ plan: TrackingPlan) -> some View {
+        let result = edited.flatMap { try? diaryCorrectedItem($0, previous: item, explicitNutrients: explicitNutrients) }
+        let pills = Portions.pills(groups: groups, nutrition: (result ?? item).nutrition, sizes: plan.sizes)
+        let counted = pills.isEmpty ? "0" : pills.map(\.text).joined(separator: " · ")
+        func chip(_ title: String, selected: Bool, id: String, action: @escaping () -> Void) -> some View {
+            Button(action: action) {
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: 44)
+                    .foregroundStyle(selected ? Color.diaryActionText : Color.diaryText)
+                    .background(Capsule().fill(selected ? Color.diaryAccent : Color.diarySummarySurface))
+            }
+            .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier(id)
+        }
+        let chips = Group {
+            ForEach(FoodGroup.allCases, id: \.self) { group in
+                chip(group.title, selected: groups?.contains(group.rawValue) == true, id: "countsAs-" + group.rawValue) { groups = Portions.toggling(group, in: groups) }
+            }
+            chip(Portions.Pill.free.text, selected: groups == [], id: "countsAs-free") { groups = [] }
+        }
+        return Section {
+            // Four chips do not fit side by side at accessibility sizes.
+            (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))) { chips }
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+            LabeledContent("Counts for") { Text(counted).monospacedDigit() }
+                .accessibilityElement(children: .ignore).accessibilityLabel("Counts for").accessibilityValue(counted)
+                .accessibilityIdentifier("foodCountsFor")
+        } header: { Text("Counts as") } footer: { Text("Counted by food type, not by grams. Pick every group your plan counts this food in.") }
+    }
     private var portionChips: some View {
         HStack(spacing: 8) {
             ForEach([(0.5, "½×", String(localized: "Half")), (1, "1×", String(localized: "Original")), (1.5, "1½×", String(localized: "One and a half")), (2, "2×", String(localized: "Double"))], id: \.0) { factor, title, spoken in
@@ -712,7 +752,7 @@ private struct FoodItemEditor: View {
         .accessibilityElement(children: .combine)
     }
     private var hasChanges: Bool {
-        !explicitNutrients.isEmpty || name != item.name || quantity != String(item.quantity) || unit != item.unit
+        !explicitNutrients.isEmpty || groups != item.groups || name != item.name || quantity != String(item.quantity) || unit != item.unit
             || kcal != (item.nutrition.kcal.map { String($0) } ?? "")
             || carbs != (item.nutrition.carbs.map { String($0) } ?? "")
             || protein != (item.nutrition.protein.map { String($0) } ?? "")
@@ -748,7 +788,7 @@ private struct FoodItemEditor: View {
         let inputs = [kcal, carbs, protein, fat]
         guard inputs.allSatisfy({ $0.isEmpty || number($0).map { $0 >= 0 && $0.isFinite && $0 <= 10_000_000 } == true }) else { return nil }
         var updated = item
-        updated.name = name; updated.quantity = amount; updated.unit = unit
+        updated.name = name; updated.quantity = amount; updated.unit = unit; updated.groups = groups
         let values = inputs.map(number)
         updated.nutrition = NutritionValues(kcal: values[0], carbs: values[1], protein: values[2], fat: values[3])
         guard (try? validateItems([updated])) != nil else { return nil }

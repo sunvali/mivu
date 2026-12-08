@@ -11,6 +11,25 @@ private actor ManualCoachReplies {
     }
 }
 
+/// Keeps what the first request of a turn sent, so a test can read Pip's instructions and tools.
+private actor RecordingCoachReplies {
+    private var replies: [CoachInferenceResult]
+    private(set) var developer: [String] = []
+    private(set) var tools = ""
+    init(_ replies: [CoachInferenceResult]) { self.replies = replies }
+    func next(_ input: [CoachInferenceInput], _ tools: Data) throws -> CoachInferenceResult {
+        if developer.isEmpty {
+            developer = input.compactMap { item -> String? in
+                if case .message(role: .developer, text: let text, images: _) = item { return text }
+                return nil
+            }
+            self.tools = String(decoding: tools, as: UTF8.self)
+        }
+        guard !replies.isEmpty else { throw CoachError.limitExceeded }
+        return replies.removeFirst()
+    }
+}
+
 private actor RevisionCoachReplies {
     private var isFirst = true
     private let goal: CoachToolCall?
@@ -98,6 +117,89 @@ private actor RevisionCoachReplies {
         #expect(updated.items[0].nutrition.fat == original.nutrition.fat)
         #expect(updated.items[0].name == original.name && updated.items[0].unit == original.unit && updated.items[0].quantity == original.quantity)
         #expect(updated.items[1] == meal.items[1])
+    }
+
+    @Test func portionsPlanKeepsGramTargetsCarriesForwardAndReturns() async throws {
+        let (store, profile, _, root) = try await fixture(startDay: false); defer { try? FileManager.default.removeItem(at: root) }
+        func goals(_ text: String, _ args: [String: Any]) async throws -> CoachTurnResult {
+            let turn = try await capturedTurn(store, text: text, photos: [], at: now, expectedProfileID: profile.id)
+            return try await run(store, profile, turn, [try call("set_goals", args)])
+        }
+        func saved(_ date: String) async throws -> GoalRecord {
+            let goals = try await store.snapshotForExport().goals
+            return try #require(goals.first { $0.effectiveLocalDate == date })
+        }
+        _ = try await goals("Set my targets", ["effective_local_date": "2027-01-15", "targets": [
+            ["nutrient": "kcal", "value": 1800], ["nutrient": "carbs", "value": 90], ["nutrient": "protein", "value": 65], ["nutrient": "fat", "value": 15]]])
+        let on = try await goals("Track me in portions", ["effective_local_date": "2027-01-15", "expected_revision": 1, "targets": [], "plan": ["kind": "portions"]])
+        let first = try await saved("2027-01-15")
+        #expect(on.receipts.count == 1)
+        #expect(first.plan == TrackingPlan(kind: "portions", budget: PortionValues(carb: 10, protein: 5, fat: 6)), "suggested from the 1,800 kcal goal")
+        #expect(first.targets == NutritionValues(kcal: 1800, carbs: 90, protein: 65, fat: 15), "the plan never rewrites gram targets")
+
+        _ = try await goals("2000 kcal from the 20th", ["effective_local_date": "2027-01-20", "targets": [["nutrient": "kcal", "value": 2000]]])
+        let later = try await saved("2027-01-20")
+        #expect(later.plan == first.plan && later.targets.kcal == 2000, "a calorie-only edit keeps the plan in effect")
+
+        _ = try await goals("Back to grams", ["effective_local_date": "2027-01-20", "expected_revision": 1, "targets": [], "plan": ["kind": "calories"]])
+        let off = try await saved("2027-01-20")
+        #expect(off.plan?.isPortions == false && off.plan?.budget == first.plan?.budget, "switching off keeps the budget")
+
+        _ = try await goals("Portions again with 4 carbs and a 7 g protein portion", ["effective_local_date": "2027-01-20", "expected_revision": 2, "targets": [],
+            "plan": ["kind": "portions", "budget": [["group": "carb", "value": 4]], "sizes": [["group": "protein", "value": 7]]]])
+        let again = try await saved("2027-01-20")
+        #expect(again.plan == TrackingPlan(kind: "portions", budget: PortionValues(carb: 4, protein: 5, fat: 6), sizes: PortionValues(carb: 15, protein: 7, fat: 5)))
+        #expect(again.targets.carbs == 90)
+    }
+
+    @Test func loggingUnderAPortionsPlanReturnsWhatIsLeft() async throws {
+        let (store, profile, _, root) = try await fixture(); defer { try? FileManager.default.removeItem(at: root) }
+        let goalTurn = try await capturedTurn(store, text: "Portions please", photos: [], at: now, expectedProfileID: profile.id)
+        _ = try await run(store, profile, goalTurn, [try call("set_goals", ["effective_local_date": "2027-01-01", "targets": [],
+            "plan": ["kind": "portions", "budget": [["group": "carb", "value": 6], ["group": "protein", "value": 5]]]])])
+        let foodTurn = try await capturedTurn(store, text: "Two eggs and toast", photos: [], at: now, expectedProfileID: profile.id)
+        let done = try await run(store, profile, foodTurn, [try call("log_food", ["target_local_date": "2027-01-15", "items": [
+            ["name": "Synthetic eggs", "quantity": 2, "unit": "piece", "kcal": 143, "carbs": 1, "protein": 13, "fat": 10, "groups": ["protein"]],
+            ["name": "Synthetic toast", "quantity": 1, "unit": "slice", "kcal": 80, "carbs": 15, "protein": 3, "fat": 1, "groups": ["carb"]]]])])
+        let receipt = try #require(done.receipts.first)
+        let result = try #require(try JSONSerialization.jsonObject(with: Data(receipt.resultJSON.utf8)) as? [String: Any])
+        let portions = try #require(result["portions"] as? [String: Any])
+        #expect(portions["meal"] as? [String: Double] == ["carb": 1, "protein": 1, "fat": 0])
+        #expect(portions["dayUsed"] as? [String: Double] == ["carb": 1, "protein": 1, "fat": 0])
+        #expect(portions["dayLeft"] as? [String: Double] == ["carb": 5, "protein": 4], "a group without a budget has nothing left to report")
+    }
+
+    @Test func onlyAPortionsGoalGetsPortionRulesAndGroups() async throws {
+        let (store, profile, _, root) = try await fixture(); defer { try? FileManager.default.removeItem(at: root) }
+        func sent(_ text: String) async throws -> (developer: [String], tools: String) {
+            let replies = RecordingCoachReplies([result()])
+            let turn = try await capturedTurn(store, text: text, photos: [], at: now, expectedProfileID: profile.id)
+            _ = try await CoachEngine(store: store, infer: { try await replies.next($0, $1) }).run(turnID: turn.id, expectedProfileID: profile.id)
+            return (await replies.developer, await replies.tools)
+        }
+        let grams = try await sent("Hello")
+        #expect(!grams.tools.contains("\"groups\"") && grams.tools.contains("\"plan\""), "Pip can turn portions on, and nothing else is added")
+        #expect(!grams.developer.contains { $0.hasPrefix("Portions:") })
+
+        let goalTurn = try await capturedTurn(store, text: "Portions please", photos: [], at: now, expectedProfileID: profile.id)
+        _ = try await run(store, profile, goalTurn, [try call("set_goals", ["effective_local_date": "2027-01-01", "targets": [],
+            "plan": ["kind": "portions", "budget": [["group": "carb", "value": 6]]]])])
+        let counted = try await sent("Hello again")
+        #expect(counted.tools.contains("\"groups\""))
+        #expect(counted.developer.contains { $0.hasPrefix("Portions:") })
+        #expect(counted.developer.last?.contains("\"dayLeft\"") == true, "the context carries what is left today")
+    }
+
+    @Test func aPlanPhotoIsNeverLoggedAsAMeal() async throws {
+        let (store, profile, _, root) = try await fixture(); defer { try? FileManager.default.removeItem(at: root) }
+        let photo = MealPhoto(data: Data([255, 216, 255, 224]), role: .unspecified)
+        let turn = try await capturedTurn(store, text: "Here is the plan from my dietitian", photos: [photo], at: now, expectedProfileID: profile.id)
+        let done = try await run(store, profile, turn, [try call("set_goals", ["effective_local_date": "2027-01-01", "targets": [],
+            "plan": ["kind": "portions", "budget": [["group": "carb", "value": 6], ["group": "protein", "value": 5], ["group": "fat", "value": 3]]]])])
+        let snapshot = try await store.snapshotForExport()
+        #expect(done.receipts.count == 1 && done.receipts[0].mealID == nil)
+        #expect(snapshot.meals.isEmpty, "the photo of a plan is not a meal")
+        #expect(snapshot.goals.first?.plan?.budget == PortionValues(carb: 6, protein: 5, fat: 3))
     }
 
     @Test func goalsAndPreferencesDoNotFabricateTrackingDays() async throws {

@@ -37094,6 +37094,776 @@
           }
         }
       }
+    },
+    "%@ protein" : {
+      "comment" : "Portions of protein a food, meal or day counts for, e.g. 2 protein; %@ is the count",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חלבון: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de proteína"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Белки: %@"
+          }
+        }
+      }
+    },
+    "%@ carb" : {
+      "comment" : "Portions of carbohydrate a food, meal or day counts for, e.g. 2 carb; %@ is the count",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פחמימה: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de carbohidratos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Углеводы: %@"
+          }
+        }
+      }
+    },
+    "%@ fat" : {
+      "comment" : "Portions of fat a food, meal or day counts for, e.g. 1 fat; %@ is the count",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שומן: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de grasa"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Жиры: %@"
+          }
+        }
+      }
+    },
+    "Protein portions" : {
+      "comment" : "Field and VoiceOver title: portions of protein",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מנות חלבון"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Porciones de proteína"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Порции белков"
+          }
+        }
+      }
+    },
+    "Carb portions" : {
+      "comment" : "Field and VoiceOver title: portions of carbohydrate",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מנות פחמימה"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Porciones de carbohidratos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Порции углеводов"
+          }
+        }
+      }
+    },
+    "Fat portions" : {
+      "comment" : "Field and VoiceOver title: portions of fat",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מנות שומן"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Porciones de grasa"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Порции жиров"
+          }
+        }
+      }
+    },
+    "%@ left" : {
+      "comment" : "Portions left in the day's budget for one food group, e.g. 2 left; %@ is the count",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נותרו %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quedan %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Осталось: %@"
+          }
+        }
+      }
+    },
+    "of %@" : {
+      "comment" : "A day's portion budget after the portions eaten, e.g. 3 of 5; %@ is the budget",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מתוך %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "de %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "из %@"
+          }
+        }
+      }
+    },
+    "%@, %@ of %@, %@" : {
+      "comment" : "VoiceOver: a food group's portions, eaten of the budget, then what is left or over, e.g. Fat portions, 3½ of 3, ½ over",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@ of %3$@, %4$@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@ מתוך %3$@, %4$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@ de %3$@, %4$@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@ из %3$@, %4$@"
+          }
+        }
+      }
+    },
+    "Free" : {
+      "comment" : "A food that costs no portions, such as salad vegetables",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חופשי"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libre"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Свободно"
+          }
+        }
+      }
+    },
+    "Portions" : {
+      "comment" : "Tracking in portions: the switch on Today and the choice in Goals",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מנות"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Porciones"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Порции"
+          }
+        }
+      }
+    },
+    "Grams" : {
+      "comment" : "Switch on Today: show protein, carbs and fat as exact grams",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גרמים"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gramos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Граммы"
+          }
+        }
+      }
+    },
+    "Amount eaten" : {
+      "comment" : "Section heading in the food editor: how much of the food was eaten",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הכמות שנאכלה"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cantidad consumida"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Съеденное количество"
+          }
+        }
+      }
+    },
+    "Counts as" : {
+      "comment" : "Section heading in the food editor: which portion groups this food counts in",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נספר בתור"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta como"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Считается как"
+          }
+        }
+      }
+    },
+    "Counts for" : {
+      "comment" : "Row in the food editor: how many portions this food costs",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שווי במנות"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equivale a"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Засчитывается"
+          }
+        }
+      }
+    },
+    "Counted by food type, not by grams. Pick every group your plan counts this food in." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הספירה לפי סוג המאכל, לא לפי גרמים. יש לבחור כל קבוצה שבה התוכנית שלך סופרת את המאכל הזה."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se cuenta por tipo de alimento, no por gramos. Elige cada grupo en el que tu plan cuenta este alimento."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Считается по типу продукта, а не по граммам. Выбери каждую группу, в которой твой план учитывает этот продукт."
+          }
+        }
+      }
+    },
+    "How you track" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שיטת המעקב"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo llevas el registro"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как вести учёт"
+          }
+        }
+      }
+    },
+    "Calories and grams" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קלוריות וגרמים"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calorías y gramos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Калории и граммы"
+          }
+        }
+      }
+    },
+    "Grams of protein, carbs and fat" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "גרמים של חלבון, פחמימות ושומן"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gramos de proteínas, carbohidratos y grasas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Граммы белков, углеводов и жиров"
+          }
+        }
+      }
+    },
+    "Protein, carb and fat portions, like a dietitian’s plan" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מנות חלבון, פחמימה ושומן, כמו בתוכנית תזונה מקצועית"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Porciones de proteína, carbohidratos y grasa, como en un plan de dietista"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Порции белков, углеводов и жиров, как в плане диетолога"
+          }
+        }
+      }
+    },
+    "One portion has" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מה יש במנה אחת"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una porción tiene"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В одной порции"
+          }
+        }
+      }
+    },
+    "Protein in one portion (g)" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חלבון במנה אחת (גרם)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proteína en una porción (g)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Белков в одной порции (г)"
+          }
+        }
+      }
+    },
+    "Carbs in one portion (g)" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פחמימות במנה אחת (גרם)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carbohidratos en una porción (g)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Углеводов в одной порции (г)"
+          }
+        }
+      }
+    },
+    "Fat in one portion (g)" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שומן במנה אחת (גרם)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grasa en una porción (g)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Жиров в одной порции (г)"
+          }
+        }
+      }
+    },
+    "About 2 eggs, 1 slice of bread or 1 teaspoon of oil. Changes apply from today. Earlier days keep their own plan." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בערך 2 ביצים, פרוסת לחם אחת או כפית שמן. השינויים חלים מהיום. ימים קודמים שומרים על התוכנית שלהם."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unos 2 huevos, 1 rebanada de pan o 1 cucharadita de aceite. Los cambios se aplican desde hoy. Los días anteriores conservan su propio plan."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Примерно 2 яйца, 1 ломтик хлеба или 1 чайная ложка масла. Изменения действуют с сегодняшнего дня. Прошлые дни сохраняют свой план."
+          }
+        }
+      }
+    },
+    "Send my dietitian’s plan to Pip" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שליחת תוכנית התזונה שלי לפיפ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar a Pip el plan de mi dietista"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправить Пипу план моего диетолога"
+          }
+        }
+      }
+    },
+    "Enter a number from 0 to 100, or leave this blank." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "יש להזין מספר בין 0 ל-100, או להשאיר ריק."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introduce un número del 0 al 100 o déjalo en blanco."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введи число от 0 до 100 или оставь поле пустым."
+          }
+        }
+      }
+    },
+    "Track in portions" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מעקב במנות"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar en porciones"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Считать порциями"
+          }
+        }
+      }
+    },
+    "portions" : {
+      "comment" : "Unit under a daily portion number in onboarding, e.g. 5 portions",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מנות"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "porciones"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "порции"
+          }
+        }
+      }
+    },
+    "I have a plan from my dietitian" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "יש לי תוכנית תזונה מקצועית"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tengo un plan de mi dietista"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У меня есть план от диетолога"
+          }
+        }
+      }
+    },
+    "Pip asks for it next, before your first day." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פיפ יבקש אותה מיד אחר כך, לפני היום הראשון שלך."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pip te lo pedirá a continuación, antes de tu primer día."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пип попросит его сразу после этого, до твоего первого дня."
+          }
+        }
+      }
+    },
+    "Here is the plan from my dietitian:" : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הנה תוכנית התזונה שקיבלתי:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este es el plan de mi dietista:"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вот план от моего диетолога:"
+          }
+        }
+      }
+    },
+    "Enter a number from 0.1 to 1000." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "יש להזין מספר בין 0.1 ל-1000."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introduce un número del 0,1 al 1000."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введи число от 0,1 до 1000."
+          }
+        }
+      }
+    },
+    "One portion is about 2 eggs, 1 slice of bread or 1 teaspoon of oil." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מנה אחת היא בערך 2 ביצים, פרוסת לחם אחת או כפית שמן."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una porción es más o menos 2 huevos, 1 rebanada de pan o 1 cucharadita de aceite."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Одна порция — это примерно 2 яйца, 1 ломтик хлеба или 1 чайная ложка масла."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

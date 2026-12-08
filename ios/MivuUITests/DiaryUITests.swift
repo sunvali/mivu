@@ -224,6 +224,29 @@ import XCTest
         app.buttons["profileSettings"].tap()
         XCTAssertTrue(app.buttons["localProfiles"].label.contains("My diary"))
     }
+    func testSetupTracksInPortionsAndHandsThePlanToPip() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--diary-ui-test", UUID().uuidString, "--onboarding-ui-test", "--proof-english"]
+        app.launch()
+        _ = answerSetup(in: app)
+        let toggle = app.switches["onboardingPortions"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["onboardingPortions-protein"].exists, "Off by default: the step shows grams as before")
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let protein = app.textFields["onboardingPortions-protein"]
+        XCTAssertTrue(protein.waitForExistence(timeout: 5))
+        XCTAssertFalse((protein.value as? String ?? "").isEmpty, "The budget is suggested from the targets")
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "onboarding-portions"; shot.lifetime = .keepAlways; add(shot)
+        let plan = app.buttons["onboardingDietitianPlan"]
+        for _ in 0..<4 where !plan.isHittable { app.swipeUp() }
+        plan.tap()
+        // Setup saves and closes, and Coach holds the unsent message for the photo or text of the plan.
+        let input = app.textFields["coachInput"]
+        XCTAssertTrue(input.waitForExistence(timeout: 20))
+        XCTAssertEqual(input.value as? String, "Here is the plan from my dietitian:")
+        app.tabBars.buttons["Today"].tap()
+        XCTAssertTrue(app.buttons["portionSwitch-grams"].waitForExistence(timeout: 10), "The saved goal counts in portions")
+    }
     func testSetupExplainsPlanPermissionAfterSignIn() {
         let app = XCUIApplication()
         app.launchArguments = ["--diary-ui-test", UUID().uuidString, "--onboarding-ui-test", "--plan-permission-missing-fixture", "--proof-english"]

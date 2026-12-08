@@ -103,6 +103,9 @@ struct FoodItem: Codable, Equatable, Sendable, Identifiable {
     var estimatedBy: String? = nil
     /// Pip's checks for what the person watches, such as gluten; nil when the food was never checked.
     var checks: [FoodCheck]? = nil
+    /// The `FoodGroup`s this food counts in for portions: nil when never grouped (it then counts from its grams), empty when free.
+    /// Strings, so a backup from a newer build with more groups still loads.
+    var groups: [String]? = nil
 
     /// The unit as people read it. Coach writes units in English ("g", "slice"), and the stored value stays as written.
     var shownUnit: String { FoodItem.shownUnit(unit) }
@@ -243,6 +246,10 @@ struct GoalRecord: Codable, Equatable, Sendable, Identifiable {
     var targets: NutritionValues
     var goalWeightKg: Double?
     var exerciseCreditEnabled: Bool
+    /// How the person tracks from this date; nil is calories and grams.
+    var plan: TrackingPlan? = nil
+    /// The plan when this goal counts in portions; nil for calories and grams.
+    var portionPlan: TrackingPlan? { plan?.isPortions == true ? plan : nil }
 }
 
 enum WorkoutKind: String, Codable, Sendable { case strength, cardio, other }
@@ -470,6 +477,7 @@ func validateItems(_ items: [FoodItem]) throws {
               item.name.count <= 500, item.quantity.isFinite, item.quantity >= 0, item.quantity <= 100_000,
               !item.unit.isEmpty, item.unit.count <= 100, item.reference.count <= 2000,
               (item.checks ?? []).count <= 8,
+              (item.groups ?? []).count <= 8, (item.groups ?? []).allSatisfy({ !$0.isEmpty && $0.count <= 40 }),
               (item.checks ?? []).allSatisfy({ !$0.about.isEmpty && $0.about.count <= 40 && (!$0.reason.isEmpty || $0.confirmed == true) && $0.reason.count <= FoodCheck.maximumReason }),
               values.allSatisfy({ value in
                   [value.kcal, value.carbs, value.protein, value.fat].allSatisfy {
@@ -579,6 +587,13 @@ func validateGoalFields(_ goal: GoalRecord) throws {
           goal.revision > 0, goal.revision < 1_000_000,
           [goal.targets.kcal, goal.targets.carbs, goal.targets.protein, goal.targets.fat, goal.goalWeightKg]
             .allSatisfy({ $0 == nil || ($0!.isFinite && $0! > 0 && $0! <= 10_000_000) }) else { throw DiaryError.invalidData }
+    guard let plan = goal.plan else { return }
+    guard !plan.kind.isEmpty, plan.kind.count <= 40,
+          FoodGroup.allCases.allSatisfy({ group in
+              // A size divides, so it must exist and be positive; a budget may be missing or zero.
+              (plan.sizes[group].map(TrackingPlan.sizeRange.contains) ?? false)
+                  && (plan.budget[group].map { $0.isFinite && $0 >= 0 && $0 <= 100 } ?? true)
+          }) else { throw DiaryError.invalidData }
 }
 
 func validateWorkoutFields(_ workout: WorkoutSession) throws {

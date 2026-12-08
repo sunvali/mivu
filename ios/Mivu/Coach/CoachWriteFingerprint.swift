@@ -9,7 +9,7 @@ extension CoachWrite {
         }
         func foods(_ items: [FoodItem]) throws -> [[String: Any]] {
             // The estimating model and its food checks are labels, not the command: a retry by the other model must match its receipt.
-            try items.map { item in var result = try object(item); result.removeValue(forKey: "id"); result.removeValue(forKey: "estimatedBy"); result.removeValue(forKey: "checks"); return result }
+            try items.map { item in var result = try object(item); result.removeValue(forKey: "id"); result.removeValue(forKey: "estimatedBy"); result.removeValue(forKey: "checks"); result.removeValue(forKey: "groups"); return result }
         }
         func workout(_ draft: WorkoutDraft) throws -> [String: Any] {
             ["kind": draft.kind.rawValue, "duration": draft.durationMinutes, "exercises": try draft.exercises.map(object), "burn": nullable(draft.estimatedBurnKcal), "source": nullable(draft.burnSource?.rawValue)]
@@ -42,8 +42,12 @@ extension CoachWrite {
             case .scaleMeal(_, let target, let revision): arguments = ["target": target, "revision": revision]
             case .move(_, let date, let revision, _): arguments = ["date": date, "revision": revision]
             case .attach(_, let ids, let role, let revision): arguments = ["photos": ids.map(\.uuidString).sorted(), "role": role.rawValue, "revision": revision]
-            case .goals(_, let targets, let weight, let clear, let credit, let revision):
-                arguments = ["targets": targets.sorted { $0.nutrient < $1.nutrient }.map { ["nutrient": $0.nutrient, "value": nullable($0.value)] }, "weight": nullable(weight), "clear": clear, "credit": nullable(credit), "revision": nullable(revision)]
+            case .goals(_, let targets, let weight, let clear, let credit, let revision, let plan):
+                if let plan {
+                    func portions(_ edits: [CoachPortionEdit]) -> [[String: Any]] { edits.sorted { $0.group.rawValue < $1.group.rawValue }.map { ["group": $0.group.rawValue, "value": nullable($0.value)] } }
+                    arguments["plan"] = ["kind": nullable(plan.kind), "budget": portions(plan.budget), "sizes": portions(plan.sizes)]
+                }
+                arguments = arguments.merging(["targets": targets.sorted { $0.nutrient < $1.nutrient }.map { ["nutrient": $0.nutrient, "value": nullable($0.value)] }, "weight": nullable(weight), "clear": clear, "credit": nullable(credit), "revision": nullable(revision)]) { _, new in new }
             case .preferences(let timezone, let text, let revision, let dietOn, let dietOff):
                 arguments = ["timezone": nullable(timezone), "text": nullable(text), "revision": revision]
                 if !dietOn.isEmpty { arguments["dietOn"] = dietOn.sorted() }

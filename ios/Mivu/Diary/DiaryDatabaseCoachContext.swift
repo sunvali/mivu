@@ -180,6 +180,7 @@ extension DiaryDatabase {
             var context = CoachContext(profile: profile, capturedAt: work.capturedAt, captureTimeZoneID: work.captureTimeZoneID,
                 activeDayID: work.resolvedDayID ?? work.activeDayID, days: days, meals: [], weights: [], recentTurns: recent)
             context.diaryRevision = head.revision; context.goal = try transaction.goal(on: diaryDateLabel(work.capturedAt, zone: work.captureTimeZoneID))
+            context.portions = try context.activeDayID.flatMap { try transaction.coachPortions(dayID: $0) }
             context.preferencesTruncated = profile.preferences != head.profile.preferences
             context.pendingMealID = work.pendingMealID; context.pendingMealRevision = work.pendingMealRevision
             context.attachedPhotoIDs = work.photos.map(\.photoID)

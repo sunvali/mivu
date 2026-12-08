@@ -204,7 +204,7 @@ extension DiaryTransaction {
                 let known = try mealItems(id: id).compactMap(\.nutrition.kcal).reduce(0, +)
                 guard known > 0, (0.1...3).contains(target / known) else { throw DiaryError.invalidData }
             case .deletePhoto(let id, let photo, let revision): _ = try meal(id, revision: revision); guard try photoMetadata(photoID: photo, owner: .meal(id)) != nil else { throw DiaryError.notFound }
-            case .goals(let date, let targets, _, _, _, let revision):
+            case .goals(let date, let targets, _, _, _, let revision, _):
                 guard try exactGoal(on: date)?.revision == revision else { throw DiaryError.staleRevision }
                 guard Set(targets.map(\.nutrient)).count == targets.count, targets.allSatisfy({ ["kcal", "carbs", "protein", "fat"].contains($0.nutrient) }) else { throw DiaryError.invalidData }
             case .preferences(_, _, let revision, _, _): guard head.revision == revision else { throw DiaryError.staleRevision }
@@ -261,7 +261,9 @@ extension DiaryTransaction {
     }
     private func mealResult(_ id: UUID) throws -> CoachContext.Meal {
         let meal = try mealProjection(id: id)
-        return CoachContext.Meal(id: meal.id, dayID: meal.dayID, revision: meal.revision, eatenAt: meal.eatenAt, timePrecision: meal.timePrecision, items: meal.items, state: meal.state)
+        var result = CoachContext.Meal(id: meal.id, dayID: meal.dayID, revision: meal.revision, eatenAt: meal.eatenAt, timePrecision: meal.timePrecision, items: meal.items, state: meal.state)
+        result.portions = try coachPortions(dayID: meal.dayID, meal: meal.state == .saved ? meal.items : nil)
+        return result
     }
     fileprivate func applyCoachWrite(_ write: CoachWrite, turn: CoachTurn, at: Date) throws -> CoachReceipt {
         var receipt = CoachReceipt(operationKey: "\(turn.id)/\(write.target)", turnID: turn.id, dayID: nil, committedRevision: head.revision + 1, resultJSON: "{}")
@@ -476,13 +478,21 @@ extension DiaryTransaction {
             paused.state = .captured; paused.assistantText = nil; try saveTurn(paused)
             struct Queued: Encodable { var queued = true; var turnID: UUID }
             receipt.dayID = try mealRecord(id: id).dayID; receipt.mealID = id; receipt.resultJSON = try coachJSON(Queued(turnID: selectedID))
-        case .goals(let date, let targets, let weight, let clear, let credit, _):
+        case .goals(let date, let targets, let weight, let clear, let credit, _, let plan):
             let exact = try exactGoal(on: date)
             var value = try exact ?? goal(on: date) ?? GoalRecord(effectiveLocalDate: date, timeZoneID: turn.captureTimeZoneID, targets: NutritionValues(), goalWeightKg: nil, exerciseCreditEnabled: false)
             if exact == nil { value.id = UUID(); value.effectiveLocalDate = date; value.timeZoneID = turn.captureTimeZoneID }
             for target in targets { value.targets.set(target) }
             if clear { value.goalWeightKg = nil } else if let weight { value.goalWeightKg = weight }
             if let credit { value.exerciseCreditEnabled = credit }
+            // The goal started from the one in effect, so its plan carries forward; only what the edit names changes.
+            if let plan {
+                var updated = value.plan ?? TrackingPlan(kind: "calories")
+                for edit in plan.budget { updated.budget[edit.group] = edit.value }
+                for edit in plan.sizes { updated.sizes[edit.group] = edit.value }
+                if plan.kind == "portions" { updated.turnOn(targets: value.targets) } else if let kind = plan.kind { updated.kind = kind }
+                value.plan = updated
+            }
             let saved = try setGoal(value, revision: exact?.revision); receipt.goalID = saved.id; receipt.resultJSON = try coachJSON(saved)
         case .preferences(let zone, let text, _, let dietOn, let dietOff):
             var profile = head.profile; if let zone { profile.timeZoneID = zone }; if let text { profile.preferences = text }

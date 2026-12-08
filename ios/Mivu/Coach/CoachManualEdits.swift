@@ -7,6 +7,19 @@ struct CoachNutrientEdit: Sendable {
     var value: Double?
 }
 
+struct CoachPortionEdit: Equatable, Sendable {
+    var group: FoodGroup
+    var value: Double?
+}
+
+/// A patch to the goal's tracking plan: only what is named changes.
+struct CoachPlanEdit: Equatable, Sendable {
+    var kind: String? = nil
+    /// A nil value clears that group's number.
+    var budget: [CoachPortionEdit] = []
+    var sizes: [CoachPortionEdit] = []
+}
+
 enum CoachManualEdit: Sendable {
     case item(mealID: UUID, item: FoodItem, revision: Int, submissionID: UUID?, explicitNutrients: Set<String>, original: FoodItem, title: String? = nil)
     case append(mealID: UUID, items: [FoodItem], revision: Int, title: String? = nil)
@@ -18,7 +31,7 @@ enum CoachManualEdit: Sendable {
     case attach(mealID: UUID, photoIDs: [UUID], role: PhotoRole, revision: Int)
     case deletePhoto(mealID: UUID, photoID: UUID, revision: Int)
     case retry(mealID: UUID, revision: Int)
-    case goals(date: String, targets: [CoachNutrientEdit], weight: Double?, clearWeight: Bool, exerciseCredit: Bool?, revision: Int?)
+    case goals(date: String, targets: [CoachNutrientEdit], weight: Double?, clearWeight: Bool, exerciseCredit: Bool?, revision: Int?, plan: CoachPlanEdit? = nil)
     case preferences(timezone: String?, text: String?, revision: Int, dietOn: [String] = [], dietOff: [String] = [])
     case startDay(revision: Int)
     case coverage(date: String, completeness: DayCompleteness)
@@ -44,7 +57,7 @@ enum CoachManualEdit: Sendable {
         case .attach(let id, _, _, _): "attach_photos/\(id)"
         case .deletePhoto(let id, let photo, _): "delete_photo/\(id)/\(photo)"
         case .retry(let id, _): "retry_meal/\(id)"
-        case .goals(let date, _, _, _, _, _): "set_goals/\(date)"
+        case .goals(let date, _, _, _, _, _, _): "set_goals/\(date)"
         case .preferences: "update_preferences"
         case .startDay: "start_day"
         case .coverage(let date, _): "set_day_coverage/\(date)"
@@ -55,7 +68,33 @@ enum CoachManualEdit: Sendable {
 }
 
 extension CoachTools {
-    static func manualSchemas(food: [String: Any], checks: [String: Any]? = nil, dietChips: Bool = false) -> [(String, String, [String: Any])] {
+    /// A plan patch that names something and stays inside the stored limits; anything else is a bad argument.
+    static func planEdit(_ raw: Any?) throws -> CoachPlanEdit {
+        guard let row = raw as? [String: Any], Set(row.keys).isSubset(of: ["kind", "budget", "sizes"]) else { throw CoachError.invalidArguments }
+        func portions(_ key: String, _ valid: (Double?) -> Bool) throws -> [CoachPortionEdit] {
+            guard let value = row[key], !(value is NSNull) else { return [] }
+            guard let rows = value as? [[String: Any]], rows.count <= FoodGroup.allCases.count else { throw CoachError.invalidArguments }
+            let edits = try rows.map { entry -> CoachPortionEdit in
+                guard Set(entry.keys) == ["group", "value"], let group = (entry["group"] as? String).flatMap(FoodGroup.init(rawValue:)) else { throw CoachError.invalidArguments }
+                let amount = entry["value"] is NSNull ? nil : number(entry["value"])
+                guard entry["value"] is NSNull || amount != nil, valid(amount) else { throw CoachError.invalidArguments }
+                return CoachPortionEdit(group: group, value: amount)
+            }
+            guard Set(edits.map(\.group)).count == edits.count else { throw CoachError.invalidArguments }
+            return edits
+        }
+        var edit = CoachPlanEdit()
+        if let kind = row["kind"], !(kind is NSNull) {
+            guard let name = kind as? String, TrackingPlan.kinds.contains(name) else { throw CoachError.invalidArguments }
+            edit.kind = name
+        }
+        edit.budget = try portions("budget") { $0.map { (0...100).contains($0) } ?? true }
+        edit.sizes = try portions("sizes") { $0.map(TrackingPlan.sizeRange.contains) ?? false }
+        guard edit != CoachPlanEdit() else { throw CoachError.invalidArguments }
+        return edit
+    }
+    /// `dietChips` is true for the iOS engine, which also adds the tracking plan to set_goals; the contract shared with other ports has neither.
+    static func manualSchemas(food: [String: Any], checks: [String: Any]? = nil, groups: [String: Any]? = nil, dietChips: Bool = false) -> [(String, String, [String: Any])] {
         let string: [String: Any] = ["type": "string"], integer: [String: Any] = ["type": "integer"]
         let number: [String: Any] = ["type": "number"], boolean: [String: Any] = ["type": "boolean"]
         let nutrients: [String: Any] = ["type": "array", "items": object([
@@ -65,9 +104,15 @@ extension CoachTools {
         func mealObject(_ extra: [String: Any], required: [String]) -> [String: Any] {
             object(meal.merging(extra) { _, new in new }, required: ["meal_id", "expected_revision"] + required)
         }
+        let portion: [String: Any] = ["type": "array", "items": object([
+            "group": ["type": "string", "enum": FoodGroup.allCases.map(\.rawValue)],
+            "value": ["type": ["number", "null"]]], required: ["group", "value"])]
+        let plan: [String: Any] = object(["kind": ["type": "string", "enum": TrackingPlan.kinds, "description": "portions counts protein, carb and fat portions; calories goes back to calories and grams and keeps the budget and sizes for later."],
+            "budget": portion.merging(["description": "Portions a day for the named groups only; a null value clears that number. Omit to keep the budget, or to let the app suggest one the first time."]) { _, new in new },
+            "sizes": portion.merging(["description": "Grams of the group's nutrient in one portion, for the named groups only."]) { _, new in new }], required: [])
         let diet: [String: Any] = ["type": "array", "description": "Switches only the named diet chips and keeps the others.", "items": ["type": "string", "enum": ProfileAbout.dietChoices]]
         return [
-            ("edit_item", "Patch only named fields on a retrieved saved or review item. Null name/quantity/unit means unchanged. nutrients lists only changed nutrient totals; a null value clears that nutrient. Preserve other items. Use review_submission_id for an unaccepted proposal; this does not accept it.", mealObject((checks.map { ["checks": $0] } ?? [:]).merging(["item_id": string, "review_submission_id": string, "name": string, "quantity": number, "unit": string, "nutrients": nutrients, "meal_title": mealTitleSchema]) { _, new in new }, required: ["item_id"])),
+            ("edit_item", "Patch only named fields on a retrieved saved or review item. Null name/quantity/unit means unchanged. nutrients lists only changed nutrient totals; a null value clears that nutrient. Preserve other items. Use review_submission_id for an unaccepted proposal; this does not accept it.", mealObject((checks.map { ["checks": $0] } ?? [:]).merging(groups.map { ["groups": $0] } ?? [:]) { _, new in new }.merging(["item_id": string, "review_submission_id": string, "name": string, "quantity": number, "unit": string, "nutrients": nutrients, "meal_title": mealTitleSchema]) { _, new in new }, required: ["item_id"])),
             ("append_food", "Append only new foods to an explicitly retrieved existing saved meal; never repeat its current foods. Group all additions to this meal into one call per turn; retries replay that first addition. Returns the committed meal. Use log_food for a new meal.", mealObject(["items": ["type": "array", "items": food], "meal_title": mealTitleSchema], required: ["items"])),
             ("accept_review", "Save an explicitly accepted retrieved meal proposal into totals. Use its submission ID and current meal revision. Never accept an estimate just because the user requests an edit.", mealObject(["submission_id": string], required: ["submission_id"])),
             ("move_meal", "Move an existing retrieved meal's tracking date to target_local_date (yyyy-MM-dd), preserving active waking day and its original capture/eating time and precision. A 04:00 meal can belong to the previous waking day.", mealObject(["target_local_date": string], required: ["target_local_date"])),
@@ -79,7 +124,7 @@ extension CoachTools {
             ("retry_meal", "Requeue an existing paused meal capture without creating a new meal or food record. Uses original saved input. Only the later successful analysis can confirm food saved.", mealObject([:], required: [])),
             ("get_goals", "Read exact dated goal settings and the goal effective on local_date (yyyy-MM-dd), plus diary revision. Exact goal null means use null expected_revision to create a setting for that date.", object(["local_date": string], required: ["local_date"])),
             ("get_preferences", "Read complete saved dietary preferences and timezone plus diary revision before editing. Context preferences may be truncated; do not replace omitted text.", object([:], required: [])),
-            ("set_goals", "Apply only explicit user-requested target changes, never an inferred prescription. First get_goals for this effective_local_date. targets is a patch: omitted nutrients remain; null value unsets a target. Null goal_weight_kg keeps it; clear_goal_weight true unsets it. Unspecified exercise credit remains unchanged. Existing exact date requires expected_revision; new date uses null. Returns saved settings; creates no intake day.", object(["effective_local_date": string, "expected_revision": integer, "targets": nutrients, "goal_weight_kg": number, "clear_goal_weight": boolean, "exercise_credit_enabled": boolean], required: ["effective_local_date", "targets"])),
+            ("set_goals", "Apply only explicit user-requested target changes, never an inferred prescription. First get_goals for this effective_local_date. targets is a patch: omitted nutrients remain; null value unsets a target. Null goal_weight_kg keeps it; clear_goal_weight true unsets it. Unspecified exercise credit remains unchanged. Existing exact date requires expected_revision; new date uses null. Returns saved settings; creates no intake day.", object(["effective_local_date": string, "expected_revision": integer, "targets": nutrients, "goal_weight_kg": number, "clear_goal_weight": boolean, "exercise_credit_enabled": boolean].merging(dietChips ? ["plan": plan] : [:]) { _, new in new }, required: ["effective_local_date", "targets"])),
             ("update_preferences", "Update explicitly requested preferences/timezone after reading complete get_preferences. Null fields preserve saved values; empty preferences clears them. expected_diary_revision protects unseen concurrent changes. Does not change historical day labels, credentials, or language.", object(["expected_diary_revision": integer, "timezone": string, "preferences": string].merging(dietChips ? ["diet_on": diet, "diet_off": diet] : [:]) { _, new in new }, required: ["expected_diary_revision"])),
             ("start_day", "Explicitly start the current waking day from the persisted capture clock. Read fresh context for expected_diary_revision. Delayed captures cannot reverse a newer waking-day choice.", object(["expected_diary_revision": integer], required: ["expected_diary_revision"])),
             ("set_day_coverage", "Mark a local date skipped so it stays out of statistics, or count it again. Days close on their own at the waking-day rollover; this never closes or activates a day.", object(["local_date": string, "skipped": boolean], required: ["local_date", "skipped"])),
@@ -127,7 +172,7 @@ extension CoachTools {
         case "get_goals": try keys(["local_date"], ["local_date"]); return .goals(try date("local_date"))
         case "get_preferences": try keys([], []); return .preferences
         case "edit_item":
-            try keys(mealFields.union(["item_id", "review_submission_id", "name", "quantity", "unit", "nutrients", "meal_title", "checks"]), mealFields.union(["item_id"]))
+            try keys(mealFields.union(["item_id", "review_submission_id", "name", "quantity", "unit", "nutrients", "meal_title", "checks", "groups"]), mealFields.union(["item_id"]))
             let mealID = try id("meal_id"), itemID = try id("item_id"), expected = try revision(allowZero: true)
             let submission = optional("review_submission_id") ? try id("review_submission_id") : nil
             guard let meal = meals.first(where: { $0.id == mealID }) else { throw CoachError.invalidArguments }
@@ -144,7 +189,9 @@ extension CoachTools {
             let nutrients = try edits("nutrients")
             // Checks sent with the edit stand, even unchanged; a rename without them leaves the food unchecked.
             if let corrected = checks(args["checks"]) { item.checks = corrected } else { item = item.droppingChecks(ifRenamedFrom: original) }
-            guard ["name", "unit", "quantity"].contains(where: optional) || !nutrients.isEmpty || item.checks != original.checks else { throw CoachError.invalidArguments }
+            // Groups sent with the edit replace the food's; a bad value changes nothing.
+            if let corrected = groups(args["groups"]) { item.groups = corrected }
+            guard ["name", "unit", "quantity"].contains(where: optional) || !nutrients.isEmpty || item.checks != original.checks || item.groups != original.groups else { throw CoachError.invalidArguments }
             for edit in nutrients { item.nutrition.set(edit) }
             try validateItems([item])
             write = .item(mealID: mealID, item: item, revision: expected, submissionID: submission, explicitNutrients: Set(nutrients.map(\.nutrient)), original: original, title: mealTitle(args))
@@ -186,13 +233,14 @@ extension CoachTools {
             try keys(mealFields.union(["photo_id"]), mealFields.union(["photo_id"]))
             write = .deletePhoto(mealID: try id("meal_id"), photoID: try id("photo_id"), revision: try revision(allowZero: true))
         case "set_goals":
-            try keys(["effective_local_date", "expected_revision", "targets", "goal_weight_kg", "clear_goal_weight", "exercise_credit_enabled"], ["effective_local_date", "targets"])
+            try keys(["effective_local_date", "expected_revision", "targets", "goal_weight_kg", "clear_goal_weight", "exercise_credit_enabled", "plan"], ["effective_local_date", "targets"])
+            let plan = optional("plan") ? try planEdit(args["plan"]) : nil
             let targets = try edits("targets"), clear = try bool("clear_goal_weight") ?? false
             var weight: Double?
             if optional("goal_weight_kg") { guard let value = number(args["goal_weight_kg"]), value > 0, value <= 10_000_000, !clear else { throw CoachError.invalidArguments }; weight = value }
             let credit = try bool("exercise_credit_enabled")
-            guard !targets.isEmpty || weight != nil || clear || credit != nil else { throw CoachError.invalidArguments }
-            write = .goals(date: try date("effective_local_date"), targets: targets, weight: weight, clearWeight: clear, exerciseCredit: credit, revision: optional("expected_revision") ? try revision() : nil)
+            guard !targets.isEmpty || weight != nil || clear || credit != nil || plan != nil else { throw CoachError.invalidArguments }
+            write = .goals(date: try date("effective_local_date"), targets: targets, weight: weight, clearWeight: clear, exerciseCredit: credit, revision: optional("expected_revision") ? try revision() : nil, plan: plan)
         case "update_preferences":
             try keys(["expected_diary_revision", "timezone", "preferences", "diet_on", "diet_off"], ["expected_diary_revision"])
             func chips(_ key: String) throws -> [String] {
