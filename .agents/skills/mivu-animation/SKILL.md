@@ -30,6 +30,7 @@ painted atlas. Lottie and Rive plans are historical. Paths below are repo-relati
 | Gestures and moment mapping | `PipGestureLibrary.swift` |
 | Idle beats | `PipIdleScheduler.swift` |
 | Debug review screen | `PipRigPreview.swift` (launch with `-PipRigPreview`) |
+| Widget moods (static sticker poses, no rig) | rules in `ios/Shared/PipMood.swift`; poses in `ios/MivuWidgets/Assets.xcassets/Pip*.imageset`, copied by `design-system/mivu/stickers/widget.py` |
 | Timings | `MivuMotion.swift` |
 | Semantic poses, priority, submission/receipt deduplication | `CompanionPresentation.swift` |
 | Playback, moment mapping, idle, gaze, taps | `CompanionRuntime.swift` |

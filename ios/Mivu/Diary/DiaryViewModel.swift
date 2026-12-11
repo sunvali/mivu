@@ -343,6 +343,18 @@ enum DiaryCaptureResult: Equatable, Sendable {
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: zone) ?? .current; calendar.locale = .current
         return PipNotices.candidates(PipNoticeInput(today: today, reports: progress.dailyReports ?? [], meals: meals, loggedDays: logged, calendar: calendar))
     }
+    /// The person's usual meal times for the widgets' Pip, kept with the day they were read for so another profile's never publish.
+    private var usualMeals: (dayID: UUID, minutes: [Int])?
+    var usualMealMinutes: [Int]? { usualMeals.flatMap { $0.dayID == activeDay?.id && !$0.minutes.isEmpty ? $0.minutes : nil } }
+    /// One bounded read per active day: the seven days ending yesterday, as Pip's notices read them.
+    func loadUsualMealTimes() async {
+        guard let token = selection, let day = activeDay, let profile = readModel?.head.profile else { return }
+        let week = ProgressAnalytics.window(endingOn: day.localDate, days: 7, offset: 1, zone: profile.timeZoneID)
+        guard let from = week.first, let to = week.last,
+              let meals = try? await store.recentMeals(from: from, to: to, expectedProfileID: profile.id), selection == token else { return }
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: profile.timeZoneID) ?? .current
+        usualMeals = (day.id, WidgetSnapshot.usualMealMinutes(meals, calendar: calendar))
+    }
     /// Follows the phone's time zone at an activity point; a failed write leaves the state alone so the next sync retries.
     func syncTimeZone(now: Date = Date()) async {
         guard !isChangingProfile, let defaults = preferences, let profile = readModel?.head.profile else { return }

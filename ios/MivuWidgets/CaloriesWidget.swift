@@ -2,44 +2,46 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-struct CaloriesEntry: TimelineEntry {
-    let date: Date
-    let snapshot: WidgetSnapshot?
-}
+extension PipMood.Moment: TimelineEntry {}
 
 struct CaloriesProvider: TimelineProvider {
-    static let sample = WidgetSnapshot(day: "", eaten: 1360, target: 2000, hasDiary: true, rolloverAt: .distantFuture, writtenAt: .now)
+    static let sample = PipMood.Moment(date: .now, snapshot: WidgetSnapshot(day: "", eaten: 1360, target: 2000, hasDiary: true,
+                                                                             rolloverAt: .distantFuture, writtenAt: .now), mood: .yum)
 
-    func placeholder(in context: Context) -> CaloriesEntry { CaloriesEntry(date: .now, snapshot: Self.sample) }
+    func placeholder(in context: Context) -> PipMood.Moment { Self.sample }
 
-    func getSnapshot(in context: Context, completion: @escaping (CaloriesEntry) -> Void) {
-        completion(CaloriesEntry(date: .now, snapshot: context.isPreview ? Self.sample : current(at: .now)))
+    func getSnapshot(in context: Context, completion: @escaping (PipMood.Moment) -> Void) {
+        completion(context.isPreview ? Self.sample : PipMood.timeline(read(), from: .now, zone: zone)[0])
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<CaloriesEntry>) -> Void) {
+    func getTimeline(in context: Context, completion: @escaping (Timeline<PipMood.Moment>) -> Void) {
         let now = Date()
-        var entries = [CaloriesEntry(date: now, snapshot: current(at: now))]
-        // The app reloads on every change; the only change it cannot announce is the new day starting.
-        if let snapshot = read(), snapshot.rolloverAt > now {
-            entries.append(CaloriesEntry(date: snapshot.rolloverAt, snapshot: snapshot.afterRollover()))
-        }
-        completion(Timeline(entries: entries, policy: .never))
+        // The app reloads on every change. Between changes Pip's moods and the new day come from these entries,
+        // and one reload a day keeps him going while the app stays closed.
+        completion(Timeline(entries: PipMood.timeline(read(), from: now, zone: zone), policy: .after(now.addingTimeInterval(86_400))))
     }
+
+    private var container: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: WidgetSnapshot.appGroup) }
 
     private func read() -> WidgetSnapshot? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: WidgetSnapshot.appGroup)
-            .flatMap { WidgetSnapshot.read(from: WidgetSnapshot.fileURL(in: $0)) }
+        container.flatMap { WidgetSnapshot.read(from: WidgetSnapshot.fileURL(in: $0)) }
     }
 
-    private func current(at now: Date) -> WidgetSnapshot? {
-        read().map { now >= $0.rolloverAt ? $0.afterRollover() : $0 }
+    /// Pip's clock is the phone's. Review hook, Debug only: a zone identifier in `widget-review-zone` beside the
+    /// snapshot moves it, so any mood can be seen at any hour (docs/verification/2026-12-11-pip-mood-widget.md).
+    private var zone: TimeZone {
+        #if DEBUG
+        if let name = container.flatMap({ try? String(contentsOf: $0.appending(path: "widget-review-zone"), encoding: .utf8) }),
+           let zone = TimeZone(identifier: name.trimmingCharacters(in: .whitespacesAndNewlines)) { return zone }
+        #endif
+        return .current
     }
 }
 
 struct CaloriesWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "com.yakov103.mivu.calories", provider: CaloriesProvider()) { entry in
-            CaloriesWidgetView(snapshot: entry.snapshot)
+            CaloriesWidgetView(snapshot: entry.snapshot, mood: entry.mood)
                 .tint(.diaryAccent)
                 .containerBackground(Color.diarySurface, for: .widget)
                 .widgetURL(URL(string: "mivu://today"))
@@ -55,9 +57,12 @@ struct CaloriesWidget: Widget {
 /// Mirrors the Today card: a bold intake figure, the goal bar, capsule actions and Pip beside them.
 struct CaloriesWidgetView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let snapshot: WidgetSnapshot?
-    /// The goal bar and the action row share one width so a full bar reads as full.
-    private let actionRowWidth: CGFloat = 220
+    let mood: PipMood
+    /// The medium widget's Pip, and the room the goal bar and action row leave him at any widget width.
+    private let mediumPip: CGFloat = 112
+    private var pipReserve: CGFloat { mediumPip - 2 }
 
     var body: some View {
         switch family {
@@ -78,9 +83,10 @@ struct CaloriesWidgetView: View {
                 if let snapshot, snapshot.hasDiary {
                     figure(snapshot, size: 32, eyebrow: false)
                     Spacer(minLength: 8)
-                    goalBar(snapshot).frame(width: 64, alignment: .leading)
+                    // A target link wider than the bar wraps to a second line instead of running under Pip.
+                    goalBar(snapshot).frame(width: snapshot.target == nil ? 78 : 56, alignment: .leading)
                 } else {
-                    setUpText
+                    WidgetSetUpText()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -90,11 +96,21 @@ struct CaloriesWidgetView: View {
 
     private var medium: some View {
         ZStack(alignment: .bottomTrailing) {
-            pip(height: 120)
+            pip(height: mediumPip)
+            if snapshot?.hasDiary == true {
+                // Pip's line sits over his head; a tint rather than a solid fill, so it stays readable in tinted and clear modes.
+                mood.line.font(.caption.weight(.semibold)).foregroundStyle(Color.diaryText)
+                    .lineLimit(1).minimumScaleFactor(0.85)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Color.diaryAccent.opacity(0.14), in: .capsule)
+                    .frame(maxWidth: 180, alignment: .trailing)
+                    .padding([.top, .trailing], 12)
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
             VStack(alignment: .leading, spacing: 0) {
                 if let snapshot, snapshot.hasDiary {
                     figure(snapshot, size: 38, eyebrow: true)
-                    goalBar(snapshot).frame(maxWidth: actionRowWidth, alignment: .leading).padding(.top, 10)
+                    goalBar(snapshot).padding(.trailing, pipReserve).padding(.top, 10)
                     Spacer(minLength: 8)
                     HStack(spacing: 8) {
                         Button(intent: LogFoodIntent()) {
@@ -106,9 +122,9 @@ struct CaloriesWidgetView: View {
                     }
                     .buttonStyle(.plain)
                     // Stops short of Pip; larger text shrinks the labels instead of sliding under him.
-                    .frame(maxWidth: actionRowWidth, alignment: .leading)
+                    .padding(.trailing, pipReserve)
                 } else {
-                    setUpText
+                    WidgetSetUpText()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -128,7 +144,7 @@ struct CaloriesWidgetView: View {
                 .foregroundStyle(Color.diaryText)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken(snapshot))
+        .accessibilityLabel(spokenCalories(snapshot))
     }
 
     @ViewBuilder private func goalBar(_ snapshot: WidgetSnapshot) -> some View {
@@ -143,14 +159,7 @@ struct CaloriesWidgetView: View {
                 .frame(height: 6)
                 .accessibilityHidden(true)
         } else {
-            Text("Set a target").font(.caption.weight(.semibold)).foregroundStyle(Color.diaryAccent).fixedSize()
-        }
-    }
-
-    private var setUpText: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Set up Mivu").font(.headline).foregroundStyle(Color.diaryText)
-            Text("Pip will track your day here.").font(.caption).foregroundStyle(Color.diarySecondary)
+            Text("Set a target").font(.caption.weight(.semibold)).foregroundStyle(Color.diaryAccent)
         }
     }
 
@@ -163,15 +172,13 @@ struct CaloriesWidgetView: View {
         .foregroundStyle(text)
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, minHeight: 44)
-        .background(fill, in: .capsule)
+        // Tinted and clear Home Screens flatten every color to one tint, so a solid fill would swallow its own label.
+        .background(renderingMode == .fullColor ? fill : fill.opacity(0.2), in: .capsule)
     }
 
     private func pip(height: CGFloat) -> some View {
-        // Cut from the approved painting (design-system/mivu/characters/pip/widget), not the animation rig.
-        Image("PipWave").resizable().widgetAccentedRenderingMode(.accentedDesaturated).scaledToFit()
-            .frame(height: height)
-            .padding([.trailing, .bottom], 10)
-            .accessibilityHidden(true)
+        // The sticker carries its own margin, so it stands closer to the corner than the text does.
+        mood.pose.frame(height: height).padding([.trailing, .bottom], 6)
     }
 
     // MARK: Lock Screen
@@ -185,7 +192,7 @@ struct CaloriesWidgetView: View {
             }
             .gaugeStyle(.accessoryCircularCapacity)
             .widgetAccentable()
-            .accessibilityLabel(spoken(snapshot))
+            .accessibilityLabel(spokenCalories(snapshot))
         } else {
             Image(systemName: "fork.knife").font(.title2).widgetAccentable().accessibilityLabel("Set up Mivu")
         }
@@ -203,23 +210,34 @@ struct CaloriesWidgetView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(spoken(snapshot))
+            .accessibilityLabel(spokenCalories(snapshot))
         } else {
             Label("Set up Mivu", systemImage: "fork.knife").widgetAccentable()
         }
     }
 
-    private func kcal(_ value: Double) -> String { Int(value.rounded()).formatted() }
+}
 
-    // Text keys, not String(localized:): only SwiftUI keys are extracted into the widget's catalog.
-    private func spoken(_ snapshot: WidgetSnapshot) -> Text {
-        snapshot.target.map { Text("\(kcal(snapshot.eaten)) of \(kcal($0)) calories eaten") } ?? Text("\(kcal(snapshot.eaten)) calories eaten")
+/// The first-run text both Home Screen widgets show until a diary exists.
+struct WidgetSetUpText: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Set up Mivu").font(.headline).foregroundStyle(Color.diaryText)
+            Text("Pip will track your day here.").font(.caption).foregroundStyle(Color.diarySecondary)
+        }
     }
 }
 
-private func sampleEntry(eaten: Double, target: Double?, hasDiary: Bool = true) -> CaloriesEntry {
-    CaloriesEntry(date: .now, snapshot: WidgetSnapshot(day: "2026-10-20", eaten: eaten, target: target, hasDiary: hasDiary,
-                                                      rolloverAt: .distantFuture, writtenAt: .now))
+func kcal(_ value: Double) -> String { Int(value.rounded()).formatted() }
+
+// Text keys, not String(localized:): only SwiftUI keys are extracted into the widget's catalog.
+func spokenCalories(_ snapshot: WidgetSnapshot) -> Text {
+    snapshot.target.map { Text("\(kcal(snapshot.eaten)) of \(kcal($0)) calories eaten") } ?? Text("\(kcal(snapshot.eaten)) calories eaten")
+}
+
+func sampleEntry(eaten: Double, target: Double?, hasDiary: Bool = true, mood: PipMood = .hello) -> PipMood.Moment {
+    PipMood.Moment(date: .now, snapshot: WidgetSnapshot(day: "2026-10-20", eaten: eaten, target: target, hasDiary: hasDiary,
+                                                        rolloverAt: .distantFuture, writtenAt: .now), mood: mood)
 }
 
 #Preview("Small", as: .systemSmall) { CaloriesWidget() } timeline: {
@@ -228,6 +246,9 @@ private func sampleEntry(eaten: Double, target: Double?, hasDiary: Bool = true) 
 }
 #Preview("Medium", as: .systemMedium) { CaloriesWidget() } timeline: {
     sampleEntry(eaten: 1360, target: 2000); sampleEntry(eaten: 1360, target: nil); sampleEntry(eaten: 0, target: nil, hasDiary: false)
+    sampleEntry(eaten: 600, target: 2000, mood: .hungry); sampleEntry(eaten: 1360, target: 2000, mood: .yum)
+    sampleEntry(eaten: 1900, target: 2000, mood: .proud); sampleEntry(eaten: 1900, target: 2000, mood: .goodNight)
+    sampleEntry(eaten: 2400, target: 2000, mood: .content)
 }
 #Preview("Circular", as: .accessoryCircular) { CaloriesWidget() } timeline: {
     sampleEntry(eaten: 1360, target: 2000); sampleEntry(eaten: 0, target: nil, hasDiary: false)

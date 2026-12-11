@@ -115,7 +115,7 @@ enum PipNotices {
     }
 
     /// Minutes after the waking day's own midnight, so 00:40 the next morning reads 1,480. Nil when the time is not real.
-    private static func minutes(_ recent: RecentMeal, _ calendar: Calendar) -> Int? {
+    static func minutes(_ recent: RecentMeal, _ calendar: Calendar) -> Int? {
         let meal = recent.meal
         // Older meals carry no precision; one logged within two hours of eating has a real time.
         guard meal.timePrecision == .exact || (meal.timePrecision == nil && abs(meal.capturedAt.timeIntervalSince(meal.eatenAt)) <= 7200) else { return nil }
