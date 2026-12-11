@@ -47,6 +47,7 @@ runs that check, so a stale copy fails the test.
 | `ios/Mivu/Stickers/PipStickers.swift` | sticker catalogue and share items |
 | `ios/Mivu/Stickers/PipStickerSheet.swift` | Settings sheet |
 | `ios/MivuStickers/`, `ios/Config/Stickers.xcconfig`, `ios/Config/Stickers-Info.plist` | `MivuStickers` Messages extension target |
+| `ios/MivuWidgets/Assets.xcassets/Pip*.imageset`, `ios/Shared/PipMood.swift` | six stickers as Pip's moods on the Home Screen widgets, copied by `widget.py` (run it after a rebuild; `sync.py` does not cover them) |
 | `android/app/src/main/java/com/yakov103/mivu/stickers/PipStickers.kt` | sticker catalogue |
 | `android/app/src/main/java/com/yakov103/mivu/stickers/PipStickerProvider.kt` | WhatsApp sticker content provider |
 | `android/app/src/main/java/com/yakov103/mivu/ui/settings/PipStickerSheet.kt` | Settings sheet |
