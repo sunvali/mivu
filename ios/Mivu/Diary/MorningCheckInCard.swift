@@ -15,6 +15,9 @@ struct MorningCheckInCard: View {
     var notice: PipNotice? = nil
     /// Sends the offer's message to Coach; nil when nothing can answer it, so no button shows.
     var onOffer: ((String) -> Void)? = nil
+    /// Pip's unread letter about last week; that morning it takes the notice's place, so the card holds one thing from Pip.
+    var letter: WeeklyLetter? = nil
+    var onLetter: (() -> Void)? = nil
     var onDismiss: () -> Void
     @AppStorage("weightUnit") private var unit = "kg"
     @AppStorage("morningWeightSkippedDay") private var skippedDay = ""
@@ -74,7 +77,8 @@ struct MorningCheckInCard: View {
                 dismissButton
             }
             if showsRecap { recap }
-            if let notice { noticeRow(notice) }
+            if let letter, let onLetter { WeeklyLetterRow(letter: letter, action: onLetter) }
+            else if let notice { noticeRow(notice) }
             if askingWeight { weightEntry }
             else if let todayWeight { weightResult(todayWeight) }
             if !askingWeight {

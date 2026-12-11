@@ -13,6 +13,11 @@ struct DiaryProgressView: View {
     @State private var showWeight = false
     @State private var showWorkout = false
     @State private var editingWeight: WeightEntry?
+    @State private var openLetter: WeeklyLetter?
+    /// Read here so turning Pip's observations off in Settings takes the letter away at once.
+    @AppStorage(PipNoticeStore.enabledKey, store: DiaryLaunch.defaults) private var pipNoticesOn = true
+    private var letter: WeeklyLetter? { pipNoticesOn ? model.weeklyLetter : nil }
+    private func open(_ letter: WeeklyLetter) { openLetter = letter; model.markWeeklyLetterOpened() }
     @State private var selectedWeightDate: Date?
     @State private var companionRuntime = CompanionRuntime()
     @State private var companionVisible = false
@@ -111,6 +116,10 @@ struct DiaryProgressView: View {
         ScrollView { VStack(spacing: 12) { content() }.padding(.horizontal, 20).padding(.bottom, 24) }
     }
     @ViewBuilder private func primaryCards(_ snapshot: ProgressSnapshot, _ progress: CoachProgress) -> some View {
+        // Unread, Pip's letter leads the screen; once opened it waits under More.
+        if let letter, model.weeklyLetterUnread {
+            WeeklyLetterRow(letter: letter) { open(letter) }.diaryProgressCard()
+        }
         Picker("Range", selection: $range) {
             ForEach(ProgressRange.allCases) { Text($0.title).tag($0) }
         }
@@ -172,7 +181,9 @@ struct DiaryProgressView: View {
         .sheet(isPresented: $showGoals) { GoalEditorView(model: model) }
         .sheet(isPresented: $showWeight) { MorningWeightEditorView(model: model) }
         .sheet(item: $editingWeight) { WeightCorrectionView(model: model, entry: $0, localDate: weightDate($0)) }
-        .task(id: reportRequest) { await reloadProgress() }
+        .sheet(item: $openLetter) { WeeklyLetterSheet(letter: $0) }
+        // The letter first: its card leads the screen, so it must not push the cards down after they show.
+        .task(id: reportRequest) { await model.loadWeeklyLetter(); await reloadProgress() }
         // Keyed on visibility too: leaving the tab stops Pip, and coming back must start the rig again.
         .task(id: PipRequest(celebrates: snapshot?.headline.celebrates, visible: companionVisible, dark: colorScheme == .dark,
                              reduceMotion: reduceMotion, reaction: pipReaction)) {
@@ -199,7 +210,7 @@ struct DiaryProgressView: View {
         .onDisappear { companionVisible = false; pipEntered = false; if showsCompanion { companionRuntime.stop() } }
         .onChange(of: model.selection) { _, _ in
             selectedWeightDate = nil
-            weightBefore = nil; workoutBefore = nil; editingWeight = nil
+            weightBefore = nil; workoutBefore = nil; editingWeight = nil; openLetter = nil
             showGoals = false; showWeight = false; showWorkout = false
         }
     }
@@ -241,6 +252,11 @@ struct DiaryProgressView: View {
             }
             Divider()
             moreLink("openWorkouts", String(localized: "Workouts"), "figure.run", value: String(localized: "\(progress.workoutTotal ?? 0) recorded")) { workoutList }
+            if let letter, !model.weeklyLetterUnread {
+                Divider()
+                Button { open(letter) } label: { moreRow(String(localized: "Pip’s letter"), "envelope", value: letter.dates) }
+                    .buttonStyle(.plain).accessibilityIdentifier("progressPipLetter")
+            }
             Divider()
             Button { showGoals = true } label: { moreRow(String(localized: "Goals"), "target", value: String(localized: "Manage")) }
                 .buttonStyle(.plain).accessibilityIdentifier("progressGoals")  // Settings owns "editGoals"; this stack keeps every row on screen
