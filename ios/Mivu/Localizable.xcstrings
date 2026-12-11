@@ -96,6 +96,29 @@
         }
       }
     },
+    "A letter from Pip" : {
+      "comment" : "Heading of Pip's weekly letter, on screen and on the shared picture",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מכתב מפיפ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una carta de Pip"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Письмо от Пипа"
+          }
+        }
+      }
+    },
     "Action button" : {
       "comment" : "Section title: the iPhone hardware Action button, as Apple names it",
       "localizations" : {
@@ -771,6 +794,29 @@
         }
       }
     },
+    "Keep going just like this. See you next week!" : {
+      "comment" : "A sentence in Pip's weekly letter about the person's own diary; warm, one short sentence, no blame, no gendered forms; the letter's closing line when nothing needs a suggestion",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ממשיכים בדיוק ככה. נתראה בשבוע הבא!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue así. ¡Nos vemos la próxima semana!"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Продолжай в том же духе. До встречи через неделю!"
+          }
+        }
+      }
+    },
     "Lock Screen" : {
       "comment" : "Section title: the iOS Lock Screen, as Apple names it",
       "localizations" : {
@@ -1287,6 +1333,75 @@
         }
       }
     },
+    "One idea for this week: add a little protein to breakfast." : {
+      "comment" : "A sentence in Pip's weekly letter about the person's own diary; warm, one short sentence, no blame, no gendered forms; the letter's closing suggestion when protein was short of the target; an offer, never an order",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רעיון לשבוע הזה: להוסיף קצת חלבון לארוחת הבוקר."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una idea para esta semana: agrega un poco de proteína al desayuno."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Идея на эту неделю: добавь немного белка к завтраку."
+          }
+        }
+      }
+    },
+    "One idea for this week: keep a snack you like within reach." : {
+      "comment" : "A sentence in Pip's weekly letter about the person's own diary; warm, one short sentence, no blame, no gendered forms; the letter's closing suggestion when several days came in well under the calorie target; helps the person eat enough",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רעיון לשבוע הזה: לשמור בהישג יד חטיף אהוב."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una idea para esta semana: ten a la mano un snack que te guste."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Идея на эту неделю: держи под рукой любимый перекус."
+          }
+        }
+      }
+    },
+    "One idea for this week: plan one lighter dinner ahead." : {
+      "comment" : "A sentence in Pip's weekly letter about the person's own diary; warm, one short sentence, no blame, no gendered forms; the letter's closing suggestion when several days ran well over the calorie target; an offer, never an order",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רעיון לשבוע הזה: לתכנן מראש ארוחת ערב אחת קלילה יותר."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una idea para esta semana: planea con tiempo una cena más ligera."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Идея на эту неделю: заранее запланируй один ужин полегче."
+          }
+        }
+      }
+    },
     "Open Settings and tap Action Button." : {
       "localizations" : {
         "he" : {
@@ -1457,6 +1572,75 @@
         }
       }
     },
+    "Pip wrote me a letter about my week in Mivu. Try it:" : {
+      "comment" : "Message sent to a friend with the picture of Pip's letter; the App Store link follows it",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קיבלתי מכתב מפיפ על השבוע שלי ב-Mivu. נסו:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pip me escribió una carta sobre mi semana en Mivu. Pruébala:"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пип написал мне письмо о моей неделе в Mivu. Попробуй:"
+          }
+        }
+      }
+    },
+    "Pip wrote you a letter" : {
+      "comment" : "Title of a tappable card on Progress and in the morning check-in; opens Pip's letter about last week",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הגיע מכתב מפיפ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pip te escribió una carta"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пип написал тебе письмо"
+          }
+        }
+      }
+    },
+    "Pip’s letter" : {
+      "comment" : "Title of the sheet with Pip's weekly letter, and of its row under More on Progress",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המכתב של פיפ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carta de Pip"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Письмо Пипа"
+          }
+        }
+      }
+    },
     "Place" : {
       "comment" : "Accessibility label of the picker between Lock Screen, Control Center and Action button",
       "localizations" : {
@@ -1526,6 +1710,29 @@
         }
       }
     },
+    "Protein held steady with the week before." : {
+      "comment" : "A sentence in Pip's weekly letter about the person's own diary; warm, one short sentence, no blame, no gendered forms; average protein was within 10% of the previous week",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "החלבון נשאר יציב לעומת השבוע שלפני."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las proteínas se mantuvieron estables respecto a la semana anterior."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Белка примерно столько же, сколько неделей раньше."
+          }
+        }
+      }
+    },
     "Protein ideas?" : {
       "comment" : "Coach quick-prompt chip question sent to Coach for protein-rich food ideas",
       "localizations" : {
@@ -1545,6 +1752,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Идеи с белком?"
+          }
+        }
+      }
+    },
+    "Protein was up from the week before." : {
+      "comment" : "A sentence in Pip's weekly letter about the person's own diary; warm, one short sentence, no blame, no gendered forms; average protein was at least 10% higher than in the previous week",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "החלבון עלה לעומת השבוע שלפני."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las proteínas subieron respecto a la semana anterior."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Белка стало больше, чем неделей раньше."
           }
         }
       }
@@ -1771,6 +2001,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Автоматически"
+          }
+        }
+      }
+    },
+    "Share" : {
+      "comment" : "Button: opens the share sheet with the picture of Pip's letter",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שיתוף"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поделиться"
           }
         }
       }
@@ -2049,6 +2302,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Смахните до пункта «Элементы управления» и нажмите «Выбрать элемент управления»."
+          }
+        }
+      }
+    },
+    "The food you logged most was %@, in %lld meals." : {
+      "comment" : "A sentence in Pip's weekly letter about the person's own diary; warm, one short sentence, no blame, no gendered forms; %@ is a food name the person wrote, in any language; the number is 2 or more",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המאכל שרשמת הכי הרבה: %1$@, ב-%2$lld ארוחות."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que más registraste fue %1$@, en %2$lld comidas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чаще всего в записях: %1$@, приёмов пищи: %2$lld."
+          }
+        }
+      }
+    },
+    "The picture leaves out your weight and protein." : {
+      "comment" : "Note under the Share button of Pip's letter: the shared picture never shows weight or protein lines",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "התמונה לא כוללת את המשקל ואת החלבון שלך."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La imagen no incluye tu peso ni tus proteínas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На картинке нет твоего веса и белка."
           }
         }
       }
@@ -2347,6 +2646,52 @@
         }
       }
     },
+    "You logged %lld of 7 days, and %lld of them landed near your calorie target." : {
+      "comment" : "A sentence in Pip's weekly letter about the person's own diary; warm, one short sentence, no blame, no gendered forms; first number is days logged (4 to 7), second is how many of those were within 10% of the calorie target",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רשמת %1$lld מתוך 7 ימים. מתוכם קרובים ליעד הקלוריות: %2$lld."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registraste %1$lld de 7 días, y en %2$lld de ellos estuviste cerca de tu meta de calorías."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Записано дней: %1$lld из 7, и %2$lld из них близко к твоей норме калорий."
+          }
+        }
+      }
+    },
+    "You logged %lld of 7 days." : {
+      "comment" : "A sentence in Pip's weekly letter about the person's own diary; warm, one short sentence, no blame, no gendered forms; the number is 4 to 7",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רשמת %lld מתוך 7 ימים."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registraste %lld de 7 días."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Записано дней: %lld из 7."
+          }
+        }
+      }
+    },
     "You marked this yourself." : {
       "localizations" : {
         "he" : {
@@ -2365,6 +2710,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отмечено вручную."
+          }
+        }
+      }
+    },
+    "Your average weight held steady with the week before." : {
+      "comment" : "A sentence in Pip's weekly letter about the person's own diary; warm, one short sentence, no blame, no gendered forms; the week's average weight is within 0.1 kg of the previous week's",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המשקל הממוצע שלך נשאר יציב לעומת השבוע שלפני."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu peso promedio se mantuvo estable respecto a la semana anterior."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Средний вес примерно такой же, как неделей раньше."
+          }
+        }
+      }
+    },
+    "Your average weight is down %@ %@ from the week before." : {
+      "comment" : "A sentence in Pip's weekly letter about the person's own diary; warm, one short sentence, no blame, no gendered forms; the week's average weight against the previous week's; first %@ is a number such as 0.4, second is the unit (kg or lb); stated as a fact, not praised",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המשקל הממוצע שלך ירד ב-%1$@ %2$@ לעומת השבוע שלפני."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu peso promedio bajó %1$@ %2$@ respecto a la semana anterior."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Средний вес на %1$@ %2$@ ниже, чем неделей раньше."
+          }
+        }
+      }
+    },
+    "Your average weight is up %@ %@ from the week before." : {
+      "comment" : "A sentence in Pip's weekly letter about the person's own diary; warm, one short sentence, no blame, no gendered forms; the week's average weight against the previous week's; first %@ is a number such as 0.4, second is the unit (kg or lb); stated as a fact, not judged",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המשקל הממוצע שלך עלה ב-%1$@ %2$@ לעומת השבוע שלפני."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu peso promedio subió %1$@ %2$@ respecto a la semana anterior."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Средний вес на %1$@ %2$@ выше, чем неделей раньше."
           }
         }
       }
