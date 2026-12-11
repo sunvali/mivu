@@ -424,6 +424,75 @@
         }
       }
     },
+    "Good morning!" : {
+      "comment" : "Pip's line on the widgets in the morning, before the first meal is logged",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בוקר טוב!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Buenos días!"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Доброе утро!"
+          }
+        }
+      }
+    },
+    "Good night!" : {
+      "comment" : "Pip's line on the widgets late in the evening, with Pip asleep",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לילה טוב!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Buenas noches!"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спокойной ночи!"
+          }
+        }
+      }
+    },
+    "Here when you need me." : {
+      "comment" : "Pip's line on the widgets when nothing else applies: Pip is around, with no pressure",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כאן בשבילך תמיד."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí estoy para ti."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Я рядом."
+          }
+        }
+      }
+    },
     "kcal" : {
       "comment" : "Unit: kilocalories (calories) after a number",
       "localizations" : {
@@ -722,6 +791,52 @@
         }
       }
     },
+    "Pip" : {
+      "comment" : "Widget gallery: the name of the widget that shows Pip, the fox companion",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פיפ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pip"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пип"
+          }
+        }
+      }
+    },
+    "Pip reacts to your day, from good morning to good night." : {
+      "comment" : "Widget gallery: what the Pip widget does",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פיפ איתך לאורך היום, מבוקר טוב ועד לילה טוב."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pip reacciona a tu día, de los buenos días a las buenas noches."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пип реагирует на твой день: от доброго утра до спокойной ночи."
+          }
+        }
+      }
+    },
     "Pip will track your day here." : {
       "localizations" : {
         "he" : {
@@ -770,6 +885,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Белки"
+          }
+        }
+      }
+    },
+    "Proud of you today!" : {
+      "comment" : "Pip's line on the widgets when the day is near the calorie target; names no amount",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כל הכבוד על היום!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Qué orgullo me das hoy!"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Горжусь тобой сегодня!"
           }
         }
       }
@@ -842,6 +980,29 @@
         }
       }
     },
+    "Time for a bite?" : {
+      "comment" : "Pip's line on the widgets around a usual meal time when nothing is logged yet; a friendly question, never a reproach",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "זמן לאכול משהו?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Hora de comer algo?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пора перекусить?"
+          }
+        }
+      }
+    },
     "Today" : {
       "comment" : "Widget heading: today",
       "localizations" : {
@@ -884,6 +1045,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Калории за сегодня, а Snap It и Coach — в одно касание."
+          }
+        }
+      }
+    },
+    "Yum! Got it." : {
+      "comment" : "Pip's line on the widgets for an hour after a meal is logged: the meal was saved",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "יאמי! נרשם."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Ñam! Se registró."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ням! Записано."
           }
         }
       }

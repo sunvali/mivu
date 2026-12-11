@@ -10,6 +10,11 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var hasDiary: Bool
     var rolloverAt: Date
     var writtenAt: Date
+    // Optional, so a file written by an older app still decodes.
+    /// When today's latest saved meal was logged; Pip reacts to the logging, whenever the meal was eaten.
+    var lastLoggedAt: Date?
+    /// Clock times the person usually eats at, in minutes after midnight; nil until the diary shows a habit.
+    var usualMealMinutes: [Int]?
 
     static func fileURL(in container: URL) -> URL { container.appending(path: "widget-snapshot.json") }
 
@@ -31,6 +36,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     func afterRollover() -> WidgetSnapshot {
         var next = self
         next.eaten = 0
+        next.lastLoggedAt = nil
         return next
     }
 

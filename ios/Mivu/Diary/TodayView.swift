@@ -221,7 +221,11 @@ struct DiaryRootView: View {
             if hadSiriPrompts { await MealNotification.requestPermissionIfNeeded() }
         }
         .task(id: "\(model.activeDay?.id.uuidString ?? "")\(model.changeGeneration)\(pipNoticesOn)") { await model.loadMorningRecap(); await model.loadPipNotice() }
-        .onChange(of: model.readModel, initial: true) { _, readModel in publishWidgetSnapshot(readModel); syncDayProgressActivity(readModel) }
+        .task(id: model.activeDay?.id) { await model.loadUsualMealTimes() }
+        .onChange(of: model.readModel, initial: true) { _, readModel in
+            publishWidgetSnapshot(readModel, usualMealMinutes: model.usualMealMinutes); syncDayProgressActivity(readModel)
+        }
+        .onChange(of: model.usualMealMinutes) { _, usual in publishWidgetSnapshot(model.readModel, usualMealMinutes: usual) }
         .onChange(of: quickLog.pending, initial: true) { _, _ in openQuickLog() }
         .onChange(of: quickLog.openCoach, initial: true) { _, _ in openCoachRequest() }
         .onOpenURL { if $0.host == "today" { selectedTab = "today" } }
