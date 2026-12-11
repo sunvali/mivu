@@ -286,8 +286,8 @@ actor DiaryStore {
             return try database.updateCoachTurn(turnID: turnID, state: state, assistantText: kept?.assistantText, question: kept?.question, incomplete: kept?.incomplete, needsDayChoice: needsDayChoice, failureReason: failureReason, expected: head, maximumBytes: maximumFileBytes)
         }
     }
-    func completeCoachTurn(turnID: UUID, assistantText: String, question: CoachQuestion? = nil, incomplete: Bool? = nil, expectedProfileID: UUID) throws {
-        _ = try pagedMutation(expectedProfileID) { try $0.updateCoachTurn(turnID: turnID, state: .completed, assistantText: assistantText, question: question, incomplete: incomplete, needsDayChoice: false, expected: $1, maximumBytes: maximumFileBytes) }
+    func completeCoachTurn(turnID: UUID, assistantText: String, question: CoachQuestion? = nil, incomplete: Bool? = nil, picks: [CoachPick]? = nil, expectedProfileID: UUID) throws {
+        _ = try pagedMutation(expectedProfileID) { try $0.updateCoachTurn(turnID: turnID, state: .completed, assistantText: assistantText, question: question, incomplete: incomplete, picks: picks, needsDayChoice: false, expected: $1, maximumBytes: maximumFileBytes) }
     }
     func deleteProfile(_ id: UUID) throws {
         do { for url in [legacyFile(id), selectedFile(id)] where FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) } }
@@ -627,9 +627,9 @@ actor DiaryStore {
         }
     }
 
-    func finishCoachTurn(turnID: UUID, assistantText: String, question: CoachQuestion? = nil, incomplete: Bool? = nil, epoch: UInt64, expectedProfileID: UUID) throws {
+    func finishCoachTurn(turnID: UUID, assistantText: String, question: CoachQuestion? = nil, incomplete: Bool? = nil, picks: [CoachPick]? = nil, epoch: UInt64, expectedProfileID: UUID) throws {
         try validateSelection(epoch: epoch, expectedProfileID: expectedProfileID)
-        try completeCoachTurn(turnID: turnID, assistantText: assistantText, question: question, incomplete: incomplete, expectedProfileID: expectedProfileID)
+        try completeCoachTurn(turnID: turnID, assistantText: assistantText, question: question, incomplete: incomplete, picks: picks, expectedProfileID: expectedProfileID)
     }
 
     func failCoachTurn(turnID: UUID, state: CoachTurnState, needsDayChoice: Bool = false, failureReason: String? = nil, epoch: UInt64, expectedProfileID: UUID) throws {

@@ -124,7 +124,7 @@ struct CoachReceiptPresentation: Equatable {
         if edited { return String(localized: "Edited later") }
         return stateChanged ? String(localized: "Status changed later") : nil
     }
-    private static func macros(carbs: Double?, protein: Double?, fat: Double?) -> String {
+    static func macros(carbs: Double?, protein: Double?, fat: Double?) -> String {
         func grams(_ value: Double?) -> String {
             value.map { String(localized: "\($0.formatted(.number.precision(.fractionLength(0...1)))) g") } ?? String(localized: "unknown")
         }

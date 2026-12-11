@@ -39,6 +39,23 @@ enum CoachUITestInference {
         if case .meal(let source)? = context.replyTo?.target, text.hasPrefix("for "), text.contains(" i had ") {
             return try relog(input, context: context, source: source)
         }
+        if text.contains("what should i order") {
+            // Pip's picks: three synthetic dishes as cards, then one short line. Nothing is logged.
+            if hasOutput { return CoachInferenceResult(model: "native-test-fixture", text: "The grilled chicken salad fits best today.", calls: [], outputItems: []) }
+            var options: [[String: Any]] = [
+                ["name": "Grilled chicken salad", "reason": "High in protein and light.", "kcal": 420, "carbs": 18, "protein": 38, "fat": 20],
+                ["name": "Margherita pizza", "reason": "A treat that still fits today.", "kcal": 780, "carbs": 96, "protein": 30, "fat": 28],
+                ["name": "Lentil soup", "reason": "Warm, filling and light.", "kcal": 260, "carbs": 38, "protein": 16, "fat": 5]]
+            if !FoodWatch.active(context.profile.dietTags).isEmpty {
+                let checks = [("may", "The dressing can contain gluten."), ("contains", "Pizza dough is made with wheat."), ("may", "The kitchen is unknown.")]
+                options = zip(options, checks).map { option, check in option.merging(["checks": [["about": "gluten", "level": check.0, "reason": check.1]]]) { old, _ in old } }
+            }
+            if context.goal?.plan?.isPortions == true {
+                options = zip(options, [["protein"], ["carb", "protein"], ["carb"]]).map { option, groups in option.merging(["groups": groups]) { old, _ in old } }
+            }
+            let id = UUID().uuidString, json = String(decoding: try JSONSerialization.data(withJSONObject: ["options": options], options: .sortedKeys), as: UTF8.self)
+            return CoachInferenceResult(model: "native-test-fixture", text: "", calls: [CoachToolCall(id: id, callID: id, name: "suggest_options", namespace: "mivu", arguments: json)], outputItems: [])
+        }
         if !hasOutput, let result = try clarification(input, context: context) { return result }
         if hasOutput, text.contains("clarify-options") {
             // Like a real multi-food message: the clear foods save first, then the unclear one is asked about.
@@ -79,7 +96,10 @@ enum CoachUITestInference {
         } else {
             let items: [[String: Any]]
             var reviewFirst = false
-            if text.contains("yesterday") {
+            if text.hasPrefix("i had grilled chicken salad"), context.replyTo?.turn?.receipts?.contains("[picks ") == true {
+                // "I had this" on a pick: the option is logged with the numbers its card showed.
+                items = [["name":"Grilled chicken salad", "quantity":1, "unit":"serving", "kcal":420, "carbs":18, "protein":38, "fat":20]]
+            } else if text.contains("yesterday") {
                 items = [["name":"Dessert", "quantity":1, "unit":"serving", "kcal":100, "carbs":15, "protein":2, "fat":4]]
             } else if text.contains("review") {
                 reviewFirst = text.contains("fixture review")
