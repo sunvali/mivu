@@ -738,6 +738,7 @@ struct TodayView: View {
     /// Read here so turning Pip's observations off in Settings redraws Today at once.
     @AppStorage(PipNoticeStore.enabledKey, store: DiaryLaunch.defaults) private var pipNoticesOn = true
     @State private var pipOfferID = UUID()
+    @State private var openLetter: WeeklyLetter?
     private let update = AppUpdate.shared
     private let whatsNew = WhatsNew.shared
     @State private var updateCardHidden = false
@@ -772,7 +773,8 @@ struct TodayView: View {
                                        notice: pipNoticesOn ? model.visiblePipNotice : nil, onOffer: askPip.map { ask in { message in
                         // One ID per offer, so a retry after an uncertain save reconciles instead of asking twice.
                         Task { if await ask(message, pipOfferID) { model.markPipOfferTapped(); pipOfferID = UUID() } }
-                    } }) {
+                    } }, letter: pipNoticesOn && model.weeklyLetterInMorning ? model.weeklyLetter : nil,
+                                       onLetter: { openLetter = model.weeklyLetter; model.markWeeklyLetterOpened() }) {
                         withAnimation(.snappy) { dismissedMorningDay = day.id.uuidString }
                     }
                 }.transition(.opacity)
@@ -955,7 +957,12 @@ struct TodayView: View {
             // Coach may move the saved meal to the night before; keep its receipt readable once it leaves today.
             if let savedMealID, model.readModel?.meals.contains(where: { $0.id == savedMealID }) == false { await model.loadMeal(savedMealID) }
         }
-        .onChange(of: model.readModel?.profile.id) { _, _ in savedMealID = nil }
+        // The letter shows here only inside the morning card, so nothing is read on a day with meals or with the card closed.
+        .task(id: "\(surfaceVisible && showsMorningCard)\(model.activeDay?.id.uuidString ?? "")\(model.changeGeneration)\(pipNoticesOn)") {
+            if surfaceVisible, showsMorningCard { await model.loadWeeklyLetter(morning: true) }
+        }
+        .onChange(of: model.readModel?.profile.id) { _, _ in savedMealID = nil; openLetter = nil }
+        .sheet(item: $openLetter) { WeeklyLetterSheet(letter: $0) }
         .sheet(isPresented: $showWeight) { MorningWeightEditorView(model: model) }
         .sheet(isPresented: $showGoals) { GoalEditorView(model: model) }
         .sheet(isPresented: $showSnapItShortcuts) { SnapItShortcutsView() }

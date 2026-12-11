@@ -271,9 +271,13 @@ enum ProgressInsights {
             }
             let end = calendar.date(byAdding: .day, value: 6, to: start) ?? start
             let first = ProgressDate.label(start, zone: zone), last = ProgressDate.label(end, zone: zone)
-            let title = DiaryWeek.format(first, "MMM d") + " – " + DiaryWeek.format(last, first.prefix(7) == last.prefix(7) ? "d" : "MMM d")
-            return ProgressCalendarRowData(title: title, dots: dots, logged: logged, total: members.count)
+            return ProgressCalendarRowData(title: weekTitle(first, last), dots: dots, logged: logged, total: members.count)
         }
+    }
+
+    /// "Nov 30 – Dec 6": a week's first and last day, with the month named once when they share it.
+    static func weekTitle(_ first: String, _ last: String) -> String {
+        DiaryWeek.format(first, "MMM d") + " – " + DiaryWeek.format(last, first.prefix(7) == last.prefix(7) ? "d" : "MMM d")
     }
 
     /// Least-squares kg per day through the raw weigh-ins; the smoothed trend lags about nine days, so it only draws the line.
