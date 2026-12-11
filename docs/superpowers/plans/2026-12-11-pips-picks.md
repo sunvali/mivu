@@ -125,7 +125,7 @@ today. The feature still works there by asking or attaching a photo.
 ### Strings
 
 English, Hebrew, Spanish and Russian in `Localizable.xcstrings`, drafted from the
-glossaries in `docs/languages/` and read by one reviewer agent with placeholders
+glossaries in `docs/languages/` and read by one independent reviewer with placeholders
 filled in. Model-facing text and stored values stay English.
 
 ## Files
@@ -184,7 +184,7 @@ filled in. Model-facing text and stored values stay English.
 
 ## Plan review
 
-One independent reviewer (a planning agent, read-only, given the plan and the code
+One independent reviewer (read-only, given the plan and the code
 it touches) on 2026-12-11. Verdict: not ready as first written, two blocking
 findings. Resolutions, all folded into the text above:
 
