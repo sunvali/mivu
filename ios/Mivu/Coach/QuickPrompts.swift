@@ -54,6 +54,9 @@ struct QuickPrompt: Equatable, Identifiable, Sendable {
         case send(String)
         /// Text for the person to finish and send.
         case fill(String)
+        /// Fills the question and opens the camera, for a photo of a menu or a fridge.
+        case camera(String)
+        var opensCamera: Bool { if case .camera = self { true } else { false } }
         /// Fills the box with a saved meal and quotes it, so Coach can copy it exactly.
         case relog(mealID: UUID, text: String, excerpt: String)
     }
@@ -94,6 +97,8 @@ struct QuickPromptInput: Sendable {
     var hidden: Set<String>
     /// What Pip noticed today, while it is still on screen; its offer leads the row.
     var notice: PipNotice? = nil
+    /// False when Coach cannot suggest options (the on-device model only logs and corrects).
+    var canSuggest = true
 }
 
 /// Rule-based chips for the moment. Pure, so every rule is pinned by tests rather than by the view.
@@ -145,7 +150,11 @@ enum QuickPrompts {
             chips.append(QuickPrompt(id: "log.weight", title: String(localized: "Log weight…"), symbol: "scalemass",
                                      action: .fill(String(localized: "My weight this morning is "))))
         }
-        // Last, so the limit drops advice before any logging chip; it only fills, so the person adds foods or context.
+        // Advice comes last, so the limit drops it before any logging chip. Neither chip sends: one opens the camera
+        // for a menu, the other fills, so the person adds foods or context.
+        if !logged, input.canSuggest {
+            chips.append(QuickPrompt(id: "ask.order", title: String(localized: "What to order?"), symbol: "camera", action: .camera(String(localized: "What should I order?"))))
+        }
         chips.append(logged
             ? QuickPrompt(id: "ask.better", title: String(localized: "Which is better?"), symbol: "lightbulb", action: .fill(String(localized: "Which is better: ")))
             : QuickPrompt(id: "ask.eat", title: String(localized: "What should I eat?"), symbol: "lightbulb", action: .fill(String(localized: "What should I eat next? "))))

@@ -22,11 +22,11 @@ struct QuickPromptsTests {
     private func input(hour: Int = 12, todaysMeals: [MealReadModel] = [], recent: [RecentMeal] = [], kcalTarget: Double? = 1600,
                        proteinEaten: Double? = nil, proteinTarget: Double? = nil, weighedToday: Bool = false,
                        morningCardShowing: Bool = false, latest: QuickPromptLatest? = nil, limit: Int = 4, wide: Bool = false,
-                       hidden: Set<String> = [], notice: PipNotice? = nil) -> QuickPromptInput {
+                       hidden: Set<String> = [], notice: PipNotice? = nil, canSuggest: Bool = true) -> QuickPromptInput {
         QuickPromptInput(hour: hour, today: "2026-11-17", yesterday: "2026-11-16", calendar: calendar, todaysMeals: todaysMeals,
                          recent: recent, kcalEaten: nil, kcalTarget: kcalTarget, proteinEaten: proteinEaten, proteinTarget: proteinTarget,
                          weighedToday: weighedToday, morningCardShowing: morningCardShowing, latest: latest, limit: limit, wide: wide, hidden: hidden,
-                         notice: notice)
+                         notice: notice, canSuggest: canSuggest)
     }
 
     @Test func offerChipLeadsTheRow() throws {
@@ -115,20 +115,20 @@ struct QuickPromptsTests {
     @Test func hiddenChipsAreSkippedBeforeTheLimit() {
         let source = meal(day: 16, hour: 8)
         let ids = QuickPrompts.choose(input(hour: 8, recent: [recent(16, source)], hidden: ["relog"])).map(\.id)
-        #expect(ids == ["ask.yesterday", "log.slot", "log.weight", "ask.eat"])
+        #expect(ids == ["ask.yesterday", "log.slot", "log.weight", "ask.order"])
     }
 
     @Test func sendChipStaysInTheFirstTwo() {
         let source = meal(day: 16, hour: 13)
         let ids = QuickPrompts.choose(input(hour: 13, recent: [recent(16, source)], hidden: ["ask.calories"])).map(\.id)
-        #expect(ids == ["relog", "log.slot", "log.weight", "ask.eat"])
+        #expect(ids == ["relog", "log.slot", "log.weight", "ask.order"])
         let shown = QuickPrompts.choose(input(hour: 13, recent: [recent(16, source)])).map(\.id)
         #expect(shown == ["relog", "ask.calories", "log.slot", "log.weight"])
     }
 
     @Test func newUserWithoutTargetGetsNoSentQuestions() {
         let chips = QuickPrompts.choose(input(hour: 13, kcalTarget: nil))
-        #expect(chips.map(\.id) == ["log.slot", "log.weight", "ask.eat"])
+        #expect(chips.map(\.id) == ["log.slot", "log.weight", "ask.order", "ask.eat"])
         #expect(!chips.contains { $0.sends })
     }
 
@@ -137,7 +137,7 @@ struct QuickPromptsTests {
         let ids = QuickPrompts.choose(input(hour: 13, todaysMeals: [lunch], kcalTarget: nil,
                                             latest: .meal(id: lunch.id, items: committed(lunch), localDate: "2026-11-17"))).map(\.id)
         #expect(ids == ["ask.balanced", "fix.portion", "add.drink"])
-        #expect(QuickPrompts.choose(input(hour: 13, kcalTarget: nil, latest: .workout(localDate: "2026-11-17"))).map(\.id) == ["log.slot", "log.weight", "ask.eat"])
+        #expect(QuickPrompts.choose(input(hour: 13, kcalTarget: nil, latest: .workout(localDate: "2026-11-17"))).map(\.id) == ["log.slot", "log.weight", "ask.order", "ask.eat"])
     }
 
     @Test func loggedSlotOffersASnack() {
@@ -148,14 +148,24 @@ struct QuickPromptsTests {
     /// Logging chips keep their places; an advice chip only takes room they leave free, and only fills the box.
     @Test func adviceChipOnlyTakesLeftoverRoom() {
         let chips = QuickPrompts.choose(input(hour: 13))
-        #expect(chips.map(\.id) == ["ask.calories", "log.slot", "log.weight", "ask.eat"])
-        #expect(chips.last?.action == .fill("What should I eat next? "))
+        #expect(chips.map(\.id) == ["ask.calories", "log.slot", "log.weight", "ask.order"])
+        #expect(chips.last?.action == .camera("What should I order?"))
+        let weighed = QuickPrompts.choose(input(hour: 13, weighedToday: true))
+        #expect(weighed.map(\.id) == ["ask.calories", "log.slot", "ask.order", "ask.eat"])
+        #expect(weighed.last?.action == .fill("What should I eat next? "))
         #expect(QuickPrompts.choose(input(hour: 13, limit: 2)).map(\.id) == ["ask.calories", "log.slot"])
         let full = QuickPrompts.choose(input(hour: 8, recent: [recent(16, meal(day: 16, hour: 8))])).map(\.id)
         #expect(full == ["relog", "ask.yesterday", "log.slot", "log.weight"])
         let logged = QuickPrompts.choose(input(hour: 13, todaysMeals: [meal(hour: 12)]))
         #expect(logged.last?.action == .fill("Which is better: "))
         #expect(!QuickPrompts.choose(input(hour: 13, hidden: ["ask.eat"])).map(\.id).contains("ask.eat"))
+    }
+
+    /// The camera chip is for before a meal, and only where Coach can answer with options.
+    @Test func orderChipNeedsAnUnloggedSlotAndACoachThatSuggests() {
+        #expect(!QuickPrompts.choose(input(hour: 13, todaysMeals: [meal(hour: 12)], limit: 9)).map(\.id).contains("ask.order"))
+        #expect(QuickPrompts.choose(input(hour: 13, canSuggest: false)).map(\.id) == ["ask.calories", "log.slot", "log.weight", "ask.eat"])
+        #expect(!QuickPrompts.choose(input(hour: 13, hidden: ["ask.order"])).map(\.id).contains("ask.order"))
     }
 
     @Test func weighInAndMorningCardHideTheWeightChip() {

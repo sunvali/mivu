@@ -118,6 +118,8 @@ struct CoachTurn: Codable, Equatable, Sendable, Identifiable {
     var incomplete: Bool? = nil
     /// Error case or domain/code from the last failed run; never user or model text.
     var failureReason: String? = nil
+    /// Options Pip suggested in this reply, shown as cards; written once, when the turn completes.
+    var picks: [CoachPick]? = nil
 }
 
 struct CoachCaptureContext: Codable, Equatable, Sendable {
