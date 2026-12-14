@@ -38,7 +38,7 @@ private actor InputLog {
         let seen = InputLog(CoachInferenceResult(model: "fixture", text: "Eggs.", calls: [], outputItems: []))
         _ = try await CoachEngine(store: store, infer: { input, _ in await seen.infer(input) }).run(turnID: current.id, expectedProfileID: profile.id)
         let input = try #require(await seen.inputs.first)
-        #expect(role(input[0]) == .developer && text(input[0]) == CoachEngine.stableRules)
+        #expect(role(input[0]) == .developer && text(input[0]) == CoachEngine.stableRules + CoachPicks.instruction)
         #expect((1...4).map { role(input[$0]) } == [.user, .assistant, .user, .assistant])
         let receiptReply = try #require(text(input[2]))
         #expect(receiptReply.contains("meal="))

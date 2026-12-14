@@ -37864,6 +37864,236 @@
           }
         }
       }
+    },
+    "Pip's picks" : {
+      "comment" : "Heading above the dishes Pip suggests before a meal",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ההמלצות של פיפ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugerencias de Pip"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подборка от Пипа"
+          }
+        }
+      }
+    },
+    "Estimates for a typical serving." : {
+      "comment" : "Line under the Pip's picks heading: every number on the cards is an estimate",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הערכות למנה רגילה."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimaciones para una porción típica."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оценки для обычной порции."
+          }
+        }
+      }
+    },
+    "Gluten marks are estimates, not medical advice. Ask the kitchen how each dish is made." : {
+      "comment" : "Line under dishes Pip suggests, for a person who avoids gluten",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "סימוני הגלוטן הם הערכה ולא ייעוץ רפואי. כדאי לשאול במטבח איך מכינים כל מנה."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las marcas de gluten son estimaciones, no un consejo médico. Pregunta en la cocina cómo se prepara cada plato."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отметки о глютене — это оценки, а не медицинская рекомендация. Спроси на кухне, как готовят каждое блюдо."
+          }
+        }
+      }
+    },
+    "About %@ kcal" : {
+      "comment" : "Estimated calories of a suggested dish, e.g. About 520 kcal",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כ-%@ קק״ל"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unas %@ kcal"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Около %@ ккал"
+          }
+        }
+      }
+    },
+    "About %@ calories" : {
+      "comment" : "VoiceOver: estimated calories of a suggested dish",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כ-%@ קלוריות"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unas %@ calorías"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Калории: около %@"
+          }
+        }
+      }
+    },
+    "I had this" : {
+      "comment" : "Button on a dish Pip suggested: the person ate it, so it gets logged",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אכלתי את זה"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comí esto"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Записать"
+          }
+        }
+      }
+    },
+    "I had %@" : {
+      "comment" : "Message sent when the person taps I had this on a dish Pip suggested; the placeholder is the dish",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אכלתי %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comí %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Съедено: %@"
+          }
+        }
+      }
+    },
+    "What to order?" : {
+      "comment" : "Coach quick-prompt chip: opens the camera to photograph a menu and ask what to order",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מה להזמין?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué pedir?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что заказать?"
+          }
+        }
+      }
+    },
+    "What should I order?" : {
+      "comment" : "Text a Coach quick-prompt chip puts in the message box before the person photographs a menu",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מה כדאי לי להזמין?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué debería pedir?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что мне заказать?"
+          }
+        }
+      }
+    },
+    "Opens the camera" : {
+      "comment" : "VoiceOver hint on a chip that opens the camera",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פותח את המצלמה"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre la cámara"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывает камеру"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

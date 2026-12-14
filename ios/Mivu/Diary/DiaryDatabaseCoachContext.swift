@@ -158,6 +158,11 @@ extension DiaryDatabase {
         }
         return parts.isEmpty ? nil : coachBoundedText("[" + parts.joined(separator: "; ") + "]", bytes: 1024)
     }
+    /// What a turn's reply holds besides its words, for the model: saved records, and the options Pip suggested.
+    private func replyLine(_ turn: CoachTurn) throws -> String? {
+        let lines = [try receiptLine(turn.receipts), turn.picks.map { coachBoundedText(CoachPicks.line($0), bytes: 1024) }].compactMap { $0 }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
     func coachInferenceContext(turnID: UUID, expectedProfileID: UUID) throws -> CoachContext {
         try domainRead(expectedProfileID: expectedProfileID) { head in
             let transaction = DiaryTransaction(database: self, head: head), work = try workerItem(turnID, head: head)
@@ -171,7 +176,7 @@ extension DiaryDatabase {
                 diagnostics?.recordTurnDecode()
                 let turn = try JSONDecoder().decode(CoachTurn.self, from: mutationBlob(previous, 1))
                 if recent.isEmpty, turn.state == .completed { pendingQuestion = turn.question; pendingQuestion?.originalText = coachBoundedText(turn.text, bytes: 1024) } // only the immediately previous turn; bounded for the 60 KB cap
-                recent.append(.init(id: turn.id, capturedAt: turn.capturedAt, text: coachBoundedText(turn.text, bytes: 1024), assistantText: turn.assistantText.map { coachBoundedText($0, bytes: 1024) }, receipts: try receiptLine(turn.receipts)))
+                recent.append(.init(id: turn.id, capturedAt: turn.capturedAt, text: coachBoundedText(turn.text, bytes: 1024), assistantText: turn.assistantText.map { coachBoundedText($0, bytes: 1024) }, receipts: try replyLine(turn)))
             }
             recent.reverse(); while try JSONEncoder().encode(recent).count > 8192 { recent.removeFirst() }
             let daysQuery = try domainStatement("SELECT payload FROM day ORDER BY ordinal DESC, id DESC LIMIT 14")
@@ -242,7 +247,7 @@ extension DiaryDatabase {
             case .message(let id, _):
                 guard let turn = try transaction.turn(id: id) else { throw DiaryError.notFound }
                 value.turn = .init(id: turn.id, capturedAt: turn.capturedAt, text: coachBoundedText(turn.text, bytes: 1024),
-                                   assistantText: turn.assistantText.map { coachBoundedText($0, bytes: 1024) }, receipts: try receiptLine(turn.receipts))
+                                   assistantText: turn.assistantText.map { coachBoundedText($0, bytes: 1024) }, receipts: try replyLine(turn))
             case .meal(let id), .item(let id, _):
                 if case .item(_, let itemID) = reply.target,
                    !(try transaction.mealItems(id: id)).contains(where: { $0.id == itemID }) { throw DiaryError.notFound }

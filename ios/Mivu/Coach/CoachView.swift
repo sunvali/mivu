@@ -751,7 +751,8 @@ struct CoachView: View {
             proteinEaten: totals.protein, proteinTarget: model.activeGoal?.targets.protein,
             weighedToday: model.weight != nil, morningCardShowing: showsMorningCard, latest: latestForQuickPrompts,
             limit: isWide || isShortWindow || typeSize >= .accessibility3 ? 2 : 4, wide: isWide,
-            hidden: Set(hiddenSuggestions.split(separator: ",").map(String.init)), notice: pipNotice))
+            hidden: Set(hiddenSuggestions.split(separator: ",").map(String.init)), notice: pipNotice,
+            canSuggest: coach.connection.provider != .apple))
     }
     private var latestForQuickPrompts: QuickPromptLatest? {
         guard let turn = coach.timeline?.exchanges.last, coach.timeline?.window.isLatest(turn.id) == true,
@@ -844,7 +845,7 @@ struct CoachView: View {
             }
         }
         .accessibilityLabel(prompt.kcal.map { String(localized: "\(prompt.title), \($0) calories") } ?? prompt.title)
-        .accessibilityHint(prompt.sends ? String(localized: "Sends to Coach") : String(localized: "Fills the message"))
+        .accessibilityHint(prompt.action.opensCamera ? String(localized: "Opens the camera") : prompt.sends ? String(localized: "Sends to Coach") : String(localized: "Fills the message"))
         .accessibilityIdentifier("coachQuickPrompt-" + prompt.id)
     }
     private func quickPromptThumbnail(_ prompt: QuickPrompt) -> some View {
@@ -862,6 +863,9 @@ struct CoachView: View {
         switch prompt.action {
         case .fill(let text):
             coach.attachmentDraft.text = text; editing = true; fillTaps += 1
+        case .camera(let text):
+            // The question waits in the box beside the photo; closing the camera without one leaves it to send as it is.
+            coach.attachmentDraft.text = text; fillTaps += 1; openCamera()
         case .relog(let mealID, let text, let excerpt):
             coach.attachmentDraft.text = text
             coach.attachmentDraft.reply = CoachReply(target: .meal(mealID: mealID), excerpt: excerpt)
@@ -1133,6 +1137,16 @@ struct CoachView: View {
                     if let id = receipt.mealID { pane = .meal(id) }
                     else if let id = receipt.workoutID { pane = .workout(id) }
                 }
+            }
+            if let picks = turn.picks {
+                // Logging goes through Coach as a reply to this message, so the option's numbers stay in context.
+                // Never disabled while Coach works: a row is not redrawn when that ends, and a tap then only queues the message.
+                CoachPicksView(picks: picks, dayID: turn.trackingDayID, watching: !FoodWatch.active(coach.diary.readModel?.profile.dietTags ?? []).isEmpty,
+                               had: coach.timeline?.window.isLatest(turn.id) != true ? nil : { pick in
+                    Task { await coach.answer(.message(turnID: turn.id, fromPip: true), label: String(localized: "I had \(pick.name)", comment: "Message sent when the person taps I had this on a dish Pip suggested; the placeholder is the dish"), excerpt: turn.assistantText)
+                           // The first card can sit a screen above the end, so show what the tap logged.
+                           await coach.timeline?.jumpToLatest() }
+                })
             }
             if let options = turn.question?.options {
                 let isLatest = coach.timeline?.window.isLatest(turn.id) == true

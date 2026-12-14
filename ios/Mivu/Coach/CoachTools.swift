@@ -57,6 +57,8 @@ enum CoachCommand: Sendable {
     case workout(UUID)
     case write(CoachWrite)
     case setModel(String)
+    /// Options to show as cards; nothing is saved.
+    case suggest([CoachPick])
 
     /// New foods remember the model that estimated them; edits keep the food's original source.
     func estimated(by model: String) -> CoachCommand {
@@ -89,7 +91,8 @@ enum CoachTools {
     /// The iOS engine passes the subjects the person's diet chips make Pip check: that adds the chip
     /// switch to update_preferences, and `checks` on foods when there is a subject.
     /// `portions` adds `groups` on foods, for a person whose goal counts in portions.
-    static func declarations(checking watched: [String]? = nil, portions: Bool = false) throws -> Data {
+    /// `picks` adds suggest_options, which only the iOS engine sends.
+    static func declarations(checking watched: [String]? = nil, portions: Bool = false, picks: Bool = false) throws -> Data {
         let subjects = watched ?? []
         let groups: [String: Any]? = portions ? ["type": "array", "description": "The portion groups this food counts in, following the portion rules. Empty for a free food.",
             "items": ["type": "string", "enum": FoodGroup.allCases.map(\.rawValue)]] : nil
@@ -125,11 +128,16 @@ enum CoachTools {
             ("log_food", "Log all new foods for this turn/date once, keeping new intake distinct from earlier reviews. For a clear repeat, reuse the most recent matching committed quantity/unit as an uncertain estimate, never an unaccepted proposal. Explicit current amounts or labels and visible changed food or serving override history; a same-food photo without a measurable amount keeps a clear matching committed portion. Interpret photos with their description. For photo-only intake, estimate the visible serving first, then a labelled typical serving when identified but unmeasurable, without claiming unseen mixture ratios are verified. On a saved manual meal append only newly named foods, preserving every existing item; correct existing foods with correct_item. Nutrition numbers are portion totals; for a photographed nutrition label set from_label true. Only retrieved evidence_id with grams replaces estimates. Without eaten_at, food for today's date is stamped with the send time and other dates stay date-only. Set review_first true when the user wants a proposal before totals.", object(["target_local_date":string, "items":["type":"array", "items":food], "eaten_at":["type": "string", "description": "Local wall clock yyyy-MM-dd HH:mm (24-hour, real calendar date) of eating, only when the user stated a time (\"at 8\", \"yesterday at noon\") or a relative one (\"an hour ago\"), worked out from the captured local clock; otherwise null. Never guess a time from a meal name."], "review_first":["type":"boolean"], "meal_title": mealTitle], required: ["target_local_date", "items"])),
             ("copy_meal", "Log again, unchanged, a saved meal the user quoted to repeat when their message keeps the same foods and amounts. Call get_meal on it first. Copies its items and nutrition exactly as a new meal on target_local_date. If they changed foods or amounts, or get_meal fails, use log_food instead.", object(["source_meal_id": string, "expected_revision": ["type": "integer"], "target_local_date": string, "eaten_at": ["type": "string", "description": "Same rules as log_food eaten_at; otherwise null."]], required: ["source_meal_id", "expected_revision", "target_local_date"])),
             ("correct_item", "Correct only quantity on a retrieved actual item, preserving its nutrition basis and sources.", object(["meal_id":string,"item_id":string,"expected_revision":["type":"integer"],"quantity":["type":"number"]], required: ["meal_id","item_id","expected_revision","quantity"])),
-        ] + manualSchemas(food: food, checks: checks, groups: groups, dietChips: watched != nil)
+        ] + manualSchemas(food: food, checks: checks, groups: groups, dietChips: watched != nil) + (picks ? [
+            ("suggest_options", CoachPicks.toolDescription, object(["options": ["type": "array", "maxItems": 4, "items": object(
+                (checks.map { ["checks": $0] } ?? [:]).merging(groups.map { ["groups": $0] } ?? [:]) { _, new in new }
+                    .merging(["name": string, "reason": string, "kcal": number, "carbs": number, "protein": number, "fat": number]) { _, new in new },
+                required: ["name", "reason", "kcal", "carbs", "protein", "fat"])]], required: ["options"]))
+        ] : [])
         let tools = schemas.map { ["type":"function", "name":$0.0, "description":$0.1, "parameters":$0.2, "strict":true] as [String: Any] }
         return try JSONSerialization.data(withJSONObject: ["type":"namespace", "name":namespace, "description":"Private local diary and progress operations", "tools":tools])
     }
-    static func parse(_ call: CoachToolCall, meals: [CoachContext.Meal], evidence: [Int: FoodEvidenceRecord], receipts: [CoachReceipt], workouts: [WorkoutSession] = [], found: [CoachMealCandidate] = [], zone: String? = nil) throws -> CoachCommand {
+    static func parse(_ call: CoachToolCall, meals: [CoachContext.Meal], evidence: [Int: FoodEvidenceRecord], receipts: [CoachReceipt], workouts: [WorkoutSession] = [], found: [CoachMealCandidate] = [], zone: String? = nil, watched: [String] = []) throws -> CoachCommand {
         guard call.namespace == namespace, call.arguments.utf8.count <= 65_536,
               let data = call.arguments.data(using: .utf8),
               let args = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw CoachError.invalidTool }
@@ -245,6 +253,7 @@ enum CoachTools {
         case "set_model":
             try keys(["model"], ["model"]); let name = try string("model")
             guard !name.isEmpty, name.utf8.count <= 100 else { throw CoachError.invalidArguments }; return .setModel(name)
+        case "suggest_options": try keys(["options"], ["options"]); return .suggest(try CoachPicks.parse(args["options"], watched: watched))
         case "lookup_nutrition":
             try keys(["query"], ["query"]); let query = try string("query")
             guard query.utf8.count <= 200 else { throw CoachError.invalidArguments }; return .lookup(query)

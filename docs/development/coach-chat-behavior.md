@@ -171,6 +171,33 @@ Deleting a whole meal first asks a `confirm` question, "Remove the whole <meal
 name> meal?", with **Remove** and **Keep** (44 points; Remove is destructive).
 They send "Remove it" / "Keep it" with the meal as reply target.
 
+## Pip's picks
+
+Before a meal, `suggest_options` (sent only by iOS) carries 2 to 4 options: a
+name, a one-line reason with no number in it, estimated kcal, carbs,
+protein and fat for one typical serving, and the gluten check and portion
+groups when the person has them. When the person watches gluten (Celiac or
+Gluten-free) every option must carry its check. The tool writes nothing to the diary. The app validates
+the options, returns them as the tool result, so a number Pip repeats is
+grounded like any other, and stores them on the turn (`picks`) in the mutation
+that completes it. Like a receipt they are history: a completed turn keeps
+them, a retry starts clean, and they travel with the turn through paging,
+relaunch and archives with no extra read. A stored or restored turn holds at
+most 4 options in 4 KB.
+
+The cards sit under Pip's reply; each calorie figure says "About" and a line
+under the cards calls them estimates for a typical serving. With a gluten mark,
+or a watched diet chip, a second line tells the person to ask the kitchen;
+nothing calls a dish safe. **I had this** shows on the true latest
+exchange only and sends "I had <dish>" as a reply to Pip's message. The tap
+then shows the latest exchange, because the first card can sit a screen above
+the receipt it produces. The model
+reads the option's numbers from a `[picks …]` line (1 KB) on that message, in
+history and in `replyTo`, and logs it with `log_food` as an uncertain estimate
+with an ordinary receipt and Undo. The card itself never changes, and the
+button is never disabled while Coach works: a timeline row is not redrawn when
+that ends, and a tap then only queues the message.
+
 ## Partial success
 
 If a turn has committed receipts and a later step fails, the turn completes as

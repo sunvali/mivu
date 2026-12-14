@@ -185,7 +185,7 @@ private actor CoachInputFixture {
         #expect(tail(input).contains("Pip's note for the person today: \"\(notice)\""))
         #expect(!tail(input).contains("told the person"))
         // The leading rules stay a cacheable prefix.
-        if case .message(role: .developer, text: let rules, images: _)? = input.first { #expect(rules == CoachEngine.stableRules) } else { Issue.record("no rules message") }
+        if case .message(role: .developer, text: let rules, images: _)? = input.first { #expect(rules == CoachEngine.stableRules + CoachPicks.instruction) } else { Issue.record("no rules message") }
     }
 
     @Test func noNoticeLeavesTheInputUnchanged() async throws {
