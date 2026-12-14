@@ -68,11 +68,12 @@ enum PipNotices {
     private static func closedCount(_ week: [DailyProgress?]) -> Int { week.compactMap { $0 }.count }
 
     /// 1 when more than 20% over the target, -1 when more than 20% under, else 0. Multiplies first so the edge stays exact.
-    private static func drift(kcal: Double?, target: Double?) -> Int {
+    static func drift(kcal: Double?, target: Double?) -> Int {
         guard let kcal, let target, target > 0, abs(kcal - target) * 100 / target > 20 else { return 0 }
         return kcal > target ? 1 : -1
     }
-    private static func drift(_ day: DailyProgress?) -> Int { drift(kcal: day?.foodTotals?.kcal, target: day?.goal?.targets.kcal) }
+    /// Not private: Pip's weekly letter judges a day the same way.
+    static func drift(_ day: DailyProgress?) -> Int { drift(kcal: day?.foodTotals?.kcal, target: day?.goal?.targets.kcal) }
     /// The shared direction of at least three drifts, if any.
     private static func over(_ drifts: [Int]) -> Bool? {
         drifts.filter { $0 == 1 }.count >= 3 ? true : drifts.filter { $0 == -1 }.count >= 3 ? false : nil

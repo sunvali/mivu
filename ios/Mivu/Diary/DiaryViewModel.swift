@@ -332,6 +332,53 @@ enum DiaryCaptureResult: Equatable, Sendable {
         guard let index = log.shown.lastIndex(where: { $0.localDate == loaded.shown.localDate }) else { return }
         log.shown[index].offerTapped = true; notices.save(log, for: loaded.profileID)
     }
+    /// Last week's letter with its owner, day and diary revision, so a profile switch, a new day or an edit never shows a stale one.
+    private var loadedLetter: (profileID: UUID, today: String, generation: UInt64, letter: WeeklyLetter?, mark: WeeklyLetterMark?)?
+    /// Pip's letter about the last full week; nil without enough of a week, or with Pip's observations off.
+    var weeklyLetter: WeeklyLetter? {
+        guard preferences?.object(forKey: PipNoticeStore.enabledKey) as? Bool ?? true, let loaded = loadedLetter,
+              loaded.profileID == readModel?.head.profile.id, loaded.today == activeDay?.localDate else { return nil }
+        return loaded.letter
+    }
+    var weeklyLetterUnread: Bool { weeklyLetter != nil && loadedLetter?.mark?.opened == false }
+    /// The morning card carries the letter on the first day it is on screen in a new week, until the letter is opened.
+    var weeklyLetterInMorning: Bool { weeklyLetterUnread && loadedLetter?.mark?.morningDay == activeDay?.localDate }
+    /// Two bounded reads per profile, day and diary change. `morning` says the full morning card is on screen. A failed read keeps what was loaded.
+    func loadWeeklyLetter(morning: Bool = false) async {
+        guard let defaults = preferences, let token = selection, let day = activeDay, let profile = readModel?.head.profile else { return }
+        let today = day.localDate, generation = changeGeneration, week = WeeklyLetter.week(before: today)
+        var letter = loadedLetter?.letter
+        if loadedLetter.map({ $0.profileID != profile.id || $0.today != today || $0.generation != generation }) ?? true {
+            letter = nil
+            #if DEBUG
+            letter = WeeklyLetterUITestFixture.letter(week: week)
+            #endif
+            if letter == nil {
+                do { letter = try await Self.composeWeeklyLetter(store: store, profileID: profile.id, week: week) } catch { return }
+            }
+            guard selection == token, activeDay?.id == day.id, !Task.isCancelled else { return }
+        }
+        let marks = WeeklyLetterStore(defaults: defaults)
+        var mark = letter.map { marks.mark(for: profile.id, week: $0.end) }
+        // With Pip's observations off nothing was shown, so the morning is not used up.
+        if morning, mark?.morningDay == nil, mark?.opened == false, defaults.object(forKey: PipNoticeStore.enabledKey) as? Bool ?? true {
+            mark?.morningDay = today; mark.map { marks.save($0, for: profile.id) }
+        }
+        loadedLetter = (profile.id, today, generation, letter, mark)
+    }
+    func markWeeklyLetterOpened() {
+        guard var loaded = loadedLetter, loaded.mark?.opened == false, let defaults = preferences else { return }
+        loaded.mark?.opened = true; loadedLetter = loaded
+        loaded.mark.map { WeeklyLetterStore(defaults: defaults).save($0, for: loaded.profileID) }
+    }
+    /// The week and the week before in one 30-day report, plus the week's meals.
+    /// shortcut: `recentMeals` returns the newest 60, so a week with more undercounts the favourite food; count in SQL if that ever shows.
+    nonisolated static func composeWeeklyLetter(store: DiaryStore, profileID: UUID, week: [String]) async throws -> WeeklyLetter? {
+        guard let start = week.first, let end = week.last else { return nil }
+        let progress = try await store.progressForDisplay(endingOn: end, days: 30, expectedProfileID: profileID)
+        let meals = try await store.recentMeals(from: start, to: end, expectedProfileID: profileID)
+        return WeeklyLetter.compose(week: week, reports: progress.dailyReports ?? [], weightChangeKg: progress.weight.changeFromSevenDaysAgoKg, meals: meals)
+    }
     /// Candidates for `today` from three bounded reads; nil when a read fails.
     nonisolated static func pipNoticeCandidates(store: DiaryStore, profileID: UUID, today: String, zone: String) async -> [PipNotice]? {
         let week = ProgressAnalytics.window(endingOn: today, days: 7, offset: 1, zone: zone)
