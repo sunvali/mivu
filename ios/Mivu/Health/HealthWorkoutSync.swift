@@ -71,7 +71,7 @@ protocol HealthWorkoutReading: Sendable {
                 try await model.store.applyHealthWorkouts(result.workouts, deletedIDs: result.deletedIDs, expectedProfileID: id)
                 defaults.set(result.anchor, forKey: key("anchor", id))
                 try await model.refresh(profileID: id)
-                publishWidgetSnapshot(model.readModel)
+                publishWidgetSnapshot(model.readModel, usualMealMinutes: model.usualMealMinutes)
             } catch {
                 // A locked phone or a busy diary: keep the anchor and try again on the next change or launch.
                 return
