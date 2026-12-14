@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.11.0](https://github.com/sunvali/mivu/compare/ios-v1.10.0...ios-v1.11.0) (2026-12-14)
+
+
+### Features
+
+* **coach:** Pip's picks, options that fit your day from a menu or a question ([#204](https://github.com/sunvali/mivu/issues/204)) ([20630bf](https://github.com/sunvali/mivu/commit/20630bf0290d91e07337767a1c949eac77502f9c))
+* **goals:** track protein, carbs and fat in dietitian-style portions ([#202](https://github.com/sunvali/mivu/issues/202)) ([122bf77](https://github.com/sunvali/mivu/commit/122bf77204c9fd3906bb9e1f8ad4e051629cba4a))
+* **progress:** Pip's weekly letter, with a picture to share ([#205](https://github.com/sunvali/mivu/issues/205)) ([efaf8e0](https://github.com/sunvali/mivu/commit/efaf8e0a13abdd7b03f0944b812ac41a04d4e88c))
+* **widgets:** Pip's mood follows the day on the Home Screen ([#206](https://github.com/sunvali/mivu/issues/206)) ([d75be13](https://github.com/sunvali/mivu/commit/d75be13b3c8d80f4cbc0c0cedb152559566f5ced))
+
 ## [1.10.0](https://github.com/sunvali/mivu/compare/ios-v1.9.1...ios-v1.10.0) (2026-12-01)
 
 
