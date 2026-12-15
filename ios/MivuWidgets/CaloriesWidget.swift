@@ -96,16 +96,18 @@ struct CaloriesWidgetView: View {
 
     private var medium: some View {
         ZStack(alignment: .bottomTrailing) {
-            pip(height: mediumPip)
-            if snapshot?.hasDiary == true {
-                // Pip's line sits over his head; a tint rather than a solid fill, so it stays readable in tinted and clear modes.
-                mood.line.font(.caption.weight(.semibold)).foregroundStyle(Color.diaryText)
-                    .lineLimit(1).minimumScaleFactor(0.85)
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(Color.diaryAccent.opacity(0.14), in: .capsule)
-                    .frame(maxWidth: 180, alignment: .trailing)
-                    .padding([.top, .trailing], 12)
-                    .frame(maxHeight: .infinity, alignment: .top)
+            // The bubble stands on Pip's head, so his line reads as his and not as a third button.
+            VStack(alignment: .trailing, spacing: -4) {
+                if snapshot?.hasDiary == true {
+                    // A neutral tint, not the buttons' teal; a tint rather than a solid fill stays readable in tinted and clear modes.
+                    mood.line.font(.caption.weight(.semibold)).foregroundStyle(Color.diaryText)
+                        .lineLimit(1).minimumScaleFactor(0.85)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Color.diaryText.opacity(0.07), in: SpeechBubble(tailInset: 40))
+                        .frame(maxWidth: 180, alignment: .trailing)
+                        .padding(.trailing, 12)
+                }
+                pip(height: mediumPip)
             }
             VStack(alignment: .leading, spacing: 0) {
                 if let snapshot, snapshot.hasDiary {
@@ -178,7 +180,8 @@ struct CaloriesWidgetView: View {
 
     private func pip(height: CGFloat) -> some View {
         // The sticker carries its own margin, so it stands closer to the corner than the text does.
-        mood.pose.frame(height: height).padding([.trailing, .bottom], 6)
+        // Mirrored in right-to-left layouts with the bubble, so its tail still finds his head.
+        mood.pose.flipsForRightToLeftLayoutDirection(true).frame(height: height).padding([.trailing, .bottom], 6)
     }
 
     // MARK: Lock Screen
@@ -216,6 +219,24 @@ struct CaloriesWidgetView: View {
         }
     }
 
+}
+
+/// Pip's speech bubble with its tail pointing down at his head. One path, so a translucent fill stays even where they join.
+private struct SpeechBubble: Shape {
+    /// The tail's distance from the trailing edge: over Pip's head in the medium widget.
+    let tailInset: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let x = rect.maxX - tailInset
+        var tail = Path()
+        tail.move(to: CGPoint(x: x - 6, y: rect.maxY - 2))
+        tail.addLine(to: CGPoint(x: x, y: rect.maxY + 6))
+        tail.addLine(to: CGPoint(x: x + 6, y: rect.maxY - 2))
+        tail.closeSubpath()
+        return Path(roundedRect: rect, cornerRadius: rect.height / 2).union(tail)
+    }
+
+    var layoutDirectionBehavior: LayoutDirectionBehavior { .mirrors }
 }
 
 /// The first-run text both Home Screen widgets show until a diary exists.
