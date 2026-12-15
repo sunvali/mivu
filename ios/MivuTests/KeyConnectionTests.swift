@@ -46,6 +46,16 @@ import Testing
         #expect(throws: SessionError.noActiveSession) { _ = try f.connection.inference() }
     }
 
+    /// App Review 5.1.1(ii): removing the key withdraws consent, so adding one again asks first.
+    @Test func removingAKeyWithdrawsItsConsentButNotChatGPTs() async throws {
+        let f = try await Fixture.connected(.claude); defer { f.cleanup() }
+        f.connection.removeKey(for: .claude)
+        #expect(!f.connection.consented(to: .claude))
+        f.connection.recordConsent(to: .openAI)
+        f.connection.removeKey(for: .openAI)
+        #expect(f.connection.sharingConsented, "An OpenAI key shares ChatGPT's consent, which stays until ChatGPT is disconnected")
+    }
+
     @Test func switchingProviderOrModelEndsARequestBoundToTheOldOne() async throws {
         let f = try await Fixture.connected(.claude); defer { f.cleanup() }
         let boundToHaiku = try f.connection.inference()

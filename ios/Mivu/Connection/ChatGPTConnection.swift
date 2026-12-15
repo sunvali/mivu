@@ -533,6 +533,8 @@ final class ChatGPTConnection {
 
     func removeKey(for service: KeyService) {
         do { try keyStore.remove(service) } catch { notice = .storageFailed; return }
+        // Removing the key withdraws consent (App Review 5.1.1(ii)); OpenAI's is ChatGPT's too, so it stays.
+        if service != .openAI { preferences.removeObject(forKey: service.consentKey) }
         keyRevision += 1
         connectedServices.remove(service)
         serviceModels[service] = nil

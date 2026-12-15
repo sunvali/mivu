@@ -19,8 +19,23 @@ The owner picked this up again and asked for Grok next to the existing four. Don
   page (for example "Make a key in xAI Console."). ChatGPT's own "Manage usage" link is unchanged.
 - New strings are translated into Hebrew, Spanish and Russian by agents, not by a native speaker.
 
-Still open: live tests with real keys (now five services), privacy policy and App Privacy answers naming Anthropic,
-Google, xAI and OpenRouter, the under-18 decision, Android.
+- Removing a key now withdraws that service's consent (App Review 5.1.1(ii)); OpenAI's stays, as it is ChatGPT's too.
+
+An App Review reading on 2026-12-15 (guidelines fetched that day; a reading, not a reviewer's verdict) found, before
+any submission that contains this:
+
+1. **Privacy policy** (5.1.1(i), 5.1.2(i)): name Anthropic, Google, xAI, OpenRouter and the model makers behind
+   OpenRouter, the data sent, that it goes only after consent, and how to withdraw (remove the key, delete with the
+   company). The in-app consent already meets 5.1.2(i).
+2. **Reviewer access** (2.1(a)): a working Gemini key or OpenRouter account in the review notes, the path
+   Settings › Coach AI › Gemini › Add key, and a short demo video.
+3. **Review notes** in `docs/development/app-store-submission.md` (2.3, 3.1.1): say five services exist, that a
+   key unlocks no Mivu feature, and that Mivu sells and links to nothing. OpenRouter's sign-in opens its own page,
+   which may show a credit prompt; check it, or leave OpenRouter out of that release.
+4. Have each service's terms link ready (5.2.2); keep "Claude", "Gemini", "Grok" and "OpenAI" out of listing text
+   and keywords (5.2.1).
+
+Still open: live tests with real keys (now five services), the items above, the under-18 decision, Android.
 
 ## State
 
