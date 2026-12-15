@@ -83,6 +83,16 @@ import Testing
         #expect(await camera.state.phase == .closed)
     }
 
+    @Test func returningToTheAppRestartsAnInterruptedCamera() async throws {
+        let camera = CoachCameraSession(dependencies: .init(available: { true }, authorization: { .authorized }, capture: { try Task10JPEG.tagged() }))
+        try await camera.open(presentationID: UUID(), ownership: Task10Fixture.ownership())
+        try await camera.interrupted()
+        try await camera.setForeground(false)
+        try await camera.setForeground(true)
+        #expect(await camera.state.phase == .running)
+        try await camera.close()
+    }
+
     @Test(arguments: [false, true])
     func cancelledStartupCannotOpenAfterCloseBeforeActorEntry(replaced: Bool) async throws {
         let gate = Task10Gate(), owner = Task10Fixture.ownership(), oldID = UUID(), newID = UUID()

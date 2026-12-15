@@ -132,8 +132,9 @@ actor CoachCameraSession {
             center.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: nil) { [weak self] _ in
                 Task { try? await self?.retry() }
             },
-            center.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] _ in
-                Task { await self?.runtimeFailure() }
+            center.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] note in
+                let reset = (note.userInfo?[AVCaptureSessionErrorKey] as? AVError)?.code == .mediaServicesWereReset
+                Task { await self?.runtimeFailure(reset: reset) }
             },
             // A tap holds focus on one spot; once the scene moves, the camera goes back to choosing for itself.
             center.addObserver(forName: AVCaptureDevice.subjectAreaDidChangeNotification, object: device, queue: nil) { [weak self] _ in
@@ -178,11 +179,13 @@ actor CoachCameraSession {
         if dependencies == nil, !session.isRunning { session.startRunning() }
         if Task.isCancelled { pause(); throw CancellationError() }
         state.isRunning = dependencies != nil || session.isRunning
-        state.phase = state.isRunning ? .running : .failed
+        // Started while the system still holds the camera, as when a shortcut opens the app: that ends by itself.
+        if !state.isRunning, session.isInterrupted { interruptionActive = true; state.phase = .interrupted }
+        else { state.phase = state.isRunning ? .running : .failed }
         publish()
     }
     private func pause() {
-        if dependencies == nil, session.isRunning { session.stopRunning() }
+        if dependencies == nil { session.stopRunning() }
         state.isRunning = false
         if state.phase == .running { state.phase = .paused }
         for id in Array(requests.keys) { cancelCapture(id) }
@@ -197,13 +200,24 @@ actor CoachCameraSession {
             authorized = status == .authorized
             if !authorized, status != .notDetermined { pause(); state.phase = .denied; publish(); return }
         }
+        // The session was stopped while away, so no end-of-interruption notice will come for it.
+        if foreground, dependencies != nil || !session.isInterrupted { interruptionActive = false }
         if foreground { try resumeIfVisible() } else { pause(); publish() }
     }
+    /// The session stays started: AVFoundation resumes it and posts the end notice, which calls `retry`.
     func interrupted() async throws {
-        guard state.presentationID != nil else { return }
-        interruptionActive = true; pause(); state.phase = .interrupted; publish()
+        // The notice comes on its own task, so the interruption may have ended already.
+        guard state.presentationID != nil, dependencies != nil || session.isInterrupted else { return }
+        interruptionActive = true; state.isRunning = false; state.phase = .interrupted
+        for id in Array(requests.keys) { cancelCapture(id) }
+        publish()
     }
-    private func runtimeFailure() { guard state.presentationID != nil else { return }; pause(); state.phase = .failed; publish() }
+    private func runtimeFailure(reset: Bool) {
+        guard state.presentationID != nil else { return }
+        pause(); state.phase = .failed
+        // Apple's recovery for a media services reset is to start the session again.
+        if reset { try? resumeIfVisible() } else { publish() }
+    }
     func retry() async throws {
         guard state.presentationID != nil else { return }
         if dependencies == nil {
