@@ -3,13 +3,14 @@ import Security
 
 /// An AI service a person powers with their own credential, next to ChatGPT sign-in.
 enum KeyService: String, CaseIterable, Sendable {
-    case claude, openAI, gemini, openRouter
+    case claude, openAI, gemini, grok, openRouter
 
     var name: String {
         switch self {
         case .claude: "Claude"
         case .openAI: "OpenAI"
         case .gemini: "Gemini"
+        case .grok: "Grok"
         case .openRouter: "OpenRouter"
         }
     }
@@ -20,54 +21,38 @@ enum KeyService: String, CaseIterable, Sendable {
         case .claude: "Anthropic"
         case .openAI: "OpenAI"
         case .gemini: "Google"
+        case .grok: "xAI"
         case .openRouter: "OpenRouter"
         }
     }
 
     var caption: String {
         switch self {
-        case .claude, .openAI: "Paste a key · pay per use"
+        case .claude, .openAI, .grok: "Paste a key · pay per use"
         case .gemini: "Paste a key · has a free tier"
         case .openRouter: "Sign in · one account, many models"
         }
     }
 
-    /// What the "Get a key" page is called, so the link says where it leads.
+    /// Where people make a key and check their credit. Named, never linked: those pages sell credit (App Review 3.1.1).
     var keyPageName: String {
         switch self {
         case .claude: "Claude Console"
         case .openAI: "OpenAI Platform"
         case .gemini: "Google AI Studio"
+        case .grok: "xAI Console"
         case .openRouter: "OpenRouter"
         }
     }
 
-    var keyPage: URL {
-        let page = switch self {
-        case .claude: "https://platform.claude.com/settings/keys"
-        case .openAI: "https://platform.openai.com/api-keys"
-        case .gemini: "https://aistudio.google.com/apikey"
-        case .openRouter: "https://openrouter.ai/settings/keys"
-        }
-        return URL(string: page)!
-    }
 
-    var usagePage: URL {
-        let page = switch self {
-        case .claude: "https://platform.claude.com/usage"
-        case .openAI: "https://platform.openai.com/usage"
-        case .gemini: "https://aistudio.google.com/usage"
-        case .openRouter: "https://openrouter.ai/activity"
-        }
-        return URL(string: page)!
-    }
-
-    // Model ids looked up on 2026-11-14: each service's cheapest chat model that reads photos and calls tools.
+    // Model ids looked up on 2026-11-14 (Grok on 2026-12-15): each service's cheapest chat model that reads photos and calls tools.
     var defaultModel: String {
         switch self {
         case .claude: "claude-haiku-5-5"
         case .openAI: "gpt-6-luna"
         case .gemini: "gemini-3.5-flash-lite"
+        case .grok: "grok-4.3"
         case .openRouter: "anthropic/claude-haiku-5.5"
         }
     }
@@ -93,6 +78,7 @@ enum KeyService: String, CaseIterable, Sendable {
         case .claude: modelID.hasPrefix("claude-")
         case .openAI: modelID.hasPrefix("gpt-") && none(["audio", "realtime", "tts", "transcribe", "image", "search", "embedding", "instruct"])
         case .gemini: modelID.contains("gemini-") && none(["embedding", "image", "tts", "audio", "live"])
+        case .grok: modelID.hasPrefix("grok-") && none(["imagine", "image", "voice", "video"])
         case .openRouter: shortlist.contains { $0.slug == modelID }
         }
     }

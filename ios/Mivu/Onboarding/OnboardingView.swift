@@ -217,10 +217,6 @@ struct OnboardingView: View {
                 Text("Shares your answers with ChatGPT after you agree.")
                     .font(.caption).foregroundStyle(Color.diarySecondary).multilineTextAlignment(.center)
             }
-            // ChatGPT stays the main path; the key services sit behind one quiet link.
-            Button("Use another AI") { showOtherAI = true }
-                .font(.subheadline.weight(.medium)).frame(minHeight: 44).accessibilityIdentifier("onboardingUseAnotherAI")
-                .disabled(connection.isConnecting || asking || saving)
         }
     }
 
@@ -518,6 +514,12 @@ struct OnboardingView: View {
                 footnote(String(localized: String.LocalizationValue(notice.rawValue)))
             }
             if showsTune, typeSize.isAccessibilitySize { tuneButton }
+            // ChatGPT stays the main path; the key services sit in the page, behind one quiet link. Also offered when the plan can't connect.
+            if reply == nil && !connection.tunesTargets {
+                Button("Use another AI") { showOtherAI = true }
+                    .font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("onboardingUseAnotherAI")
+                    .disabled(connection.isConnecting || asking || saving)
+            }
             footnote(String(localized: "These are estimates, not medical advice. Check with a doctor or registered dietitian before big changes to how you eat, especially if you have a health condition. You can change targets any time in Settings › Goals."))
         }
     }

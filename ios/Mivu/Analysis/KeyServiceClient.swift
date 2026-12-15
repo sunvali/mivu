@@ -12,12 +12,13 @@ struct KeyServiceClient: Sendable {
         case .claude: "https://api.anthropic.com/v1/models?limit=100"
         case .openAI: "https://api.openai.com/v1/models"
         case .gemini: "https://generativelanguage.googleapis.com/v1beta/openai/models"
+        case .grok: "https://api.x.ai/v1/models"
         case .openRouter: "https://openrouter.ai/api/v1/key"
         }
         let reply: Data
         do { reply = try await send(request(service, address, key: key)) }
-        // Google answers a wrong key with 400, and this request has nothing else that could be invalid.
-        catch ResponsesClient.Failure.http(status: 400) where service == .gemini { throw ResponsesClient.Failure.unauthorized }
+        // Google and xAI answer a wrong key with 400, and this request has nothing else that could be invalid.
+        catch ResponsesClient.Failure.http(status: 400) where service == .gemini || service == .grok { throw ResponsesClient.Failure.unauthorized }
         if service == .openRouter { return service.shortlist }
         struct Catalog: Decodable {
             struct Model: Decodable { let id: String; let display_name: String? }
@@ -41,9 +42,12 @@ struct KeyServiceClient: Sendable {
             var call = try request(service, "https://api.anthropic.com/v1/messages", key: key)
             call.httpBody = try MessagesWire.body(model: model, input: input, toolNamespace: toolNamespace)
             return try MessagesWire.result(await send(call))
-        case .gemini, .openRouter:
-            let address = service == .gemini ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
-                : "https://openrouter.ai/api/v1/chat/completions"
+        case .gemini, .grok, .openRouter:
+            let address = switch service {
+            case .gemini: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+            case .grok: "https://api.x.ai/v1/chat/completions"
+            default: "https://openrouter.ai/api/v1/chat/completions"
+            }
             var call = try request(service, address, key: key)
             call.httpBody = try ChatCompletionsWire.body(model: model, input: input, toolNamespace: toolNamespace)
             return try ChatCompletionsWire.result(await send(call))

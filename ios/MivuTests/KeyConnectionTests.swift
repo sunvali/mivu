@@ -14,7 +14,6 @@ import Testing
         #expect(f.connection.provider == .claude && f.connection.canInfer && f.connection.tunesTargets)
         #expect(f.connection.selectedModel(for: .claude) == "claude-haiku-5-5")
         #expect(f.connection.activeName == "Claude")
-        #expect(f.connection.activeUsagePage == KeyService.claude.usagePage)
         #expect(!f.preferences.dictionaryRepresentation().values.contains { "\($0)".contains("fixture-key") })
     }
 
@@ -136,7 +135,7 @@ import Testing
 
     @Test func failureCopyNamesTheActiveService() {
         #expect(coachFailureText(ResponsesClient.Failure.quotaReached, serviceName: "Claude")
-            == "Your Claude account is out of credit or over its limit. Your message is saved; see Manage usage in Settings.")
+            == "Your Claude account is out of credit or over its limit. Your message is saved; try again once it has credit.")
         #expect(coachFailureText(ResponsesClient.Failure.quotaReached, serviceName: nil)
             == "You've reached your ChatGPT usage limit. Your message is saved; see Manage usage in Settings.")
         #expect(coachFailureText(ResponsesClient.Failure.usageUnavailable, serviceName: "Gemini")

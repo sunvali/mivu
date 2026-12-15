@@ -100,9 +100,9 @@ final class ChatGPTConnection {
     private var keyRevision = 0
 
     /// `apple` is the on-device model, a no-account fallback for logging; ChatGPT is the main Coach.
-    /// The other four run on the person's own key.
+    /// The others run on the person's own key.
     enum Provider: String, CaseIterable {
-        case apple, chatGPT, claude, openAI, gemini, openRouter
+        case apple, chatGPT, claude, openAI, gemini, grok, openRouter
         var keyService: KeyService? { KeyService(rawValue: rawValue) }
     }
 
@@ -139,7 +139,6 @@ final class ChatGPTConnection {
         return provider == .apple ? appleModelAvailable() : planAuthorized
     }
     var activeName: String { provider.keyService?.name ?? (provider == .apple ? "Apple Intelligence" : "ChatGPT") }
-    var activeUsagePage: URL? { provider.keyService?.usagePage ?? (provider == .chatGPT ? MivuLinks.chatGPTUsage : nil) }
     var appleAvailable: Bool { appleModelAvailable() }
     var appleSupported: Bool { appleModelSupported() }
     /// The models Coach may list: only the Coach AI chosen in Settings, never the other provider's.

@@ -23,13 +23,14 @@ import Testing
 
     @Test func openAIKeySharesTheExistingOpenAIConsent() {
         #expect(KeyService.openAI.consentKey == "openAISharingConsent")
-        #expect(Set(KeyService.allCases.map(\.consentKey)).count == 4)
+        #expect(Set(KeyService.allCases.map(\.consentKey)).count == 5)
     }
 
     @Test func pickerHidesModelsThatCannotChat() {
         #expect(KeyService.claude.lists("claude-haiku-5-5"))
         #expect(!KeyService.openAI.lists("text-embedding-3-small"))
         #expect(!KeyService.gemini.lists("models/gemini-embedding-2"))
+        #expect(!KeyService.grok.lists("grok-imagine-image"))
         #expect(KeyService.allCases.allSatisfy { $0.lists($0.defaultModel) })
     }
 }

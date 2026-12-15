@@ -115,7 +115,7 @@ import XCTest
         app.launch()
         XCTAssertTrue(app.navigationBars["Coach"].waitForExistence(timeout: 15))
         openConnectionSettings(in: app)
-        for service in ["claude", "openAI", "gemini", "openRouter"] {
+        for service in ["claude", "openAI", "gemini", "grok", "openRouter"] {
             XCTAssertTrue(app.buttons["keyService." + service].waitForExistence(timeout: 5), service)
         }
         let claude = app.buttons["keyService.claude"]

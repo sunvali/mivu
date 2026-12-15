@@ -262,7 +262,8 @@ import XCTest
         app.launchArguments = ["--diary-ui-test", UUID().uuidString, "--onboarding-ui-test", "--plan-not-eligible-fixture", "--proof-english"]
         app.launch()
         let save = answerSetup(in: app)
-        XCTAssertFalse(app.buttons["onboardingTune"].exists, "Connect can never succeed for this account, so the estimate is all setup offers")
+        XCTAssertFalse(app.buttons["onboardingTune"].exists, "Connect can never succeed for this account")
+        XCTAssertTrue(app.buttons["onboardingUseAnotherAI"].exists, "Another AI can still tune the targets")
         save.tap()
         XCTAssertTrue(app.buttons["logMeal"].waitForExistence(timeout: 10), "Setup finishes without a ChatGPT connection")
     }
@@ -273,7 +274,11 @@ import XCTest
         _ = answerSetup(in: app)
         // ChatGPT stays the main tune button; the key services sit behind one quiet link.
         let other = app.buttons["onboardingUseAnotherAI"]
-        XCTAssertTrue(other.waitForExistence(timeout: 5) && other.isHittable)
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        // The link sits in the page; on short screens it starts under the action bar, which isHittable does not see.
+        let tune = app.buttons["onboardingTune"]
+        for _ in 0..<4 where other.frame.maxY > tune.frame.minY - 40 { app.swipeUp() }
+        XCTAssertLessThan(other.frame.maxY, tune.frame.minY - 40, "Scrolled clear of the action bar")
         XCTAssertEqual(app.buttons["onboardingTune"].label, "Tune with ChatGPT")
         let step = XCTAttachment(screenshot: app.screenshot()); step.name = "Setup results step"; step.lifetime = .keepAlways; add(step)
         other.tap()

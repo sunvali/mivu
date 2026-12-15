@@ -649,10 +649,14 @@ struct CoachView: View {
                 } else if coach.connection.provider == .apple {
                     Text("Apple Intelligence on iPhone only logs meals and changes amounts, with lower accuracy. Choose ChatGPT in Settings → Coach AI for more.")
                         .font(.caption).foregroundStyle(Color.diarySecondary).accessibilityIdentifier("coachAppleLimits")
-                } else if let usage = coach.connection.activeUsagePage, coach.connection.canInfer {
+                } else if let service = coach.connection.provider.keyService {
+                    // No link: a key service's usage page sells credit (App Review 3.1.1).
+                    Text("Using your \(service.name) key").foregroundStyle(Color.diarySecondary)
+                        .font(.caption).frame(minHeight: 44).accessibilityIdentifier("coachPlanUsage")
+                } else if coach.connection.provider == .chatGPT, coach.connection.canInfer {
                     HStack(spacing: 4) {
-                        Text(coach.connection.provider.keyService.map { "Using your \($0.name) key" } ?? "Using ChatGPT plan").foregroundStyle(Color.diarySecondary)
-                        Link("Manage usage", destination: usage)
+                        Text("Using ChatGPT plan").foregroundStyle(Color.diarySecondary)
+                        Link("Manage usage", destination: MivuLinks.chatGPTUsage)
                             .fontWeight(.semibold).foregroundStyle(Color.diaryAccent).frame(minHeight: 44)
                     }
                     .font(.caption).accessibilityIdentifier("coachPlanUsage")

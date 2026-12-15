@@ -9,7 +9,11 @@ extension View {
             Button("Agree and Continue") { connection.recordConsent(to: service); onAgree() }
             Button("Not Now", role: .cancel) {}
         } message: {
-            Text("To estimate nutrition and answer Coach, Mivu sends \(service.company), using your own \(service.name) account, what you record: meals, photos, messages, weights, workouts, goals and profile details.\(service == .openRouter ? " OpenRouter passes it on to the maker of the model you pick." : "") Your diary stays on this iPhone, and you can remove the key any time in Settings.")
+            if service == .openRouter {
+                Text("To estimate nutrition and answer Coach, Mivu sends OpenRouter, using your own OpenRouter account, what you record: meals, photos, messages, weights, workouts, goals and profile details. OpenRouter passes it on to the maker of the model you pick. Your diary stays on this iPhone, and you can remove the key any time in Settings.")
+            } else {
+                Text("To estimate nutrition and answer Coach, Mivu sends \(service.company), using your own \(service.name) account, what you record: meals, photos, messages, weights, workouts, goals and profile details. Your diary stays on this iPhone, and you can remove the key any time in Settings.")
+            }
         }
     }
 }
@@ -103,17 +107,6 @@ struct ConnectKeyServiceView: View {
 
     @ViewBuilder private var paste: some View {
         Section {
-            Link(destination: service.keyPage) {
-                let open = Label("Open \(service.keyPageName)", systemImage: "arrow.up.right").labelStyle(.titleAndIcon).fontWeight(.semibold)
-                ViewThatFits(in: .horizontal) {
-                    HStack { Text("Get a key").foregroundStyle(Color.diaryText); Spacer(minLength: 12); open }
-                    VStack(alignment: .leading, spacing: 4) { Text("Get a key").foregroundStyle(Color.diaryText); open }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(minHeight: 44)
-            }
-        }
-        Section {
             SecureField("Paste your key", text: $key)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .accessibilityIdentifier("keyField").frame(minHeight: 44)
@@ -123,7 +116,8 @@ struct ConnectKeyServiceView: View {
         } header: {
             Text("Your key")
         } footer: {
-            Text("Stays in this iPhone's Keychain. Never in backups or exports.")
+            // Named, not linked: the page also sells credit (App Review 3.1.1).
+            Text("Make a key in \(service.keyPageName). It stays in this iPhone's Keychain, never in backups or exports.")
         }
         Section {
             Button(action: save) {
@@ -166,10 +160,10 @@ struct ConnectKeyServiceView: View {
             catch {
                 // The typed key stays in the field so a typo can be fixed.
                 message = switch error as? KeyConnectionError {
-                case .invalidKey: "Enter the key without spaces."
-                case .rejected: "\(service.name) rejected this key. Check it and try again."
-                case .storage: "Could not save this key securely. Your input is still here."
-                default: "Couldn't reach \(service.name). Check your connection and try again."
+                case .invalidKey: String(localized: "Enter the key without spaces.")
+                case .rejected: String(localized: "\(service.name) rejected this key. Check it and try again.")
+                case .storage: String(localized: "Could not save this key securely. Your input is still here.")
+                default: String(localized: "Couldn't reach \(service.name). Check your connection and try again.")
                 }
             }
         }

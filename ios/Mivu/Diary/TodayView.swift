@@ -246,7 +246,7 @@ struct DiaryRootView: View {
         .onChange(of: connection.sessionRevision) { _, _ in coach.cancel() }
         .onChange(of: connection.canInfer) { _, ready in if ready { coach.resume() } }
         // A reply bound to the old key service or its model ends as "connection changed"; restart it on the new choice.
-        .onChange(of: [connection.provider.rawValue, connection.provider.keyService.map { connection.selectedModel(for: $0) } ?? ""]) { old, new in
+        .onChange(of: coachAIChoice) { old, new in
             guard old.first != new.first || connection.provider.keyService != nil else { return }
             coach.cancel(); Task { await coach.waitForWorker(); coach.resume() }
         }
@@ -289,6 +289,11 @@ struct DiaryRootView: View {
             if value == .active { endBackgroundLease(); Task { await connection.enterForeground(); await coach.waitForWorker(); coach.enterForeground(); await drainSiriPrompts() }; model.resumeWorker(allowProcessing: true); model.queueBackup() }
         }
     }
+    /// The Coach AI and, for a key service, its model.
+    private var coachAIChoice: [String] {
+        [connection.provider.rawValue, connection.provider.keyService.map { connection.selectedModel(for: $0) } ?? ""]
+    }
+
     private var companionView: some View {
         routedContent
         .onChange(of: selectedTab) { _, value in

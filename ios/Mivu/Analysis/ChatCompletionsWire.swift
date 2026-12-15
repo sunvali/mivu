@@ -1,6 +1,6 @@
 import Foundation
 
-/// OpenAI-style Chat Completions, as Gemini's compatibility address and OpenRouter speak it.
+/// OpenAI-style Chat Completions, as Gemini's compatibility address, xAI and OpenRouter speak it.
 enum ChatCompletionsWire {
     static func body(model: String, input: [CoachInferenceInput], toolNamespace: Data?) throws -> Data {
         guard !model.isEmpty, !input.isEmpty, input.count <= 128 else { throw ResponsesClient.Failure.invalidInput }

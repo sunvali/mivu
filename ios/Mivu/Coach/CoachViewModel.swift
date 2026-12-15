@@ -906,7 +906,7 @@ func coachFailureText(_ error: any Error, serviceName: String?) -> String? {
     }
     return switch (failure, serviceName) {
     case (.quotaReached, nil): String(localized: "You've reached your ChatGPT usage limit. Your message is saved; see Manage usage in Settings.")
-    case (.quotaReached, let name?): String(localized: "Your \(name) account is out of credit or over its limit. Your message is saved; see Manage usage in Settings.")
+    case (.quotaReached, let name?): String(localized: "Your \(name) account is out of credit or over its limit. Your message is saved; try again once it has credit.")
     case (.unauthorized, let name?), (.forbidden, let name?): String(localized: "\(name) rejected your key. Your message is saved; replace the key in Settings.")
     default: nil
     }

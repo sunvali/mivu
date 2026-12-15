@@ -20,13 +20,13 @@ Three reasons, all confirmed by the owner:
 
 ## Goals
 
-1. A person can connect **Claude, OpenAI, Gemini or OpenRouter** with their own
+1. A person can connect **Claude, OpenAI, Gemini, Grok or OpenRouter** with their own
    credential and get the same Coach as ChatGPT users: photo meals, questions,
    every Coach edit, and target tuning in setup.
 2. **One active AI at a time**, chosen in Settings. Nothing switches by itself.
 3. Setup keeps "Continue with ChatGPT" as the main button and adds one quiet
    link, "Use another AI".
-4. Claude, OpenAI and Gemini connect by **pasting a key**. OpenRouter connects
+4. Claude, OpenAI, Gemini and Grok connect by **pasting a key**. OpenRouter connects
    with a **sign-in button**, with no key to copy.
 5. Mivu picks a cheap, photo-capable **default model** per service. The person
    can change it with the model picker Settings already has.
@@ -64,10 +64,10 @@ Three reasons, all confirmed by the owner:
 
 ## Decided by the owner
 
-- The four services at launch: Claude, OpenAI, Gemini, OpenRouter.
+- The services at launch: Claude, OpenAI, Gemini, OpenRouter. Grok (xAI) was added on 2026-12-15 at the owner's request.
 - One active AI, picked in Settings.
 - Placement: quiet link in setup, full switcher in Settings.
-- Paste for three services, sign-in button for OpenRouter.
+- Paste for four services, sign-in button for OpenRouter.
 - Mivu picks the default model, and the person can change it.
 - Cost: one clear notice when connecting, plus a usage link.
 - Consent: a separate prompt, like ChatGPT's, not folded into the save button.
@@ -133,6 +133,7 @@ Three reasons, all confirmed by the owner:
 | OpenAI key | Responses, as today | None. Same client, the key is the bearer token. |
 | Claude | Anthropic Messages, native | One adapter. |
 | Gemini | Chat Completions, Google's OpenAI-compatible address | One adapter, shared. |
+| Grok | Chat Completions | The same shared adapter at `api.x.ai/v1`. xAI calls Chat Completions "legacy" beside its Responses API; a wrong key answers 400, as Gemini's does. |
 | OpenRouter | Chat Completions | The same shared adapter with a different address. |
 
 Claude uses its native format on purpose. Anthropic's own guidance is not to

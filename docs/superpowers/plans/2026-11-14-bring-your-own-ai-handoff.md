@@ -3,6 +3,25 @@
 Written 2026-11-14 for whoever picks this up next. It records what the code, the design and the test record do not:
 the state the work was left in, the decisions made while building, the App Store findings, and how to resume.
 
+## Update 2026-12-15
+
+The owner picked this up again and asked for Grok next to the existing four. Done since the handoff:
+
+- Rebased on `main` at `e4d037cb` (ios 1.11.0). Setup no longer has a connect step, so "Use another AI" now sits
+  under "Tune with ChatGPT" on the targets screen and tunes the targets once a key is saved.
+- **Grok (xAI)** added: pasted key, Chat Completions at `https://api.x.ai/v1`, default `grok-4.3` (the cheapest
+  model xAI lists with both image input and function calling, $1.25/$2.50 per million tokens, read from
+  docs.grok.com on 2026-12-15). A made-up key gets HTTP 400 "Incorrect API key provided" from both `/v1/models`
+  and `/v1/chat/completions`, so the key check treats 400 as rejected, as for Gemini.
+- "Antigravity" was asked for too. It is Google's coding app, not an API service; it runs on Gemini, which a Google
+  AI Studio key already covers. No separate entry.
+- App Store 3.1.1 item done: "Get a key" and the key-service "Manage usage" links are now plain text naming the
+  page (for example "Make a key in xAI Console."). ChatGPT's own "Manage usage" link is unchanged.
+- New strings are translated into Hebrew, Spanish and Russian by agents, not by a native speaker.
+
+Still open: live tests with real keys (now five services), privacy policy and App Privacy answers naming Anthropic,
+Google, xAI and OpenRouter, the under-18 decision, Android.
+
 ## State
 
 - **Parked by the owner on 2026-11-14.** Do not merge or submit without being asked.
@@ -24,7 +43,7 @@ the state the work was left in, the decisions made while building, the App Store
 | Parity row | `docs/parity.md`, id `byo-ai` |
 | Services, links, default models, Keychain store | `ios/Mivu/Connection/KeyService.swift` |
 | Claude request and reply translation | `ios/Mivu/Analysis/MessagesWire.swift` |
-| Gemini and OpenRouter translation | `ios/Mivu/Analysis/ChatCompletionsWire.swift` |
+| Gemini, Grok and OpenRouter translation | `ios/Mivu/Analysis/ChatCompletionsWire.swift` |
 | HTTP, status mapping, model lists | `ios/Mivu/Analysis/KeyServiceClient.swift` |
 | Choosing a service, saving a key, binding a reply | `ios/Mivu/Connection/ChatGPTConnection.swift`, section `// MARK: Key services` |
 | OpenRouter sign-in | `ios/Mivu/Connection/OpenRouterSignIn.swift` |

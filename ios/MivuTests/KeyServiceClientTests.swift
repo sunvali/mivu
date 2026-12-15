@@ -17,6 +17,7 @@ import Testing
     }
 
     @Test(arguments: [(KeyService.gemini, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"),
+                      (KeyService.grok, "https://api.x.ai/v1/chat/completions"),
                       (KeyService.openRouter, "https://openrouter.ai/api/v1/chat/completions")])
     func chatServicesUseBearerAtTheirOwnAddress(service: KeyService, url: String) async throws {
         let capture = RequestCapture()
@@ -38,10 +39,11 @@ import Testing
             try await KeyServiceClient(session: sessionReturning(status: status, body: Data("{}".utf8))).models(.gemini, key: "fixture-key") }
     }
 
-    /// Observed on 2026-11-14: Google answers a made-up key with 400 "Please pass a valid API key", not 401.
-    @Test func geminiKeyCheckTreatsItsBadKeyStatusAsRejected() async {
+    /// Observed with made-up keys: Google (2026-11-14) and xAI (2026-12-15) answer 400, not 401.
+    @Test(arguments: [KeyService.gemini, .grok])
+    func keyCheckTreatsABadKeyStatusOf400AsRejected(service: KeyService) async {
         await #expect(throws: ResponsesClient.Failure.unauthorized) {
-            try await KeyServiceClient(session: sessionReturning(status: 400, body: Data("{}".utf8))).models(.gemini, key: "fixture-key") }
+            try await KeyServiceClient(session: sessionReturning(status: 400, body: Data("{}".utf8))).models(service, key: "fixture-key") }
         await #expect(throws: ResponsesClient.Failure.http(status: 400)) {
             try await KeyServiceClient(session: sessionReturning(status: 400, body: Data("{}".utf8))).models(.openAI, key: "fixture-key") }
     }
@@ -56,6 +58,15 @@ import Testing
         let body = Data(#"{"data":[{"id":"models/gemini-fixture-flash"},{"id":"models/gemini-embedding-2"}]}"#.utf8)
         let models = try await KeyServiceClient(session: sessionReturning(status: 200, body: body)).models(.gemini, key: "fixture-key")
         #expect(models == [AvailableModel(slug: "gemini-fixture-flash", displayName: "gemini-fixture-flash")])
+    }
+
+    @Test func grokListsItsChatModelsWithBearer() async throws {
+        let capture = RequestCapture()
+        let body = Data(#"{"data":[{"id":"grok-4.3"},{"id":"grok-imagine-image"},{"id":"grok-voice-2.0"}]}"#.utf8)
+        let models = try await KeyServiceClient(session: sessionReturning(status: 200, body: body, capture: capture)).models(.grok, key: "fixture-key")
+        #expect(models == [AvailableModel(slug: "grok-4.3", displayName: "grok-4.3")])
+        #expect(capture.request?.url?.absoluteString == "https://api.x.ai/v1/models")
+        #expect(capture.request?.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-key")
     }
 
     @Test func claudeModelsKeepTheirDisplayNames() async throws {
