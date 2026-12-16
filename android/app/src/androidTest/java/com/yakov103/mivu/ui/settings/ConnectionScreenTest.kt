@@ -91,7 +91,7 @@ class ConnectionScreenTest {
         compose.onNodeWithText("Connect ChatGPT").assertIsDisplayed()
         compose.onNodeWithText("Privacy Policy").assertIsDisplayed()
         compose.onNodeWithText("Calorie and nutrition figures are estimates, not medical advice. Check with a doctor or registered " +
-            "dietitian before big changes to how you eat.").assertIsDisplayed()
+            "dietitian before big changes to how you eat.").performScrollTo().assertIsDisplayed()
         state = connected
         compose.onNodeWithText("ChatGPT").assertIsDisplayed()
         compose.onNodeWithText("Coach AI").performClick()
