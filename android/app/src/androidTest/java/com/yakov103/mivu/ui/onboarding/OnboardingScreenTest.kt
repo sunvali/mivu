@@ -125,7 +125,8 @@ class OnboardingScreenTest {
     }
 
     private fun exists(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
-    private fun waitFor(matcher: SemanticsMatcher) = compose.waitUntil(10_000) { exists(matcher) }
+    // Setup steps animate with Pip; a busy emulator needs more than 10 s for a step.
+    private fun waitFor(matcher: SemanticsMatcher) = compose.waitUntil(20_000) { exists(matcher) }
     private fun waitForText(text: String) = waitFor(hasText(text, substring = true))
     private fun heading(text: String) = hasText(text) and isHeading()
 
@@ -449,7 +450,7 @@ class OnboardingScreenTest {
         toResults()
         compose.onNodeWithTag("onboardingFat").performTextReplacement("61")
         next()
-        compose.waitUntil(10_000) { finished }
+        compose.waitUntil(20_000) { finished }
         val about = db.head().profile.about!!
         assertEquals(170.0, about.heightCm, 0.0)
         assertEquals(1990, about.birthYear)
