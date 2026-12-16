@@ -60,3 +60,19 @@ Source `b15e3db16a2dfb35ac96087640dfdbadb60dcbb9`, emulator `Mivu_Parity_2` (And
 - Code review: the targets math matches iOS number for number. Fixed here: a kilogram-to-pound switch kept the shorter ruler's last tick, so nothing above 286 lb could be entered (`MeasureRulerTest.aLongerRangeAfterAUnitSwitchReachesItsEnd` failed with 286.0 before the fix); the targets step checks the age rule again; the screenshot run is skipped unless asked for. Kept as on iOS: "Tune with ChatGPT" selects ChatGPT before sign-in, typed calories have no floor, and the pace rows stay visible with the pregnancy hold.
 - UX/UI review of the step screenshots: ship after fixes. It found the birth-year step showing no number. The cause was wider: every ruler's starting number was invisible until the ruler was touched (`MeasureRulerTest.theNumberIsDrawnBeforeAnythingIsTouched` counted 16 drawn pixels before the fix). Fixed here, and `light-04-birth-year.png` retaken. Kept as on iOS: the step order, activity and pace on one screen, the sex step without a Continue button, and the wording.
 - Senior QA walk-through on the emulator: blocked. The device-control tool stopped answering after a host restart ("Remote daemon RPC protocol is incompatible"), so setup was not driven by hand here; the evidence above is from Compose tests and their screenshots.
+
+## Rerun after rebase (2026-12-16)
+
+Rebased on main `08193c52ff3c948ca141383711ee910f6a64f165` (after #144, #208, #209 and #210). Source `e6a8347ee91a0c7a027e130782d2c2645afce2dd`.
+macOS arm64, Android Studio JBR, emulator 37.2.12, AVD `Mivu_API37` (Pixel 8, API 37.0 Google Play arm64).
+- Conflict with #208 (ChatGPT plan not eligible) in `OnboardingScreen.kt`: the old Connect step is gone, so its plan
+  handling moved into the tuning section after the estimate, as on iOS (`OnboardingView.swift` `tuneButton`,
+  `showsTune`): the plan hint ("Requires ChatGPT Go or higher.") sits above "Tune with ChatGPT"; a plan that can't be
+  used hides tuning and says "Your ChatGPT plan can’t be used in other apps."; the permission notice is not repeated.
+  New test `ineligiblePlanKeepsTheEstimateAndSaysWhy` failed without the change and passes with it.
+  `availableNanoIsOfferedAndChosen` now scrolls to the Nano note, which the hint pushes down.
+- `docs/parity.md`: kept this branch's `onboarding` row and main's `today` row.
+- `./gradlew :app:testDebugUnitTest`: 487 tests, 0 failed. `TodayScreenTest` 20/20, `MeasureRulerTest` 7/7,
+  `ConnectionScreenTest` 19/19 (on the previous base).
+- `OnboardingScreenTest`: three class runs each had one to three different timeouts at a 10 s step wait while single
+  tests passed; the slowest tests took 13–27 s on this emulator. With the waits at 20 s: 29 passed, 0 failed.
