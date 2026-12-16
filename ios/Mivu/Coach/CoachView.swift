@@ -127,7 +127,7 @@ struct CoachView: View {
         DuoSplit(axis: .vertical, showsSecondary: atTable, followsCrease: !editing) {
             // At the kitchen table, the meal being made and what is left today stand above Pip's latest reply.
             VStack(spacing: 0) {
-                if atTable, !editing { AnyView(kitchenSummary) }
+                if atTable, !editing, kitchenMeal != nil || coach.diary.readModel?.activeGoal != nil { AnyView(kitchenSummary) }
                 conversation
             }
             // No minimum of its own: the summary must not push the standing half past the crease.

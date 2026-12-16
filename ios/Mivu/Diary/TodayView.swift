@@ -796,7 +796,7 @@ struct TodayView: View {
                 }.transition(.opacity)
             }
             Section {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: isShort ? 8 : 16) {
                     if let zones = model.pinnedZones {
                         // Beside the date, or under it when large text leaves no room.
                         ViewThatFits(in: .horizontal) {
@@ -1045,7 +1045,7 @@ struct TodayView: View {
     private var companionArt: some View {
         // 186 keeps the hero's old height; taller pushes the first meal row under the floating Log meal bar.
         CompanionView(presentation: companionOutput, darkMode: colorScheme == .dark,
-                      size: isShort ? 112 : typeSize.isAccessibilitySize ? 144 : 186, runtime: companionRuntime, onTouch: onCompanionTouch)
+                      size: isShort ? 80 : typeSize.isAccessibilitySize ? 144 : 186, runtime: companionRuntime, onTouch: onCompanionTouch)
             .onScrollVisibilityChange(threshold: 0.5) { visible in
                 companionVisible = visible; reportCompanionContext()
             }
@@ -1064,7 +1064,7 @@ struct TodayView: View {
         } else {
             HStack(alignment: .center, spacing: 8) {
                 companionArt
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: isShort ? 8 : 16) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(totals.kcal.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—")
                             .font(.system(size: 52, weight: .bold)).tracking(-2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)

@@ -28,7 +28,7 @@ struct QuickLogCameraView: View {
             ZStack {
                 Color.black.ignoresSafeArea()
                 CoachCameraPreview(camera: camera, presentationID: presentationID).ignoresSafeArea(edges: atTable ? [.top, .horizontal] : .all)
-                if covered { statusCover }
+                if covered, !saved { statusCover }
                 if let remaining = timer.remaining { CameraCountdownLabel(remaining: remaining) }
                 if saved { savedConfirmation }
                 if !atTable { controls }
