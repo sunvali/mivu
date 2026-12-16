@@ -186,7 +186,11 @@ struct CoachView: View {
                 }
             }
             .onAppear { showingDetail = true; reportCompanionContext() }
-            .onDisappear { showingDetail = false; reportCompanionContext() }
+        }
+        // A day also disappears when it pushes a meal. Keep the push active until
+        // the route clears or moves sideways, so Back can pop both levels at once.
+        .onChange(of: pushed.wrappedValue) { _, destination in
+            if destination == nil { showingDetail = false }
         }
         .sheet(item: $reportContext) { context in
             NavigationStack {

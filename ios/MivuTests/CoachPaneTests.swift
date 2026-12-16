@@ -293,8 +293,11 @@ private struct CoachSplitHarnessView: View {
                 )) { pane in
                     if case .meal(let id) = pane {
                         MealDetailView(model: model, mealID: id).environment(\.foodItemEditHost, state.host)
-                            .onAppear { state.pushedShown = true }.onDisappear { state.pushedShown = false }
+                            .onAppear { state.pushedShown = true }
                     }
+                }
+                .onChange(of: state.wide ? nil : state.pane) { _, destination in
+                    if destination == nil { state.pushedShown = false }
                 }
             }
         } secondary: {
