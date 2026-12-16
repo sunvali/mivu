@@ -290,8 +290,9 @@ class OnboardingViewModel(
             // Chips chosen in Settings or through Pip before any setup carry into the answers.
             profile.about?.let { about ->
                 heightText = shownHeight(about.heightCm, metricHeight); birthYearText = about.birthYear.toString()
-                sex = about.sex; sexChosen = true; activity = about.activity; pace = about.pace; tags = ArrayList(about.dietTags); notes = about.healthNotes
+                sex = about.sex; sexChosen = true; activity = about.activity; pace = about.pace; notes = about.healthNotes
             }
+            tags = ArrayList(profile.about?.dietTags ?: profile.looseDietTags ?: emptyList())
         }
         if (weight != null && weightText == DEFAULT_WEIGHT) {
             metricWeight = weight.unit != "lb"
@@ -394,14 +395,17 @@ class OnboardingViewModel(
                     val db = repository.database(profileID)
                     // The stored profile, not a cached one: Coach may have edited it, or a failed save already wrote `about`.
                     val latest = db.head().profile
-                    db.updateProfile(latest.copy(about = answers.about), latest)
+                    // The answers now hold the chips, as on iOS.
+                    db.updateProfile(latest.copy(about = answers.about, looseDietTags = null), latest)
                     val savedKg = db.read { tx -> tx.head.activeDayID?.let(tx::dayWeight) }?.let { if (it.unit == "lb") it.value * KG_PER_LB else it.value }
                     if (savedKg?.let { abs(it - answers.weightKg) >= 0.05 } != false) db.recordWeight(tenth(answers.weightKg))
                     // The day Today shows, so targets saved between midnight and the cutoff appear at once.
                     val today = db.read { tx -> tx.head.activeDayID?.let(tx::day)?.localDate } ?: wakingDateLabel(Instant.now(), latest.timeZoneID)
                     val existing = db.goal(today, exact = true)
                     db.setGoals(GoalRecord(existing?.id ?: UUID.randomUUID(), today, latest.timeZoneID, existing?.revision ?: 0, targets,
-                        tenth(answers.targetKg), existing?.exerciseCreditEnabled ?: false), existing?.revision)
+                        tenth(answers.targetKg), existing?.exerciseCreditEnabled ?: false,
+                        // An iOS portion plan sits beside the gram targets; Android has no switch for it yet, so it stays as it was.
+                        existing?.plan ?: db.goal(today)?.plan), existing?.revision)
                 }
                 saved = true
             } catch (e: CancellationException) {

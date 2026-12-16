@@ -8,6 +8,7 @@ import java.util.UUID
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.json.JsonElement
 
 // Ports of the Codable types in ios/Mivu/Coach/CoachModels.swift and CoachTools.swift (CoachClarification).
 
@@ -53,6 +54,8 @@ data class CoachTurn(
     val incomplete: Boolean? = null,
     /** Error case from the last failed run; never user or model text. */
     val failureReason: String? = null,
+    /** Pip's suggested options (iOS cards), written once when the turn completes; kept for iOS, not shown here yet. */
+    val picks: JsonElement? = null,
 )
 
 @Serializable

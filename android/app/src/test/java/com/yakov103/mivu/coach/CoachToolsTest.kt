@@ -308,6 +308,13 @@ class CoachToolsTest {
         assertEquals(plain.commandFingerprint(), titled.commandFingerprint())
     }
 
+    // As on iOS: gluten checks and portion groups are labels, so a retry that lacks them still matches its receipt.
+    @Test fun checksAndGroupsNeverChangeTheCommandFingerprint() {
+        val plain = write("log_food", """{"target_local_date":"2026-10-24","items":[$oneRow]}""") as CoachWrite.Food
+        val marked = plain.copy(items = plain.items.map { it.copy(checks = JsonArray(emptyList()), groups = listOf("carb")) })
+        assertEquals(plain.commandFingerprint(), marked.commandFingerprint())
+    }
+
     @Test fun healthWorkoutsCannotBeClaimedByTheModel() {
         val base = """"local_date":"2026-10-24","kind":"cardio","duration_minutes":30,"exercises":[],"estimated_burn_kcal":200"""
         assertTrue(write("log_workout", """{$base,"burn_source":"modelEstimate"}""") is CoachWrite.Workout)

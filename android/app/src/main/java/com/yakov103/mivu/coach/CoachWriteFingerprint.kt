@@ -24,8 +24,8 @@ import kotlinx.serialization.json.jsonObject
 fun CoachWrite.commandFingerprint(): String {
     fun nullable(value: Any?) = CoachTools.json(value)
     fun foods(items: List<FoodItem>) = items.map { item ->
-        // The estimating model is a label, not the command: a retry by the other model must match its receipt.
-        JsonObject(SwiftJson.encodeToJsonElement(FoodItem.serializer(), item).jsonObject - "id" - "estimatedBy")
+        // The estimating model, checks and groups are labels, not the command: a retry must match its receipt.
+        JsonObject(SwiftJson.encodeToJsonElement(FoodItem.serializer(), item).jsonObject - "id" - "estimatedBy" - "checks" - "groups")
     }
     fun workout(draft: WorkoutDraft) = mapOf("kind" to draft.kind.name, "duration" to draft.durationMinutes,
         "exercises" to draft.exercises.map { SwiftJson.encodeToJsonElement(WorkoutExercise.serializer(), it) },
