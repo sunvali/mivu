@@ -262,9 +262,31 @@ import XCTest
         app.launchArguments = ["--diary-ui-test", UUID().uuidString, "--onboarding-ui-test", "--plan-not-eligible-fixture", "--proof-english"]
         app.launch()
         let save = answerSetup(in: app)
-        XCTAssertFalse(app.buttons["onboardingTune"].exists, "Connect can never succeed for this account, so the estimate is all setup offers")
+        XCTAssertFalse(app.buttons["onboardingTune"].exists, "Connect can never succeed for this account")
+        XCTAssertTrue(app.buttons["onboardingUseAnotherAI"].exists, "Another AI can still tune the targets")
         save.tap()
         XCTAssertTrue(app.buttons["logMeal"].waitForExistence(timeout: 10), "Setup finishes without a ChatGPT connection")
+    }
+    func testSetupOffersAnotherAIBesideChatGPT() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--diary-ui-test", UUID().uuidString, "--onboarding-ui-test", "--proof-english"]
+        app.launch()
+        _ = answerSetup(in: app)
+        // ChatGPT stays the main tune button; the key services sit behind one quiet link.
+        let other = app.buttons["onboardingUseAnotherAI"]
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        // The link sits in the page; on short screens it starts under the action bar, which isHittable does not see.
+        let tune = app.buttons["onboardingTune"]
+        for _ in 0..<4 where other.frame.maxY > tune.frame.minY - 40 { app.swipeUp() }
+        XCTAssertLessThan(other.frame.maxY, tune.frame.minY - 40, "Scrolled clear of the action bar")
+        XCTAssertEqual(app.buttons["onboardingTune"].label, "Tune with ChatGPT")
+        let step = XCTAttachment(screenshot: app.screenshot()); step.name = "Setup results step"; step.lifetime = .keepAlways; add(step)
+        other.tap()
+        XCTAssertTrue(app.navigationBars["Use another AI"].waitForExistence(timeout: 5))
+        for service in ["claude", "openAI", "gemini", "grok", "openRouter"] { XCTAssertTrue(app.buttons["keyService." + service].exists, service) }
+        let list = XCTAttachment(screenshot: app.screenshot()); list.name = "Use another AI"; list.lifetime = .keepAlways; add(list)
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(other.waitForExistence(timeout: 5), "Cancelling returns to the targets with nothing chosen")
     }
     func testPrecisionGlassReferenceScreensInBothAppearances() {
         for mode in ["light", "dark"] {

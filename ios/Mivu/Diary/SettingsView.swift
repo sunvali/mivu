@@ -17,6 +17,8 @@ struct SettingsView: View {
     @State private var pendingRowDeletion: DiaryProfile?
     @State private var showDiagnostic = false
     @State private var showConnectionDiagnostic = false
+    @State private var replacingKey: KeyService?
+    @State private var removingKey: KeyService?
     @State private var showGoals = false
     @State private var showPipStickers = false
     @State private var sharingMivu = false
@@ -61,8 +63,8 @@ struct SettingsView: View {
                     NavigationLink(value: SettingsSection.backup) { settingsRow(String(localized: "Backup & export"), symbol: "square.and.arrow.up", color: .diaryProtein) }
                     NavigationLink(value: SettingsSection.connection) {
                         settingsRow(String(localized: "Coach AI"), symbol: "sparkles", color: .diaryFat,
-                                    value: connection.provider == .apple ? String(localized: "Apple Intelligence") : connection.planAuthorized ? String(localized: "ChatGPT")
-                                        : connection.planNotEligible ? String(localized: "Plan unavailable") : String(localized: "Connect ChatGPT"))
+                                    value: connection.provider.keyService?.name ?? (connection.provider == .apple ? String(localized: "Apple Intelligence") : connection.planAuthorized ? String(localized: "ChatGPT")
+                                        : connection.planNotEligible ? String(localized: "Plan unavailable") : String(localized: "Connect ChatGPT")))
                     }
                     NavigationLink(value: SettingsSection.nutritionSource) {
                         settingsRow(String(localized: "Nutrition source"), symbol: "fork.knife", color: .diaryCarbs, value: nutritionConfigured ? String(localized: "Configured") : String(localized: "Optional"))
@@ -279,25 +281,65 @@ struct SettingsView: View {
                 if model.readModel != nil { Section("Share a report") { DiaryReportSettings(model: model) } }
             case .connection:
                 Section {
-                    Picker("Coach AI", selection: $connection.provider) {
-                        Text("ChatGPT (recommended)").tag(ChatGPTConnection.Provider.chatGPT)
-                        // Hidden on iPhones that can never run it; shown but disabled while it is off or downloading.
-                        if connection.appleSupported {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Apple Intelligence on iPhone")
-                                Text(connection.appleAvailable ? "No account, but much lower accuracy" : "Turn on Apple Intelligence in iOS Settings, or wait for it to finish downloading")
-                                    .font(.caption).foregroundStyle(Color.diarySecondary)
-                            }
-                            .tag(ChatGPTConnection.Provider.apple).selectionDisabled(!connection.available(.apple))
+                    // One tick: tapping a connected AI makes it the Coach; an unconnected key service opens its connect screen.
+                    Button { connection.provider = .chatGPT } label: { coachAIRow(String(localized: "ChatGPT (recommended)"), provider: .chatGPT) }
+                    ForEach(KeyService.allCases) { service in
+                        let connected = connection.connectedServices.contains(service)
+                        KeyServiceLink(connection: connection, service: service) {
+                            coachAIRow(service.name, caption: connected ? String(localized: "Your key · connected") : nil, provider: .init(rawValue: service.rawValue)!,
+                                       action: connected ? nil : service.connectsBySignIn ? String(localized: "Sign in", comment: "Coach AI row action for a service that connects by signing in")
+                                           : String(localized: "Add key", comment: "Coach AI row action for a service that takes a pasted key"))
                         }
                     }
-                    .pickerStyle(.inline).labelsHidden()
+                    // Hidden on iPhones that can never run it; shown but disabled while it is off or downloading.
+                    if connection.appleSupported {
+                        Button { connection.provider = .apple } label: {
+                            coachAIRow(String(localized: "Apple Intelligence on iPhone"),
+                                       caption: connection.appleAvailable ? String(localized: "No account, but much lower accuracy")
+                                           : String(localized: "Turn on Apple Intelligence in iOS Settings, or wait for it to finish downloading"),
+                                       provider: .apple)
+                        }
+                        .disabled(!connection.available(.apple)).opacity(connection.available(.apple) ? 1 : 0.5)
+                    }
                 } header: { Text("Coach AI") } footer: {
                     switch connection.provider {
                     case .apple:
                         if connection.planNotEligible { Text("Using on-device AI. Your ChatGPT plan can’t be used in other apps.") }
                         else { Text("Runs on this iPhone with no account, but estimates are much less accurate. It only logs meals and changes amounts; connect ChatGPT for accurate estimates, questions and other edits.") }
                     case .chatGPT: Text("Uses your ChatGPT plan. Coach messages and photos you send are shared with OpenAI.")
+                    case .claude, .openAI, .gemini, .grok, .openRouter:
+                        Text("Uses your \(connection.activeName) key. Coach messages and photos you send are shared with \(connection.provider.keyService?.company ?? "").")
+                    }
+                }
+                if let service = connection.provider.keyService {
+                    Section(service.name) {
+                        if let models = connection.serviceModels[service], !models.isEmpty {
+                            Picker("Model", selection: Binding(get: { connection.selectedModel(for: service) },
+                                                               set: { connection.selectModel($0, for: service) })) {
+                                ForEach(models, id: \.slug) { Text($0.displayName).tag($0.slug) }
+                            }
+                        } else {
+                            LabeledContent("Model", value: connection.selectedModel(for: service))
+                        }
+                        // Named, not linked: the page sells credit (App Review 3.1.1).
+                        Text("Check usage and credit in \(service.keyPageName).").font(.subheadline).foregroundStyle(Color.diarySecondary)
+                        Button { replacingKey = service } label: {
+                            if service.connectsBySignIn { Text("Sign in again") } else { Text("Replace key") }
+                        }
+                        .frame(minHeight: 44).accessibilityIdentifier("replaceKey")
+                        Button("Remove \(service.name) key", role: .destructive) { removingKey = service }
+                            .frame(minHeight: 44).accessibilityIdentifier("removeKey")
+                        if let notice = connection.notice { Text(notice.rawValue).font(.subheadline).foregroundStyle(Color.diarySecondary) }
+                    }
+                    .task(id: service) { await connection.refreshServiceModels() }   // the list may not have loaded at launch
+                    .sheet(item: $replacingKey) { service in
+                        ConnectKeyServiceView(connection: connection, service: service) { replacingKey = nil }
+                    }
+                    .confirmationDialog("Remove this key?", isPresented: Binding(get: { removingKey != nil }, set: { if !$0 { removingKey = nil } }),
+                                        titleVisibility: .visible, presenting: removingKey) { service in
+                        Button("Remove \(service.name) key", role: .destructive) { connection.removeKey(for: service) }
+                    } message: { service in
+                        Text("Coach stops using \(service.name) until you add a key again. Your diary is not affected.")
                     }
                 }
                 if connection.provider == .chatGPT || connection.activeRegistrationID != nil {
@@ -402,6 +444,28 @@ struct SettingsView: View {
 
     /// Release builds strip languages that are not shipped yet, so this turns true when one ships.
     static var shipsSeveralLanguages: Bool { Bundle.main.localizations.filter { $0 != "Base" }.count > 1 }
+
+    private func coachAIRow(_ title: String, caption: String? = nil, provider: ChatGPTConnection.Provider, action: String? = nil) -> some View {
+        let name = VStack(alignment: .leading, spacing: 2) {
+            Text(title).foregroundStyle(Color.diaryText)
+            if let caption { Text(caption).font(.caption).foregroundStyle(Color.diarySecondary) }
+        }
+        let trailing = Group {
+            if connection.provider == provider {
+                Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.diaryAccent).accessibilityHidden(true)
+            } else if let action {
+                Text(action).font(.subheadline.weight(.semibold)).foregroundStyle(Color.diaryAccent)
+            }
+        }
+        // Side by side when it fits; stacked at the largest text sizes, where a shared line breaks words apart.
+        return ViewThatFits(in: .horizontal) {
+            HStack { name; Spacer(minLength: 12); trailing }
+            VStack(alignment: .leading, spacing: 4) { name; trailing }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minHeight: 44).contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(connection.provider == provider ? .isSelected : [])
+    }
 
     private func settingsRow(_ title: String, symbol: String, color: Color, value: String? = nil) -> some View {
         HStack(spacing: 16) {

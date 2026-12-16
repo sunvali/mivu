@@ -14,6 +14,7 @@ struct OnboardingView: View {
 
     @State private var step = Step.hello
     @State private var askSharingConsent = false
+    @State private var showOtherAI = false
     @State private var forward = true
     // Height and weights are typed text in the shown unit; values are stored metric.
     @State private var heightText: String
@@ -124,6 +125,9 @@ struct OnboardingView: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .openAIConsent(isPresented: $askSharingConsent, connection: connection) { connectChatGPT() }
+        .sheet(isPresented: $showOtherAI) {
+            UseAnotherAIView(connection: connection) { showOtherAI = false; Task { await askChatGPT() } }
+        }
         .sensoryFeedback(.selection, trigger: step)
         .sensoryFeedback(.success, trigger: savedCount)
         .onChange(of: portionsOn) { _, _ in suggestBudget() }
@@ -500,7 +504,7 @@ struct OnboardingView: View {
             }
             if askFailed {
                 VStack(alignment: .leading, spacing: 8) {
-                    footnote(String(localized: "ChatGPT couldn't answer just now. You can keep the estimate or try again."))
+                    footnote(String(localized: "\(connection.activeName) couldn't answer just now. You can keep the estimate or try again."))
                     Button("Try again", systemImage: "arrow.clockwise") { Task { await askChatGPT() } }
                         .buttonStyle(.glass).tint(.diaryAccent).frame(minHeight: 44)
                 }
@@ -510,6 +514,12 @@ struct OnboardingView: View {
                 footnote(String(localized: String.LocalizationValue(notice.rawValue)))
             }
             if showsTune, typeSize.isAccessibilitySize { tuneButton }
+            // ChatGPT stays the main path; the key services sit in the page, behind one quiet link. Also offered when the plan can't connect.
+            if reply == nil && !connection.tunesTargets {
+                Button("Use another AI") { showOtherAI = true }
+                    .font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44).accessibilityIdentifier("onboardingUseAnotherAI")
+                    .disabled(connection.isConnecting || asking || saving)
+            }
             footnote(String(localized: "These are estimates, not medical advice. Check with a doctor or registered dietitian before big changes to how you eat, especially if you have a health condition. You can change targets any time in Settings › Goals."))
         }
     }
@@ -559,10 +569,10 @@ struct OnboardingView: View {
 
     @ViewBuilder private var status: some View {
         if asking {
-            Label { Text("ChatGPT is tuning your targets…") } icon: { ProgressView().controlSize(.small) }
+            Label { Text("\(connection.activeName) is tuning your targets…") } icon: { ProgressView().controlSize(.small) }
                 .font(.subheadline).foregroundStyle(Color.diarySecondary)
         } else {
-            Label(reply == nil ? "Estimate" : "Tuned by ChatGPT", systemImage: reply == nil ? "function" : "sparkles")
+            Label(reply == nil ? "Estimate" : "Tuned by \(connection.activeName)", systemImage: reply == nil ? "function" : "sparkles")
                 .font(.footnote.weight(.semibold)).foregroundStyle(Color.diaryAccent)
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(Capsule().fill(Color.diaryAccent.opacity(0.12)))

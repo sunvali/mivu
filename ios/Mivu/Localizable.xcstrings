@@ -2119,6 +2119,75 @@
         }
       }
     },
+    "Sign in" : {
+      "comment" : "Coach AI row action for a service that connects by signing in",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כניסה"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Войти"
+          }
+        }
+      }
+    },
+    "Sign in again" : {
+      "comment" : "Button that signs in to the AI service again (OpenRouter)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión de nuevo"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כניסה מחדש"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Войти снова"
+          }
+        }
+      }
+    },
+    "Sign in to %@" : {
+      "comment" : "Button that opens the AI service sign-in page, e.g. \"Sign in to OpenRouter\"",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión en %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כניסה ל-%@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Войти в %@"
+          }
+        }
+      }
+    },
     "Smaller portion…" : {
       "comment" : "Coach quick-prompt chip that starts asking Coach to shrink the meal just logged",
       "localizations" : {
@@ -2397,6 +2466,34 @@
         }
       }
     },
+    "To estimate nutrition and answer Coach, Mivu sends %@, using your own %@ account, what you record: meals, photos, messages, weights, workouts, goals and profile details. Your diary stays on this iPhone, and you can remove the key any time in Settings." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "To estimate nutrition and answer Coach, Mivu sends %1$@, using your own %2$@ account, what you record: meals, photos, messages, weights, workouts, goals and profile details. Your diary stays on this iPhone, and you can remove the key any time in Settings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para estimar la nutrición y responder en Coach, Mivu envía a %1$@, a través de tu propia cuenta de %2$@, lo que registras: comidas, fotos, mensajes, registros de peso, entrenamientos, objetivos y datos del perfil. Tu diario se queda en este iPhone y puedes quitar la clave cuando quieras en Ajustes."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כדי להעריך תזונה ולהשיב בשיחה עם פיפ, הנתונים שנרשמו ב-Mivu נשלחים אל %1$@ דרך חשבון ה-%2$@ שלך: ארוחות, תמונות, הודעות, משקלים, אימונים, יעדים ופרטי פרופיל. היומן נשאר באייפון הזה, ואפשר להסיר את המפתח בכל עת בהגדרות."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы оценить питательность и ответить в Coach, Mivu отправляет компании %1$@ через твой аккаунт в сервисе %2$@ то, что ты записываешь: приёмы пищи, фото, сообщения, вес, тренировки, цели и данные профиля. Дневник остаётся на этом iPhone, а ключ можно удалить в любой момент в Настройках."
+          }
+        }
+      }
+    },
     "Touch and hold an empty area, then tap Add a Control." : {
       "localizations" : {
         "he" : {
@@ -2483,6 +2580,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Перейти на время: %@"
+          }
+        }
+      }
+    },
+    "Use another AI" : {
+      "comment" : "Link in setup and title of the list of AI services the person can connect with their own key",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar otra IA"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שימוש ב-AI אחר"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Другой ИИ"
           }
         }
       }
@@ -2710,6 +2830,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отмечено вручную."
+          }
+        }
+      }
+    },
+    "You pay %@ directly for what you use. Mivu adds nothing. [Privacy policy](%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You pay %1$@ directly for what you use. Mivu adds nothing. [Privacy policy](%2$@)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagas a %1$@ directamente por lo que usas. Mivu no cobra nada extra. [Política de privacidad](%2$@)"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "התשלום ל-%1$@ ישירות, לפי השימוש שלך. Mivu לא מוסיפה עלות. [מדיניות פרטיות](%2$@)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ты платишь сервису %1$@ напрямую за то, что используешь. Mivu ничего не добавляет. [Политика конфиденциальности](%2$@)"
+          }
+        }
+      }
+    },
+    "You pay the service directly for what you use. Mivu adds nothing." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagas al servicio directamente por lo que usas. Mivu no cobra nada extra."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "התשלום לשירות ישירות, לפי השימוש שלך. Mivu לא מוסיפה עלות."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ты платишь сервису напрямую за то, что используешь. Mivu ничего не добавляет."
           }
         }
       }
@@ -3548,6 +3718,28 @@
         }
       }
     },
+    "%@ is busy right now. Your message is saved; try again soon." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está ocupado en este momento. Tu mensaje está guardado; inténtalo de nuevo pronto."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ עמוס כרגע. ההודעה נשמרה, אפשר לנסות שוב בעוד רגע."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервис %@ сейчас занят. Сообщение сохранено; попробуй чуть позже."
+          }
+        }
+      }
+    },
     "%@ is ready to review" : {
       "localizations" : {
         "he" : {
@@ -3566,6 +3758,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Готово к проверке: %@"
+          }
+        }
+      }
+    },
+    "%@ is tuning your targets…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está ajustando tus metas…"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ מכוונן את היעדים…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ уточняет твои цели…"
           }
         }
       }
@@ -8279,6 +8493,28 @@
         }
       }
     },
+    "Bring a key from a service you already use." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trae una clave de un servicio que ya uses."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אפשר להביא מפתח משירות שכבר בשימוש."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавь ключ сервиса, которым уже пользуешься."
+          }
+        }
+      }
+    },
     "Browser test cancelled" : {
       "localizations" : {
         "en" : {
@@ -9614,28 +9850,6 @@
         }
       }
     },
-    "ChatGPT couldn't answer just now. You can keep the estimate or try again." : {
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ChatGPT לא הצליח לענות כרגע. אפשר להשאיר את ההערכה או לנסות שוב."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ChatGPT no pudo responder en este momento. Puedes conservar la estimación o intentarlo de nuevo."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось получить ответ от ChatGPT. Можно оставить оценку или повторить."
-          }
-        }
-      }
-    },
     "ChatGPT is busy right now. Your message is saved; try again soon." : {
       "localizations" : {
         "he" : {
@@ -9654,28 +9868,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ChatGPT сейчас занят. Сообщение сохранено; попробуй чуть позже."
-          }
-        }
-      }
-    },
-    "ChatGPT is tuning your targets…" : {
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ChatGPT מכוונן את היעדים שלך…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ChatGPT está ajustando tus metas…"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ChatGPT уточняет твои нормы…"
           }
         }
       }
@@ -9811,6 +10003,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Проверь это значение"
+          }
+        }
+      }
+    },
+    "Check usage and credit in %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa el uso y el crédito en %@."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אפשר לבדוק שימוש ויתרה ב-%@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверь расход и баланс: %@."
+          }
+        }
+      }
+    },
+    "Check your %@ key in Settings to continue" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa tu clave de %@ en Ajustes para continuar"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "צריך לבדוק את המפתח של %@ בהגדרות כדי להמשיך"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверь ключ %@ в Настройках, чтобы продолжить"
           }
         }
       }
@@ -10571,6 +10807,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Подключить"
+          }
+        }
+      }
+    },
+    "Connect %@" : {
+      "comment" : "Navigation title of the screen that connects an AI service, e.g. \"Connect Claude\"",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חיבור ל-%@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключить %@"
           }
         }
       }
@@ -11760,6 +12019,28 @@
         }
       }
     },
+    "Could not save this key securely. Your input is still here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pudimos guardar esta clave de forma segura. Lo que escribiste sigue aquí."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא הצלחנו לשמור את המפתח באופן מאובטח. מה שהוקלד נשאר כאן."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось безопасно сохранить ключ. Введённое осталось на месте."
+          }
+        }
+      }
+    },
     "Could not save this weight. Your entry is preserved." : {
       "localizations" : {
         "he" : {
@@ -11954,6 +12235,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не удалось открыть дневник"
+          }
+        }
+      }
+    },
+    "Couldn't reach %@. Check your connection and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pudimos conectar con %@. Revisa tu conexión e inténtalo de nuevo."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא הצלחנו להתחבר אל %@. אפשר לבדוק את החיבור ולנסות שוב."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось связаться с сервисом %@. Проверь подключение и попробуй ещё раз."
           }
         }
       }
@@ -14766,6 +15069,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Если новая единица не связана со старой, введи каждое известное значение заново или очисти его."
+          }
+        }
+      }
+    },
+    "Enter the key without spaces." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe la clave sin espacios."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "צריך להזין את המפתח בלי רווחים."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введи ключ без пробелов."
           }
         }
       }
@@ -20163,6 +20488,29 @@
         }
       }
     },
+    "Model" : {
+      "comment" : "Label of the AI model picker in Settings › Coach AI",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מודל"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Модель"
+          }
+        }
+      }
+    },
     "Month" : {
       "comment" : "Range option: one month",
       "localizations" : {
@@ -22248,6 +22596,28 @@
         }
       }
     },
+    "One account reaches many models. No key to copy." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una cuenta da acceso a muchos modelos. Sin claves que copiar."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "חשבון אחד נותן גישה להרבה מודלים. אין מפתח להעתיק."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Один аккаунт открывает доступ ко многим моделям. Копировать ключ не нужно."
+          }
+        }
+      }
+    },
     "One and a half" : {
       "localizations" : {
         "he" : {
@@ -23227,6 +23597,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Частично"
+          }
+        }
+      }
+    },
+    "Paste your key" : {
+      "comment" : "Placeholder in the field for an AI service key",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pega tu clave"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הדבקת המפתח"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вставь ключ"
           }
         }
       }
@@ -25135,6 +25528,29 @@
         }
       }
     },
+    "Remove %@ key" : {
+      "comment" : "Destructive button that deletes the saved key for an AI service, e.g. \"Remove Claude key\"",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar clave de %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הסרת המפתח של %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить ключ %@"
+          }
+        }
+      }
+    },
     "Remove exercise" : {
       "comment" : "Button: removes an exercise",
       "localizations" : {
@@ -25266,6 +25682,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить весь приём пищи?"
+          }
+        }
+      }
+    },
+    "Remove this key?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quitar esta clave?"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להסיר את המפתח הזה?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить этот ключ?"
           }
         }
       }
@@ -25567,6 +26005,29 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Replace key" : {
+      "comment" : "Button in Settings › Coach AI that opens the screen to paste a new key for the AI service",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplazar clave"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "החלפת מפתח"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заменить ключ"
           }
         }
       }
@@ -27933,6 +28394,29 @@
         }
       }
     },
+    "Share with %@?" : {
+      "comment" : "Title of the consent alert before data is sent to an AI company, e.g. \"Share with Anthropic?\"",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Compartir con %@?"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לשתף עם %@?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Передать данные компании %@?"
+          }
+        }
+      }
+    },
     "Share with OpenAI?" : {
       "localizations" : {
         "he" : {
@@ -29369,6 +29853,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Лучше написать коучу"
+          }
+        }
+      }
+    },
+    "Test and save" : {
+      "comment" : "Button that checks a pasted AI key with the service, then saves it",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probar y guardar"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בדיקה ושמירה"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверить и сохранить"
           }
         }
       }
@@ -30810,6 +31317,28 @@
         }
       }
     },
+    "To estimate nutrition and answer Coach, Mivu sends OpenRouter, using your own OpenRouter account, what you record: meals, photos, messages, weights, workouts, goals and profile details. OpenRouter passes it on to the maker of the model you pick. Your diary stays on this iPhone, and you can remove the key any time in Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para estimar la nutrición y responder en Coach, Mivu envía a OpenRouter, a través de tu propia cuenta de OpenRouter, lo que registras: comidas, fotos, mensajes, registros de peso, entrenamientos, objetivos y datos del perfil. OpenRouter lo transmite a quien creó el modelo que elijas. Tu diario se queda en este iPhone y puedes quitar la clave cuando quieras en Ajustes."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כדי להעריך תזונה ולהשיב בשיחה עם פיפ, הנתונים שנרשמו ב-Mivu נשלחים אל OpenRouter דרך חשבון ה-OpenRouter שלך: ארוחות, תמונות, הודעות, משקלים, אימונים, יעדים ופרטי פרופיל. OpenRouter מעביר אותם ליוצר המודל שנבחר. היומן נשאר באייפון הזה, ואפשר להסיר את המפתח בכל עת בהגדרות."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы оценить питательность и ответить в Coach, Mivu отправляет в OpenRouter через твой аккаунт OpenRouter то, что ты записываешь: приёмы пищи, фото, сообщения, вес, тренировки, цели и данные профиля. OpenRouter передаёт это разработчику выбранной тобой модели. Дневник остаётся на этом iPhone, а ключ можно удалить в любой момент в Настройках."
+          }
+        }
+      }
+    },
     "today" : {
       "comment" : "Lowercase: refers to today (mid-sentence)",
       "localizations" : {
@@ -31071,28 +31600,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ч. л."
-          }
-        }
-      }
-    },
-    "Tuned by ChatGPT" : {
-      "localizations" : {
-        "he" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "בכוונון של ChatGPT"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajustado por ChatGPT"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Уточнено ChatGPT"
           }
         }
       }
@@ -31878,6 +32385,34 @@
         }
       }
     },
+    "Uses your %@ key. Coach messages and photos you send are shared with %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Uses your %1$@ key. Coach messages and photos you send are shared with %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa tu clave de %1$@. Los mensajes y las fotos que envías a Coach se comparten con %2$@."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שימוש במפתח של %1$@. הודעות ותמונות שנשלחות לפיפ משותפות עם %2$@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Использует твой ключ сервиса %1$@. Сообщения и фото, которые ты отправляешь в Coach, передаются компании %2$@."
+          }
+        }
+      }
+    },
     "Uses your ChatGPT plan. Coach messages and photos you send are shared with OpenAI." : {
       "localizations" : {
         "he" : {
@@ -31940,6 +32475,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Используется ИИ на устройстве. Твой тариф ChatGPT нельзя использовать в других приложениях."
+          }
+        }
+      }
+    },
+    "Using your %@ key" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usando tu clave de %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משתמשים במפתח של %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Используется твой ключ сервиса %@"
           }
         }
       }
@@ -32098,6 +32655,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Диктовка остановлена. Твой текст сохранён."
+          }
+        }
+      }
+    },
+    "Waiting for %@…" : {
+      "comment" : "Progress text while the person signs in to an AI service in the browser, e.g. \"Waiting for OpenRouter…\"",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando a %@…"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ממתינים ל-%@…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ожидание: %@…"
           }
         }
       }
@@ -34070,6 +34650,28 @@
         }
       }
     },
+    "Your %@ account is out of credit or over its limit. Your message is saved; try again once it has credit." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cuenta de %@ se quedó sin crédito o superó su límite. Tu mensaje está guardado; inténtalo de nuevo cuando tenga crédito."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "החשבון ב-%@ ללא יתרה או שחרג מהמגבלה. ההודעה נשמרה, אפשר לנסות שוב כשתהיה יתרה."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В аккаунте сервиса %@ закончились средства или превышен лимит. Сообщение сохранено; попробуй снова, когда баланс пополнится."
+          }
+        }
+      }
+    },
     "Your active day began on an earlier date. A late meal can stay in that day." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34456,6 +35058,51 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Цели обновлены."
+          }
+        }
+      }
+    },
+    "Your key" : {
+      "comment" : "Section header above the field where the person pastes their AI service key",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu clave"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המפתח שלך"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Твой ключ"
+          }
+        }
+      }
+    },
+    "Your key · connected" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu clave · conectada"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המפתח שלך · מחובר"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Твой ключ · подключён"
           }
         }
       }
@@ -35381,6 +36028,29 @@
         }
       }
     },
+    "Tuned by %@" : {
+      "comment" : "Badge on setup targets tuned by an AI service, e.g. \"Tuned by Claude\"",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustado por %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כוונון על ידי %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уточнено: %@"
+          }
+        }
+      }
+    },
     "Weight unit" : {
       "comment" : "Accessibility name of the kg or lb switch",
       "localizations" : {
@@ -35768,6 +36438,28 @@
         }
       }
     },
+    "Coach stops using %@ until you add a key again. Your diary is not affected." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coach dejará de usar %@ hasta que agregues una clave de nuevo. Tu diario no se ve afectado."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פיפ יפסיק להשתמש ב-%@ עד שיתווסף מפתח חדש. היומן לא מושפע."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coach перестанет использовать сервис %@, пока ты снова не добавишь ключ. Дневник это не затронет."
+          }
+        }
+      }
+    },
     "What happened, and what did you expect?" : {
       "comment" : "Placeholder in the feedback message field for a bug",
       "localizations" : {
@@ -35902,6 +36594,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Укажите, если хотите получить ответ."
+          }
+        }
+      }
+    },
+    "Add key" : {
+      "comment" : "Coach AI row action for a service that takes a pasted key",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agregar clave"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הוספת מפתח"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить ключ"
           }
         }
       }
@@ -36155,6 +36870,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Почта не настроена на этом устройстве."
+          }
+        }
+      }
+    },
+    "Make a key in %@. It stays in this iPhone's Keychain, never in backups or exports." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea una clave en %@. Se queda en el llavero de este iPhone, nunca en respaldos ni exportaciones."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אפשר ליצור מפתח ב-%@. הוא נשמר ב-Keychain של האייפון הזה, ואף פעם לא בגיבויים או בייצוא."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создай ключ на странице %@. Он хранится в связке ключей этого iPhone и не попадает в резервные копии и экспорт."
           }
         }
       }
@@ -37532,6 +38269,50 @@
         }
       }
     },
+    "%@ rejected this key. Check it and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ rechazó esta clave. Revísala e inténtalo de nuevo."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ דחה את המפתח הזה. אפשר לבדוק אותו ולנסות שוב."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервис %@ отклонил этот ключ. Проверь его и попробуй ещё раз."
+          }
+        }
+      }
+    },
+    "%@ rejected your key. Your message is saved; replace the key in Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ rechazó tu clave. Tu mensaje está guardado; reemplaza la clave en Ajustes."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ דחה את המפתח שלך. ההודעה נשמרה, אפשר להחליף את המפתח בהגדרות."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервис %@ отклонил твой ключ. Сообщение сохранено; замени ключ в Настройках."
+          }
+        }
+      }
+    },
     "%@ carb" : {
       "comment" : "Portions of carbohydrate a food, meal or day counts for, e.g. 2 carb; %@ is the count",
       "localizations" : {
@@ -37551,6 +38332,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Углеводы: %@"
+          }
+        }
+      }
+    },
+    "%@ couldn't answer just now. You can keep the estimate or try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no pudo responder en este momento. Puedes conservar la estimación o intentarlo de nuevo."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ לא הצליח לענות כרגע. אפשר להשאיר את ההערכה או לנסות שוב."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сервис %@ сейчас не смог ответить. Можно оставить оценку или попробовать ещё раз."
           }
         }
       }
