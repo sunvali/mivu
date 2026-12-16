@@ -38,3 +38,12 @@ Source `5eb22b706d96abf5f76a9aad8ce34fe1cf453d6a`, emulator `Mivu_Parity_3` (And
 - UX/UI review of the QA screenshots: ship after fixes. Fixed here: "Your diary is never included." comes first under its heading, "Try again" casing, and the Android share icon. Kept as on iOS: the row order, the invite text and the character counter.
 - Code review: no blocking findings. Fixed here: the rating check no longer skips while Coach is replying; a delivered report clears its draft when the form closes mid-send.
 - Known and left: the form forgets the chosen type on rotation (the message is kept), and Rate Mivu does nothing when the phone has neither the Play Store nor a browser.
+
+## Rerun after rebase (2026-12-16)
+
+Rebased on main `e4d037cbc93b3170dc224403bf9f9a82502bd285` (the Coach contract commits it was stacked on
+merged as #201); source `117fdc9f7d14178ca0268467512182a5b678f745`. macOS arm64, Android Studio JBR,
+emulator 37.2.12, AVD `Mivu_API37` (Pixel 8, API 37.0 Google Play arm64).
+- `./gradlew :app:testDebugUnitTest`: 450 tests, 0 failed.
+- Instrumented: `FeedbackScreenTest` 6/6, `SupportRowsTest` 4/4, `RatingStoreTest` 1/1, `CoachScreenTest` 25/25,
+  `CoachComposerTest` 29/29 (no timeouts in this run).
