@@ -110,7 +110,7 @@ table and sideways tests pass (`build/evidence/duo-table-rerun2.xcresult`).
 - Draft text and keyboard focus survive open→table and table→open.
 - Accessibility XL text, forced table: the composer stays below the crease.
 
-## Gaps
+## Gaps on a333292e
 
 - VoiceOver was not exercised; the day-stepping adjustable action is covered by code review only.
 - The simulator has no camera: the timer, lens and flash were checked with the synthetic photo
@@ -121,3 +121,91 @@ table and sideways tests pass (`build/evidence/duo-table-rerun2.xcresult`).
 - At the table, the quick-prompt row can show a portion prompt next to the kitchen "Change portion…".
 - The full `Mivu` UI plan was not run; independent UX/UI and senior QA reviews were not run by the
   implementer and are left for the PR.
+
+
+## Follow-up on 8d243d56101b12334aea6d6df5afa872b633aa62
+
+The Coach editor now owns its draft above the split. In the Duo simulator a
+changed portion, calories and expanded details survived upright, sideways,
+book, table, closed and open again. Saving updated the meal in the side pane.
+The closed layout makes room for the first meal. The kitchen actions replace
+the redundant portion suggestion. The regular iPhone smoke run passed in
+83.3 seconds (build/smoke/run-skrot86p, before the source commit).
+
+XcodeBuildMCP local result bundles under
+`~/Library/Developer/XcodeBuildMCP/workspaces/t3-abc9d628-5209c4e36dbe8910-00a49a660526/result-bundles/`.
+Counts read from the result summaries. Each row is a separate run.
+
+| Simulator and suite | Passed | Failed | Skipped | Bundle |
+| --- | ---: | ---: | ---: | --- |
+| Mivu camera-fix, iOS 27.0, full units | 1805 | 5 | 1 | `test_sim_2026-12-16T16-22-09-903Z_pid60267_1fd377c2.xcresult` |
+| Mivu camera-fix, iOS 27.0, full UI | 175 | 17 | 21 | `test_sim_2026-12-16T16-27-49-150Z_pid77014_0bc2e175.xcresult` |
+| Mivu widget-polish 2 Duo, iOS 27.1, sideways (98 unit and 32 UI) | 117 | 1 | 12 | `test_sim_2026-12-16T16-22-19-668Z_pid60623_ea42edef.xcresult` |
+| Duo table UI | 16 | 1 | 15 | `test_sim_2026-12-16T16-28-14-025Z_pid77666_35213acd.xcresult` |
+| Duo closed UI | 10 | 1 | 21 | `test_sim_2026-12-16T16-34-27-828Z_pid81949_f504db2c.xcresult` |
+| Duo CoachEngineTests | 72 | 1 | 0 | `test_sim_2026-12-16T16-39-13-649Z_pid84770_1d6336c9.xcresult` |
+
+`testClosedDuoFirstMealSitsFullyAboveCaptureBarWithEnergyAndProtein` passed.
+The one failure in each Duo layout run was `testShortCoachEmptyStateStaysInItsSpace`,
+also seen on 90d597d7. The regular phone also reproduced the earlier forced
+table failure (`testTableCoachMovesComposerToTheFlatHalf`). The other failures
+are not all classified. In particular,
+`requestedProgressRereadsFactsAfterSuspendedInference` failed again on the
+Duo. Full native acceptance remains open. Live optics and spoken VoiceOver
+were not verified.
+
+### Named tests, RED/GREEN and visual checks (`8d243d56`)
+
+- **Added tests (RED -> GREEN)**:
+  - Units: `QuickPromptsTests.kitchenPromptsSuppressDuplicatePortionFollowUpWhileKeepingOthers`,
+    `CoachPaneTests.foodItemEditDraftPreservesUnsavedEditsAndValidates`,
+    `CoachPaneTests.foodItemEditHostPreservesActiveDraftAcrossPaneChangesAndClearsOnOwnerChange`,
+    `CoachPaneTests.hostedFoodItemEditorSurvivesCoachSplitFlip`.
+  - UI: `DuoLayoutUITests.testClosedDuoFirstMealSitsFullyAboveCaptureBarWithEnergyAndProtein`, plus
+    kitchen portion deduplication and quick-prompt preservation checks in
+    `DuoLayoutUITests.testTableCoachShowsTheMealAboveAndKitchenEditsBelow`.
+  - RED confirmed via XcodeBuildMCP (`test_sim_2026-12-16T15-59-04-145Z_pid25812_4084e961.log`);
+    focused GREEN units on `Mivu camera-fix` passed 98/98
+    (`test_sim_2026-12-16T16-03-55-960Z_pid27858_2a615e1c.xcresult`).
+- **Full `MivuTests` non-passing cases (`1fd377c2.xcresult`)**:
+  - Skipped (1): `BrowserCallbackProbeTests.nativeAuthenticationBrowserReachesLoopback()`.
+  - Failed (5, untouched files): `DiaryReportTests.summaryCountsEveryCalendarDayInTheRequestedRange()`,
+    `DiaryProjectionMutationTests.actualDayTransitionsRotateOnlyCurrentBoundary()`,
+    `CoachStoreTests.morningWeightStartsCurrentDayAndGuardedCorrectionKeepsManualTime()`,
+    `CompanionRootIntegrationTests.latestRecoveryPoseIsAppliedWhenInitialRootLoadFinishes()`,
+    `CoachEngineTests.requestedProgressRereadsFactsAfterSuspendedInference()`.
+- **Full `MivuUITests` failed cases (`0bc2e175.xcresult`, 175 passed / 17 failed / 21 skipped)**:
+  - All 8/8 `QuickLogUITests`, `SmokeUITests`, `ManualNutritionUITests`, `CoachClarificationUITests`,
+    `CoachPicksUITests`, `CoachActivityUITests`, `CoachReplyUITests`, `PipNoticeUITests`, and
+    `WeeklyLetterUITests` passed.
+  - Failed (17): `DuoLayoutUITests` (`testShortCoachEmptyStateStaysInItsSpace`,
+    `testTableCoachMovesComposerToTheFlatHalf`, both pre-existing on `90d597d7`),
+    `CoachNavigationUITests` (`testLegacyRowAndRepeatedCalendarChoicesKeepExactFirstTurns`,
+    `testTappingTheConversationClosesTheKeyboardAndKeepsTheDraft`),
+    `CompanionUITests` (`testLargestTextGoalKeyboardDoneKeepsCoachSendReachable`,
+    `testLargestTextLightAndDarkKeepPrimaryActionsReachable`,
+    `testTapAndLongPressOnPipReachTheRuntime`),
+    `QueuedSiriUITests.testQueuedSiriMessageCanBeDiscarded`,
+    `LiveActivityUITests.testDynamicIslandTogglesShowAndPersist`,
+    `DiaryUITests` (`testCapturePhotoReviewCorrectionEditingAndHistory`,
+    `testCoachMessageBoxGrowsLineByLineUpToFourThenScrolls`,
+    `testEnglishDarkLargeTextRendering`,
+    `testLogMealFromSelectedHistoricalDayKeepsTodaySeparate`),
+    `CoachCorrectionUITests` (`testDelayedAcceptedCorrectionRetainsCaptureDateAcrossTravelAndDST`,
+    `testYesterdayLunchCorrectionUsesGroundedUnloadedMealExactlyOnce`),
+    `CoachUITests` (`testLargestDynamicTypeDarkCoachKeepsCaptureReachable`,
+    `testRestingFingerDuringThinkingDoesNotDisableFollowing`).
+- **Live visual checks (`device_open` + `agent-device` + `device_screenshot`)**:
+  - Regular iPhone (`Mivu camera-fix`, `36ECF978-747F-4138-96F2-F321794CC0D7`, iOS 27.0): Today
+    matches the standard single-column iPhone layout.
+  - iPhone Duo (`Mivu widget-polish 2 Duo`, `7093DB51-39A9-497C-AB69-6867CCB88C78`, iOS 27.1):
+    closed (first meal fully above capture bar with compact hero and `Snap It` reachable), upright
+    open (`Edit food` on Coach pushed meal), sideways (`Edit food` kept open with unsaved edits over
+    `CoachSidePane`, and saved `490 kcal` meal beside Coach), and table (`1,180 kcal left · 78 g
+    protein left` and `Egg breakfast 420 kcal` above; `Add ingredient…` and `Change portion…` below
+    with `Calories left?` and `Add a drink…` preserved and no duplicate `Smaller portion…`).
+- **Local CI script checks**: `unittest discover` (92/92 passed), `bash -n`, `parity.py`,
+  `languages.py check`, and `play_ledger.py` all passed.
+- **Blocked / remaining gates**: physical-device camera preview/optics/flash/timer, spoken
+  VoiceOver, haptics, live ChatGPT authentication, signed installation, and independent UX/UI,
+  senior QA, and Ponytail reviews remain open.
