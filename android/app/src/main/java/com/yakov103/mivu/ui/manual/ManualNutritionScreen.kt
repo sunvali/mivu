@@ -6,12 +6,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -20,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -47,21 +55,43 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import androidx.compose.ui.platform.LocalConfiguration
 import java.util.UUID
+import kotlinx.coroutines.launch
 
 /** iOS `ManualNutritionView` as an M3 full-screen dialog: Close and Save in the top bar, outlined fields, "Discard changes?" on back. */
 @Composable
-fun ManualNutritionScreen(model: ManualNutritionViewModel, onClose: () -> Unit, onSaved: (UUID) -> Unit) {
+fun ManualNutritionScreen(
+    model: ManualNutritionViewModel,
+    onClose: () -> Unit,
+    onSaved: (UUID) -> Unit,
+    /** Saves a description into Coach under the given ID and opens it; null hides the describe box (no model can analyze). */
+    askPip: (suspend (text: String, submissionID: UUID) -> Boolean)? = null,
+    onSnapIt: (() -> Unit)? = null,
+) {
     val draft = model.draft
     val focus = LocalFocusManager.current
+    var description by rememberSaveable { mutableStateOf("") }
+    var askID by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+    var asking by remember { mutableStateOf(false) }
+    var askFailed by rememberSaveable { mutableStateOf(false) }
+    var snapAfterDiscard by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(model.savedMealID) { model.savedMealID?.let(onSaved) }
+    if (snapAfterDiscard) AlertDialog(
+        onDismissRequest = { snapAfterDiscard = false },
+        title = { Text("Discard changes?") },
+        text = { Text("Your unsaved food and nutrition will be discarded.") },
+        confirmButton = { TextButton({ snapAfterDiscard = false; onSnapIt?.invoke() }) { Text("Discard changes", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton({ snapAfterDiscard = false }) { Text("Keep editing") } },
+    )
     CaptureDialog(
         title = if (model.appending) "Add food manually" else "Enter nutrition",
         closeTag = "cancelManualNutrition", saveTag = "saveManualNutrition",
-        canSave = runCatching { draft.item(UUID.randomUUID()) }.isSuccess, saving = model.saving, dirty = draft.isDirty,
+        canSave = runCatching { draft.item(UUID.randomUUID()) }.isSuccess && !asking, saving = model.saving || asking,
+        dirty = draft.isDirty || description.isNotEmpty(),
         discardMessage = "Your unsaved food and nutrition will be discarded.",
         onClose = onClose, onSave = model::save,
     ) {
-        val fieldsEnabled = !model.saving
+        val fieldsEnabled = !model.saving && !asking
         val pair = @Composable { first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit ->
             // Two across as the mockup; one per row at large text so labels and values keep their width.
             if (isLargeText()) { first(Modifier.fillMaxWidth()); second(Modifier.fillMaxWidth()) }
@@ -70,6 +100,14 @@ fun ManualNutritionScreen(model: ManualNutritionViewModel, onClose: () -> Unit, 
         // iOS only disables Save; Android also names a blank field, once the person has left it.
         var nameLeft by rememberSaveable { mutableStateOf(false) }
         var unitLeft by rememberSaveable { mutableStateOf(false) }
+        if (askPip != null) DescribeSection(
+            description, { description = it; askID = UUID.randomUUID().toString(); askFailed = false }, asking, askFailed,
+            onAsk = {
+                asking = true; askFailed = false
+                scope.launch { if (askPip(description.trim(), UUID.fromString(askID))) onClose() else askFailed = true; asking = false }
+            },
+            onPhoto = onSnapIt?.let { snap -> { if (draft.isDirty || description.isNotEmpty()) snapAfterDiscard = true else snap() } },
+        )
         SectionTitle("Food")
         Field(draft.name, { model.update(draft.copy(name = it)) }, "Food name", "manualFoodName", Modifier.fillMaxWidth(),
             fieldsEnabled, error = "Enter a food name.".takeIf { nameLeft && draft.name.isBlank() },
@@ -108,6 +146,42 @@ fun ManualNutritionScreen(model: ManualNutritionViewModel, onClose: () -> Unit, 
             }
         }
     }
+}
+
+/** iOS `describeSection`: the easy path first. Ask Pip saves the text into Coach; Photo hands over to Snap It. */
+@Composable
+private fun DescribeSection(
+    text: String, onText: (String) -> Unit, asking: Boolean, failed: Boolean, onAsk: () -> Unit, onPhoto: (() -> Unit)?,
+) {
+    SectionTitle("Easier: just describe it")
+    OutlinedTextField(
+        text, onText, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("manualDescribe"), enabled = !asking, minLines = 1, maxLines = 4,
+        label = { Text("Describe what you ate") }, placeholder = { Text("2 eggs and toast") },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+    )
+    // Stacked at large text so the labels never break mid-word.
+    val large = isLargeText()
+    val buttons = @Composable { fill: Modifier ->
+        if (onPhoto != null) TextButton(onPhoto, fill.heightIn(min = 48.dp).testTag("manualSnapIt"), enabled = !asking) {
+            Icon(painterResource(R.drawable.ic_photo_camera), contentDescription = null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Photo")
+        }
+        Button(onAsk, fill.heightIn(min = 48.dp).testTag("manualAskPip"), enabled = text.isNotBlank() && !asking) {
+            Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Ask Pip")
+        }
+    }
+    if (large) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
+    else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        buttons(Modifier) // Photo at the start, Ask Pip at the end
+    }
+    if (failed) Text("Could not send to Pip. Your text is still here.", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    Text("Pip works out the nutrition. Know the exact numbers? Type them below.", Modifier.padding(horizontal = 4.dp),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    HorizontalDivider(Modifier.padding(vertical = 8.dp))
 }
 
 private val Decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next)

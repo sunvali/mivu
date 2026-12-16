@@ -9,6 +9,7 @@ import kotlin.reflect.KClass
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -174,6 +175,8 @@ data class DiaryMeal(
     val submissions: List<MealSubmission>,
     /** The Coach's name for a mixed meal; null when never titled. */
     val title: MealTitle? = null,
+    /** The linked Coach turn while unfinished, set only by [dayMealsWithCoachState]; never stored. */
+    @Transient val coachState: CoachTurnState? = null,
 )
 
 /** A meal name plus the foods it described, so adding or removing a food anywhere drops a stale name. */

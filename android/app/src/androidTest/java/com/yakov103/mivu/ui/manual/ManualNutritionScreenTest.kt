@@ -8,6 +8,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -70,6 +72,58 @@ class ManualNutritionScreenTest {
 
     private fun todayMeals(repository: DiaryRepository, profileID: UUID): List<DiaryMeal> =
         repository.database(profileID).read { tx -> tx.dayMeals(tx.head.activeDayID!!) }
+
+    /** The form alone, as the Today route builds it when a model can analyze (iOS `todayAskPip`). */
+    private fun launchForm(askPip: (suspend (String, UUID) -> Boolean)?, onSnapIt: (() -> Unit)? = null, onClose: () -> Unit = {}) {
+        val id = TodayFixture.seed(context, photo = false)
+        val repository = DiaryRepository(context).also { repository = it }
+        val model = ManualNutritionViewModel(repository, id, null, null, SavedStateHandle())
+        compose.setContent { MivuTheme { ManualNutritionScreen(model, onClose = onClose, onSaved = {}, askPip = askPip, onSnapIt = onSnapIt) } }
+        waitFor("manualFoodName")
+    }
+
+    @Test fun describeBoxSendsTextToPip() {
+        var sent: String? = null
+        var closed = false
+        launchForm({ text, _ -> sent = text; true }, onClose = { closed = true })
+        compose.onNodeWithText("Easier: just describe it").assertIsDisplayed()
+        compose.onNodeWithTag("manualAskPip").assertIsNotEnabled() // nothing typed yet
+        enter("manualDescribe", "  2 eggs and toast ")
+        compose.onNodeWithTag("manualAskPip").assertIsEnabled().performClick()
+        compose.waitUntil(10_000) { closed }
+        assertEquals("2 eggs and toast", sent)
+    }
+
+    @Test fun askPipFailureKeepsTheTextAndSaysSo() {
+        launchForm({ _, _ -> false })
+        enter("manualDescribe", "a bowl of oatmeal")
+        compose.onNodeWithTag("manualAskPip").performClick()
+        waitForText("Could not send to Pip. Your text is still here.")
+        compose.onNodeWithTag("manualDescribe").assertTextContains("a bowl of oatmeal")
+    }
+
+    @Test fun photoOpensSnapItAndAsksBeforeDiscardingTypedText() {
+        var snapped = 0
+        launchForm({ _, _ -> true }, onSnapIt = { snapped++ })
+        compose.onNodeWithTag("manualSnapIt").performClick()
+        assertEquals(1, snapped) // nothing typed: no question
+        enter("manualDescribe", "toast")
+        compose.onNodeWithTag("manualSnapIt").performClick()
+        waitForText("Discard changes?")
+        compose.onNodeWithText("Keep editing").performClick()
+        assertEquals(1, snapped)
+        compose.onNodeWithTag("manualSnapIt").performClick()
+        compose.onNodeWithText("Discard changes").performClick()
+        assertEquals(2, snapped)
+    }
+
+    @Test fun describeBoxIsHiddenWhenNoModelCanAnalyze() {
+        TodayFixture.seed(context, photo = false)
+        launch()
+        openEntry() // the app has no connected model
+        compose.onAllNodesWithTag("manualDescribe").assertCountEquals(0)
+        compose.onAllNodesWithText("Easier: just describe it").assertCountEquals(0)
+    }
 
     @Test fun saveCreatesMealShownOnToday() {
         val id = TodayFixture.seed(context, photo = false)

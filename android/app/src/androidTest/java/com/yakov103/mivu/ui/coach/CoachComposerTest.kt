@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.coach
 
+import kotlinx.coroutines.runBlocking
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -157,6 +158,19 @@ class CoachComposerTest {
         assertEquals("Synthetic toast", turns().single().text)
         compose.waitUntil(10_000) { drains > 0 }
         compose.onNodeWithContentDescription("Speak your meal").assertIsDisplayed()
+    }
+
+    @Test fun tellSavesItsOwnMessageAndKeepsTheComposerDraft() {
+        launch()
+        type("Unsent draft")
+        val id = UUID.randomUUID()
+        assertTrue(runBlocking { model.tell("two eggs and toast", id) })
+        assertEquals("two eggs and toast", turns().single().text)
+        assertEquals("Unsent draft", model.draft.value.text)
+        // The same ID again is the same message, never a second one.
+        runBlocking { model.tell("two eggs and toast", id) }
+        assertEquals(1, turns().size)
+        assertEquals("Unsent draft", model.draft.value.text)
     }
 
     @Test fun uncertainSaveReconcilesWithoutDuplicate() {

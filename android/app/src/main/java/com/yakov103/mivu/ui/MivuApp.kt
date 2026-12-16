@@ -162,7 +162,8 @@ sealed interface Route {
     @Serializable data object Diary : Route
     @Serializable data object Progress : Route
     @Serializable data object Coach : Route
-    @Serializable data class ManualEntry(val dayID: String?, val mealID: String?) : Route
+    /** [describe]: opened from Today, so the form starts with "Easier: just describe it" when a model can analyze. */
+    @Serializable data class ManualEntry(val dayID: String?, val mealID: String?, val describe: Boolean = false) : Route
     @Serializable data object Composer : Route
     @Serializable data class MealDetail(val mealID: String) : Route
     /** [retaking] is the draft photo path a shot replaces. */
@@ -377,9 +378,10 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                 TodayScreen(
                     today,
                     onOpenMeal = { navController.navigate(Route.MealDetail(it.toString())) },
+                    onSnapIt = { quickRequest.value = QuickAction.SnapIt },
                     onLogWithPip = { focusCoach = true; selectTab(Route.Coach) },
                     // As iOS Today: the current day (a new one when it has turned over), not a recorded-day target.
-                    onAddManually = { navController.navigate(Route.ManualEntry(null, null)) },
+                    onAddManually = { navController.navigate(Route.ManualEntry(null, null, describe = true)) },
                     onLogMeal = { navController.navigate(Route.Composer) },
                     onAddWeight = { navController.navigate(Route.WeightEditor()) },
                     onEditGoals = { navController.navigate(Route.Goals) },
@@ -534,10 +536,15 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                         createSavedStateHandle())
                 }
                 val leave = { navController.popBackStack<Route.ManualEntry>(inclusive = true) }
+                // iOS `todayAskPip`: only from Today, and only when a model can analyze what is described.
+                val describe = route.describe && connectionState.canInfer
                 ManualNutritionScreen(model, onClose = { leave() }, onSaved = { id ->
                     navController.previousBackStackEntry?.savedStateHandle?.set(SAVED_MEAL_ID, id.toString())
                     leave()
-                })
+                },
+                    askPip = if (describe) { text, id -> coach.tell(text, id).also { if (it) selectTab(Route.Coach) } } else null,
+                    // The camera opens once the form has gone, so the two never stack.
+                    onSnapIt = if (describe) { { leave(); quickRequest.value = QuickAction.SnapIt } } else null)
             }
             // The Progress editors, full screen as manual entry: the screen owns back so an edit asks before it is discarded.
             val editor = DialogProperties(dismissOnBackPress = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +34,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yakov103.mivu.R
+import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.MealPhoto
 import com.yakov103.mivu.diary.MealTimePrecision
@@ -82,6 +85,45 @@ val SubmissionState.color: Color
         SubmissionState.cancelled -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+/** Short row wording for the states Coach explains in full (iOS `CoachTurnState.rowTitle`); `completed` never reaches a row. */
+internal val CoachTurnState.rowTitle: String
+    get() = when (this) {
+        CoachTurnState.captured -> "Waiting to start"
+        CoachTurnState.analyzing -> "Thinking…"
+        CoachTurnState.waitingForConnection -> "Waiting for connection"
+        CoachTurnState.waitingForNetwork -> "Offline"
+        CoachTurnState.needsRetry -> "Needs retry"
+        CoachTurnState.needsClarification -> "Needs more detail"
+        CoachTurnState.completed -> "Completed"
+    }
+
+private val CoachTurnState.rowColor: Color
+    @Composable get() = when (this) {
+        CoachTurnState.analyzing -> MaterialTheme.colorScheme.primary
+        CoachTurnState.needsRetry -> MaterialTheme.colorScheme.error
+        else -> MivuTheme.colors.warning
+    }
+
+/** A saved meal keeps its numbers: only live work replaces its status, so a stale failed turn can't mislabel it. */
+internal val DiaryMeal.rowCoachState: CoachTurnState?
+    get() = coachState?.takeIf { revision <= 0 || it == CoachTurnState.captured || it == CoachTurnState.analyzing }
+
+/** "Thinking… · 7:40 PM" on one line; large text puts the time on its own line instead of wrapping at the dot. */
+@Composable
+private fun CoachStatus(coach: CoachTurnState, time: String, large: Boolean) {
+    val color = coach.rowColor
+    val style = MaterialTheme.typography.bodyMedium
+    val title = @Composable {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (coach == CoachTurnState.analyzing) {
+                CircularProgressIndicator(Modifier.size(14.dp).clearAndSetSemantics {}, color = color, strokeWidth = 2.dp)
+            }
+            Text(if (large) coach.rowTitle else "${coach.rowTitle} · $time", style = style, color = color)
+        }
+    }
+    if (large) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { title(); Text(time, style = style, color = color) } else title()
+}
+
 /** One meal: thumbnail, title, time or state, kcal when saved, and its macro bar. Stacks at large text. */
 @Composable
 fun MealRow(meal: DiaryMeal, loadPhoto: suspend (mealID: UUID, photoID: UUID) -> ByteArray?, modifier: Modifier = Modifier) {
@@ -93,6 +135,7 @@ fun MealRow(meal: DiaryMeal, loadPhoto: suspend (mealID: UUID, photoID: UUID) ->
     val status = if (state == SubmissionState.saved) {
         time + if (meal.items.firstOrNull()?.provenance == NutritionProvenance.estimate) " · Estimated" else ""
     } else "${state.title} · $time"
+    val coach = meal.rowCoachState
     val totals = nutritionTotals(meal.items)
 
     val thumbnail = @Composable { MealThumbnail(meal.id, meal.photos.firstOrNull(), loadPhoto) }
@@ -103,7 +146,8 @@ fun MealRow(meal: DiaryMeal, loadPhoto: suspend (mealID: UUID, photoID: UUID) ->
                     fontWeight = FontWeight.SemiBold, maxLines = if (large) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
                 if (needsReview) Box(Modifier.size(8.dp).background(MivuTheme.colors.warning, CircleShape))
             }
-            Text(status, style = MaterialTheme.typography.bodyMedium,
+            if (coach != null) CoachStatus(coach, time, large)
+            else Text(status, style = MaterialTheme.typography.bodyMedium,
                 color = if (state == SubmissionState.saved) MaterialTheme.colorScheme.onSurfaceVariant else state.color)
         }
     }

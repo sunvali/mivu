@@ -66,6 +66,12 @@ class DiaryMathTest {
         assertNull(dayNutritionTotals(emptyList(), complete = false).kcal)
     }
 
+    @Test fun onlyAnEmptyDayDisplaysZero() {
+        assertEquals(NutritionTotals(0.0, 0.0, 0.0, 0.0, 0), nutritionTotals(emptyList()).zeroIfEmpty)
+        val unknown = nutritionTotals(listOf(item(1, null, null, null, null)))
+        assertEquals(unknown, unknown.zeroIfEmpty)
+    }
+
     @Test fun remainingIsTargetMinusRecorded() {
         val d = day(9, "2026-01-02")
         val p = dailyProgress(
