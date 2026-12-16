@@ -6,11 +6,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
+import com.yakov103.mivu.connection.AccountState
 import com.yakov103.mivu.quick.QuickAction
 import com.yakov103.mivu.quick.receive
 import com.yakov103.mivu.ui.CoachHooks
 import com.yakov103.mivu.ui.MivuApp
 import com.yakov103.mivu.ui.theme.MivuTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -59,6 +61,8 @@ class MainActivity : ComponentActivity() {
         app.screenVisible = true
         app.chatGPT.refreshNano() // a download or AICore update may have finished while Mivu was away
         app.rollOverDay()
+        // A plan OpenAI refused may be allowed now; the check is throttled, so repeated starts send at most one.
+        if (app.chatGPT.state.value.account == AccountState.planNotEligible) app.scope.launch(Dispatchers.IO) { app.chatGPT.checkEligibility() }
         if (app.onDevice) app.drainCoach(retryWaiting = true) // on-device turns wait for the foreground
     }
 

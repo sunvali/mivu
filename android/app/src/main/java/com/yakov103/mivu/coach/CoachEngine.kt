@@ -103,7 +103,7 @@ class CoachEngine(
             val state = when {
                 error == DiaryError.AmbiguousDay || error == CoachError.UngroundedConfirmation -> CoachTurnState.needsClarification
                 error == CoachError.ConnectionRequired || error == ResponsesClient.Failure.Unauthorized ||
-                    error == ResponsesClient.Failure.Forbidden || error == SessionError.NoActiveSession ||
+                    error == ResponsesClient.Failure.Forbidden || error == ResponsesClient.Failure.NotEligible || error == SessionError.NoActiveSession ||
                     error == SessionError.PlanPermissionMissing -> CoachTurnState.waitingForConnection
                 error == ResponsesClient.Failure.UsageUnavailable -> CoachTurnState.needsRetry
                 isTransient(error) -> CoachTurnState.waitingForNetwork
@@ -366,6 +366,7 @@ class CoachEngine(
                 ResponsesClient.Failure.InvalidInput -> "InvalidInput"
                 ResponsesClient.Failure.Unauthorized -> "Unauthorized"
                 ResponsesClient.Failure.Forbidden -> "Forbidden"
+                ResponsesClient.Failure.NotEligible -> "NotEligible"
                 is ResponsesClient.Failure.Http -> "Http(${error.code})"
                 is ResponsesClient.Failure.Malformed -> "Malformed"
                 ResponsesClient.Failure.IncompleteResponse -> "IncompleteResponse"

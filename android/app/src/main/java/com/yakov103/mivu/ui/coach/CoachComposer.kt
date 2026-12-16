@@ -8,10 +8,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.onClick
 import com.yakov103.mivu.ui.today.tabular
 import java.time.LocalTime
+import com.yakov103.mivu.connection.AccountState
 import com.yakov103.mivu.connection.CoachProvider
 import com.yakov103.mivu.connection.ConnectionState
 import com.yakov103.mivu.ui.settings.ChatGPTConnectButton
+import com.yakov103.mivu.ui.settings.ChatGPTPlanHint
 import com.yakov103.mivu.ui.settings.ConnectStyle
+import com.yakov103.mivu.ui.settings.PlanCopy
+import com.yakov103.mivu.ui.settings.PlanLearnMore
 import com.yakov103.mivu.ui.settings.MivuLinks
 import android.Manifest
 import android.animation.ValueAnimator
@@ -242,7 +246,13 @@ fun CoachComposer(
             Text(it, inset.testTag("coachVoiceNote").semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (connected && connection.provider == CoachProvider.onDevice) Text(
+        if (connected && connection.provider == CoachProvider.onDevice && connection.account == AccountState.planNotEligible) Row(
+            inset.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(PlanCopy.ON_DEVICE, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            PlanLearnMore()
+        }
+        else if (connected && connection.provider == CoachProvider.onDevice) Text(
             "Gemini Nano on this phone only logs meals and changes amounts, with lower accuracy. Choose ChatGPT in Settings → Coach AI for more.",
             inset.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else if (connected) Footnote(inset)
@@ -288,8 +298,12 @@ private fun PipBubble(line: PipLine, connection: ConnectionState, onAgree: () ->
                         if (line.canRetry && retry != null) TextButton(retry, Modifier.heightIn(min = 48.dp), enabled = !working,
                             contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Try again", style = action) }
                     }
-                    PipLine.Connect -> {
-                        Text("Connect ChatGPT so I can count for you")
+                    PipLine.Connect -> if (connection.account == AccountState.planNotEligible) {
+                        Text(PlanCopy.SHORT)
+                        PlanLearnMore()
+                    } else {
+                        if (connection.account != AccountState.planPermissionMissing) Text("Connect ChatGPT so I can count for you")
+                        ChatGPTPlanHint(connection)
                         ChatGPTConnectButton(connection, onAgree, onConnect, title = "Connect", style = ConnectStyle.Link)
                     }
                 }

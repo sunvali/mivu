@@ -1,6 +1,7 @@
 package com.yakov103.mivu.ui.today
 
 import com.yakov103.mivu.ui.settings.MivuLinks
+import com.yakov103.mivu.ui.settings.PlanCopy
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
@@ -177,6 +178,19 @@ internal fun PlanWelcome(onDone: () -> Unit) {
         text = { Text("Coach and meal analysis in Mivu use your ChatGPT plan and count toward its usage limits.") },
         confirmButton = { TextButton(onDone, Modifier.heightIn(min = 48.dp)) { Text("Got it") } },
         dismissButton = { TextButton({ uri.openUri(MivuLinks.USAGE); onDone() }, Modifier.heightIn(min = 48.dp)) { Text("Manage usage") } },
+    )
+}
+
+/** iOS TodayView not-eligible alert, shown once per signed-in account while nothing else can answer. */
+@Composable
+internal fun PlanNotEligible(onDone: () -> Unit) {
+    val uri = LocalUriHandler.current
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(PlanCopy.TITLE) },
+        text = { Text(PlanCopy.BODY) },
+        confirmButton = { TextButton(onDone, Modifier.heightIn(min = 48.dp)) { Text("Got it") } },
+        dismissButton = { TextButton({ uri.openUri(MivuLinks.PLAN_HELP); onDone() }, Modifier.heightIn(min = 48.dp)) { Text("Learn more") } },
     )
 }
 

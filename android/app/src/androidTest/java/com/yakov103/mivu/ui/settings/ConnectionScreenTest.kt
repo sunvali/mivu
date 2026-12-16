@@ -34,6 +34,7 @@ import com.yakov103.mivu.diary.Bootstrap
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.ui.MivuApp
 import com.yakov103.mivu.ui.theme.MivuTheme
+import com.yakov103.mivu.ui.today.PlanNotEligible
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -63,7 +64,8 @@ class ConnectionScreenTest {
         CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale ?: density.fontScale)) {
             MivuTheme {
                 ConnectionScreen(state, onAgree = { calls += "agree" }, onConnect = { calls += "connect" }, onCancel = { calls += "cancel" },
-                    onSelectModel = { calls += "select $it" }, onDisconnect = { calls += "disconnect" }, onBack = { calls += "back" })
+                    onSelectModel = { calls += "select $it" }, onDisconnect = { calls += "disconnect" }, onBack = { calls += "back" },
+                    onCheckAgain = { calls += "check" })
             }
         }
     }
@@ -181,5 +183,61 @@ class ConnectionScreenTest {
         listOf("Sample Model Large", "Reauthorize ChatGPT", "Disconnect ChatGPT", "Manage usage").forEach {
             compose.onNode(hasText(it) and hasClickAction()).performScrollTo().assertTarget()
         }
+    }
+
+    private val notEligible = ConnectionState(AccountState.planNotEligible, "reg-1", consented = true, planScopeGranted = true)
+    private fun absent(text: String) = assertEquals(0, compose.onAllNodesWithText(text).fetchSemanticsNodes().size)
+
+    @Test fun notEligibleShowsExplanationAndCheckAgain() {
+        connection(notEligible)
+        compose.onNodeWithText("ChatGPT plan unavailable").assertIsDisplayed()
+        compose.onNodeWithText("You’re signed in, but your ChatGPT plan can’t be used in other apps. You can keep logging meals by hand.").assertIsDisplayed()
+        compose.onNodeWithText("Learn more").assertIsDisplayed()
+        compose.onNodeWithText("Disconnect ChatGPT").assertIsDisplayed()
+        absent("Enable ChatGPT plan usage")
+        absent("Reauthorize ChatGPT")
+        absent("Manage usage")
+        compose.onNodeWithText("Check again").performClick()
+        assertEquals(listOf("check"), calls)
+    }
+
+    @Test fun notEligibleWithoutScopeChecksAgainBySigningIn() {
+        connection(notEligible.copy(planScopeGranted = false))
+        compose.onNodeWithText("Check again").performClick()
+        assertEquals(listOf("connect"), calls)
+    }
+
+    @Test fun notEligibleOnDeviceNote() {
+        connection(notEligible.copy(nano = com.yakov103.mivu.connection.NanoStatus.available, nanoKnown = true))
+        compose.onNodeWithText("Using on-device AI. Your ChatGPT plan can’t be used in other apps.").assertIsDisplayed()
+    }
+
+    @Test fun notEligibleDialogShowsOnce() {
+        compose.setContent { MivuTheme { PlanNotEligible { calls += "seen" } } }
+        compose.onNodeWithText("Your ChatGPT plan can’t be used in Mivu").assertIsDisplayed()
+        compose.onNodeWithText("You’re signed in, but your ChatGPT plan can’t be used in other apps. You can keep logging meals by hand.").assertIsDisplayed()
+        compose.onNodeWithText("Learn more").assertIsDisplayed()
+        compose.onNodeWithText("Got it").performClick()
+        assertEquals(listOf("seen"), calls)
+    }
+
+    @Test fun planRequirementShownBeforeConnecting() {
+        connection(ConnectionState())
+        compose.onNodeWithText("Requires ChatGPT Go or higher.").assertIsDisplayed()
+        compose.onNodeWithText("Continue with ChatGPT").assertIsDisplayed()
+    }
+
+    @Test fun signedInWithoutPlanPermissionExplainsWhy() {
+        connection(ConnectionState(AccountState.planPermissionMissing, "reg-1", consented = true,
+            notice = ConnectionNotice.permission))
+        compose.onNodeWithText("Signed in without plan permission").assertIsDisplayed()
+        compose.onNodeWithText("You’re signed in. Allow Mivu to use your ChatGPT plan for analysis.").assertIsDisplayed()
+        compose.onNodeWithText("Requires ChatGPT Go or higher.").assertIsDisplayed()
+        compose.onNodeWithText("Enable ChatGPT plan usage").assertIsDisplayed()
+    }
+
+    @Test fun connectedHidesThePlanRequirement() {
+        connection(connected)
+        absent("Requires ChatGPT Go or higher.")
     }
 }

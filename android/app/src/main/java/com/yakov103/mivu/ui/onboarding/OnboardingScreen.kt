@@ -85,6 +85,8 @@ import com.yakov103.mivu.R
 import com.yakov103.mivu.analysis.ResponsesClient
 import com.yakov103.mivu.coach.CoachInferenceInput
 import com.yakov103.mivu.coach.CoachInferenceResult
+import com.yakov103.mivu.connection.AccountState
+import com.yakov103.mivu.connection.ConnectionNotice
 import com.yakov103.mivu.connection.ConnectionState
 import com.yakov103.mivu.connection.NanoStatus
 import com.yakov103.mivu.diary.DiaryRepository
@@ -116,6 +118,8 @@ import com.yakov103.mivu.ui.progress.editorFailure
 import com.yakov103.mivu.ui.progress.fieldText
 import com.yakov103.mivu.ui.progress.progressNumber
 import com.yakov103.mivu.ui.settings.ChatGPTConnectButton
+import com.yakov103.mivu.ui.settings.ChatGPTPlanHint
+import com.yakov103.mivu.ui.settings.PlanCopy
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.KG_PER_LB
 import com.yakov103.mivu.ui.today.WhiteCard
@@ -447,6 +451,7 @@ private fun Actions(
         model.saveError?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium) }
         if (step == OnboardingViewModel.Step.connect) {
+            ChatGPTPlanHint(connection, Modifier.padding(bottom = 4.dp))
             ChatGPTConnectButton(connection, onAgree, onConnect)
             val nano = connection.nano
             if (nano == NanoStatus.available || nano == NanoStatus.downloadable) {
@@ -578,7 +583,7 @@ private fun Page(model: OnboardingViewModel, connection: ConnectionState, pip: S
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Promise(R.drawable.ic_shield, "Private by default", "Mivu asks before sharing anything with OpenAI. Your diary stays on this phone.")
                     HorizontalDivider()
-                    Promise(R.drawable.ic_person, "Your own plan", "Recommended. Works with ChatGPT Go, Plus or Pro and uses its allowance. No extra cost.")
+                    Promise(R.drawable.ic_person, "Your own plan", "Recommended. Works with your ChatGPT plan and uses its allowance. No extra cost.")
                 }
             }
             if (connection.isConnecting) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
@@ -586,7 +591,8 @@ private fun Page(model: OnboardingViewModel, connection: ConnectionState, pip: S
                 CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
                 Text("Waiting for ChatGPT…")
             }
-            connection.notice?.let { Footnote(it.text) }
+            if (connection.account == AccountState.planNotEligible) Footnote(PlanCopy.SHORT)
+            connection.notice?.takeUnless { it == ConnectionNotice.permission }?.let { Footnote(it.text) }
         }
         OnboardingViewModel.Step.results -> {
             Header("Your daily targets", null) { pip.Show(pipSize) }
