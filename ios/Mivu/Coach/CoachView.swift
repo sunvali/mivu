@@ -124,13 +124,11 @@ struct CoachView: View {
     var body: some View {
         // Propped on a table, the conversation keeps the standing half and the controls move to the flat half.
         DuoSplit(axis: .vertical, showsSecondary: atTable, followsCrease: !editing) {
-            // At the kitchen table, the meal being made and what is left today stand above Pip's latest reply.
-            VStack(spacing: 0) {
-                if atTable, !editing, kitchenMeal != nil || coach.diary.readModel?.activeGoal != nil { AnyView(kitchenSummary) }
-                conversation
-            }
-            // No minimum of its own: the summary must not push the standing half past the crease.
-            .frame(minHeight: 0, maxHeight: .infinity)
+            conversation
+                // At the kitchen table, the meal being made and what is left today stand above Pip's latest reply.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if atTable, !editing, kitchenMeal != nil || coach.diary.readModel?.activeGoal != nil { AnyView(kitchenSummary) }
+                }
                 // The conversation scrolls behind Pip and the composer; the table insets its content by the composer's height.
                 .overlay(alignment: .bottom) {
                     if coach.diary.readModel != nil, !atTable {
