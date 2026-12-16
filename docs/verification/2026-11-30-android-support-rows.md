@@ -47,3 +47,8 @@ emulator 37.2.12, AVD `Mivu_API37` (Pixel 8, API 37.0 Google Play arm64).
 - `./gradlew :app:testDebugUnitTest`: 450 tests, 0 failed.
 - Instrumented: `FeedbackScreenTest` 6/6, `SupportRowsTest` 4/4, `RatingStoreTest` 1/1, `CoachScreenTest` 25/25,
   `CoachComposerTest` 29/29 (no timeouts in this run).
+- Rebased again on main `64e226b0f4eba8a45a7e72e0be039df628dc08ab` (after #208, ChatGPT plan not eligible); one import
+  conflict in `MivuApp.kt` kept both imports. Source `5b1a61b5eabfae6fdaa76b20d31fb925b175735e`:
+  unit 478 tests, 0 failed; `FeedbackScreenTest` 6/6, `SupportRowsTest` 4/4, `RatingStoreTest` 1/1,
+  `ConnectionScreenTest` 19/19 after `settingsRowShowsConnectionValue` scrolls to the disclaimer (the new Support rows
+  push it below the fold).
