@@ -19,6 +19,9 @@ struct DiaryProgressView: View {
     private var letter: WeeklyLetter? { pipNoticesOn ? model.weeklyLetter : nil }
     private func open(_ letter: WeeklyLetter) { openLetter = letter; model.markWeeklyLetterOpened() }
     @State private var selectedWeightDate: Date?
+    /// The day picked on the calorie chart; it stays picked as the phone turns or folds.
+    @State private var selectedDay: Date?
+    @State private var scrollMemory = DuoScrollMemory()
     @State private var companionRuntime = CompanionRuntime()
     @State private var companionVisible = false
     @State private var pipEntered = false
@@ -111,9 +114,19 @@ struct DiaryProgressView: View {
                                      value: entry.unit == "lb" ? entry.value * 0.45359237 : entry.value)
         }
     }
+    nonisolated static func placesDayPanelInSecondary(splitAxis: Axis?) -> Bool { splitAxis != nil }
     private var splitAxis: Axis? { isWide ? .horizontal : posture == .table ? .vertical : nil }
-    private func pane(@ViewBuilder _ content: () -> some View) -> some View {
-        ScrollView { VStack(spacing: 12) { content() }.padding(.horizontal, 20).padding(.bottom, 24) }
+    private func pane(scrollToDayOnPick: Bool = false, @ViewBuilder _ content: () -> some View) -> some View {
+        let body = content()
+        return ScrollViewReader { proxy in
+            ScrollView { VStack(spacing: 12) { body }.padding(.horizontal, 20).padding(.bottom, 24) }
+                .duoRestoresScroll(scrollMemory)
+                .onChange(of: selectedDay) { _, picked in
+                    guard scrollToDayOnPick, picked != nil else { return }
+                    if reduceMotion { proxy.scrollTo("day", anchor: .top) }
+                    else { withAnimation { proxy.scrollTo("day", anchor: .top) } }
+                }
+        }
     }
     @ViewBuilder private func primaryCards(_ snapshot: ProgressSnapshot, _ progress: CoachProgress) -> some View {
         // Unread, Pip's letter leads the screen; once opened it waits under More.
@@ -127,16 +140,26 @@ struct DiaryProgressView: View {
         .accessibilityIdentifier("progressRange")
         // The last report stays on screen during a range switch, so a failed switch must still say so.
         if let loadError { loadFailure(loadError) }
-        ProgressHeadlineCard(snapshot: snapshot, dates: dates(progress), companion: showsCompanion ? companion(snapshot.headline) : nil, openDiary: openDiary)
+        ProgressHeadlineCard(snapshot: snapshot, dates: dates(progress), companion: showsCompanion ? companion(snapshot.headline) : nil, openDiary: openDiary,
+                             selectedDate: $selectedDay)
+            .duoScrollAnchor("headline", in: scrollMemory)
+        // Single-column puts the day right under its chart; sideways and table splits lead the secondary pane with it.
+        if !Self.placesDayPanelInSecondary(splitAxis: splitAxis) { dayPanel(snapshot, progress) }
         sectionTitle("Weight")
         NavigationLink { weightDetail } label: { ProgressWeightCard(snapshot: snapshot) }
-            .buttonStyle(.plain).accessibilityIdentifier("openWeight")
+            .buttonStyle(.plain).accessibilityIdentifier("openWeight").duoScrollAnchor("weight", in: scrollMemory)
+    }
+    private func dayPanel(_ snapshot: ProgressSnapshot, _ progress: CoachProgress) -> some View {
+        ProgressDayPanel(model: model, snapshot: snapshot, weights: progress.displayWeights ?? [], selectedDate: $selectedDay)
+            .duoScrollAnchor("day", in: scrollMemory)
     }
     @ViewBuilder private func secondaryCards(_ snapshot: ProgressSnapshot, _ progress: CoachProgress) -> some View {
+        if Self.placesDayPanelInSecondary(splitAxis: splitAxis) { dayPanel(snapshot, progress) }
         sectionTitle("Average day")
         detail("progressMacros", String(localized: "Macros"), content: { snapshot, _ in ProgressDetails.macros(snapshot) }) { ProgressMacrosCard(snapshot: snapshot) }
+            .duoScrollAnchor("macros", in: scrollMemory)
         sectionTitle("More")
-        more(snapshot, progress)
+        more(snapshot, progress).duoScrollAnchor("more", in: scrollMemory)
     }
     private var selectedWeight: WeightObservation? {
         guard let selectedWeightDate else { return nil }
@@ -158,7 +181,7 @@ struct DiaryProgressView: View {
                 DuoSplit(axis: axis) {
                     pane { primaryCards(snapshot, progress) }.accessibilityIdentifier("progressPrimaryColumn")
                 } secondary: {
-                    pane { secondaryCards(snapshot, progress) }.accessibilityIdentifier("progressSecondaryColumn")
+                    pane(scrollToDayOnPick: true) { secondaryCards(snapshot, progress) }.accessibilityIdentifier("progressSecondaryColumn")
                 }
             } else {
                 // A plain stack, not a List: List kept stale row heights after a range change and let cards overlap.
@@ -205,11 +228,12 @@ struct DiaryProgressView: View {
             }
             await companionRuntime.apply(companionOutput(snapshot.headline), darkMode: colorScheme == .dark)
         }
-        .onChange(of: range) { _, _ in pipReaction = PipReaction(pose: .progressRange) }
+        .onChange(of: splitAxis) { scrollMemory.layoutChanged(order: ["headline", "day", "weight", "macros", "more"]) }
+        .onChange(of: range) { _, _ in pipReaction = PipReaction(pose: .progressRange); selectedDay = nil }
         .onAppear { companionVisible = showsCompanion }
         .onDisappear { companionVisible = false; pipEntered = false; if showsCompanion { companionRuntime.stop() } }
         .onChange(of: model.selection) { _, _ in
-            selectedWeightDate = nil
+            selectedWeightDate = nil; selectedDay = nil
             weightBefore = nil; workoutBefore = nil; editingWeight = nil; openLetter = nil
             showGoals = false; showWeight = false; showWorkout = false
         }
