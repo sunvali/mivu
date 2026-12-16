@@ -130,12 +130,15 @@ struct CameraCountdownLabel: View {
     }
 }
 
-/// Starts the 3-second timer; the icon alone, at a 52-point target.
+/// Starts the 3-second timer, and cancels it while it counts; the icon alone, at a 52-point target.
 struct CameraTimerButton: View {
-    let action: () -> Void
+    let timer: CameraTimer
+    let fire: @MainActor () -> Void
     var body: some View {
-        Button(action: action) {
-            Label("3-second timer", systemImage: "timer").labelStyle(.iconOnly).font(.title2).frame(minWidth: 52, minHeight: 52)
+        let counting = timer.remaining != nil
+        Button { if counting { timer.cancel() } else { timer.start(fire: fire) } } label: {
+            Label(counting ? String(localized: "Cancel timer") : String(localized: "3-second timer"), systemImage: counting ? "xmark" : "timer")
+                .labelStyle(.iconOnly).font(.title2).frame(minWidth: 52, minHeight: 52)
         }
     }
 }

@@ -9036,6 +9036,29 @@
         }
       }
     },
+    "Cancel timer" : {
+      "comment" : "Camera: accessibility label of the self-timer button while it counts down; tapping it stops the countdown",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar temporizador"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ביטול הטיימר"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменить таймер"
+          }
+        }
+      }
+    },
     "Cancelled" : {
       "comment" : "Status: the operation was cancelled",
       "extractionState" : "manual",

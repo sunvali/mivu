@@ -5,6 +5,7 @@ import UIKit
 @testable import Mivu
 
 struct CoachPaneTests {
+    private static let ownership = DiarySelectionOwnership(identity: CoachTimelineIdentity(profileID: UUID(), timelineGeneration: UUID()), selectionEpoch: 1)
     private let today = UUID(), otherDay = UUID()
 
     private func meal(_ key: String, day: UUID, date: String? = nil) -> CoachCommittedReceipt {
@@ -130,7 +131,7 @@ struct CoachPaneTests {
         let mealID = UUID()
         let item = FoodItem(name: "Eggs", quantity: 2, unit: "egg", nutrition: NutritionValues(kcal: 140, carbs: 1, protein: 12, fat: 10),
                             provenance: .estimate, reference: "Synthetic")
-        let draft = FoodItemEditDraft(mealID: mealID, item: item, revision: 3, submissionID: nil, plan: nil)
+        let draft = FoodItemEditDraft(ownership: Self.ownership, restoreGeneration: 0, mealID: mealID, item: item, revision: 3, submissionID: nil, plan: nil)
         #expect(!draft.hasChanges)
         draft.quantity = "3"
         draft.name = "Scrambled eggs"
@@ -148,7 +149,7 @@ struct CoachPaneTests {
         let mealID = UUID()
         let item = FoodItem(name: "Bread", quantity: 3, unit: "slice", nutrition: NutritionValues(kcal: 240))
         let host = FoodItemEditHost()
-        host.begin(mealID: mealID, item: item, revision: 1, submissionID: nil, plan: nil)
+        host.active = FoodItemEditDraft(ownership: Self.ownership, restoreGeneration: 0, mealID: mealID, item: item, revision: 1, submissionID: nil, plan: nil)
         let active = host.active
         #expect(active != nil)
         active?.quantity = "4.5"
@@ -161,6 +162,53 @@ struct CoachPaneTests {
         // Switching away from that meal clears the draft.
         host.reconcile(pane: nil)
         #expect(host.active == nil)
+    }
+
+    @Test @MainActor func staleFoodItemEditorRefusesAfterRestoreOrProfileSwitchWithIdenticalIDs() async throws {
+        let item = FoodItem(name: "Eggs", quantity: 2, unit: "egg", nutrition: NutritionValues(kcal: 140), provenance: .estimate, reference: "Synthetic")
+        let other = FoodItem(name: "Toast", quantity: 1, unit: "slice", nutrition: NutritionValues(kcal: 80), provenance: .estimate, reference: "Synthetic")
+        let day = TrackingDay(localDate: "2026-11-17", timeZoneID: "UTC", startAt: Date(timeIntervalSince1970: 1_794_900_000))
+        let meal = DiaryMeal(id: UUID(), dayID: day.id, capturedAt: day.startAt, eatenAt: day.startAt, revision: 1, items: [item, other])
+        let snapshot = DiarySnapshot(revision: 1, profile: DiaryProfile(name: "Synthetic", timeZoneID: "UTC"), days: [day], meals: [meal], activeDayID: day.id)
+        let fixture = try CaptureFixture(snapshot: snapshot)
+        defer { fixture.remove() }
+        let store = DiaryStore(directory: fixture.root)
+        _ = try await store.selectProfile(fixture.profileID)
+        let diary = DiaryViewModel(store: store)
+        await diary.load(createDefaultProfile: false)
+        func open() throws -> FoodItemEditDraft {
+            try #require(FoodItemEditDraft(model: diary, mealID: meal.id, item: item, revision: 1, submissionID: nil, plan: nil))
+        }
+        func items() -> [String] { diary.meal(meal.id)?.items.map(\.name) ?? [] }
+        var edited = item; edited.name = "Poached eggs"
+
+        // A same-profile restore brings back identical meal, item and revision IDs; the open editor still belongs to before.
+        let beforeRestore = try open()
+        #expect(await diary.importArchive(try await store.snapshotForExport()))
+        #expect(!beforeRestore.isCurrent(in: diary))
+        #expect(await !beforeRestore.save(edited, explicitNutrients: [], in: diary))
+        #expect(await !beforeRestore.deleteFood(in: diary))
+        #expect(await !beforeRestore.deleteMeal(in: diary))
+        await diary.loadMeal(meal.id)
+        #expect(items() == ["Eggs", "Toast"])
+
+        // Leaving for another profile and coming back is a new selection, even though every ID matches again.
+        let beforeSwitch = try open()
+        let original = fixture.profileID
+        await diary.createProfile(name: "Synthetic B")
+        await diary.switchProfile(original)
+        #expect(diary.selection?.identity.profileID == original)
+        #expect(!beforeSwitch.isCurrent(in: diary))
+        #expect(await !beforeSwitch.save(edited, explicitNutrients: [], in: diary))
+        #expect(await !beforeSwitch.deleteMeal(in: diary))
+        await diary.loadMeal(meal.id)
+        #expect(items() == ["Eggs", "Toast"])
+
+        // A fresh editor still saves normally.
+        let fresh = try open()
+        #expect(fresh.isCurrent(in: diary))
+        #expect(await fresh.save(edited, explicitNutrients: [], in: diary))
+        #expect(items() == ["Poached eggs", "Toast"])
     }
 
     @Test @MainActor func hostedFoodItemEditorSurvivesCoachSplitFlip() async throws {
@@ -188,7 +236,7 @@ struct CoachPaneTests {
         window.isHidden = false
         defer { window.isHidden = true; window.rootViewController = nil }
 
-        state.host.begin(mealID: mealID, item: item, revision: 1, submissionID: nil, plan: nil)
+        state.host.active = FoodItemEditDraft(ownership: Self.ownership, restoreGeneration: 0, mealID: mealID, item: item, revision: 1, submissionID: nil, plan: nil)
         state.host.active?.quantity = "3.5"
         state.host.active?.name = "Poached eggs"
         state.host.active?.setNutrient("kcal", to: "245")
@@ -198,7 +246,7 @@ struct CoachPaneTests {
         // Flip upright pushed meal -> sideways side pane.
         state.wide = true
         try await Task.sleep(for: .milliseconds(350))
-        #expect(state.pane == .meal(mealID))
+        #expect(state.pane == .meal(mealID), "\(state.log)")
         #expect(controller.presentedViewController != nil)
         #expect(state.host.active?.quantity == "3.5")
         #expect(state.host.active?.name == "Poached eggs")
@@ -207,11 +255,13 @@ struct CoachPaneTests {
         // Flip sideways side pane -> upright pushed meal.
         state.wide = false
         try await Task.sleep(for: .milliseconds(350))
-        #expect(state.pane == .meal(mealID))
+        #expect(state.pane == .meal(mealID), "\(state.log)")
         #expect(controller.presentedViewController != nil)
         #expect(state.host.active?.quantity == "3.5")
         #expect(state.host.active?.name == "Poached eggs")
         #expect(state.host.active?.kcal == "245")
+        // A late pop from before the flip must not leave upright without the meal beneath the editor.
+        #expect(await eventually { state.pushedShown })
     }
 
     @MainActor private func eventually(_ condition: () -> Bool, timeout: TimeInterval = 5) async -> Bool {
@@ -225,6 +275,9 @@ struct CoachPaneTests {
     var wide = false
     var pane: CoachPane?
     var host = FoodItemEditHost()
+    var log: [String] = []
+    /// Mirrors `CoachView.showingDetail`: only a pop of the screen on show clears the pane.
+    var pushedShown = false
     init(mealID: UUID) { pane = .meal(mealID) }
 }
 
@@ -236,23 +289,25 @@ private struct CoachSplitHarnessView: View {
             NavigationStack {
                 Color.clear.navigationDestination(item: Binding(
                     get: { state.wide ? nil : state.pane },
-                    set: { if $0 == nil, !state.wide { state.pane = nil } }
+                    set: { state.log.append("P set \(String(describing: $0)) wide=\(state.wide)"); if $0 == nil, !state.wide, state.pushedShown { state.pane = nil } }
                 )) { pane in
-                    if case .meal(let id) = pane { MealDetailView(model: model, mealID: id) }
+                    if case .meal(let id) = pane {
+                        MealDetailView(model: model, mealID: id).environment(\.foodItemEditHost, state.host)
+                            .onAppear { state.pushedShown = true }.onDisappear { state.pushedShown = false }
+                    }
                 }
             }
         } secondary: {
             NavigationStack {
                 Color.clear.navigationDestination(item: Binding(
                     get: { state.pane },
-                    set: { if $0 == nil, state.wide { state.pane = nil } }
+                    set: { state.log.append("S set \(String(describing: $0)) wide=\(state.wide)"); if $0 == nil, state.wide { state.pane = nil } }
                 )) { pane in
-                    if case .meal(let id) = pane { MealDetailView(model: model, mealID: id) }
+                    if case .meal(let id) = pane { MealDetailView(model: model, mealID: id).environment(\.foodItemEditHost, state.host) }
                 }
             }
         }
         .environment(\.isWideLayout, state.wide)
-        .environment(\.foodItemEditHost, state.host)
         .onChange(of: state.pane) { _, pane in state.host.reconcile(pane: pane) }
         .sheet(item: $state.host.active) { draft in
             FoodItemEditorSheet(model: model, draft: draft, openChat: OpenDiaryCoachAction(),

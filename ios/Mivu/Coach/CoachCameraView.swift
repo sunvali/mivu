@@ -76,8 +76,8 @@ struct CoachCameraView: View {
         }.padding(24)
     }
     private var timerButton: some View {
-        CameraTimerButton { timer.start { if !shutterDisabled { shutter() } } }
-        .disabled(shutterDisabled)
+        CameraTimerButton(timer: timer) { if !shutterDisabled { shutter() } }
+        .disabled(shutterDisabled && timer.remaining == nil)
         .accessibilityIdentifier("coachCameraTimer")
     }
     private var statusCover: some View {

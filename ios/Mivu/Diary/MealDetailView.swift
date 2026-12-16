@@ -4,6 +4,9 @@ import SwiftUI
 /// Editable state for one food item, kept outside `MealDetailView` when the meal can move between Coach and its side pane.
 @MainActor @Observable final class FoodItemEditDraft: Identifiable {
     let id = UUID()
+    /// The diary this editor was opened in: a later restore or profile selection makes it stale, even with identical IDs.
+    let ownership: DiarySelectionOwnership
+    let restoreGeneration: Int
     let mealID: UUID
     let item: FoodItem
     let revision: Int?
@@ -21,7 +24,13 @@ import SwiftUI
     /// The portion groups as chosen here; nil until a chip is touched on a food that was never grouped.
     var groups: [String]?
 
-    init(mealID: UUID, item: FoodItem, revision: Int?, submissionID: UUID?, plan: TrackingPlan?) {
+    convenience init?(model: DiaryViewModel, mealID: UUID, item: FoodItem, revision: Int?, submissionID: UUID?, plan: TrackingPlan?) {
+        guard let selection = model.selection, !model.isChangingProfile else { return nil }
+        self.init(ownership: selection, restoreGeneration: model.restoreGeneration, mealID: mealID, item: item, revision: revision, submissionID: submissionID, plan: plan)
+    }
+
+    init(ownership: DiarySelectionOwnership, restoreGeneration: Int, mealID: UUID, item: FoodItem, revision: Int?, submissionID: UUID?, plan: TrackingPlan?) {
+        self.ownership = ownership; self.restoreGeneration = restoreGeneration
         self.mealID = mealID; self.item = item; self.revision = revision; self.submissionID = submissionID; self.plan = plan
         name = item.name; quantity = String(item.quantity); unit = item.unit
         kcal = item.nutrition.kcal.map { String($0) } ?? ""
@@ -50,6 +59,33 @@ import SwiftUI
             || fat != (item.nutrition.fat.map { String($0) } ?? "")
     }
 
+    func isCurrent(in model: DiaryViewModel) -> Bool {
+        model.selection == ownership && model.restoreGeneration == restoreGeneration && !model.isChangingProfile
+    }
+
+    /// Writes for the diary the editor was opened in; `change` then refuses if the selection moves while it runs.
+    private func write(in model: DiaryViewModel, _ operation: (UUID) async throws -> Void) async -> Bool {
+        guard isCurrent(in: model) else { return false }
+        let owner = ownership.identity.profileID
+        return await model.change { try await operation(owner) } && isCurrent(in: model)
+    }
+
+    func save(_ updated: FoodItem, explicitNutrients: Set<String>, in model: DiaryViewModel) async -> Bool {
+        await write(in: model) { owner in
+            try await model.store.editItem(mealID: mealID, item: updated.droppingChecks(ifRenamedFrom: item), explicitNutrients: explicitNutrients,
+                                           reviewSubmissionID: submissionID, expectedRevision: revision, expectedProfileID: owner)
+        }
+    }
+
+    func deleteFood(in model: DiaryViewModel) async -> Bool {
+        guard let revision else { return false }
+        return await write(in: model) { owner in try await model.store.deleteItem(mealID: mealID, itemID: item.id, expectedRevision: revision, expectedProfileID: owner) }
+    }
+
+    func deleteMeal(in model: DiaryViewModel) async -> Bool {
+        await write(in: model) { owner in try await model.store.deleteMeal(mealID, expectedProfileID: owner) }
+    }
+
     func number(_ text: String) -> Double? { Double(text.replacingOccurrences(of: ",", with: ".")) }
 
     var edited: FoodItem? {
@@ -68,10 +104,6 @@ import SwiftUI
 /// Owns an active food-item editor above the Coach/side-pane split so rotating or folding keeps the sheet and unsaved edits.
 @MainActor @Observable final class FoodItemEditHost {
     var active: FoodItemEditDraft?
-
-    func begin(mealID: UUID, item: FoodItem, revision: Int?, submissionID: UUID?, plan: TrackingPlan?) {
-        active = FoodItemEditDraft(mealID: mealID, item: item, revision: revision, submissionID: submissionID, plan: plan)
-    }
 
     func clear() { active = nil }
 
@@ -97,32 +129,22 @@ struct FoodItemEditorSheet: View {
         let saved = draft.submissionID == nil && meal?.state == .saved
         let several = (meal?.items.count ?? 0) > 1
         FoodItemEditor(draft: draft, errorMessage: { model.errorMessage },
-                       deleteFood: saved && several ? { await deleteFood() } : nil,
+                       deleteFood: saved && several ? { await draft.deleteFood(in: model) } : nil,
                        deleteMeal: saved && !several ? { await deleteMeal() } : nil,
                        askPip: meal.map { meal in { askPip(about: draft.item, in: meal) } }) { updated, explicitNutrients in
-            guard let owner = model.readModel?.profile.id else { return false }
-            return await model.change {
-                try await model.store.editItem(mealID: draft.mealID, item: updated.droppingChecks(ifRenamedFrom: draft.item),
-                                               explicitNutrients: explicitNutrients, reviewSubmissionID: draft.submissionID,
-                                               expectedRevision: draft.revision, expectedProfileID: owner)
-            }
+            await draft.save(updated, explicitNutrients: explicitNutrients, in: model)
         }
     }
 
-    private func deleteFood() async -> Bool {
-        guard let owner = model.readModel?.profile.id, let revision = draft.revision else { return false }
-        return await model.change { try await model.store.deleteItem(mealID: draft.mealID, itemID: draft.item.id, expectedRevision: revision, expectedProfileID: owner) }
-    }
-
     private func deleteMeal() async -> Bool {
-        guard let owner = model.readModel?.profile.id else { return false }
-        let deleted = await model.change { try await model.store.deleteMeal(draft.mealID, expectedProfileID: owner) }
+        let deleted = await draft.deleteMeal(in: model)
         if deleted { onDismissMeal() }
         return deleted
     }
 
     private func askPip(about item: FoodItem, in meal: MealReadModel) {
-        guard let selection = model.selection else { return }
+        guard draft.isCurrent(in: model) else { onClose(); return }
+        let selection = draft.ownership
         let day = model.day(meal.dayID).map { DiaryWeek.format($0.localDate, "EEE d MMM") }
         let text = day.map { String(localized: "About the \(item.name) from \($0): ") } ?? String(localized: "About the \(item.name): ")
         let target: CoachSeekTarget = meal.sourceTurnID.map { .turn($0) } ?? .day(meal.dayID)
@@ -333,6 +355,9 @@ struct MealDetailView: View {
             }
         }
         .onChange(of: model.readModel?.profile.id) { _, _ in viewingPhoto = nil; movedDayID = nil; localFoodEdit = nil }
+        // A restore or a new selection makes an open editor stale even when the IDs match.
+        .onChange(of: model.selection) { _, _ in localFoodEdit = nil }
+        .onChange(of: model.restoreGeneration) { _, _ in localFoodEdit = nil }
         .sheet(isPresented: $showManualNutrition) {
             if let meal = model.meal(mealID), let day = model.day(meal.dayID) {
                 ManualNutritionView(model: model, target: .recorded(dayID: day.id, localDate: day.localDate, timeZoneID: day.timeZoneID), appendingTo: meal) { _ in }
@@ -406,11 +431,8 @@ struct MealDetailView: View {
         if openChat(target, draft: draft, reply: reply, expectedSelection: selection) { dismiss() }
     }
     private func beginEditing(_ item: FoodItem, revision: Int?, submissionID: UUID?) {
-        if let foodItemEditHost {
-            foodItemEditHost.begin(mealID: mealID, item: item, revision: revision, submissionID: submissionID, plan: dayPlan)
-        } else {
-            localFoodEdit = FoodItemEditDraft(mealID: mealID, item: item, revision: revision, submissionID: submissionID, plan: dayPlan)
-        }
+        guard let draft = FoodItemEditDraft(model: model, mealID: mealID, item: item, revision: revision, submissionID: submissionID, plan: dayPlan) else { return }
+        if let foodItemEditHost { foodItemEditHost.active = draft } else { localFoodEdit = draft }
     }
     /// The person's own level for one check; the food's nutrition and amount stay as they are.
     private func setCheck(_ check: FoodCheck, to level: FoodCheck.Level, on item: FoodItem) async {

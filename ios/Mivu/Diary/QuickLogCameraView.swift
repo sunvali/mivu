@@ -17,6 +17,8 @@ struct QuickLogCameraView: View {
     /// Briefly true after a save lands, so the camera says so before it closes.
     @State private var saved = false
     @State private var timer = CameraTimer()
+    /// The pause after a save; leaving the camera ends it, so a closed camera never reports the meal late.
+    @State private var confirming: Task<Void, Never>?
     @AppStorage("quickLogFlash") private var flash = AVCaptureDevice.FlashMode.auto.rawValue
     @Environment(\.scenePhase) private var scene
     @Environment(\.dismiss) private var dismiss
@@ -42,7 +44,7 @@ struct QuickLogCameraView: View {
         // Picking the phone up, leaving the app or closing never lets a countdown fire later.
         .onChange(of: atTable) { timer.cancel() }
         .onChange(of: scene) { _, phase in timer.cancel(); Task { try? await camera.setForeground(phase == .active) } }
-        .onDisappear { timer.cancel(); Task { try? await camera.close(presentationID: presentationID) } }
+        .onDisappear { timer.cancel(); confirming?.cancel(); Task { try? await camera.close(presentationID: presentationID) } }
         .alert("Could not log photo", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             if let unsaved { Button("Try Again") { save(unsaved) } }
             Button(unsaved == nil ? "OK" : String(localized: "Discard Photo"), role: unsaved == nil ? .cancel : .destructive) { unsaved = nil }
@@ -114,8 +116,8 @@ struct QuickLogCameraView: View {
             HStack(spacing: 16) {
                 Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
                 shutterButton
-                CameraTimerButton { timer.start { if !shutterDisabled { shutter() } } }
-                    .disabled(shutterDisabled).accessibilityIdentifier("quickLogTimer")
+                CameraTimerButton(timer: timer) { if !shutterDisabled { shutter() } }
+                    .disabled(shutterDisabled && timer.remaining == nil).accessibilityIdentifier("quickLogTimer")
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             syntheticButton
@@ -171,8 +173,11 @@ struct QuickLogCameraView: View {
             if case .saved(let id) = result {
                 // Saved for good before the confirmation shows; the pause only lets it be read.
                 unsaved = nil; withAnimation { saved = true }
-                try? await Task.sleep(for: .milliseconds(700))
-                onLogged(id); return
+                confirming = Task {
+                    try? await Task.sleep(for: .milliseconds(700))
+                    if !Task.isCancelled, model.selection == ownership { onLogged(id) }
+                }
+                return
             }
             // Shown here because the root alert cannot appear over this full-screen camera.
             error = model.errorMessage ?? String(localized: "The photo was not saved. Try again.")

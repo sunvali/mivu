@@ -15,6 +15,8 @@ struct CoachView: View {
     @Binding var pane: CoachPane?
     /// True while the chat takes the whole sideways screen and the side pane is put away.
     @Binding var chatExpanded: Bool
+    /// Keeps the directly opened meal's food editor above the Coach split; nested pushes keep their own.
+    var foodEditor: FoodItemEditHost? = nil
     let openDestination: (CoachDestination) -> Void
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -63,8 +65,9 @@ struct CoachView: View {
     @ScaledMetric(relativeTo: .subheadline) private var dayRowHeight: CGFloat = 36
     /// Upright, a record or day is pushed over the chat. Progress keeps its own tab there, and sideways
     /// the pane shows everything, so leaving upright must not clear what the pane will show.
+    /// A cleared push only clears the pane once the record was on screen: a pop from before a fold or turn can land late.
     private var pushed: Binding<CoachPane?> {
-        Binding(get: { isWide || pane == .progress ? nil : pane }, set: { if $0 == nil, !isWide { pane = nil } })
+        Binding(get: { isWide || pane == .progress ? nil : pane }, set: { if $0 == nil, !isWide, showingDetail { pane = nil } })
     }
 
     private struct ReceiptRefreshKey: Equatable {
@@ -127,7 +130,7 @@ struct CoachView: View {
             conversation
                 // At the kitchen table, the meal being made and what is left today stand above Pip's latest reply.
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    if atTable, !editing, kitchenMeal != nil || coach.diary.readModel?.activeGoal != nil { AnyView(kitchenSummary) }
+                    if atTable, !editing, kitchenMeal != nil || kitchenNutrition != nil { AnyView(kitchenSummary) }
                 }
                 // The conversation scrolls behind Pip and the composer; the table insets its content by the composer's height.
                 .overlay(alignment: .bottom) {
@@ -176,7 +179,7 @@ struct CoachView: View {
         .navigationDestination(item: pushed) { record in
             Group {
                 switch record {
-                case .meal(let id): MealDetailView(model: coach.diary, mealID: id)
+                case .meal(let id): MealDetailView(model: coach.diary, mealID: id).environment(\.foodItemEditHost, foodEditor)
                 case .workout(let id): WorkoutDetailView(model: coach.diary, sessionID: id)
                 case .day(let date): HistoryView(model: coach.diary, startDate: date)
                 case .progress: EmptyView()
@@ -633,19 +636,24 @@ struct CoachView: View {
     }
     private var kitchenRow: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { ForEach(kitchenPrompts, id: \.id) { quickPromptChip($0) } }.fixedSize()
-            VStack(alignment: .leading, spacing: 4) { ForEach(kitchenPrompts, id: \.id) { quickPromptChip($0, wraps: true) } }
+            HStack(spacing: 8) { ForEach(kitchenPrompts, id: \.id) { quickPromptChip($0, hideable: false) } }.fixedSize()
+            VStack(alignment: .leading, spacing: 4) { ForEach(kitchenPrompts, id: \.id) { quickPromptChip($0, wraps: true, hideable: false) } }
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20)
         .accessibilityElement(children: .contain).accessibilityIdentifier("coachKitchenPrompts")
     }
     /// What is left today, and the meal in progress, which opens like any record.
-    private var kitchenSummary: some View {
+    /// Nil with nothing to say, such as a weight-only goal before anything is logged.
+    private var kitchenNutrition: String? {
         let model = coach.diary.readModel
-        let nutrition = model.flatMap(leftToday) ?? model?.totals.kcal.map { String(localized: "\(kcal($0)) recorded", comment: "Calories logged today, e.g. '1,240 kcal recorded', when there is no goal") } ?? ""
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(nutrition).font(.subheadline.weight(.semibold)).monospacedDigit()
-                .accessibilityIdentifier("coachKitchenNutrition")
+        return model.flatMap(leftToday) ?? model?.totals.kcal.map { String(localized: "\(kcal($0)) recorded", comment: "Calories logged today, e.g. '1,240 kcal recorded', when there is no goal") }
+    }
+    private var kitchenSummary: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let nutrition = kitchenNutrition {
+                Text(nutrition).font(.subheadline.weight(.semibold)).monospacedDigit()
+                    .accessibilityIdentifier("coachKitchenNutrition")
+            }
             if let meal = kitchenMeal {
                 Button { pane = .meal(meal.id) } label: {
                     HStack(spacing: 6) {
@@ -872,7 +880,8 @@ struct CoachView: View {
         .accessibilityLabel(suggestionsCollapsed ? String(localized: "Show suggestions") : String(localized: "Hide suggestions"))
         .accessibilityIdentifier(suggestionsCollapsed ? "coachQuickPromptsExpand" : "coachQuickPromptsCollapse")
     }
-    private func quickPromptChip(_ prompt: QuickPrompt, wraps: Bool = false) -> some View {
+    /// `hideable` is false for the kitchen row, which does not honour hidden suggestions.
+    private func quickPromptChip(_ prompt: QuickPrompt, wraps: Bool = false, hideable: Bool = true) -> some View {
         let shape = RoundedRectangle(cornerRadius: 17, style: .continuous)
         return Button { use(prompt) } label: {
             // Footnote-sized (owner, 2026-11-17) so two whole chips fit on an iPhone and the closed Duo.
@@ -919,7 +928,7 @@ struct CoachView: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            if prompt.id != QuickPrompts.pipNoticeID {
+            if hideable, prompt.id != QuickPrompts.pipNoticeID {
                 Button(String(localized: "Hide this suggestion"), systemImage: "eye.slash") {
                     hiddenSuggestions = (hiddenSuggestions.split(separator: ",").map(String.init) + [prompt.id]).joined(separator: ",")
                 }

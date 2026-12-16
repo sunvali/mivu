@@ -454,15 +454,14 @@ struct DiaryRootView: View {
                                   navigationRequest: coachRoutes.request,
                                   onNavigationConsumed: { coachRoutes.consume($0) },
                                   openHistory: openCoachHistory, openToday: { selectedTab = "today" },
-                                  pane: $coachPane, chatExpanded: $coachChatExpanded) { destination in
+                                  pane: $coachPane, chatExpanded: $coachChatExpanded, foodEditor: coachFoodEditor) { destination in
                             routes.route = SettingsRoute(destination: destination)
                         }.zoneToastInset(model: model, toast: timeZoneToast).toolbar { profileControl }.duoReadableWidth()
                     }
                 } secondary: {
                     CoachSidePane(coach: coach, companionRuntime: companionRuntime, pane: $coachPane, openDiary: { selectedTab = "diary" },
-                                  shown: !coachChatExpanded)
+                                  shown: !coachChatExpanded, foodEditor: coachFoodEditor)
                 }
-                .environment(\.foodItemEditHost, coachFoodEditor)
             }
             .badge(coach.queuedSiri.count)
         }
