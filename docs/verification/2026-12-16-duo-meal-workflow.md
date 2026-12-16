@@ -396,3 +396,40 @@ UI suites above. No manual screenshot was taken there.
 - No new UI test drives a nested delete-last-food or Ask Pip from History or Progress. Those paths use
   the existing local `dismiss()` and were only checked by opening and folding.
 - Independent Ponytail review, UX/UI review and senior QA re-review are still pending.
+
+## Independent review and direct return to Coach
+
+At eaea4949, independent senior QA approved editor ownership and navigation.
+On the sideways Duo, deleting the last food from Today's nested meal returned
+to Today and updated Coach's total. Ask Pip returned to Today with the correct
+draft. A fixture without history also displayed "No conversation for this diary
+day." Regular iPhone deletion returned to Today. The reviewer inspected the open
+upright Coach. Local screenshots are in build/evidence/qa-blockers/recheck-eaea4949.
+Independent code and visual reviews approved that revision and asked for a
+separate check of returning directly from a meal to Coach via the Back menu.
+
+That check reproduced an unresponsive day link twice. The day screen disappears
+when it presents a meal. The navigation route must remain active until dismissed
+or handed to the sideways pane. CoachView now tracks that transition.
+
+App source 4c3be99176bddd15f05ab91800b3600394365e20. Test-only follow-up
+0272b5eadfd140b0b62fe529fac94b2c1f7e02e5 follows Back into the outer screen's
+trailing toolbar. XcodeBuildMCP on synthetic fixtures, same local result-bundles
+folder as above. Regular phone is Mivu claude iPhone iOS-27-0 (67425127, iOS
+27.0), Duo is Mivu widget-polish 2 Duo (7093DB51, iOS 27.1).
+
+- CoachCorrectionUITests.testDayReopensAfterReturningDirectlyFromMealToCoach
+  long-presses and slides to Coach without releasing, then reopens the same day.
+  A separate tap did not reproduce the issue. The continuous gesture failed on
+  the final reopen before the fix (pid21797_2a485da1).
+- Regular phone passed 25/25 including that gesture, CoachPaneTests and
+  testUprightTapStillPushesOverChat (pid22099_6a2abd05). Closed Duo passed
+  24/24 for the latter two (pid22977_209a807d). Open upright Duo passed the
+  gesture (pid24098_ca1ec17b). Smoke passed in 77.24 s on the regular phone
+  (build/smoke/run-46v2fx40/Mivu.xcresult).
+- The first closed-screen gesture test looked for Back inside the navigation
+  bar and failed before the gesture (pid29141_fefc748a). After the test-only
+  change it passed on the closed Duo (pid39155_8e9ae9c3) and regular phone
+  (pid39163_3f3b5fc3). The correction fixture emitted an invalid frame dimension
+  warning before and after the change. No full-suite rerun for this follow-up.
+- The final gesture also passed on the open upright Duo (pid44648_65aede77).
