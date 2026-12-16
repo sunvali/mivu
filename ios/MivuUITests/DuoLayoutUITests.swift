@@ -465,4 +465,93 @@ import XCTest
         app.buttons["clearProgressDay"].tap()
         XCTAssertTrue(app.buttons["askPipProgressRange"].waitForExistence(timeout: 5))
     }
+
+    func testTableProgressPlacesSelectedDayPanelOnLowerHalfAndUpdatesChartValue() throws {
+        let app = try launchTable(["--coach-navigation-start-today", "--diary-history-fixture"])
+        XCTAssertTrue(app.buttons["logMeal"].waitForExistence(timeout: 15))
+        app.buttons["Progress"].firstMatch.tap()
+        let primary = app.descendants(matching: .any)["progressPrimaryColumn"]
+        let secondary = app.descendants(matching: .any)["progressSecondaryColumn"]
+        XCTAssertTrue(primary.waitForExistence(timeout: 10))
+        XCTAssertTrue(secondary.exists)
+        let chart = app.descendants(matching: .any)["nutritionChartSummary"]
+        XCTAssertTrue(chart.waitForExistence(timeout: 5))
+        let initialValue = chart.value as? String ?? ""
+        for _ in 0..<4 where !chart.isHittable {
+            let start = primary.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -120)))
+        }
+        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        let clear = app.buttons["clearProgressDay"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 5), "Tapping a bar picks its day")
+        let panel = app.descendants(matching: .any)["progressDayPanel"]
+        XCTAssertTrue(panel.exists)
+        XCTAssertGreaterThanOrEqual(panel.frame.minY, primary.frame.maxY - 1, "Selected day details sit on the lower half (\(panel.frame.minY) vs \(primary.frame.maxY))")
+        XCTAssertGreaterThanOrEqual(clear.frame.minY, primary.frame.maxY - 1, "Selected day controls sit on the lower half")
+        let selectedValue = chart.value as? String ?? ""
+        XCTAssertNotEqual(selectedValue, initialValue, "Chart accessibility value updates for the selected day")
+    }
+
+    func testTableCoachKitchenPromptsStackAndWrapAtLargestText() throws {
+        let app = try launchTable(["--diary-history-fixture", "--coach-inference-fixture", "--proof-largest-text"])
+        XCTAssertTrue(app.navigationBars["Coach"].waitForExistence(timeout: 15))
+        let ingredient = app.buttons["coachQuickPrompt-kitchen.ingredient"]
+        let portion = app.buttons["coachQuickPrompt-kitchen.portion"]
+        XCTAssertTrue(ingredient.waitForExistence(timeout: 15), "Add ingredient chip appears at the table")
+        XCTAssertTrue(portion.waitForExistence(timeout: 5), "Change portion chip appears at the table")
+        let window = app.windows.firstMatch.frame
+        XCTAssertEqual(ingredient.label, "Add ingredient…")
+        XCTAssertEqual(portion.label, "Change portion…")
+        XCTAssertGreaterThanOrEqual(ingredient.frame.height, 44, "Ingredient chip keeps a 44pt minimum target")
+        XCTAssertGreaterThanOrEqual(portion.frame.height, 44, "Portion chip keeps a 44pt minimum target")
+        XCTAssertLessThanOrEqual(ingredient.frame.maxX, window.maxX + 1)
+        XCTAssertLessThanOrEqual(portion.frame.maxX, window.maxX + 1)
+        XCTAssertGreaterThanOrEqual(portion.frame.minY, ingredient.frame.maxY - 1, "At largest text kitchen chips stack instead of truncating on one line")
+        portion.tap()
+        let field = app.textFields["coachInput"].waitForExistence(timeout: 3) ? app.textFields["coachInput"] : app.textViews["coachInput"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue((field.value as? String)?.hasPrefix("Change the") == true, "Stacked kitchen chip keeps its fill tap behavior")
+    }
+
+    func testClosedDuoAccessibilityTextShowsTodayLeftInHero() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--diary-ui-test", UUID().uuidString, "--coach-ui-test", "--coach-inference-fixture",
+                               "--quick-prompts-fixture", "--coach-navigation-start-today",
+                               "--proof-english", "--proof-largest-text"]
+        app.launch()
+        let window = app.windows.firstMatch.frame
+        try XCTSkipIf(window.height >= 700 || window.width > window.height, "Needs the closed Duo's short upright screen")
+        let snapIt = app.buttons["snapIt"]
+        XCTAssertTrue(snapIt.waitForExistence(timeout: 15))
+        snapIt.tap()
+        let photo = app.buttons["quickLogSyntheticPhoto"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 10))
+        photo.tap()
+        XCTAssertTrue(app.buttons["quickLogClose"].waitForNonExistence(timeout: 10))
+        let left = app.staticTexts["todayLeft"]
+        XCTAssertTrue(left.waitForExistence(timeout: 20), "Short accessibility Today hero still shows remaining energy and protein")
+        XCTAssertTrue(left.label.contains("kcal") && left.label.contains("protein"), "Expected energy and protein left: \(left.label)")
+        XCTAssertLessThanOrEqual(left.frame.maxX, window.maxX + 1, "Remaining energy and protein wrap inside the screen width")
+    }
+
+    func testPostLogConfirmationDoesNotCoverTodayCaptureButtons() throws {
+        let app = launch(wide: false)
+        let snapIt = app.buttons["snapIt"]
+        XCTAssertTrue(snapIt.waitForExistence(timeout: 10))
+        snapIt.tap()
+        let photo = app.buttons["quickLogSyntheticPhoto"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 10))
+        photo.tap()
+        let toast = app.descendants(matching: .any)["quickLogToast"]
+        let addNote = app.buttons["quickLogAddNote"]
+        XCTAssertTrue(app.buttons["quickLogClose"].waitForNonExistence(timeout: 10), "Camera closes before inspecting Today")
+        XCTAssertTrue(addNote.waitForExistence(timeout: 10), "Post-log confirmation appears on Today")
+        XCTAssertTrue(toast.exists)
+        let logMeal = app.buttons["logMeal"]
+        XCTAssertTrue(snapIt.isHittable, "Snap It stays uncovered and tappable while confirmation is up")
+        XCTAssertTrue(logMeal.isHittable, "Chat with Pip stays uncovered and tappable while confirmation is up")
+        XCTAssertTrue(addNote.isHittable, "Add Note stays tappable")
+        let captureTop = min(snapIt.frame.minY, logMeal.frame.minY)
+        XCTAssertLessThanOrEqual(toast.frame.maxY, captureTop + 1, "Post-log confirmation sits clear of Today capture buttons (\(toast.frame.maxY) vs \(captureTop))")
+    }
 }

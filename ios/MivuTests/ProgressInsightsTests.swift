@@ -280,4 +280,51 @@ import Testing
         let items = [food("toast", 4), food("eggs", 12), food("coffee", nil), food("chicken", 31), food("apple", 0), food("yogurt", 10)]
         #expect(ProgressInsights.proteinSources(items).map(\.name) == ["chicken", "eggs", "yogurt"])
     }
+
+    @Test func nutritionChartAccessibilityReflectsSelectionDistinguishesNoDataFromZeroAndHintsSelectableRanges() throws {
+        let logged = day("2026-10-21", kcal: 1950, target: 2000)
+        let zero = day("2026-10-22", kcal: 0, target: 2000)
+        let missing = day("2026-10-23", kcal: nil, target: 2000)
+        let weekly = WeightProgress(endLocalDate: "2026-10-23", currentSevenDayAverageKg: nil, currentSevenDayObservedCount: 0,
+                                    changeFromSevenDaysAgoKg: nil, changeFromThirtyDaysAgoKg: nil, plateau: .insufficientData)
+        let progress = CoachProgress(startLocalDate: "2026-10-21", endLocalDate: "2026-10-23", daily: missing, period: nil, weight: weekly,
+                                     weights: [], workouts: [], omittedWeightCount: 0, omittedWorkoutCount: 0, truncated: false,
+                                     dailyReports: [logged, zero, missing], displayWeights: [])
+        let weekSnapshot = ProgressSnapshot(progress: progress, range: .week, zone: "UTC", today: "2026-10-23")
+        let quarterSnapshot = ProgressSnapshot(progress: progress, range: .quarter, zone: "UTC", today: "2026-10-23")
+        let summary = ProgressSummary.buckets(weekSnapshot.buckets, zone: "UTC")
+
+        // Without a selection, keep the full range summary.
+        #expect(ProgressSummary.chartValue(snapshot: weekSnapshot, selectedDate: nil) == summary)
+
+        // Selecting logged, zero, and unlogged days updates the value and distinguishes no data from 0 kcal.
+        let loggedDate = try #require(ProgressDate.date("2026-10-21", zone: "UTC"))
+        let zeroDate = try #require(ProgressDate.date("2026-10-22", zone: "UTC"))
+        let missingDate = try #require(ProgressDate.date("2026-10-23", zone: "UTC"))
+
+        let loggedValue = ProgressSummary.chartValue(snapshot: weekSnapshot, selectedDate: loggedDate)
+        let zeroValue = ProgressSummary.chartValue(snapshot: weekSnapshot, selectedDate: zeroDate)
+        let missingValue = ProgressSummary.chartValue(snapshot: weekSnapshot, selectedDate: missingDate)
+
+        #expect(loggedValue != summary && loggedValue.contains("1,950 kcal"))
+        #expect(zeroValue != missingValue)
+        #expect(zeroValue.contains("0 kcal") && !zeroValue.localizedCaseInsensitiveContains("no data"))
+        #expect(missingValue.localizedCaseInsensitiveContains("no data") && !missingValue.contains("0 kcal"))
+
+        // Non-day ranges keep their summary even if a date is passed.
+        #expect(ProgressSummary.chartValue(snapshot: quarterSnapshot, selectedDate: loggedDate)
+                == ProgressSummary.buckets(quarterSnapshot.buckets, zone: "UTC"))
+
+        // Adjustable hint appears only for selectable week and month ranges.
+        #expect(ProgressSummary.chartHint(range: .week, selectable: true) == ProgressSummary.adjustableDayHint)
+        #expect(ProgressSummary.chartHint(range: .month, selectable: true) == ProgressSummary.adjustableDayHint)
+        #expect(ProgressSummary.chartHint(range: .quarter, selectable: true) == nil)
+        #expect(ProgressSummary.chartHint(range: .year, selectable: true) == nil)
+        #expect(ProgressSummary.chartHint(range: .week, selectable: false) == nil)
+
+        // Month selection RuleMark band is narrower than Week so it does not bleed onto neighboring days.
+        #expect(ProgressBucketChart.selectionLineWidth(for: .week) == 24)
+        #expect(ProgressBucketChart.selectionLineWidth(for: .month) <= 10)
+        #expect(ProgressBucketChart.selectionLineWidth(for: .month) < ProgressBucketChart.selectionLineWidth(for: .week))
+    }
 }

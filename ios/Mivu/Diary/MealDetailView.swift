@@ -952,27 +952,77 @@ private struct MealPhotoPane: View {
     }
 }
 
+enum MealPhotoStageState {
+    case loading
+    case loaded(UIImage)
+    case unavailable
+
+    var isLoading: Bool { if case .loading = self { true } else { false } }
+    var isUnavailable: Bool { if case .unavailable = self { true } else { false } }
+}
+
+/// Loads one full-resolution meal photo while guarding against stale or cancelled fetches overwriting a newer photo.
+@MainActor @Observable final class MealPhotoStageLoader {
+    private(set) var state: MealPhotoStageState = .loading
+    private var activeRequestID = UUID()
+
+    func load(photo: DiaryPhotoReference, selection: DiarySelectionOwnership?, isChangingProfile: Bool,
+              currentSelection: @MainActor () -> DiarySelectionOwnership?,
+              currentChangingProfile: @MainActor () -> Bool,
+              fetch: @Sendable (DiaryPhotoReference, DiarySelectionOwnership) async throws -> Data) async {
+        let requestID = UUID()
+        activeRequestID = requestID
+        state = .loading
+        guard !isChangingProfile else { return }
+        guard let token = selection else { state = .unavailable; return }
+        do {
+            let data = try await fetch(photo, token)
+            guard !Task.isCancelled, activeRequestID == requestID, !currentChangingProfile(), currentSelection() == token else { return }
+            if let image = UIImage(data: data) { state = .loaded(image) } else { state = .unavailable }
+        } catch {
+            guard !Task.isCancelled, activeRequestID == requestID, !currentChangingProfile(), currentSelection() == token else { return }
+            state = .unavailable
+        }
+    }
+}
+
 /// A saved photo at full resolution, zoomed around the pinch point.
 private struct MealPhotoStage: View {
     @Bindable var model: DiaryViewModel
     let photo: DiaryPhotoReference
     @Binding var zoom: CGFloat
-    @State private var original: UIImage?
+    @State private var loader = MealPhotoStageLoader()
+
+    private struct Request: Equatable {
+        let photo: DiaryPhotoReference.Identity
+        let selection: DiarySelectionOwnership?
+        let changing: Bool
+    }
+
     var body: some View {
         Group {
-            if let original {
-                ZoomablePhoto(image: original, zoom: $zoom)
-            } else {
+            switch loader.state {
+            case .loading:
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityLabel("Loading photo")
+                    .accessibilityIdentifier("mealPhotoLoading")
+            case .loaded(let image):
+                ZoomablePhoto(image: image, zoom: $zoom)
+            case .unavailable:
                 ContentUnavailableView("Photo unavailable", systemImage: "photo", description: Text("The saved attachment could not be displayed."))
             }
         }
-        .task(id: photo.id) {
-            guard let token = model.selection else { return }
-            do {
-                let data = try await model.store.photoContent(photo, expectedProfileID: token.identity.profileID)
-                try await model.store.validateSelection(epoch: token.selectionEpoch, expectedProfileID: token.identity.profileID)
-                guard !Task.isCancelled, !model.isChangingProfile, model.selection == token else { return }; original = UIImage(data: data)
-            } catch { original = nil }
+        .onChange(of: photo.id) { zoom = 1 }
+        .task(id: Request(photo: photo.id, selection: model.selection, changing: model.isChangingProfile)) {
+            zoom = 1
+            let store = model.store
+            await loader.load(photo: photo, selection: model.selection, isChangingProfile: model.isChangingProfile,
+                              currentSelection: { model.selection }, currentChangingProfile: { model.isChangingProfile }) { photo, token in
+                let data = try await store.photoContent(photo, expectedProfileID: token.identity.profileID)
+                try await store.validateSelection(epoch: token.selectionEpoch, expectedProfileID: token.identity.profileID)
+                return data
+            }
         }
     }
 }
@@ -1035,15 +1085,22 @@ private struct ZoomablePhoto: UIViewRepresentable {
     }
     func updateUIView(_ view: PhotoScrollView, context: Context) {
         context.coordinator.zoom = $zoom
-        if view.imageView.image !== image { view.imageView.image = image; view.setNeedsLayout() }
+        context.coordinator.isUpdating = true
+        defer { context.coordinator.isUpdating = false }
+        if view.imageView.image !== image { view.setImage(image) }
         if abs(view.zoomScale - zoom) > 0.01 { view.setZoomScale(zoom, animated: true) }
         view.imageView.accessibilityValue = String(localized: "Zoom \(Int((zoom * 100).rounded())) percent")
     }
     final class Coordinator: NSObject, UIScrollViewDelegate {
         var zoom: Binding<CGFloat>
+        var isUpdating = false
         init(zoom: Binding<CGFloat>) { self.zoom = zoom }
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { (scrollView as? PhotoScrollView)?.imageView }
-        func scrollViewDidZoom(_ scrollView: UIScrollView) { scrollView.setNeedsLayout(); zoom.wrappedValue = scrollView.zoomScale }
+        func scrollViewDidZoom(_ scrollView: UIScrollView) {
+            scrollView.setNeedsLayout()
+            guard !isUpdating, abs(zoom.wrappedValue - scrollView.zoomScale) > 0.001 else { return }
+            zoom.wrappedValue = scrollView.zoomScale
+        }
         @objc func doubleTap(_ tap: UITapGestureRecognizer) {
             guard let view = tap.view as? PhotoScrollView else { return }
             if view.zoomScale > 1 { view.setZoomScale(1, animated: true); return }
@@ -1056,6 +1113,7 @@ private struct ZoomablePhoto: UIViewRepresentable {
 final class PhotoScrollView: UIScrollView {
     let imageView: UIImageView
     private var fittedBounds = CGSize.zero
+    private weak var fittedImage: UIImage?
     init(image: UIImage) {
         imageView = UIImageView(image: image)
         super.init(frame: .zero)
@@ -1063,18 +1121,33 @@ final class PhotoScrollView: UIScrollView {
         showsHorizontalScrollIndicator = false; showsVerticalScrollIndicator = false
         contentInsetAdjustmentBehavior = .never
         accessibilityIdentifier = "mealPhotoZoom"
+        imageView.contentMode = .scaleAspectFit
         imageView.isAccessibilityElement = true; imageView.accessibilityLabel = String(localized: "Meal photo")
         addSubview(imageView)
     }
     required init?(coder: NSCoder) { nil }
+    func setImage(_ image: UIImage) {
+        guard imageView.image !== image else { return }
+        imageView.image = image
+        fittedBounds = .zero
+        fittedImage = nil
+        if zoomScale != 1 { zoomScale = 1 }
+        setNeedsLayout()
+    }
     override func layoutSubviews() {
         super.layoutSubviews()
-        if bounds.size != fittedBounds, let image = imageView.image, image.size.width > 0, image.size.height > 0 {
-            // Size the photo to fit at 100%; zooming then scales this frame.
-            fittedBounds = bounds.size; zoomScale = 1
+        if let image = imageView.image, bounds.width > 0, bounds.height > 0, image.size.width > 0, image.size.height > 0,
+           bounds.size != fittedBounds || fittedImage !== image {
+            // Reset zoom before computing frame so the new aspect ratio fits cleanly at 100%.
+            fittedBounds = bounds.size; fittedImage = image
+            if zoomScale != 1 { zoomScale = 1 }
             let fit = min(bounds.width / image.size.width, bounds.height / image.size.height)
             imageView.frame = CGRect(origin: .zero, size: CGSize(width: image.size.width * fit, height: image.size.height * fit))
             contentSize = imageView.frame.size
+            let x = max(0, (bounds.width - contentSize.width) / 2), y = max(0, (bounds.height - contentSize.height) / 2)
+            contentInset = UIEdgeInsets(top: y, left: x, bottom: y, right: x)
+            contentOffset = CGPoint(x: -x, y: -y)
+            return
         }
         // Center the photo while it is smaller than the screen.
         let x = max(0, (bounds.width - contentSize.width) / 2), y = max(0, (bounds.height - contentSize.height) / 2)

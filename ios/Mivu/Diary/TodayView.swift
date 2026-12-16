@@ -425,10 +425,12 @@ struct DiaryRootView: View {
                 NavigationStack {
                     TodayView(model: model, companionOutput: output(for: .today), companionRuntime: companionRuntime,
                               onCompanionContextChanged: updateCompanionContext,
-                              onCompanionTouch: touchCompanion, askPip: todayAskPip).zoneToastInset(model: model, toast: timeZoneToast)
+                              onCompanionTouch: touchCompanion, askPip: todayAskPip,
+                              loggedMealID: loggedMealID, quickLogAnalyzing: connection.planAuthorized,
+                              onAddQuickLogNote: { id in loggedMealID = nil; addNote(to: id) })
+                        .zoneToastInset(model: model, toast: timeZoneToast)
                         .toolbar { profileControl }.duoReadableWidth()
                 }
-                .overlay(alignment: .bottom) { if let id = loggedMealID { quickLogToast(id) } }
                 .task(id: loggedMealID) {
                     guard loggedMealID != nil else { return }
                     try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 10 : 5))
@@ -532,30 +534,6 @@ struct DiaryRootView: View {
         guard model.readModel != nil, !showOnboarding, !model.isChangingProfile, quickLogOwner == nil else { return }
         routes.route = nil; coachHistory = nil; coachFoodEditor.clear(); noteMealID = nil
         selectedTab = "today"; notifiedMealID = id
-    }
-    private func quickLogToast(_ id: UUID) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.diaryAccent).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Meal logged").font(.subheadline.weight(.semibold)).foregroundStyle(Color.diaryText)
-                Text(connection.planAuthorized ? "Analyzing your photo" : "Analyzes when ChatGPT is connected")
-                    .font(.caption).foregroundStyle(Color.diarySecondary)
-            }
-            Spacer(minLength: 8)
-            Button { loggedMealID = nil; addNote(to: id) } label: {
-                Text("Add Note").font(.subheadline.weight(.semibold)).foregroundStyle(Color.diaryAccent)
-                    .frame(minWidth: 44, minHeight: 44).contentShape(.rect)
-            }.accessibilityIdentifier("quickLogAddNote")
-        }
-        .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 6)
-        // Solid, not glass: the toast sits over busy meal rows and must stay readable.
-        .background(Color.diarySurface, in: .capsule)
-        .overlay(Capsule().strokeBorder(Color.diaryRule))
-        .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
-        .padding(.horizontal, 16).padding(.bottom, 8)
-        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("quickLogToast")
     }
     /// Sample mode keeps the local composer; otherwise the note goes through Coach, quoting the meal.
     private func addNote(to id: UUID) {
@@ -730,6 +708,10 @@ struct TodayView: View {
     var isLiveDay = false
     /// Saves a description into Coach and opens it; nil when no model can analyze it.
     var askPip: ((String, UUID) async -> Bool)? = nil
+    /// Briefly set after a Snap It photo logs; shown above the capture bar so it never covers Snap It or Chat with Pip.
+    var loggedMealID: UUID? = nil
+    var quickLogAnalyzing = false
+    var onAddQuickLogNote: ((UUID) -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -891,6 +873,9 @@ struct TodayView: View {
     @ViewBuilder private var captureActions: some View {
         if model.readModel != nil, !isLiveDay {
             VStack(spacing: isShort ? 0 : 8) {
+                if let id = loggedMealID {
+                    quickLogToast(id).padding(.bottom, isShort ? 8 : 0)
+                }
                 // Inline, not a popover: a popover still closing left Today deaf to taps once the steps sheet was dismissed.
                 // No arrow: Snap It shares its row, so a centred arrow would point between two buttons.
                 TipView(snapItTip, arrowEdge: nil) { _ in snapItTip.invalidate(reason: .actionPerformed); showSnapItShortcuts = true }
@@ -911,6 +896,7 @@ struct TodayView: View {
                         .accessibilityIdentifier("addManually")
                 }
             }
+            .animation(reduceMotion ? nil : .default, value: loggedMealID)
             .padding(.horizontal, 20).padding(.top, isShort ? 6 : 24).padding(.bottom, isShort ? 0 : 8)
             .frame(maxWidth: .infinity)
             // A bar, not an inset: the day fades in above the buttons so it reads as scrollable, while text never shows through them.
@@ -921,6 +907,34 @@ struct TodayView: View {
                 }
             }
         }
+    }
+    private func quickLogToast(_ id: UUID) -> some View {
+        let icon = Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.diaryAccent).accessibilityHidden(true)
+        let copy = VStack(alignment: .leading, spacing: 2) {
+            Text("Meal logged").font(.subheadline.weight(.semibold)).foregroundStyle(Color.diaryText)
+            Text(quickLogAnalyzing ? "Analyzing your photo" : "Analyzes when ChatGPT is connected")
+                .font(.caption).foregroundStyle(Color.diarySecondary)
+        }
+        let addNote = Button { onAddQuickLogNote?(id) } label: {
+            Text("Add Note").font(.subheadline.weight(.semibold)).foregroundStyle(Color.diaryAccent)
+                .frame(minWidth: 44, minHeight: 44).contentShape(.rect)
+        }.accessibilityIdentifier("quickLogAddNote")
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { icon; copy.fixedSize(); Spacer(minLength: 8); addNote.fixedSize() }
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) { icon; copy }
+                addNote
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 6)
+        // Solid, not glass: the toast sits over busy meal rows and must stay readable.
+        .background(Color.diarySurface, in: .rect(cornerRadius: 28, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.diaryRule))
+        .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
+        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("quickLogToast")
     }
     @ViewBuilder private var primaryCaptureActions: some View {
         // Reuses the Shortcuts camera; disabled when it couldn't open now, so a tap never fires later.
@@ -1064,49 +1078,10 @@ struct TodayView: View {
 
     @ViewBuilder private func intakeHero(totals: NutritionTotals, day: TrackingDay?, items: [FoodItem] = []) -> some View {
         let used = dayPlan.flatMap { showGrams ? nil : Portions.used(items, sizes: $0.sizes) }
-        if typeSize.isAccessibilitySize {
-            companionArt
-            portionSwitch
-            NutritionSummary(totals: totals, used: used, budget: dayPlan?.budget)
-        } else {
-            HStack(alignment: .center, spacing: 8) {
-                companionArt
-                VStack(alignment: .leading, spacing: isShort ? 4 : 16) {
-                    if isShort {
-                        // One baseline keeps the hero compact on the closed Duo so the first meal clears the capture bar.
-                        HStack(alignment: .firstTextBaseline, spacing: 5) {
-                            Text(totals.kcal.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—")
-                                .font(.system(size: 36, weight: .bold)).tracking(-1.5).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-                                .foregroundStyle(Color.diaryText)
-                                .contentTransition(.numericText())
-                                .animation(companionOutput.playback == .animated ? .snappy(duration: MivuMotion.numeric) : nil, value: totals.kcal)
-                            Text("kcal recorded").font(.footnote).foregroundStyle(Color.diarySecondary).lineLimit(1)
-                        }
-                    } else {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(totals.kcal.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—")
-                                .font(.system(size: 52, weight: .bold)).tracking(-2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-                                .foregroundStyle(Color.diaryText)
-                                .contentTransition(.numericText())
-                                .animation(companionOutput.playback == .animated ? .snappy(duration: MivuMotion.numeric) : nil, value: totals.kcal)
-                            Text("kcal recorded").font(.subheadline).foregroundStyle(Color.diaryText)
-                        }
-                    }
-                    if isShort, day != nil, let snapshot = model.readModel, let left = leftToday(snapshot) {
-                        Text(left).font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(Color.diaryAccent)
-                            .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("todayLeft")
-                    }
-                    if day == nil { Text("No meals recorded").font(.caption).foregroundStyle(Color.diarySecondary) }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }
-            portionSwitch
-            if let used { PortionTiles(used: used, budget: dayPlan?.budget) }
-            else { DiaryMacroRow(protein: totals.protein, carbs: totals.carbs, fat: totals.fat) }
-            if totals.unknownItemCount > 0 {
-                Text("Some nutrients are unknown. Recorded totals may be incomplete.")
-                    .font(.caption).foregroundStyle(Color.diarySecondary)
-            }
-        }
+        let left = isShort && day != nil ? model.readModel.flatMap(leftToday) : nil
+        TodayIntakeHero(totals: totals, hasDay: day != nil, isShort: isShort, leftToday: left,
+                        used: used, budget: dayPlan?.budget, animateNumeric: companionOutput.playback == .animated,
+                        companionArt: companionArt, portionSwitch: portionSwitch)
     }
 
     @ViewBuilder private func todayGoal(snapshot: DiaryReadModel, day: TrackingDay) -> some View {
@@ -1167,6 +1142,77 @@ private extension View {
     func zoneToastInset(model: DiaryViewModel, toast: @escaping (TimeZoneSwitch) -> some View) -> some View {
         safeAreaInset(edge: .bottom) { if let notice = model.timeZoneNotice { toast(notice) } }
             .animation(.default, value: model.timeZoneNotice)
+    }
+}
+
+/// Today's intake hero; keeps remaining energy and protein visible and wrapping on short screens even at accessibility text sizes.
+struct TodayIntakeHero<CompanionArt: View, PortionToggle: View>: View {
+    let totals: NutritionTotals
+    let hasDay: Bool
+    let isShort: Bool
+    let leftToday: String?
+    let used: PortionValues?
+    let budget: PortionValues?
+    let animateNumeric: Bool
+    let companionArt: CompanionArt
+    let portionSwitch: PortionToggle
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    @ViewBuilder private var leftLine: some View {
+        if isShort, hasDay, let leftToday {
+            Text(leftToday)
+                .font(.footnote.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(Color.diaryAccent)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("todayLeft")
+        }
+    }
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            companionArt
+            leftLine
+            portionSwitch
+            NutritionSummary(totals: totals, used: used, budget: budget)
+        } else {
+            HStack(alignment: .center, spacing: 8) {
+                companionArt
+                VStack(alignment: .leading, spacing: isShort ? 4 : 16) {
+                    if isShort {
+                        // One baseline keeps the hero compact on the closed Duo so the first meal clears the capture bar.
+                        HStack(alignment: .firstTextBaseline, spacing: 5) {
+                            Text(totals.kcal.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—")
+                                .font(.system(size: 36, weight: .bold)).tracking(-1.5).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+                                .foregroundStyle(Color.diaryText)
+                                .contentTransition(.numericText())
+                                .animation(animateNumeric ? .snappy(duration: MivuMotion.numeric) : nil, value: totals.kcal)
+                            Text("kcal recorded").font(.footnote).foregroundStyle(Color.diarySecondary).lineLimit(1)
+                        }
+                    } else {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(totals.kcal.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—")
+                                .font(.system(size: 52, weight: .bold)).tracking(-2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+                                .foregroundStyle(Color.diaryText)
+                                .contentTransition(.numericText())
+                                .animation(animateNumeric ? .snappy(duration: MivuMotion.numeric) : nil, value: totals.kcal)
+                            Text("kcal recorded").font(.subheadline).foregroundStyle(Color.diaryText)
+                        }
+                    }
+                    leftLine
+                    if !hasDay { Text("No meals recorded").font(.caption).foregroundStyle(Color.diarySecondary) }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            portionSwitch
+            if let used { PortionTiles(used: used, budget: budget) }
+            else { DiaryMacroRow(protein: totals.protein, carbs: totals.carbs, fat: totals.fat) }
+            if totals.unknownItemCount > 0 {
+                Text("Some nutrients are unknown. Recorded totals may be incomplete.")
+                    .font(.caption).foregroundStyle(Color.diarySecondary)
+            }
+        }
     }
 }
 

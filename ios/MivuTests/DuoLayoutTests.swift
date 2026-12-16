@@ -1,5 +1,7 @@
+import Foundation
 import SwiftUI
 import Testing
+import UIKit
 @testable import Mivu
 
 struct DuoLayoutTests {
@@ -62,5 +64,39 @@ struct DuoLayoutTests {
     @Test func scrollAnchorIsTheFirstVisibleInScreenOrder() {
         #expect(DuoLayout.firstVisible(["summary", "meal-a", "meal-b", "weight"], visible: ["weight", "meal-b"]) == "meal-b")
         #expect(DuoLayout.firstVisible(["summary"], visible: []) == nil)
+    }
+
+    @Test func progressDayPanelLivesInSecondaryPaneForSidewaysAndTableSplits() {
+        #expect(!DiaryProgressView.placesDayPanelInSecondary(splitAxis: nil))
+        #expect(DiaryProgressView.placesDayPanelInSecondary(splitAxis: .horizontal))
+        #expect(DiaryProgressView.placesDayPanelInSecondary(splitAxis: .vertical))
+    }
+
+    @Test @MainActor func shortTodayAccessibilityHeroShowsRemainingEnergyAndProtein() {
+        let totals = NutritionTotals(kcal: 420, carbs: 30, protein: 42, fat: 14, unknownItemCount: 0)
+        let left = "1,180 kcal left · 78 g protein left"
+        func measure(isShort: Bool, width: CGFloat) -> CGSize {
+            let view = VStack(alignment: .leading, spacing: 6) {
+                TodayIntakeHero(totals: totals, hasDay: true, isShort: isShort, leftToday: left,
+                                used: nil, budget: nil, animateNumeric: false,
+                                companionArt: Color.clear.frame(width: 68, height: 68),
+                                portionSwitch: EmptyView())
+            }
+            .environment(\.dynamicTypeSize, .accessibility5)
+            let host = UIHostingController(rootView: view)
+            return host.sizeThatFits(in: CGSize(width: width, height: 2000))
+        }
+
+        // At accessibility size, the short-screen hero renders todayLeft (growing taller than when omitted).
+        let shortWide = measure(isShort: true, width: 420)
+        let tallWide = measure(isShort: false, width: 420)
+        #expect(shortWide.height > tallWide.height + 15, "Short accessibility hero must render todayLeft (\(shortWide.height) vs \(tallWide.height))")
+
+        // Narrower widths cause todayLeft to wrap onto additional lines instead of clipping/truncating on one line.
+        let shortNarrow = measure(isShort: true, width: 200)
+        let tallNarrow = measure(isShort: false, width: 200)
+        let extraWide = shortWide.height - tallWide.height
+        let extraNarrow = shortNarrow.height - tallNarrow.height
+        #expect(extraNarrow > extraWide + 15, "todayLeft must wrap at narrow accessibility widths (\(extraNarrow) vs \(extraWide))")
     }
 }

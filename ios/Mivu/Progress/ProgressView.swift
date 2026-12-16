@@ -114,9 +114,19 @@ struct DiaryProgressView: View {
                                      value: entry.unit == "lb" ? entry.value * 0.45359237 : entry.value)
         }
     }
+    nonisolated static func placesDayPanelInSecondary(splitAxis: Axis?) -> Bool { splitAxis != nil }
     private var splitAxis: Axis? { isWide ? .horizontal : posture == .table ? .vertical : nil }
-    private func pane(@ViewBuilder _ content: () -> some View) -> some View {
-        ScrollView { VStack(spacing: 12) { content() }.padding(.horizontal, 20).padding(.bottom, 24) }.duoRestoresScroll(scrollMemory)
+    private func pane(scrollToDayOnPick: Bool = false, @ViewBuilder _ content: () -> some View) -> some View {
+        let body = content()
+        return ScrollViewReader { proxy in
+            ScrollView { VStack(spacing: 12) { body }.padding(.horizontal, 20).padding(.bottom, 24) }
+                .duoRestoresScroll(scrollMemory)
+                .onChange(of: selectedDay) { _, picked in
+                    guard scrollToDayOnPick, picked != nil else { return }
+                    if reduceMotion { proxy.scrollTo("day", anchor: .top) }
+                    else { withAnimation { proxy.scrollTo("day", anchor: .top) } }
+                }
+        }
     }
     @ViewBuilder private func primaryCards(_ snapshot: ProgressSnapshot, _ progress: CoachProgress) -> some View {
         // Unread, Pip's letter leads the screen; once opened it waits under More.
@@ -133,8 +143,8 @@ struct DiaryProgressView: View {
         ProgressHeadlineCard(snapshot: snapshot, dates: dates(progress), companion: showsCompanion ? companion(snapshot.headline) : nil, openDiary: openDiary,
                              selectedDate: $selectedDay)
             .duoScrollAnchor("headline", in: scrollMemory)
-        // Upright the day sits right under its chart; sideways it leads the column beside it.
-        if splitAxis != .horizontal { dayPanel(snapshot, progress) }
+        // Single-column puts the day right under its chart; sideways and table splits lead the secondary pane with it.
+        if !Self.placesDayPanelInSecondary(splitAxis: splitAxis) { dayPanel(snapshot, progress) }
         sectionTitle("Weight")
         NavigationLink { weightDetail } label: { ProgressWeightCard(snapshot: snapshot) }
             .buttonStyle(.plain).accessibilityIdentifier("openWeight").duoScrollAnchor("weight", in: scrollMemory)
@@ -144,7 +154,7 @@ struct DiaryProgressView: View {
             .duoScrollAnchor("day", in: scrollMemory)
     }
     @ViewBuilder private func secondaryCards(_ snapshot: ProgressSnapshot, _ progress: CoachProgress) -> some View {
-        if splitAxis == .horizontal { dayPanel(snapshot, progress) }
+        if Self.placesDayPanelInSecondary(splitAxis: splitAxis) { dayPanel(snapshot, progress) }
         sectionTitle("Average day")
         detail("progressMacros", String(localized: "Macros"), content: { snapshot, _ in ProgressDetails.macros(snapshot) }) { ProgressMacrosCard(snapshot: snapshot) }
             .duoScrollAnchor("macros", in: scrollMemory)
@@ -171,7 +181,7 @@ struct DiaryProgressView: View {
                 DuoSplit(axis: axis) {
                     pane { primaryCards(snapshot, progress) }.accessibilityIdentifier("progressPrimaryColumn")
                 } secondary: {
-                    pane { secondaryCards(snapshot, progress) }.accessibilityIdentifier("progressSecondaryColumn")
+                    pane(scrollToDayOnPick: true) { secondaryCards(snapshot, progress) }.accessibilityIdentifier("progressSecondaryColumn")
                 }
             } else {
                 // A plain stack, not a List: List kept stale row heights after a range change and let cards overlap.

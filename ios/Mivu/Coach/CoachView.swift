@@ -632,9 +632,12 @@ struct CoachView: View {
         return QuickPrompts.kitchen(for: kitchenMeal, calendar: calendar)
     }
     private var kitchenRow: some View {
-        HStack(spacing: 8) { ForEach(kitchenPrompts, id: \.id) { quickPromptChip($0) } }
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20)
-            .accessibilityElement(children: .contain).accessibilityIdentifier("coachKitchenPrompts")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { ForEach(kitchenPrompts, id: \.id) { quickPromptChip($0) } }.fixedSize()
+            VStack(alignment: .leading, spacing: 4) { ForEach(kitchenPrompts, id: \.id) { quickPromptChip($0, wraps: true) } }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("coachKitchenPrompts")
     }
     /// What is left today, and the meal in progress, which opens like any record.
     private var kitchenSummary: some View {
@@ -869,8 +872,9 @@ struct CoachView: View {
         .accessibilityLabel(suggestionsCollapsed ? String(localized: "Show suggestions") : String(localized: "Hide suggestions"))
         .accessibilityIdentifier(suggestionsCollapsed ? "coachQuickPromptsExpand" : "coachQuickPromptsCollapse")
     }
-    private func quickPromptChip(_ prompt: QuickPrompt) -> some View {
-        Button { use(prompt) } label: {
+    private func quickPromptChip(_ prompt: QuickPrompt, wraps: Bool = false) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 17, style: .continuous)
+        return Button { use(prompt) } label: {
             // Footnote-sized (owner, 2026-11-17) so two whole chips fit on an iPhone and the closed Duo.
             HStack(spacing: prompt.kcal == nil ? 5 : 7) {
                 if prompt.kcal != nil { quickPromptThumbnail(prompt) }
@@ -878,7 +882,10 @@ struct CoachView: View {
                 else if let symbol = prompt.symbol, !prompt.sends {
                     Image(systemName: symbol).font(.footnote.weight(.medium)).foregroundStyle(Color.diaryAccent).accessibilityHidden(true)
                 }
-                Text(prompt.title).font(.footnote.weight(.medium)).foregroundStyle(Color.diaryText).lineLimit(1)
+                Text(prompt.title).font(.footnote.weight(.medium)).foregroundStyle(Color.diaryText)
+                    .lineLimit(wraps ? nil : 1)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: wraps)
                 if let kcal = prompt.kcal { Text(kcal, format: .number).font(.caption).foregroundStyle(Color.diarySecondary).monospacedDigit() }
                 if prompt.sends {
                     // Echoes the Send button: this chip asks right away.
@@ -887,15 +894,25 @@ struct CoachView: View {
                 }
             }
             .padding(.leading, prompt.kcal != nil ? 3 : prompt.sends ? 12 : 10).padding(.trailing, prompt.sends ? 7 : 12)
+            .padding(.vertical, wraps ? 6 : 0)
             .frame(minHeight: 34)
             .background {
-                Capsule().fill(Color.diarySurface)
-                    // Tinted like a re-log chip, so Pip's offer reads as part of what he just said.
-                    .overlay { if prompt.kcal != nil || prompt.id == QuickPrompts.pipNoticeID { Capsule().fill(Color.diaryAccent.opacity(colorScheme == .dark ? 0.22 : 0.09)) } }
+                if wraps {
+                    shape.fill(Color.diarySurface)
+                        .overlay { if prompt.kcal != nil || prompt.id == QuickPrompts.pipNoticeID { shape.fill(Color.diaryAccent.opacity(colorScheme == .dark ? 0.22 : 0.09)) } }
+                } else {
+                    Capsule().fill(Color.diarySurface)
+                        // Tinted like a re-log chip, so Pip's offer reads as part of what he just said.
+                        .overlay { if prompt.kcal != nil || prompt.id == QuickPrompts.pipNoticeID { Capsule().fill(Color.diaryAccent.opacity(colorScheme == .dark ? 0.22 : 0.09)) } }
+                }
             }
             .overlay {
                 if prompt.kcal == nil {
-                    Capsule().strokeBorder(colorScheme == .dark ? Color.white.opacity(0.16) : Color.diaryRule.opacity(0.6), lineWidth: 0.5)
+                    if wraps {
+                        shape.strokeBorder(colorScheme == .dark ? Color.white.opacity(0.16) : Color.diaryRule.opacity(0.6), lineWidth: 0.5)
+                    } else {
+                        Capsule().strokeBorder(colorScheme == .dark ? Color.white.opacity(0.16) : Color.diaryRule.opacity(0.6), lineWidth: 0.5)
+                    }
                 }
             }
             .frame(minHeight: 44).contentShape(.rect)

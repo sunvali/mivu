@@ -39181,6 +39181,52 @@
           }
         }
       }
+    },
+    "Swipe up or down to choose a day." : {
+      "comment" : "VoiceOver hint for the selectable week and month calorie chart",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אפשר להחליק למעלה או למטה כדי לבחור יום."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza hacia arriba o abajo para elegir un día."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Смахни вверх или вниз, чтобы выбрать день."
+          }
+        }
+      }
+    },
+    "%@: No data" : {
+      "comment" : "VoiceOver value for a selected chart day with no logged calories, e.g. 'Wednesday, 16 Dec: No data'",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: אין נתונים"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: Sin datos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: Нет данных"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
