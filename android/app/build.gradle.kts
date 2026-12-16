@@ -116,6 +116,7 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.compose)
     implementation(libs.google.mlkit.genai.prompt)
+    implementation(libs.google.play.review) // In-App Review: the only way to show the system rating sheet
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
     testImplementation(libs.kotlinx.coroutines.test)

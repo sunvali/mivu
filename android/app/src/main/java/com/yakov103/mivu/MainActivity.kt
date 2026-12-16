@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import com.yakov103.mivu.connection.AccountState
 import com.yakov103.mivu.quick.QuickAction
+import com.yakov103.mivu.rating.PlayReview
 import com.yakov103.mivu.quick.receive
 import com.yakov103.mivu.ui.CoachHooks
 import com.yakov103.mivu.ui.MivuApp
@@ -39,7 +40,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             MivuTheme {
                 MivuApp(app.repository, onMealCaptured = { app.drainSampleAnalysis() }, coach = coach, connection = app.chatGPT,
-                    appScope = app.scope, setupNewDiary = true, quickRequest = app.quickRequest)
+                    appScope = app.scope, setupNewDiary = true, quickRequest = app.quickRequest,
+                    requestReview = PlayReview::request)
             }
         }
     }

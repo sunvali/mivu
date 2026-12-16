@@ -25,6 +25,10 @@ fun DiaryDatabase.hasDays(before: String): Boolean {
     return read { it.count("SELECT EXISTS(SELECT 1 FROM day WHERE json_extract(CAST(payload AS TEXT), '$.localDate') < ?)", listOf(before)) != 0 }
 }
 
+/** Distinct diary days holding at least one saved meal; proposals awaiting acceptance do not count. */
+fun DiaryDatabase.loggedDayCount(): Int =
+    read { it.count("SELECT COUNT(DISTINCT parent) FROM meal WHERE json_extract(CAST(payload AS TEXT), '$.revision') > 0", emptyList()) }
+
 /** Saved foods with known energy, grouped by case- and space-insensitive name; the newest spelling names the group. */
 fun DiaryDatabase.topFoods(from: String, through: String, limit: Int): List<TopFood> {
     if (!validLocalDate(from) || !validLocalDate(through) || limit <= 0) throw CoachError.InvalidArguments

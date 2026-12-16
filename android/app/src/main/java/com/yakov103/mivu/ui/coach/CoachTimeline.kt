@@ -126,6 +126,8 @@ class CoachRowActions(
     val openQuote: (com.yakov103.mivu.diary.CoachReply) -> Unit = {},
     /** A receipt's handoff link: only Settings and the ChatGPT connection exist on Android. */
     val openDestination: (CoachDestination) -> Unit = {},
+    /** Report this problem under a turn that needs a retry. */
+    val reportProblem: (CoachTurnState) -> Unit = {},
 )
 
 /** One exchange: the person's message on the right, then Pip's reply, status, receipts and the latest exchange's choices. */
@@ -367,6 +369,7 @@ private fun TurnChoices(turn: CoachTurn, days: Map<UUID, String>, actions: Coach
             }
         } else if (turn.state in RETRYABLE) {
             chip("Try again", R.drawable.ic_refresh) { actions.retry(turn.id) }
+            if (turn.state == CoachTurnState.needsRetry) chip("Report this problem", R.drawable.ic_feedback) { actions.reportProblem(turn.state) }
         }
     }
 }

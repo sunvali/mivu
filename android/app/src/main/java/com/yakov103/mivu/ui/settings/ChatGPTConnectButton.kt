@@ -46,6 +46,11 @@ object MivuLinks {
     // Coach reply reports: sent in the app to the mivu-infra worker, with the mailbox as the fallback.
     const val REPORT_URL = "https://reports.mivuapp.com/"
     const val REPORT_EMAIL = "support@mivuapp.com"
+    const val PLAY_STORE = "https://play.google.com/store/apps/details?id=com.yakov103.mivu"
+    const val PLAY_MARKET = "market://details?id=com.yakov103.mivu"
+    // The referrer lets Play's console count installs that come from shares.
+    const val SHARE_URL = "$PLAY_STORE&referrer=utm_source%3Dshare"
+    const val FEEDBACK_URL = "https://reports.mivuapp.com/feedback"
 }
 
 /**
