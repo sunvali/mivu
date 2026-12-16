@@ -60,7 +60,6 @@ struct CoachView: View {
     @FocusState private var editing: Bool
     /// When typing last stopped: moving the composer to or from the flat half drops focus, and this brings it back.
     @State private var stoppedTypingAt: Date?
-    @State private var tableControlsHeight: CGFloat = 0
     @ScaledMetric(relativeTo: .subheadline) private var dayRowHeight: CGFloat = 36
     /// Upright, a record or day is pushed over the chat. Progress keeps its own tab there, and sideways
     /// the pane shows everything, so leaving upright must not clear what the pane will show.
@@ -139,17 +138,13 @@ struct CoachView: View {
                     }
                 }
         } secondary: {
-            // Scrolls rather than spilling over the crease when large text makes the controls taller than the flat half.
-            ScrollView {
-                VStack(spacing: 0) {
-                    if !kitchenPrompts.isEmpty { AnyView(kitchenRow) }
-                    composerStack
-                }
-                .frame(maxWidth: .infinity, minHeight: tableControlsHeight, alignment: .bottom)
+            // Accessibility text can make the controls taller than the flat half: there they scroll rather than spill over the crease.
+            if typeSize.isAccessibilitySize {
+                ScrollView { tableControls }.defaultScrollAnchor(.bottom).scrollBounceBehavior(.basedOnSize)
+                    .accessibilityIdentifier("coachTableControls")
+            } else {
+                tableControls.frame(minHeight: 0, maxHeight: .infinity, alignment: .bottom)
             }
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { tableControlsHeight = $0 }
-            .defaultScrollAnchor(.bottom).scrollBounceBehavior(.basedOnSize).scrollIndicators(.automatic)
-            .accessibilityIdentifier("coachTableControls")
         }
         // Also behind the keyboard: on the Duo it can sit lower than the inset it reports, leaving a bare window band.
         .background { Color.diaryCanvas.ignoresSafeArea() }
@@ -625,6 +620,12 @@ struct CoachView: View {
         let meals = coach.diary.todaysMeals.filter(\.isSaved)
         if case .meal(let id, _, _) = latestForQuickPrompts, let meal = meals.first(where: { $0.id == id }) { return meal }
         return meals.first
+    }
+    private var tableControls: some View {
+        VStack(spacing: 0) {
+            if !kitchenPrompts.isEmpty { AnyView(kitchenRow) }
+            composerStack
+        }
     }
     private var kitchenPrompts: [QuickPrompt] {
         guard atTable, coach.attachmentDraft.text.isEmpty, coach.attachmentDraft.reply == nil, voice.phase == .idle, !coach.isSending,

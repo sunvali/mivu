@@ -391,6 +391,7 @@ import XCTest
         let input = app.textFields["coachInput"]
         XCTAssertTrue(input.waitForExistence(timeout: 15))
         send("Two eggs, three bread slices and salad", app, input)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "Sending puts the keyboard away")
         let meal = app.buttons["coachKitchenMeal"]
         XCTAssertTrue(meal.waitForExistence(timeout: 20), "The meal on the counter shows above")
         let middle = app.windows.firstMatch.frame.midY
@@ -425,6 +426,12 @@ import XCTest
         let chart = app.descendants(matching: .any)["nutritionChartSummary"]
         XCTAssertTrue(chart.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["askPipProgressRange"].waitForExistence(timeout: 5), "With no day picked, the range is summed up")
+        // On a table the chart can sit below the standing half's fold, so scroll it into view before tapping a bar.
+        let pane = app.scrollViews.matching(NSPredicate(format: "identifier IN %@", ["progressPrimaryColumn", "progressList"])).firstMatch
+        for _ in 0..<4 where !chart.isHittable {
+            let start = pane.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -120)))
+        }
         chart.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["clearProgressDay"].waitForExistence(timeout: 5), "Tapping a bar picks its day")
         XCTAssertTrue(app.buttons["askPipProgressDay"].exists, "Pip can be asked about that day")

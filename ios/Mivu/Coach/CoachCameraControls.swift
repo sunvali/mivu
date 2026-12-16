@@ -106,8 +106,11 @@ private func zoomText(_ zoom: CGFloat) -> String {
 
     func start(seconds: Int = 3, fire: @escaping @MainActor () -> Void) {
         cancel()
+        remaining = seconds
         task = Task {
             for second in (1...seconds).reversed() {
+                // A cancel can land before this task first runs; it already cleared the countdown.
+                guard !Task.isCancelled else { return }
                 remaining = second
                 guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
             }
