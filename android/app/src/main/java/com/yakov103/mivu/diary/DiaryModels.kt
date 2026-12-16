@@ -41,9 +41,12 @@ data class ProfileAbout(
     val pace: Pace,
     val dietTags: List<String>,
     val healthNotes: String,
+    /** Optional so profiles saved before it existed still decode; null reads as [Activity.some]. */
+    val activity: Activity? = null,
 ) {
     enum class Sex { female, male, unspecified }
     enum class Pace { gentle, steady, faster }
+    enum class Activity(val factor: Double) { sitting(1.2), some(1.375), active(1.55) }
 }
 
 enum class DayCompleteness { unknown, complete, partial, untracked }

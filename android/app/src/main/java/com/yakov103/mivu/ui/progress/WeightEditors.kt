@@ -22,6 +22,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.yakov103.mivu.ui.CaptureDialog
+import com.yakov103.mivu.ui.MeasureRuler
 import com.yakov103.mivu.ui.manual.dayDate
 
 /** iOS `MorningWeightEditorView` ("Add weight manually") and `WeightCorrectionView` ("Edit weight") as an M3 full-screen dialog. */
@@ -39,10 +40,12 @@ fun WeightEditorScreen(model: WeightEditorViewModel, onClose: () -> Unit) {
         EditorSection(if (correcting) "Morning weight · ${model.localDate ?: ""}" else "Morning weight")
         if (!correcting) model.localDate?.let { EditorNote("Waking day: ${dayDate(it)}") }
         val showError = model.value.isNotBlank() && !model.valid
-        EditorField(model.value, { model.value = it }, if (correcting) "Weight in ${model.unit}" else "Weight (${model.unit})", "weightInput",
-            enabled = model.loaded && !model.saving, keyboard = KeyboardType.Decimal, last = true,
-            error = if (!showError) null else if (correcting) "Enter a number greater than 0 and no more than 1,000 ${model.unit}."
-                else "Enter a weight greater than 0 and no more than 1,000 ${model.unit}.")
+        WeightRuler(if (correcting) "Weight in ${model.unit}" else "Weight (${model.unit})", model.value, { model.value = it }, model.unit, "weightInput",
+            placeholder = model.initial?.value ?: if (model.unit == "lb") 154.0 else 70.0, enabled = model.loaded && !model.saving)
+        if (showError) Text(if (correcting) "Enter a number greater than 0 and no more than 1,000 ${model.unit}."
+            else "Enter a weight greater than 0 and no more than 1,000 ${model.unit}.",
+            Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error)
         EditorNote(when {
             correcting -> "This corrects the saved measurement for this waking day."
             model.dayID == null -> "Optional. Saving starts or reuses today's waking day."
@@ -51,6 +54,13 @@ fun WeightEditorScreen(model: WeightEditorViewModel, onClose: () -> Unit) {
         model.loadError?.let { LoadError(it, "Retry loading weight", model::load) }
     }
     model.saveError?.let { SaveFailed("Could not save weight", it) { model.saveError = null } }
+}
+
+/** A weight typed or dragged on a ruler, under its visible name. */
+@Composable
+internal fun WeightRuler(title: String, text: String, onChange: (String) -> Unit, unit: String, tag: String, placeholder: Double, enabled: Boolean = true) {
+    Text(title, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleSmall)
+    MeasureRuler(title, text, onChange, if (unit == "lb") 66.0..550.0 else 30.0..250.0, 0.1, unit, Math.round(placeholder * 10) / 10.0, tag, enabled = enabled)
 }
 
 /** A section label, as the mockup's primary-coloured group titles. */

@@ -258,8 +258,10 @@ fallback is sent by the person, from their own email app. **Owner task:**
 - Not a medical device; no diagnosis, treatment or medical claims.
 - Disclaimers in the app: "estimates, not medical advice" in Settings, on the
   onboarding targets step and in the empty Coach. Onboarding keeps weight-loss
-  targets to a healthy BMI (not below 18.5), at most 0.75 kg a week, and never
-  below 1200 kcal; minimum age 18. Those limits apply to the targets setup
+  targets to a healthy BMI (not below 18.5), at most 0.75 kg a week and never
+  more than 1% of body weight a week, and never below 1,200 kcal (female),
+  1,500 (male) or 1,350 (sex not given); a "Pregnant or breastfeeding" choice
+  keeps weight steady instead of setting a deficit; minimum age 18. Those limits apply to the targets setup
   proposes; a person can later edit their own goal to any value, by hand or
   by asking Coach.
 - No Health Connect access and no sensor, activity or location permissions. The camera (meal photos) and

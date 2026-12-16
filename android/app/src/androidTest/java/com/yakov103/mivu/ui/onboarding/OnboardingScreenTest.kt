@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
@@ -123,39 +125,47 @@ class OnboardingScreenTest {
     }
 
     private fun exists(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
-    private fun waitFor(matcher: SemanticsMatcher) = compose.waitUntil(10_000) { exists(matcher) }
+    // Setup steps animate with Pip; a busy emulator needs more than 10 s for a step.
+    private fun waitFor(matcher: SemanticsMatcher) = compose.waitUntil(20_000) { exists(matcher) }
     private fun waitForText(text: String) = waitFor(hasText(text, substring = true))
     private fun heading(text: String) = hasText(text) and isHeading()
 
     private fun next() = compose.onNodeWithTag("onboardingNext").performClick()
 
-    /** Hello through Your goal with synthetic answers; ends on How do you eat. */
+    /** Hello through Your goal with synthetic answers (sex skipped); ends on the goal step with the target typed. */
     private fun answer(heightCm: String = "170", weightKg: String = "74", targetKg: String = "68") {
         waitFor(heading("Hi, I'm Pip"))
         next()
-        waitFor(heading("About you"))
+        waitFor(heading("How tall are you?"))
         compose.onNodeWithTag("onboardingHeight").performTextReplacement(heightCm)
+        next()
+        waitFor(heading("What do you weigh?"))
         compose.onNodeWithTag("onboardingWeight").performTextReplacement(weightKg)
+        next()
+        waitFor(heading("When were you born?"))
         compose.onNodeWithTag("onboardingBirthYear").performTextReplacement("1990")
         next()
-        waitFor(heading("Your goal"))
+        waitFor(heading("Your sex"))
+        compose.onNodeWithTag("onboardingSkip").performClick()
+        waitFor(heading("What's your goal weight?"))
         compose.onNodeWithTag("onboardingTarget").performTextReplacement(targetKg)
     }
 
-    private fun toResults(viaConnect: Boolean) {
+    /** From the goal step through activity and diet to the targets. */
+    private fun toResults() {
         answer()
+        next()
+        waitFor(heading("How active, and how fast?"))
         next()
         waitFor(heading("How do you eat?"))
         next()
-        if (viaConnect) {
-            waitFor(heading("Let ChatGPT tune it"))
-            compose.onNodeWithTag("onboardingSkipConnect").performClick()
-        }
         waitFor(heading("Your daily targets"))
     }
 
-    private fun estimate() = OnboardingAnswers(ProfileAbout(170.0, 1990, ProfileAbout.Sex.unspecified, ProfileAbout.Pace.steady, emptyList(), ""),
-        74.0, 68.0).estimate()
+    private fun about(activity: ProfileAbout.Activity? = null, tags: List<String> = emptyList()) =
+        ProfileAbout(170.0, 1990, ProfileAbout.Sex.unspecified, ProfileAbout.Pace.steady, tags, "", activity)
+
+    private fun estimate(about: ProfileAbout = about(), targetKg: Double = 68.0) = OnboardingAnswers(about, 74.0, targetKg).estimate()
 
     private fun whole(value: Double?) = value!!.toLong().toString()
 
@@ -175,7 +185,7 @@ class OnboardingScreenTest {
         launchApp()
         waitFor(heading("Hi, I'm Pip"))
         next()
-        waitFor(heading("About you"))
+        waitFor(heading("How tall are you?"))
         launchApp() // a new process: a fresh repository and composition over the same storage
         waitFor(heading("Hi, I'm Pip"))
         compose.onNodeWithTag("onboardingLater").performClick()
@@ -229,10 +239,9 @@ class OnboardingScreenTest {
     @Test fun underEighteenCannotContinue() {
         host()
         waitFor(heading("Hi, I'm Pip"))
-        next()
-        waitFor(heading("About you"))
-        compose.onNodeWithTag("onboardingHeight").performTextReplacement("170")
-        compose.onNodeWithTag("onboardingWeight").performTextReplacement("74")
+        next(); waitFor(heading("How tall are you?"))
+        next(); waitFor(heading("What do you weigh?"))
+        next(); waitFor(heading("When were you born?"))
         val year = java.time.Year.now().value
         compose.onNodeWithTag("onboardingBirthYear").performTextReplacement("${year - 17}")
         waitForText("Mivu is for ages 18 and up")
@@ -247,52 +256,118 @@ class OnboardingScreenTest {
         waitForText("below a healthy weight for your height")
         compose.onNodeWithTag("onboardingNext").assertIsNotEnabled()
         compose.onNodeWithTag("onboardingTarget").performTextReplacement("52")
+        compose.onNodeWithTag("onboardingNext").assertIsEnabled()
+        next()
         waitForText("How quickly would you like to lose it?")
+    }
+
+    @Test fun heightAndWeightUnitsConvertWhatIsShown() {
+        host()
+        waitFor(heading("Hi, I'm Pip")); next()
+        waitFor(heading("How tall are you?"))
+        compose.onNodeWithTag("onboardingHeight").performTextReplacement("180")
+        compose.onNodeWithTag("onboardingHeightUnit-imperial").performClick()
+        waitForText("5′ 11″") // 180 cm
+        compose.onNodeWithTag("onboardingHeightUnit-metric").performClick()
+        compose.onNodeWithTag("onboardingHeight").assertTextContains("180")
+        next(); waitFor(heading("What do you weigh?"))
+        compose.onNodeWithTag("onboardingWeight").performTextReplacement("70")
+        compose.onNodeWithTag("onboardingWeightUnit-imperial").performClick()
+        compose.onNodeWithTag("onboardingWeight").assertTextContains("154.3")
+    }
+
+    @Test fun sexCardsAdvanceAndSkipKeepsThePrefersNotToSayMidpoint() {
+        host()
+        waitFor(heading("Hi, I'm Pip")); next()
+        waitFor(heading("How tall are you?")); next()
+        waitFor(heading("What do you weigh?")); next()
+        waitFor(heading("When were you born?")); next()
+        waitFor(heading("Your sex"))
+        compose.onNodeWithTag("onboardingNext").assertDoesNotExist()
+        compose.onNodeWithTag("onboardingSex-female").performClick()
+        waitFor(heading("What's your goal weight?"))
+        assertEquals(ProfileAbout.Sex.female, model.sex)
+    }
+
+    @Test fun activityChangesTheEstimateAndPaceShowsTheCappedAmount() {
+        host()
+        answer(heightCm = "170", weightKg = "65", targetKg = "62")
+        next()
+        waitFor(heading("How active, and how fast?"))
+        waitForText("Faster · 0.65 kg a week") // 1% of 65 kg, under the 0.75 kg pace
+        compose.onNodeWithTag("onboardingActivity-active").performClick()
+        next(); waitFor(heading("How do you eat?")); next(); waitFor(heading("Your daily targets"))
+        val answers = OnboardingAnswers(about(ProfileAbout.Activity.active), 65.0, 62.0)
+        compose.onNodeWithTag("onboardingKcal").assertTextContains(whole(answers.estimate().kcal))
+    }
+
+    @Test fun theFloorIsStatedWhenAPaceWouldGoUnderIt() {
+        host()
+        answer(heightCm = "150", weightKg = "45", targetKg = "42")
+        next()
+        waitForText("Mivu won't go below ${NumberFormat.getIntegerInstance().format(1350)} kcal a day.")
+    }
+
+    @Test fun pregnancyKeepsWeightAndSaysSo() {
+        host()
+        answer()
+        next(); waitFor(heading("How active, and how fast?")); next()
+        waitFor(heading("How do you eat?"))
+        compose.onNodeWithTag("dietChip-Pregnant or breastfeeding").performClick()
+        waitForText("Mivu will aim to keep your weight steady.")
+        next(); waitFor(heading("Your daily targets"))
+        compose.onNodeWithTag("onboardingKcal").assertTextContains(whole(estimate(about(tags = listOf(OnboardingAnswers.PREGNANCY_TAG)), targetKg = 74.0).kcal))
+        waitForText("to keep your weight steady")
+    }
+
+    @Test fun disconnectedShowsTheEstimateAndOffersTuning() {
+        host()
+        toResults()
+        compose.onNodeWithText("Estimate").assertIsDisplayed()
+        compose.onNodeWithTag("onboardingKcal").assertTextContains(whole(estimate().kcal))
+        compose.onNodeWithText("Tune with ChatGPT").assertIsDisplayed()
+        compose.onNodeWithText("Shares your answers with ChatGPT after you agree.").assertIsDisplayed()
         compose.onNodeWithTag("onboardingNext").assertIsEnabled()
     }
 
-    @Test fun disconnectedOffersTheEstimateInstead() {
-        host()
-        toResults(viaConnect = true)
+    @Test fun ineligiblePlanKeepsTheEstimateAndSaysWhy() {
+        host(ConnectionState(account = AccountState.planNotEligible))
+        toResults()
         compose.onNodeWithText("Estimate").assertIsDisplayed()
-        compose.onNodeWithTag("onboardingKcal").assertTextContains(whole(estimate().kcal))
+        compose.onNodeWithText("Your ChatGPT plan can’t be used in other apps.").performScrollTo().assertIsDisplayed()
+        assertTrue(!exists(hasTestTag("connectChatGPT")))
+        compose.onNodeWithTag("onboardingNext").assertIsEnabled()
     }
 
-    @Test fun connectStepSaysMivuAsksBeforeSharing() {
+    @Test fun tuningAsksForSharingConsentFirst() {
         host()
-        answer()
-        next()
-        waitFor(heading("How do you eat?"))
-        next()
-        waitFor(heading("Let ChatGPT tune it"))
-        compose.onNodeWithText("Mivu asks before sharing anything with OpenAI. Your diary stays on this phone.").assertIsDisplayed()
+        toResults()
+        compose.onNodeWithTag("connectChatGPT").performClick()
+        waitForText("Share with OpenAI?")
     }
 
-    @Test fun availableNanoIsOfferedAndReachesResults() {
+    @Test fun availableNanoIsOfferedAndChosen() {
         var chose = 0
         host(ConnectionState(nano = NanoStatus.available), onChooseNano = { chose++ })
-        answer(); next(); waitFor(heading("How do you eat?")); next()
-        waitFor(heading("Let ChatGPT tune it"))
-        compose.onNodeWithText("No account, but much less accurate. It only logs meals and changes amounts.").assertIsDisplayed()
-        compose.onNodeWithTag("onboardingChooseNano").assertIsDisplayed().performClick()
-        waitFor(heading("Your daily targets"))
+        toResults()
+        compose.onNodeWithText("No account, but much less accurate. It only logs meals and changes amounts.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("onboardingChooseNano").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, chose)
     }
 
-    @Test fun downloadableNanoStartsTheDownloadAndReachesResults() {
+    @Test fun downloadableNanoStartsTheDownload() {
         var started = 0
         host(ConnectionState(nano = NanoStatus.downloadable), onDownloadNano = { started++ })
-        answer(); next(); waitFor(heading("How do you eat?")); next()
-        waitFor(heading("Let ChatGPT tune it"))
+        toResults()
         compose.onNodeWithTag("onboardingChooseNano").assertTextContains("Download Gemini Nano instead").performClick()
-        waitFor(heading("Your daily targets"))
         assertEquals(1, started)
     }
 
-    @Test fun connectedSkipsTheConnectStep() {
+    @Test fun connectedHasNoTuneButtonAndBackReturnsToDiet() {
         host(connected) { _, _ -> reply(good) }
-        toResults(viaConnect = false)
-        assertTrue(!exists(heading("Let ChatGPT tune it")))
+        toResults()
+        waitForText("Tuned by ChatGPT")
+        assertTrue(!exists(hasTestTag("connectChatGPT")))
         compose.onNodeWithTag("onboardingBack").performClick()
         waitFor(heading("How do you eat?"))
     }
@@ -302,7 +377,7 @@ class OnboardingScreenTest {
         var sent: List<CoachInferenceInput>? = null
         var tools: JsonObject? = JsonObject(emptyMap())
         host(connected) { input, t -> sent = input; tools = t; gate.await(); reply(good) }
-        toResults(viaConnect = false)
+        toResults()
         waitForText("ChatGPT is tuning your targets…")
         assertEquals(CompanionPose.Thinking, model.reaction?.pose)
         gate.complete(Unit)
@@ -315,6 +390,14 @@ class OnboardingScreenTest {
         assertNull(tools)
     }
 
+    @Test fun aReplyUnderTheSexFloorIsRejected() {
+        // Unspecified sex has a 1,350 kcal floor, so 1,300 is not a target.
+        host(connected) { _, _ -> reply("""{"kcal":1300,"protein":110,"carbs":120,"fat":42,"explanation":"Lean."}""") }
+        toResults()
+        waitForText("ChatGPT couldn't answer just now.")
+        compose.onNodeWithText("Estimate").assertIsDisplayed()
+    }
+
     @Test fun changedAnswersSendAFreshRequest() {
         val stale = CompletableDeferred<Unit>()
         val sent = mutableListOf<List<CoachInferenceInput>>()
@@ -323,15 +406,13 @@ class OnboardingScreenTest {
             if (sent.size == 1) { stale.await(); reply(good) }
             else reply("""{"kcal":1900,"protein":130,"carbs":210,"fat":62,"explanation":"Fresh."}""")
         }
-        toResults(viaConnect = false)
+        toResults()
         waitForText("ChatGPT is tuning your targets…")
-        compose.onNodeWithTag("onboardingBack").performClick()
-        waitFor(heading("How do you eat?"))
-        compose.onNodeWithTag("onboardingBack").performClick()
-        waitFor(heading("Your goal"))
+        repeat(3) { compose.onNodeWithTag("onboardingBack").performClick() } // diet, pace, goal
+        waitFor(heading("What's your goal weight?"))
         compose.onNodeWithTag("onboardingTarget").performTextReplacement("70")
-        next()
-        waitFor(heading("How do you eat?"))
+        next(); waitFor(heading("How active, and how fast?"))
+        next(); waitFor(heading("How do you eat?"))
         next()
         waitForText("Fresh.")
         stale.complete(Unit)
@@ -343,7 +424,7 @@ class OnboardingScreenTest {
 
     @Test fun badReplyKeepsTheEstimate() {
         host(connected) { _, _ -> reply("""{"kcal":900,"protein":60,"carbs":90,"fat":30,"explanation":"Low."}""") }
-        toResults(viaConnect = false)
+        toResults()
         waitForText("ChatGPT couldn't answer just now.")
         compose.onNodeWithText("Estimate").assertIsDisplayed()
         compose.onNodeWithTag("onboardingKcal").assertTextContains(whole(estimate().kcal))
@@ -353,7 +434,7 @@ class OnboardingScreenTest {
     @Test fun failedRequestOffersRetry() {
         var calls = 0
         host(connected) { _, _ -> if (calls++ == 0) throw java.io.IOException("synthetic offline") else reply(good) }
-        toResults(viaConnect = false)
+        toResults()
         waitForText("ChatGPT couldn't answer just now.")
         compose.onNodeWithText("Try again").performClick()
         waitForText("Tuned by ChatGPT")
@@ -366,13 +447,15 @@ class OnboardingScreenTest {
         val db = repository!!.database(id)
         val today = LocalDate.now(ZoneId.of(db.head().profile.timeZoneID)).toString()
         val existing = db.setGoals(GoalRecord(UUID.randomUUID(), today, db.head().profile.timeZoneID, 0, NutritionValues(2000.0), null, true), null)
-        toResults(viaConnect = true)
+        toResults()
         compose.onNodeWithTag("onboardingFat").performTextReplacement("61")
         next()
-        compose.waitUntil(10_000) { finished }
+        compose.waitUntil(20_000) { finished }
         val about = db.head().profile.about!!
         assertEquals(170.0, about.heightCm, 0.0)
         assertEquals(1990, about.birthYear)
+        assertEquals(ProfileAbout.Pace.steady, about.pace)
+        assertNull(about.activity)
         val weight = db.read { tx -> tx.dayWeight(tx.head.activeDayID!!) }!!
         assertEquals(74.0, weight.value, 0.0)
         val goal = db.goal(today, exact = true)!!
@@ -396,7 +479,7 @@ class OnboardingScreenTest {
         compose.onNodeWithTag("profileSettings").performClick()
         waitForText("Redo setup with Pip")
         compose.onNodeWithText("Redo setup with Pip").performClick()
-        toResults(viaConnect = true)
+        toResults()
         next()
         waitForText("Redo setup with Pip")
         compose.onNodeWithContentDescription("Navigate up").performClick()
@@ -410,7 +493,8 @@ class OnboardingScreenTest {
         repository = DiaryRepository(context)
         val db = repository!!.database(id)
         val profile = db.head().profile
-        db.updateProfile(profile.copy(about = ProfileAbout(170.0, 1990, ProfileAbout.Sex.female, ProfileAbout.Pace.gentle, listOf("Vegan"), "")), profile)
+        db.updateProfile(profile.copy(about = ProfileAbout(170.0, 1990, ProfileAbout.Sex.female, ProfileAbout.Pace.gentle, listOf("Vegan"), "",
+            ProfileAbout.Activity.active)), profile)
         db.recordWeight(74.0)
         compose.activityRule.scenario.onActivity(app)
         waitFor(hasTestTag("profileSettings"))
@@ -419,22 +503,30 @@ class OnboardingScreenTest {
         compose.onNodeWithText("Redo setup with Pip").performClick()
         waitFor(heading("Hi, I'm Pip"))
         next()
-        waitFor(heading("About you"))
+        waitFor(heading("How tall are you?"))
         compose.onNodeWithTag("onboardingHeight").assertTextContains("170")
-        compose.onNodeWithTag("onboardingWeight").assertTextContains("74")
+        next(); waitFor(heading("What do you weigh?"))
+        compose.onNodeWithTag("onboardingWeight").assertTextContains("74.0")
+        next(); waitFor(heading("When were you born?"))
         compose.onNodeWithTag("onboardingBirthYear").assertTextContains("1990")
+        next(); waitFor(heading("Your sex"))
+        compose.onNodeWithTag("onboardingSex-female").assertIsDisplayed()
+        compose.onNodeWithTag("onboardingSex-female").performClick()
+        waitFor(heading("What's your goal weight?")); next()
+        waitFor(heading("How active, and how fast?"))
+        compose.onNodeWithTag("onboardingActivity-active").assertIsSelected()
     }
 
     @Test fun stepSurvivesActivityRecreation() {
         launchApp()
         waitFor(heading("Hi, I'm Pip"))
         next()
-        waitFor(heading("About you"))
-        compose.onNodeWithTag("onboardingHeight").performTextReplacement("170")
+        waitFor(heading("How tall are you?"))
+        compose.onNodeWithTag("onboardingHeight").performTextReplacement("181")
         compose.activityRule.scenario.recreate()
         compose.activityRule.scenario.onActivity(app)
-        waitFor(heading("About you"))
-        compose.onNodeWithTag("onboardingHeight").assertTextContains("170")
+        waitFor(heading("How tall are you?"))
+        compose.onNodeWithTag("onboardingHeight").assertTextContains("181")
     }
 
     @Test fun targetsAtLeast48dpAtFontScale2() {
@@ -442,7 +534,11 @@ class OnboardingScreenTest {
         waitFor(heading("Hi, I'm Pip"))
         assertTargets()
         next()
-        waitFor(heading("About you"))
+        waitFor(heading("How tall are you?"))
+        assertTargets()
+        next(); waitFor(heading("What do you weigh?"))
+        assertTargets()
+        next(); waitFor(heading("When were you born?")); next(); waitFor(heading("Your sex"))
         assertTargets()
     }
 
