@@ -26,7 +26,8 @@ struct QuickLogCameraView: View {
         }
         .foregroundStyle(.white).tint(.white)
         .task { await observeCamera() }
-        .onChange(of: scene) { _, phase in Task { try? await camera.setForeground(phase == .active) } }
+        // A copy of `scene` read later inside a task can be stale; a shortcut launch then left the camera off for good.
+        .onChange(of: scene, initial: true) { _, phase in Task { try? await camera.setForeground(phase == .active) } }
         .onDisappear { Task { try? await camera.close(presentationID: presentationID) } }
         .alert("Could not log photo", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             if let unsaved { Button("Try Again") { save(unsaved) } }
@@ -93,10 +94,7 @@ struct QuickLogCameraView: View {
     }
     private func observeCamera() async {
         let updates = await camera.updates()
-        let opening = Task {
-            try? await camera.setForeground(scene == .active)
-            try? await camera.open(presentationID: presentationID, ownership: ownership)
-        }
+        let opening = Task { try? await camera.open(presentationID: presentationID, ownership: ownership) }
         await withTaskCancellationHandler {
             for await value in updates { guard !Task.isCancelled else { break }; state = value }
         } onCancel: { opening.cancel() }
