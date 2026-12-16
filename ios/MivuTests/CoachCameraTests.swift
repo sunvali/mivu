@@ -90,6 +90,10 @@ import Testing
         try await camera.setForeground(false)
         try await camera.setForeground(true)
         #expect(await camera.state.phase == .running)
+        try await camera.interrupted()
+        try await camera.choosePhotos()
+        try await camera.libraryCancelled()
+        #expect(await camera.state.phase == .running)
         try await camera.close()
     }
 

@@ -186,6 +186,8 @@ actor CoachCameraSession {
     }
     private func pause() {
         if dependencies == nil { session.stopRunning() }
+        // A stopped session gets no end-of-interruption notice; the next start finds out whether one is still on.
+        interruptionActive = false
         state.isRunning = false
         if state.phase == .running { state.phase = .paused }
         for id in Array(requests.keys) { cancelCapture(id) }
@@ -200,8 +202,6 @@ actor CoachCameraSession {
             authorized = status == .authorized
             if !authorized, status != .notDetermined { pause(); state.phase = .denied; publish(); return }
         }
-        // The session was stopped while away, so no end-of-interruption notice will come for it.
-        if foreground, dependencies != nil || !session.isInterrupted { interruptionActive = false }
         if foreground { try resumeIfVisible() } else { pause(); publish() }
     }
     /// The session stays started: AVFoundation resumes it and posts the end notice, which calls `retry`.
