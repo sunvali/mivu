@@ -209,3 +209,94 @@ were not verified.
 - **Blocked / remaining gates**: physical-device camera preview/optics/flash/timer, spoken
   VoiceOver, haptics, live ChatGPT authentication, signed installation, and independent UX/UI,
   senior QA, and Ponytail reviews remain open.
+
+## Review fixes on 0b719658c5a196ed9a8ad086ff79fd3910db4cff
+
+Addressed all review findings with synthetic-only fixtures and full `es`/`he`/`ru` catalog updates:
+
+1. **Meal photo stage & zoom (`ios/Mivu/Diary/MealDetailView.swift`)**: `PhotoScrollView.setImage(_:)`
+   and `layoutSubviews()` refit portrait/landscape swaps at unchanged bounds, reset `zoomScale` to
+   `1` before resizing, and recenter insets. `MealPhotoStageLoader` starts in `.loading` (`ProgressView`,
+   never premature unavailable) and guards completion/error paths by request identity, task
+   cancellation, and selection ownership so stale or cancelled fetches cannot overwrite a newer photo.
+2. **Progress chart accessibility & month rule (`ios/Mivu/Progress/ProgressCards.swift`)**:
+   `nutritionChartSummary` adds a localized adjustable hint (`"Swipe up or down to choose a day."`)
+   on selectable Week and Month ranges only, updates `accessibilityValue` to the selected date and
+   calories while distinguishing `"<date>: No data"` from `"0 kcal"`, and keeps the range summary
+   otherwise. Month selection `RuleMark` narrows from `24 pt` (Week) to `8 pt` so it stays on the
+   selected bar.
+3. **Table Progress day panel (`ios/Mivu/Progress/ProgressView.swift`)**: `ProgressDayPanel` moves
+   to the secondary pane for both `.horizontal` and `.vertical` (table) splits and scrolls to top on
+   day selection, keeping selected day details on the flat lower half below the crease.
+4. **Short-screen accessibility Today hero & post-log confirmation (`ios/Mivu/Diary/TodayView.swift`)**:
+   `TodayIntakeHero` renders wrapping `todayLeft` (remaining energy and protein) in short screens at
+   accessibility text sizes too. `quickLogToast` moves out of the bottom `NavigationStack` overlay
+   into `captureActions` above `Snap It` and `Chat with Pip` with `ViewThatFits` adaptive stacking,
+   keeping all Today capture buttons uncovered and hittable.
+5. **Kitchen Coach large-text chips (`ios/Mivu/Coach/CoachView.swift`)**: `kitchenRow` uses
+   `ViewThatFits(in: .horizontal)` to fall back from a single row to a vertical stack of wrapping
+   chips (`minHeight: 44`) with full labels and unchanged fill-tap actions.
+
+### Environment & simulator claims
+
+- macOS 27.0, Xcode 27.1 (iPhoneOS27.1.sdk), local only; hosted CI runs script checks only.
+- Regular iPhone: `iPhone 17 Pro` (`09189629-5246-4027-A96C-91518185D1BB`, iOS 27.0). Note:
+  `Mivu camera-fix` (`36ECF978-747F-4138-96F2-F321794CC0D7`) was actively claimed by independent QA
+  during this run and was left untouched.
+- iPhone Duo: `Mivu widget-polish 2 Duo` (`7093DB51-39A9-497C-AB69-6867CCB88C78`, iOS 27.1), checked
+  closed, half-open upright (table), and open sideways via T3 `device_open` + `agent-device`.
+
+### Named tests, RED -> GREEN & result bundles (`0b719658`)
+
+- **Added tests**:
+  - Units:
+    - `MealPhotoStageTests.photoScrollViewRefitsPortraitAndLandscapeAtUnchangedBoundsAndResetsZoom`
+    - `MealPhotoStageTests.stageLoaderShowsLoadingAndRejectsStaleOrCancelledFetch`
+    - `ProgressInsightsTests.nutritionChartAccessibilityReflectsSelectionDistinguishesNoDataFromZeroAndHintsSelectableRanges`
+    - `DuoLayoutTests.progressDayPanelLivesInSecondaryPaneForSidewaysAndTableSplits`
+    - `DuoLayoutTests.shortTodayAccessibilityHeroShowsRemainingEnergyAndProtein`
+  - UI:
+    - `DuoLayoutUITests.testTableProgressPlacesSelectedDayPanelOnLowerHalfAndUpdatesChartValue`
+    - `DuoLayoutUITests.testTableCoachKitchenPromptsStackAndWrapAtLargestText`
+    - `DuoLayoutUITests.testClosedDuoAccessibilityTextShowsTodayLeftInHero`
+    - `DuoLayoutUITests.testPostLogConfirmationDoesNotCoverTodayCaptureButtons`
+- **RED**: Confirmed compile failure on new APIs via XcodeBuildMCP (`test_sim_2026-12-16T17-35-20-041Z_pid90464_6a3549b4.log`).
+- **GREEN result bundles** under `~/Library/Developer/XcodeBuildMCP/workspaces/t3-abc9d628-5209c4e36dbe8910-00a49a660526/result-bundles/`:
+
+| Simulator and suite | Passed | Failed | Skipped | Bundle |
+| --- | ---: | ---: | ---: | --- |
+| `iPhone 17 Pro` (`09189629`), iOS 27.0, focused units (`MealPhotoStageTests`, `ProgressInsightsTests`, `DuoLayoutTests`, `QuickPromptsTests`, `CoachPaneTests`, `CameraTimerTests`) | 103 | 0 | 0 | `test_sim_2026-12-16T17-41-51-810Z_pid96919_a00e85bc.xcresult` |
+| `iPhone 17 Pro` (`09189629`), iOS 27.0, `QuickLogUITests` (8) + focused `DuoLayoutUITests` (7) | 14 | 1 | 0 | `test_sim_2026-12-16T17-42-44-696Z_pid99061_0976c2f7.xcresult` |
+| `iPhone 17 Pro` (`09189629`), iOS 27.0, `testPostLogConfirmationDoesNotCoverTodayCaptureButtons` (after waiting for camera dismissal) | 1 | 0 | 0 | `test_sim_2026-12-16T17-47-08-359Z_pid17647_9aa91bdc.xcresult` |
+| `iPhone 17 Pro` (`09189629`), iOS 27.0, `testTableCoachKitchenPromptsStackAndWrapAtLargestText` (final test revision) | 1 | 0 | 0 | `test_sim_2026-12-16T18-06-16-607Z_pid39751_81d9619a.xcresult` |
+| `iPhone 17 Pro` (`09189629`), iOS 27.0, `smoke.py` (`MivuQuick` / `SmokeUITests`) | PASS (94.22s) | 0 | 0 | `build/smoke/run-3hfg1wfp/Mivu.xcresult` |
+| `Mivu widget-polish 2 Duo` (`7093DB51`), iOS 27.1, closed: focused units (103) + 3 Closed Duo UI tests | 105 | 1 | 0 | `test_sim_2026-12-16T18-00-46-979Z_pid37345_50747b4e.xcresult` |
+| `Mivu widget-polish 2 Duo` (`7093DB51`), iOS 27.1, closed: `testClosedDuoAccessibilityTextShowsTodayLeftInHero` | 1 | 0 | 0 | `test_sim_2026-12-16T18-00-05-609Z_pid37148_8215507d.xcresult` |
+| `Mivu widget-polish 2 Duo` (`7093DB51`), iOS 27.1, table (half-open upright): `testTableProgressPlacesSelectedDayPanelOnLowerHalfAndUpdatesChartValue` + `testTableCoachKitchenPromptsStackAndWrapAtLargestText` | 2 | 0 | 0 | `test_sim_2026-12-16T18-09-27-323Z_pid40386_a0dba5db.xcresult` |
+| `Mivu widget-polish 2 Duo` (`7093DB51`), iOS 27.1, table (half-open upright): `testProgressChartPicksADayAndShowsItsDetails`, `testTableCoachShowsTheMealAboveAndKitchenEditsBelow`, `testTableProgressPlacesSelectedDayPanelOnLowerHalfAndUpdatesChartValue`, `testTableSnapItSplitsPreviewAndControlsAndConfirmsTheSave` | 4 | 1 | 0 | `test_sim_2026-12-16T18-02-10-731Z_pid38213_447fe48d.xcresult` |
+
+Notes on non-zero failures above:
+- In `0976c2f7.xcresult`, `testPostLogConfirmationDoesNotCoverTodayCaptureButtons` checked `snapIt.isHittable` before the camera `fullScreenCover` finished sliding down; waiting for `quickLogClose` to disappear resolved it (`9aa91bdc.xcresult`, 1/1 passed).
+- In `50747b4e.xcresult` on closed Duo, all 3/3 Closed Duo UI tests and 102/103 unit tests passed; `CoachPaneTests.hostedFoodItemEditorSurvivesCoachSplitFlip` (untouched by these fixes) failed inside the 466×678 closed Duo window while passing on `iPhone 17 Pro` (`a00e85bc.xcresult`, 103/103 passed).
+- In `447fe48d.xcresult` on table Duo, `testTableCoachKitchenPromptsStackAndWrapAtLargestText` hit the known Duo `ScrollView` send-button tap issue while typing; seeding a saved meal via `--diary-history-fixture` and verifying stacking + `Change portion…` fill passed on both `iPhone 17 Pro` (`81d9619a.xcresult`) and real table Duo (`a0dba5db.xcresult`, 2/2 passed).
+
+### Local CI script checks
+
+- `python3 -m unittest discover -s scripts/ci -p 'test_*.py'`: 92/92 OK.
+- `bash -n scripts/ci/native.sh scripts/ci/signed.sh`, `python3 scripts/ci/parity.py`,
+  `python3 scripts/ci/languages.py check`, `python3 scripts/ci/play_ledger.py android/play-uploads.txt`: all passed.
+
+### Lit visual captures (`build/evidence/review-fixes/`, ignored by git)
+
+- `duo-closed-today-ax5.png`: Closed Duo at AX5 showing wrapping `"1,180 kcal left · 78 g protein left"` in `TodayIntakeHero`.
+- `duo-closed-post-log.png`: Closed Duo showing `"Meal logged / Add Note"` cleanly above `Snap It`, `Chat with Pip`, and `Add manually`.
+- `duo-table-coach-ax5.png`: Table Duo at AX5 showing full-label stacked `"Add ingredient…"` and `"Change portion…"` chips in the lower half.
+- `duo-table-progress-day.png`: Table Duo Week chart with Monday picked and `ProgressDayPanel` at the top of the lower half.
+- `duo-table-progress-month.png`: Table Duo Month chart with Oct 11 picked, narrow single-bar selection `RuleMark`, and `ProgressDayPanel` on the lower half.
+- `duo-sideways-post-log.png`: Open sideways Duo showing `"Meal logged / Add Note"` above the right-column capture bar.
+- `duo-sideways-meal-photo.png`: Open sideways Duo `MealDetailView` with `MealPhotoPane` on the left.
+- `iphone-post-log.png`: Regular `iPhone 17 Pro` showing `"Meal logged / Add Note"` cleanly above Today capture buttons.
+
+### Remaining limits / gates
+
+- Physical camera optics/flash/timer, spoken VoiceOver audio pass, haptics, live ChatGPT authentication, signed device install, and independent UX/UI, senior QA, and Ponytail re-reviews remain outside this local simulator pass.
