@@ -22,13 +22,18 @@ struct ArchiveFixtureTests {
         let photos = PhotoRole.allCases.enumerated().map { index, role in
             MealPhoto(id: id(30 + index), data: Data([1, 2, 3]), createdAt: at(60 + Double(index)), role: role)
         }
-        let items = [NutritionProvenance.sample, .user, .confirmedLabel, .identifiedSource, .estimate].enumerated().map { index, provenance in
+        var items = [NutritionProvenance.sample, .user, .confirmedLabel, .identifiedSource, .estimate].enumerated().map { index, provenance in
             FoodItem(id: id(40 + index), name: "Synthetic food \(index)", quantity: 1.5, unit: "g",
                 nutrition: NutritionValues(kcal: 100, carbs: index == 0 ? nil : 10.25, protein: 5, fat: 0),
                 provenance: provenance, reference: "Synthetic reference", uncertain: index.isMultiple(of: 2),
                 nutrientSources: ["kcal": provenance], nutritionBasis: index == 1 ? NutritionValues(kcal: 50, protein: 2.5) : nil,
                 estimatedBy: index == 2 ? "apple-intelligence" : nil)
         }
+        // Food checks and portion groups: an Android export must keep them for iOS.
+        items[3].checks = [FoodCheck(about: "gluten", level: .contains, reason: "Synthetic reason"),
+            FoodCheck(about: "lactose", level: .notExpected, reason: "", confirmed: true)]
+        items[3].groups = ["carb", "protein"]
+        items[4].groups = []
         let states: [SubmissionState] = [.captured, .waitingForConnection, .analyzing, .awaitingReview, .saved, .needsRetry, .cancelled]
         let submissions = states.enumerated().map { index, state in
             MealSubmission(id: id(50 + index), baseRevision: index == 4 ? 1 : 0, text: "Synthetic submission \(index)",
@@ -38,6 +43,7 @@ struct ArchiveFixtureTests {
         }
         var meals = [DiaryMeal(id: id(20), dayID: days[0].id, capturedAt: at(60), eatenAt: at(30), revision: 2, changedRevision: 5,
             timePrecision: .exact, items: items, photos: photos, submissions: submissions)]
+        meals[0].timeZoneID = "Europe/London"
         let targets: [ManualNutritionTarget] = [
             .recorded(dayID: days[0].id, localDate: days[0].localDate, timeZoneID: days[0].timeZoneID),
             .active(dayID: days[1].id, localDate: days[1].localDate, timeZoneID: days[1].timeZoneID, confirmPrevious: true),
@@ -64,7 +70,8 @@ struct ArchiveFixtureTests {
             WeightEntry(id: id(81), dayID: days[1].id, measuredAt: at(86_410), value: 155, unit: "lb", revision: 3, timePrecision: .dateOnly),
         ]
         let goal = GoalRecord(id: id(85), effectiveLocalDate: days[0].localDate, timeZoneID: "Asia/Jerusalem", revision: 2,
-            targets: NutritionValues(kcal: 2000, protein: 120), goalWeightKg: 68, exerciseCreditEnabled: true)
+            targets: NutritionValues(kcal: 2000, protein: 120), goalWeightKg: 68, exerciseCreditEnabled: true,
+            plan: TrackingPlan(kind: "portions", budget: PortionValues(carb: 12, protein: 6.5), sizes: TrackingPlan.defaultSizes))
         let workouts = [
             WorkoutSession(id: id(90), dayID: days[0].id, performedAt: at(500), timePrecision: .exact, revision: 1, kind: .strength,
                 durationMinutes: 45, exercises: [WorkoutExercise(name: "Synthetic squat", sets: [WorkoutSet(repetitions: 8, loadKg: 60.5),
@@ -73,6 +80,8 @@ struct ArchiveFixtureTests {
                 durationMinutes: 30, exercises: [], estimatedBurnKcal: 300.5, burnSource: .modelEstimate),
             WorkoutSession(id: id(92), dayID: days[2].id, performedAt: at(172_900), timePrecision: .exact, revision: 1, kind: .other,
                 durationMinutes: 1, exercises: [], estimatedBurnKcal: nil, burnSource: nil),
+            WorkoutSession(id: id(93), dayID: days[0].id, performedAt: at(600), timePrecision: .exact, revision: 1, kind: .cardio,
+                durationMinutes: 20, exercises: [], estimatedBurnKcal: 180, burnSource: .health, healthSource: "Synthetic Health"),
         ]
         let coachPhoto = MealPhoto(id: id(100), data: Data([4, 5, 6]), createdAt: at(300), role: .before)
         let replyTargets: [CoachReply.Target] = [.message(turnID: id(111), fromPip: true), .meal(mealID: id(20)),
@@ -95,11 +104,14 @@ struct ArchiveFixtureTests {
         receipts += CoachDestination.allCases.map { destination in
             var value = receipt("open/\(destination.rawValue)", revision: 12); value.dayID = nil; value.destination = destination; return value
         }
-        let main = CoachTurn(id: id(110), capturedAt: context.capturedAt, text: text, photos: [coachPhoto], state: .completed,
+        var main = CoachTurn(id: id(110), capturedAt: context.capturedAt, text: text, photos: [coachPhoto], state: .completed,
             assistantText: "Synthetic reply", receipts: receipts, captureTimeZoneID: context.timeZoneID, activeDayID: days[1].id,
             photoIDs: [coachPhoto.id, photos[0].id], needsDayChoice: false, resolvedDayID: days[0].id, submissionManifest: manifest,
             captureSegmentID: id(130), question: CoachQuestion(kind: .portion, candidates: replyTargets, originalText: "Synthetic question"),
             incomplete: true)
+        main.picks = [CoachPick(name: "Synthetic pick 0", reason: "Synthetic reason", nutrition: NutritionValues(kcal: 300, protein: 20),
+                checks: [FoodCheck(about: "gluten", level: .may, reason: "Synthetic reason")], groups: ["protein"]),
+            CoachPick(name: "Synthetic pick 1", reason: "Synthetic reason", nutrition: NutritionValues(kcal: 150.5))]
         let otherStates: [CoachTurnState] = [.captured, .analyzing, .waitingForConnection, .waitingForNetwork, .needsRetry, .needsClarification]
         let others = otherStates.enumerated().map { index, state in
             CoachTurn(id: id(111 + index), capturedAt: at(320 + Double(index)), text: "Synthetic turn \(index)", state: state,

@@ -8,6 +8,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
 import java.util.TimeZone
 import java.util.UUID
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 
 // One-to-one port of ios/Mivu/Diary/DiaryModels.swift (DiarySnapshot.validate and the validate* helpers) and the
 // manifest checks in DiaryArchive.validate, with the same numeric limits.
@@ -93,6 +95,8 @@ internal fun validateItems(items: List<FoodItem>) {
                 !item.name.blankLikeSwift() && item.name.atMost(500) &&
                 item.quantity.finite() && item.quantity >= 0 && item.quantity <= 100_000 &&
                 item.unit.isNotEmpty() && item.unit.atMost(100) && item.reference.atMost(2000) &&
+                (item.checks?.let { it is JsonArray && it.size <= 8 } ?: true) &&
+                (item.groups ?: emptyList()).let { g -> g.size <= 8 && g.all { it.isNotEmpty() && it.atMost(40) } } &&
                 values.all { v -> listOf(v.kcal, v.carbs, v.protein, v.fat).all { it.inRange(0.0, 10_000_000.0, true) } },
             "item",
         )
@@ -106,9 +110,8 @@ private fun validateMetadata(s: DiarySnapshot) {
             !p.name.blankLikeSwift() && p.name.atMost(200) && p.language in setOf("en", "he") &&
             validZone(p.timeZoneID) && p.preferences.atMost(10_000) &&
             (p.about?.let { a ->
-                a.heightCm in 50.0..272.0 && a.birthYear in 1900..2100 && a.dietTags.size <= 32 &&
-                    a.dietTags.all { it.isNotEmpty() && it.atMost(60) } && a.healthNotes.atMost(2_000)
-            } ?: true) &&
+                a.heightCm in 50.0..272.0 && a.birthYear in 1900..2100 && validDietTags(a.dietTags) && a.healthNotes.atMost(2_000)
+            } ?: true) && validDietTags(p.looseDietTags ?: emptyList()) &&
             (s.lineage?.let { it.isNotEmpty() && it.size <= 256 && it.unique() } ?: true),
         "metadata",
     )
@@ -123,7 +126,7 @@ private fun validateMetadata(s: DiarySnapshot) {
         ok(
             validLocalDate(g.effectiveLocalDate) && validZone(g.timeZoneID) && g.revision > 0 && g.revision < 1_000_000 &&
                 listOf(g.targets.kcal, g.targets.carbs, g.targets.protein, g.targets.fat, g.goalWeightKg)
-                    .all { it.inRange(0.0, 10_000_000.0, false) },
+                    .all { it.inRange(0.0, 10_000_000.0, false) } && (g.plan?.let { it is JsonObject } ?: true),
             "goal",
         )
     }
@@ -184,6 +187,8 @@ private fun validateTurn(turn: CoachTurn, s: DiarySnapshot, dayIds: Set<UUID>): 
             (turn.assistantText?.let { it.utf8Size() <= 65_536 } ?: true) &&
             turn.receipts.size <= 16 && turn.receipts.map { it.operationKey }.toSet().size == turn.receipts.size &&
             (turn.pendingMealRevision?.let { it >= 0 } ?: true) && (turn.failureReason?.let { it.utf8Size() <= 200 } ?: true) &&
+            // A picks card stays bounded however it arrived (iOS CoachPicks.isValid).
+            (turn.picks?.let { it is JsonArray && it.size in 2..4 && it.toString().utf8Size() <= 4096 } ?: true) &&
             (turn.submissionManifest?.reply?.let { it.excerpt.atMost(280) && !it.excerpt.blankLikeSwift() } ?: true),
         "coach turn",
     )
@@ -360,3 +365,5 @@ fun validateArchiveManifests(snapshot: DiarySnapshot) {
         )
     }
 }
+
+private fun validDietTags(tags: List<String>) = tags.size <= 32 && tags.all { it.isNotEmpty() && it.atMost(60) }

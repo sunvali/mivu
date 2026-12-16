@@ -3,6 +3,8 @@ package com.yakov103.mivu.diary
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.UUID
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -98,6 +100,51 @@ class DiaryArchiveTest {
     @Test fun oversizedFailureReasonIsInvalid() {
         withReason("x".repeat(200)).validate()
         throws<DiaryError.InvalidData> { withReason("x".repeat(201)).validate() }
+    }
+
+    /** Every value under [keys], by its path, so a re-export can be compared without caring how numbers are spelled elsewhere. */
+    private fun values(element: JsonElement, keys: Set<String>, path: String = ""): Map<String, JsonElement> = when (element) {
+        is JsonObject -> element.flatMap { (k, v) ->
+            (if (k in keys) listOf("$path/$k" to v) else emptyList()) + values(v, keys, "$path/$k").toList()
+        }.toMap()
+        is JsonArray -> element.withIndex().flatMap { (i, v) -> values(v, keys, "$path/$i").toList() }.toMap()
+        else -> emptyMap()
+    }
+
+    // An iOS diary moved to Android and exported again keeps what Android does not show yet: gluten checks, portion
+    // groups and plan, Pip's picks, a meal's own time zone, diet chips without setup answers and Health workouts.
+    @Test fun iosOnlyFieldsSurviveReexport() {
+        val source = SwiftJson.parseToJsonElement(full).jsonObject.let { envelope ->
+            val snapshot = envelope.getValue("snapshot").jsonObject
+            val profile = snapshot.getValue("profile").jsonObject - "about" + ("looseDietTags" to JsonArray(listOf(JsonPrimitive("Celiac"))))
+            JsonObject(envelope + ("snapshot" to JsonObject(snapshot + ("profile" to JsonObject(profile)))))
+        }
+        val keys = setOf("checks", "groups", "plan", "picks", "timeZoneID", "looseDietTags", "healthSource")
+        val expected = values(source, keys)
+        assertTrue(expected.keys.toString(), listOf("/checks", "/groups", "/plan", "/picks", "/looseDietTags", "/meals/0/timeZoneID", "/healthSource")
+            .all { key -> expected.keys.any { it.endsWith(key) } })
+        val snap = decode(source.toString())
+        val out = ByteArrayOutputStream().also { DiaryArchive.encode(snap, it) }.toString()
+        assertEquals(expected, values(SwiftJson.parseToJsonElement(out), keys))
+    }
+
+    // The bounds iOS checks: a picks card holds 2 to 4 options, a food at most 8 groups.
+    @Test fun oversizedIosOnlyFieldsAreInvalid() {
+        fun replaced(old: String, new: String) = full.also { assertTrue(old, old in it) }.replace(old, new)
+        throws<DiaryError.InvalidData> { decode(replaced(""",{"name":"Synthetic pick 1","nutrition":{"kcal":150.5},"reason":"Synthetic reason"}""", "")) }
+        throws<DiaryError.InvalidData> { decode(replaced(""""groups":["carb","protein"]""", """"groups":[${List(9) { "\"carb\"" }.joinToString(",")}]""")) }
+    }
+
+    // iOS rule: a renamed food drops Pip's checks (they were for the old name); a portion change keeps them, and groups stay.
+    @Test fun editedFoodDropsStaleCheck() {
+        val item = decode(full).meals[0].items[3]
+        assertTrue(item.checks != null && item.groups == listOf("carb", "protein"))
+        val renamed = diaryCorrectedItem(item.copy(name = "Synthetic other food"), item, emptySet())
+        assertEquals(null, renamed.checks)
+        assertEquals(item.groups, renamed.groups)
+        val resized = diaryCorrectedItem(item.copy(quantity = 3.0), item, emptySet())
+        assertEquals(item.checks, resized.checks)
+        assertEquals(item.groups, resized.groups)
     }
 
     @Test fun encodeOverCapFails() {

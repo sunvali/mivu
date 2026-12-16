@@ -42,10 +42,12 @@ import com.yakov103.mivu.connection.NanoStatus
 import com.yakov103.mivu.diary.Bootstrap
 import com.yakov103.mivu.diary.CalendarDayRule
 import com.yakov103.mivu.diary.DayCutoff
+import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.GoalRecord
 import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.ProfileAbout
+import com.yakov103.mivu.diary.SwiftJson
 import com.yakov103.mivu.diary.goal
 import com.yakov103.mivu.diary.recordWeight
 import com.yakov103.mivu.diary.setGoals
@@ -102,10 +104,12 @@ class OnboardingScreenTest {
         fontScale: Float? = null,
         onChooseNano: () -> Unit = {},
         onDownloadNano: () -> Unit = {},
+        seed: (DiaryDatabase) -> Unit = {},
         infer: suspend (List<CoachInferenceInput>, JsonObject?) -> CoachInferenceResult = { _, _ -> error("no inference expected") },
     ): UUID {
         val id = TodayFixture.diary(context)
         val repo = DiaryRepository(context).also { repository = it }
+        seed(repo.database(id))
         model = OnboardingViewModel(repo, id, MutableStateFlow(state), { infer }, SavedStateHandle())
         compose.setContent {
             val density = LocalDensity.current
@@ -463,6 +467,25 @@ class OnboardingScreenTest {
         assertTrue(goal.exerciseCreditEnabled)
         assertEquals(68.0, goal.goalWeightKg)
         assertEquals(estimate().copy(fat = 61.0), goal.targets)
+    }
+
+    // An iOS diary keeps its portion plan and its chips saved without setup answers (iOS OnboardingView does both).
+    @Test fun setupKeepsAnImportedPlanAndLooseDietChips() {
+        val plan = SwiftJson.parseToJsonElement("""{"budget":{"carb":12},"kind":"portions","sizes":{"carb":15,"fat":5,"protein":13}}""")
+        var today = ""
+        val id = host(seed = { db ->
+            val profile = db.head().profile
+            db.updateProfile(profile.copy(looseDietTags = listOf("Celiac")), profile)
+            today = LocalDate.now(ZoneId.of(profile.timeZoneID)).toString()
+            db.setGoals(GoalRecord(UUID.randomUUID(), today, profile.timeZoneID, 0, NutritionValues(2000.0), null, false, plan), null)
+        })
+        toResults()
+        next()
+        compose.waitUntil(20_000) { finished }
+        val profile = repository!!.database(id).head().profile
+        assertEquals(listOf("Celiac"), profile.about!!.dietTags)
+        assertNull(profile.looseDietTags)
+        assertEquals(plan, repository!!.database(id).goal(today, exact = true)!!.plan)
     }
 
     @Test fun setupBeforeTheCutoffSetsTodaysTargets() {
