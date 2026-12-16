@@ -36,3 +36,17 @@ Source `9086c96fa11c5dd751410c65aacd5266fc510680`, emulator `Mivu_Parity_3` (And
 - Code review: no blocking findings. It confirmed the gap named above: Android's own captures do not link a Coach turn to a meal, so the row state appears only for turns that carry one. Fixed here: Ask Pip restores the composer's own draft when the form closes mid-send; the Today bar takes touches that miss its buttons; an unknown Coach state is skipped instead of failing the Today refresh.
 - UX/UI review of the screenshots: ship after fixes. Fixed here: at large text the Snap It button drops its second line, so more of the day stays in view. Kept as on iOS: the two buttons with "Add manually" as a link, the describe box wording and the Diary menu order.
 - Senior QA walk-through on the emulator: blocked. The device-control tool stopped answering after a host restart ("Remote daemon RPC protocol is incompatible"); the evidence above is from Compose tests and their screenshots.
+
+## Rerun after rebase (2026-12-16)
+
+Rebased on main `64e226b0f4eba8a45a7e72e0be039df628dc08ab` (with #144 and #208; the Coach contract commits it was
+stacked on merged as #201); source `936a67f00670b39795f22b834048d32bf68ad745`. macOS arm64, Android Studio JBR, emulator 37.2.12,
+AVD `Mivu_API37` (Pixel 8, API 37.0 Google Play arm64), system animations on.
+- `./gradlew :app:testDebugUnitTest`: 459 tests, 0 failed.
+- Instrumented: `DiaryScreenTest` 11/11, `ManualNutritionScreenTest` 10/10, `MealCoachStateTest` 1/1,
+  `MealComposerScreenTest` 9/9, `CoachComposerTest` 28/28.
+- `TodayScreenTest`: 19 of 20 in the class run; `logWithPipSelectsCoach` timed out once, then passed alone 2 of 2 here
+  and 2 of 2 on main (intermittent; the carried items already list it). It passed in the first class run.
+- With system animations off, `pipHoldsStillBelowHalfVisible`, `pipStopsWhenScrolledAwayAndResumes` and
+  `CoachComposerTest.failedRetakeKeepsOldPhoto` time out; they pass with animations on. Run these suites with
+  animations on.
