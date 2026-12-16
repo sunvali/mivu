@@ -44,3 +44,12 @@ Source `7a14c02a7732937922155209031ab8cc9ff47264`, emulator `Mivu_Parity_2` (And
 - Senior QA: pass with issues, none blocking. The focused suites passed (`ChatGPTConnectionTest` 37, `ResponsesClientTest` 15, `ConnectionScreenTest` 19). The not-eligible and permission-missing screens were rendered through Compose tests in light, dark and font scale 2.0, because the debug build cannot force those states; onboarding, Settings, consent, Coach and meal detail were walked through on the emulator while disconnected.
 - UX/UI review of those screenshots: ship after fixes. Fixed here: "Check again" is a filled tonal button, Coach shows "Learn more" once, and Settings no longer shows the OpenAI sharing footnote or the by-hand line where they contradict the state. Kept as on iOS: the wording, the "Requires ChatGPT Go or higher." line while plan permission is missing, and the red Disconnect button.
 - Code review: no blocking findings. Fixed here: the one-time notice waits until the phone has said whether on-device AI is available (`notEligibleFallsBackToNano`); a stale check no longer clears a newer check's progress; a check that failed on the way does not start the 15-minute wait; the notice can show again after a plan became usable and was refused again. Kept by design (plan Task 3): a second consent that still returns no plan scope marks the plan not eligible.
+
+## Rerun after rebase (2026-12-16)
+
+Rebased on main `e4d037cbc93b3170dc224403bf9f9a82502bd285` (the Coach contract commits it was stacked on
+merged as #201); source `1fe424575207c10f23398ae445dd81fb80d88e0b`. macOS arm64, Android Studio JBR,
+emulator 37.2.12, AVD `Mivu_API37` (Pixel 8, API 37.0 Google Play arm64).
+- `./gradlew :app:testDebugUnitTest`: 449 tests, 0 failed.
+- `ConnectionScreenTest` (instrumented): 19 passed, 0 failed, 0 skipped.
+- `CoachEngineTest` (instrumented): 26 passed, 0 failed, 0 skipped.
