@@ -32,3 +32,12 @@ online with those images. The API 35 image above was stable.
 - Physical phone: real lenses, focus, flash firing and pinch on hardware are `blocked`.
   Emulator results do not prove camera behaviour.
 - Snap It camera-at-launch: not ported in this change.
+
+## Rerun after rebase (2026-12-16)
+
+Rebased on main `e4d037cbc93b3170dc224403bf9f9a82502bd285`; source `1ccf831a30eb2620aba2f67164ab8e4f22186436`
+(code unchanged by the rebase). macOS arm64, Android Studio JBR, emulator 37.2.12, AVD `Mivu_API37`
+(Pixel 8, API 37.0 Google Play arm64).
+- `CameraControlsTest` (JVM): 8 passed, 0 failed.
+- `CameraControlsUiTest` (instrumented): 6 passed, 0 failed, 0 skipped.
+- `CoachCameraTest` (instrumented): 9 passed, 0 failed, 0 skipped.
