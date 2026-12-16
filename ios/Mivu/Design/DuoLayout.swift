@@ -37,6 +37,8 @@ extension EnvironmentValues {
     @Entry var duoPosture = DuoLayout.Posture.flat
     /// The window's real width class, kept before the root forces compact while upright.
     @Entry var windowSizeClass: UserInterfaceSizeClass? = nil
+    /// True while `DuoBeside` is actively presenting its secondary column beside primary.
+    @Entry var duoSidePaneActive = false
 }
 
 /// Measures the window and publishes the Duo layout. While not wide it forces the compact
@@ -158,6 +160,7 @@ struct DuoBeside<Primary: View, Secondary: View>: View {
             secondary
                 .environment(\.isWideLayout, false)
                 .environment(\.horizontalSizeClass, .compact)
+                .environment(\.duoSidePaneActive, isWide && !fills)
         }
         .background(Color.diaryCanvas)
         // Turning upright or folding ends it, so the control never claims a state the screen cannot show.

@@ -1,17 +1,148 @@
+import Observation
 import SwiftUI
+
+/// Editable state for one food item, kept outside `MealDetailView` when the meal can move between Coach and its side pane.
+@MainActor @Observable final class FoodItemEditDraft: Identifiable {
+    let id = UUID()
+    let mealID: UUID
+    let item: FoodItem
+    let revision: Int?
+    let submissionID: UUID?
+    let plan: TrackingPlan?
+    var showDetails = false
+    var name: String
+    var quantity: String
+    var unit: String
+    var kcal: String
+    var carbs: String
+    var protein: String
+    var fat: String
+    var explicitNutrients: Set<String> = []
+    /// The portion groups as chosen here; nil until a chip is touched on a food that was never grouped.
+    var groups: [String]?
+
+    init(mealID: UUID, item: FoodItem, revision: Int?, submissionID: UUID?, plan: TrackingPlan?) {
+        self.mealID = mealID; self.item = item; self.revision = revision; self.submissionID = submissionID; self.plan = plan
+        name = item.name; quantity = String(item.quantity); unit = item.unit
+        kcal = item.nutrition.kcal.map { String($0) } ?? ""
+        carbs = item.nutrition.carbs.map { String($0) } ?? ""
+        protein = item.nutrition.protein.map { String($0) } ?? ""
+        fat = item.nutrition.fat.map { String($0) } ?? ""
+        groups = item.groups
+    }
+
+    func setNutrient(_ key: String, to value: String) {
+        switch key {
+        case "kcal": kcal = value
+        case "carbs": carbs = value
+        case "protein": protein = value
+        case "fat": fat = value
+        default: return
+        }
+        explicitNutrients.insert(key)
+    }
+
+    var hasChanges: Bool {
+        !explicitNutrients.isEmpty || groups != item.groups || name != item.name || quantity != String(item.quantity) || unit != item.unit
+            || kcal != (item.nutrition.kcal.map { String($0) } ?? "")
+            || carbs != (item.nutrition.carbs.map { String($0) } ?? "")
+            || protein != (item.nutrition.protein.map { String($0) } ?? "")
+            || fat != (item.nutrition.fat.map { String($0) } ?? "")
+    }
+
+    func number(_ text: String) -> Double? { Double(text.replacingOccurrences(of: ",", with: ".")) }
+
+    var edited: FoodItem? {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !unit.isEmpty, let amount = number(quantity), amount >= 0, amount <= 100_000, amount.isFinite else { return nil }
+        let inputs = [kcal, carbs, protein, fat]
+        guard inputs.allSatisfy({ $0.isEmpty || number($0).map { $0 >= 0 && $0.isFinite && $0 <= 10_000_000 } == true }) else { return nil }
+        var updated = item
+        updated.name = name; updated.quantity = amount; updated.unit = unit; updated.groups = groups
+        let values = inputs.map(number)
+        updated.nutrition = NutritionValues(kcal: values[0], carbs: values[1], protein: values[2], fat: values[3])
+        guard (try? validateItems([updated])) != nil else { return nil }
+        return updated
+    }
+}
+
+/// Owns an active food-item editor above the Coach/side-pane split so rotating or folding keeps the sheet and unsaved edits.
+@MainActor @Observable final class FoodItemEditHost {
+    var active: FoodItemEditDraft?
+
+    func begin(mealID: UUID, item: FoodItem, revision: Int?, submissionID: UUID?, plan: TrackingPlan?) {
+        active = FoodItemEditDraft(mealID: mealID, item: item, revision: revision, submissionID: submissionID, plan: plan)
+    }
+
+    func clear() { active = nil }
+
+    func reconcile(pane: CoachPane?) {
+        guard let active else { return }
+        if pane != .meal(active.mealID) { self.active = nil }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var foodItemEditHost: FoodItemEditHost? = nil
+}
+
+struct FoodItemEditorSheet: View {
+    @Bindable var model: DiaryViewModel
+    @Bindable var draft: FoodItemEditDraft
+    let openChat: OpenDiaryCoachAction
+    let onDismissMeal: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        let meal = model.meal(draft.mealID)
+        let saved = draft.submissionID == nil && meal?.state == .saved
+        let several = (meal?.items.count ?? 0) > 1
+        FoodItemEditor(draft: draft, errorMessage: { model.errorMessage },
+                       deleteFood: saved && several ? { await deleteFood() } : nil,
+                       deleteMeal: saved && !several ? { await deleteMeal() } : nil,
+                       askPip: meal.map { meal in { askPip(about: draft.item, in: meal) } }) { updated, explicitNutrients in
+            guard let owner = model.readModel?.profile.id else { return false }
+            return await model.change {
+                try await model.store.editItem(mealID: draft.mealID, item: updated.droppingChecks(ifRenamedFrom: draft.item),
+                                               explicitNutrients: explicitNutrients, reviewSubmissionID: draft.submissionID,
+                                               expectedRevision: draft.revision, expectedProfileID: owner)
+            }
+        }
+    }
+
+    private func deleteFood() async -> Bool {
+        guard let owner = model.readModel?.profile.id, let revision = draft.revision else { return false }
+        return await model.change { try await model.store.deleteItem(mealID: draft.mealID, itemID: draft.item.id, expectedRevision: revision, expectedProfileID: owner) }
+    }
+
+    private func deleteMeal() async -> Bool {
+        guard let owner = model.readModel?.profile.id else { return false }
+        let deleted = await model.change { try await model.store.deleteMeal(draft.mealID, expectedProfileID: owner) }
+        if deleted { onDismissMeal() }
+        return deleted
+    }
+
+    private func askPip(about item: FoodItem, in meal: MealReadModel) {
+        guard let selection = model.selection else { return }
+        let day = model.day(meal.dayID).map { DiaryWeek.format($0.localDate, "EEE d MMM") }
+        let text = day.map { String(localized: "About the \(item.name) from \($0): ") } ?? String(localized: "About the \(item.name): ")
+        let target: CoachSeekTarget = meal.sourceTurnID.map { .turn($0) } ?? .day(meal.dayID)
+        onClose()
+        let reply = CoachReply(target: .item(mealID: meal.id, itemID: item.id), excerpt: String(item.name.prefix(280)))
+        if openChat(target, draft: text, reply: reply, expectedSelection: selection) { onDismissMeal() }
+    }
+}
 
 struct MealDetailView: View {
     @Bindable var model: DiaryViewModel
     let mealID: UUID
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openDiaryCoach) private var openChat
+    @Environment(\.foodItemEditHost) private var foodItemEditHost
     @Environment(ChatGPTConnection.self) private var connection: ChatGPTConnection?
     @State private var showCorrection = false
     @State private var showManualNutrition = false
-    @State private var editedItem: FoodItem?
+    @State private var localFoodEdit: FoodItemEditDraft?
     @State private var checkedItem: FoodItem?
-    @State private var editingRevision: Int?
-    @State private var editingSubmissionID: UUID?
     private enum Deletion { case meal, photo(UUID), food(FoodItem, revision: Int) }
     @State private var deletion: Deletion?
     @State private var showMove = false
@@ -201,7 +332,7 @@ struct MealDetailView: View {
                 return await model.change { try await model.store.deletePhoto(mealID: mealID, photoID: photo.photoID, expectedProfileID: owner) }
             }
         }
-        .onChange(of: model.readModel?.profile.id) { _, _ in viewingPhoto = nil; movedDayID = nil }
+        .onChange(of: model.readModel?.profile.id) { _, _ in viewingPhoto = nil; movedDayID = nil; localFoodEdit = nil }
         .sheet(isPresented: $showManualNutrition) {
             if let meal = model.meal(mealID), let day = model.day(meal.dayID) {
                 ManualNutritionView(model: model, target: .recorded(dayID: day.id, localDate: day.localDate, timeZoneID: day.timeZoneID), appendingTo: meal) { _ in }
@@ -215,17 +346,9 @@ struct MealDetailView: View {
                 if let meal = model.meal(mealID) { askPip(about: item, in: meal) }
             })
         }
-        .sheet(item: $editedItem) { item in
-            let meal = model.meal(mealID)
-            let saved = editingSubmissionID == nil && meal?.state == .saved
-            let several = (meal?.items.count ?? 0) > 1
-            FoodItemEditor(item: item, plan: dayPlan, errorMessage: { model.errorMessage },
-                           deleteFood: saved && several ? { await deleteFood(item, revision: editingRevision) } : nil,
-                           deleteMeal: saved && !several ? { await deleteMeal() } : nil,
-                           askPip: meal.map { meal in { askPip(about: item, in: meal) } }) { updated, explicitNutrients in
-            guard let owner = model.readModel?.profile.id else { return false }
-            return await model.change { try await model.store.editItem(mealID: mealID, item: updated.droppingChecks(ifRenamedFrom: item), explicitNutrients: explicitNutrients, reviewSubmissionID: editingSubmissionID, expectedRevision: editingRevision, expectedProfileID: owner) }
-        } }
+        .sheet(item: $localFoodEdit) { draft in
+            FoodItemEditorSheet(model: model, draft: draft, openChat: openChat, onDismissMeal: { dismiss() }, onClose: { localFoodEdit = nil })
+        }
         .alert(deletionTitle, isPresented: Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } }), presenting: deletion) { target in
             switch target {
             case .meal:
@@ -278,9 +401,16 @@ struct MealDetailView: View {
         let day = model.day(meal.dayID).map { DiaryWeek.format($0.localDate, "EEE d MMM") }
         let draft = item.map { item in day.map { String(localized: "About the \(item.name) from \($0): ") } ?? String(localized: "About the \(item.name): ") }
         let target: CoachSeekTarget = meal.sourceTurnID.map { .turn($0) } ?? .day(meal.dayID)
-        editedItem = nil
+        localFoodEdit = nil; foodItemEditHost?.clear()
         let reply = CoachReply(target: item.map { .item(mealID: meal.id, itemID: $0.id) } ?? .meal(mealID: meal.id), excerpt: String((item?.name ?? meal.displayTitle).prefix(280)))
         if openChat(target, draft: draft, reply: reply, expectedSelection: selection) { dismiss() }
+    }
+    private func beginEditing(_ item: FoodItem, revision: Int?, submissionID: UUID?) {
+        if let foodItemEditHost {
+            foodItemEditHost.begin(mealID: mealID, item: item, revision: revision, submissionID: submissionID, plan: dayPlan)
+        } else {
+            localFoodEdit = FoodItemEditDraft(mealID: mealID, item: item, revision: revision, submissionID: submissionID, plan: dayPlan)
+        }
     }
     /// The person's own level for one check; the food's nutrition and amount stay as they are.
     private func setCheck(_ check: FoodCheck, to level: FoodCheck.Level, on item: FoodItem) async {
@@ -299,7 +429,7 @@ struct MealDetailView: View {
     private func foodRowActions(_ item: FoodItem, meal: MealReadModel) -> some View {
         HStack(spacing: 12) {
             Button {
-                editingRevision = meal.revision; editingSubmissionID = nil; editedItem = item
+                beginEditing(item, revision: meal.revision, submissionID: nil)
             } label: {
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -386,7 +516,7 @@ struct MealDetailView: View {
     private func itemRow(_ item: FoodItem, editable: Bool, reviewSubmissionID: UUID? = nil) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Button {
-                editingRevision = model.meal(mealID)?.revision; editingSubmissionID = reviewSubmissionID; editedItem = item
+                beginEditing(item, revision: model.meal(mealID)?.revision, submissionID: reviewSubmissionID)
             } label: {
                 VStack(alignment: .leading, spacing: 8) {
                     if typeSize.isAccessibilitySize {
@@ -557,7 +687,7 @@ private struct ScaleMealSheet: View {
 }
 
 private struct FoodItemEditor: View {
-    let item: FoodItem
+    @Bindable var draft: FoodItemEditDraft
     let save: (FoodItem, Set<String>) async -> Bool
     let errorMessage: () -> String?
     /// Nil for estimate items under review; set exactly one of the two deletes for saved foods.
@@ -565,67 +695,48 @@ private struct FoodItemEditor: View {
     var deleteMeal: (() async -> Bool)? = nil
     var askPip: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
-    @State private var showDetails = false
     @State private var confirmDelete = false
-    @State private var name: String
-    @State private var quantity: String
-    @State private var unit: String
-    @State private var kcal: String
-    @State private var carbs: String
-    @State private var protein: String
-    @State private var fat: String
-    @State private var explicitNutrients: Set<String> = []
-    /// The portion groups as chosen here; nil until a chip is touched on a food that was never grouped.
-    @State private var groups: [String]?
-    /// The plan of the meal's day, whichever way Today is flipped: a count can be fixed while reading grams.
-    let plan: TrackingPlan?
     @State private var saving = false
     @State private var showDiscard = false
     @FocusState private var editingField: String?
     @Environment(\.dynamicTypeSize) private var typeSize
-    init(item: FoodItem, plan: TrackingPlan? = nil, errorMessage: @escaping () -> String?, deleteFood: (() async -> Bool)? = nil, deleteMeal: (() async -> Bool)? = nil,
+    init(draft: FoodItemEditDraft, errorMessage: @escaping () -> String?, deleteFood: (() async -> Bool)? = nil, deleteMeal: (() async -> Bool)? = nil,
          askPip: (() -> Void)? = nil, save: @escaping (FoodItem, Set<String>) async -> Bool) {
-        self.item = item; self.plan = plan; self.save = save; self.errorMessage = errorMessage
+        self.draft = draft; self.save = save; self.errorMessage = errorMessage
         self.deleteFood = deleteFood; self.deleteMeal = deleteMeal; self.askPip = askPip
-        _name = State(initialValue: item.name); _quantity = State(initialValue: String(item.quantity)); _unit = State(initialValue: item.unit)
-        _kcal = State(initialValue: item.nutrition.kcal.map { String($0) } ?? "")
-        _carbs = State(initialValue: item.nutrition.carbs.map { String($0) } ?? "")
-        _protein = State(initialValue: item.nutrition.protein.map { String($0) } ?? "")
-        _fat = State(initialValue: item.nutrition.fat.map { String($0) } ?? "")
-        _groups = State(initialValue: item.groups)
     }
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Text(name.isEmpty ? item.name : name).font(.title2.weight(.semibold)).padding(.vertical, 4)
-                    nutrientField(String(localized: "Amount"), text: $quantity, identifier: "itemQuantity")
-                    LabeledContent("Unit") { TextField("Unit", text: $unit).multilineTextAlignment(.trailing).focused($editingField, equals: "Unit") }
+                    Text(draft.name.isEmpty ? draft.item.name : draft.name).font(.title2.weight(.semibold)).padding(.vertical, 4)
+                    nutrientField(String(localized: "Amount"), text: $draft.quantity, identifier: "itemQuantity")
+                    LabeledContent("Unit") { TextField("Unit", text: $draft.unit).multilineTextAlignment(.trailing).focused($editingField, equals: "Unit") }
                     portionChips
                 } header: { Text("Amount eaten") }
-                if let plan { countsAs(plan) }
+                if let plan = draft.plan { countsAs(plan) }
                 Section { preview } header: { Text("This food") }
                 Section {
-                    Button { withAnimation(.snappy) { showDetails.toggle() } } label: {
+                    Button { withAnimation(.snappy) { draft.showDetails.toggle() } } label: {
                         HStack {
                             Text("More details")
                             Spacer()
-                            Image(systemName: "chevron.down").rotationEffect(.degrees(showDetails ? 180 : 0)).accessibilityHidden(true)
+                            Image(systemName: "chevron.down").rotationEffect(.degrees(draft.showDetails ? 180 : 0)).accessibilityHidden(true)
                         }.frame(minHeight: 44)
                     }
-                    .accessibilityValue(showDetails ? String(localized: "Expanded") : String(localized: "Collapsed")).accessibilityIdentifier("foodMoreDetails")
-                    if showDetails {
-                        TextField("Name", text: $name).focused($editingField, equals: "Name")
-                        nutrientField(String(localized: "Energy (kcal)"), text: nutrientBinding("kcal", $kcal), identifier: "itemCalories")
-                        nutrientField(String(localized: "Protein (g)"), text: nutrientBinding("protein", $protein))
-                        nutrientField(String(localized: "Carbs (g)"), text: nutrientBinding("carbs", $carbs))
-                        nutrientField(String(localized: "Fat (g)"), text: nutrientBinding("fat", $fat))
-                        Text(item.sourceCaption).foregroundStyle(Color.diarySecondary)
-                        if !item.reference.isEmpty { Text(item.reference).font(.subheadline).foregroundStyle(Color.diarySecondary) }
-                        if item.uncertain { Label("Portion or nutrients are uncertain", systemImage: "info.circle").font(.subheadline).foregroundStyle(Color.diarySecondary) }
+                    .accessibilityValue(draft.showDetails ? String(localized: "Expanded") : String(localized: "Collapsed")).accessibilityIdentifier("foodMoreDetails")
+                    if draft.showDetails {
+                        TextField("Name", text: $draft.name).focused($editingField, equals: "Name")
+                        nutrientField(String(localized: "Energy (kcal)"), text: nutrientBinding("kcal", $draft.kcal), identifier: "itemCalories")
+                        nutrientField(String(localized: "Protein (g)"), text: nutrientBinding("protein", $draft.protein))
+                        nutrientField(String(localized: "Carbs (g)"), text: nutrientBinding("carbs", $draft.carbs))
+                        nutrientField(String(localized: "Fat (g)"), text: nutrientBinding("fat", $draft.fat))
+                        Text(draft.item.sourceCaption).foregroundStyle(Color.diarySecondary)
+                        if !draft.item.reference.isEmpty { Text(draft.item.reference).font(.subheadline).foregroundStyle(Color.diarySecondary) }
+                        if draft.item.uncertain { Label("Portion or nutrients are uncertain", systemImage: "info.circle").font(.subheadline).foregroundStyle(Color.diarySecondary) }
                     }
                 } footer: {
-                    if showDetails { Text("Leave unknown values blank. Changing only the amount scales the recorded nutrients. Changes update this meal only.") }
+                    if draft.showDetails { Text("Leave unknown values blank. Changing only the amount scales the recorded nutrients. Changes update this meal only.") }
                 }
                 if askPip != nil || deleteFood != nil || deleteMeal != nil {
                     Section {
@@ -648,7 +759,7 @@ private struct FoodItemEditor: View {
                     Section { Label(LocalizedStringKey(message), systemImage: "exclamationmark.circle").foregroundStyle(Color.diaryError) }
                 }
             }
-            .confirmationDialog(deleteFood != nil ? String(localized: "Delete \(item.name)?") : String(localized: "Delete this meal?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+            .confirmationDialog(deleteFood != nil ? String(localized: "Delete \(draft.item.name)?") : String(localized: "Delete this meal?"), isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button(deleteFood != nil ? String(localized: "Delete food") : String(localized: "Delete meal"), role: .destructive) {
                     Task {
                         saving = true; defer { saving = false }
@@ -662,13 +773,13 @@ private struct FoodItemEditor: View {
             .scrollDismissesKeyboard(.interactively)
             .foregroundStyle(Color.diaryText).tint(.diaryAccent)
             .navigationTitle("Edit food").navigationBarTitleDisplayMode(.inline)
-            .interactiveDismissDisabled(hasChanges || saving)
+            .interactiveDismissDisabled(draft.hasChanges || saving)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { editingField = nil } }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
                         editingField = nil
-                        if hasChanges { showDiscard = true } else { dismiss() }
+                        if draft.hasChanges { showDiscard = true } else { dismiss() }
                     }
                     .disabled(saving)
                     .alert("Discard changes?", isPresented: $showDiscard) {
@@ -677,17 +788,17 @@ private struct FoodItemEditor: View {
                     } message: { Text("The saved ingredient will keep its original values.") }
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") {
-                    guard var updated = edited else { return }
+                    guard var updated = draft.edited else { return }
                     updated.provenance = .user
-                    Task { saving = true; defer { saving = false }; if await save(updated, explicitNutrients) { dismiss() } }
-                }.disabled(edited == nil || saving).accessibilityIdentifier("saveItem") }
+                    Task { saving = true; defer { saving = false }; if await save(updated, draft.explicitNutrients) { dismiss() } }
+                }.disabled(draft.edited == nil || saving).accessibilityIdentifier("saveItem") }
             }
         }
     }
     /// Which portion groups this food counts in, for a person whose list differs from Pip's.
     private func countsAs(_ plan: TrackingPlan) -> some View {
-        let result = edited.flatMap { try? diaryCorrectedItem($0, previous: item, explicitNutrients: explicitNutrients) }
-        let pills = Portions.pills(groups: groups, nutrition: (result ?? item).nutrition, sizes: plan.sizes)
+        let result = draft.edited.flatMap { try? diaryCorrectedItem($0, previous: draft.item, explicitNutrients: draft.explicitNutrients) }
+        let pills = Portions.pills(groups: draft.groups, nutrition: (result ?? draft.item).nutrition, sizes: plan.sizes)
         let counted = pills.isEmpty ? "0" : pills.map(\.text).joined(separator: " · ")
         func chip(_ title: String, selected: Bool, id: String, action: @escaping () -> Void) -> some View {
             Button(action: action) {
@@ -699,9 +810,9 @@ private struct FoodItemEditor: View {
         }
         let chips = Group {
             ForEach(FoodGroup.allCases, id: \.self) { group in
-                chip(group.title, selected: groups?.contains(group.rawValue) == true, id: "countsAs-" + group.rawValue) { groups = Portions.toggling(group, in: groups) }
+                chip(group.title, selected: draft.groups?.contains(group.rawValue) == true, id: "countsAs-" + group.rawValue) { draft.groups = Portions.toggling(group, in: draft.groups) }
             }
-            chip(Portions.Pill.free.text, selected: groups == [], id: "countsAs-free") { groups = [] }
+            chip(Portions.Pill.free.text, selected: draft.groups == [], id: "countsAs-free") { draft.groups = [] }
         }
         return Section {
             // Four chips do not fit side by side at accessibility sizes.
@@ -715,10 +826,10 @@ private struct FoodItemEditor: View {
     private var portionChips: some View {
         HStack(spacing: 8) {
             ForEach([(0.5, "½×", String(localized: "Half")), (1, "1×", String(localized: "Original")), (1.5, "1½×", String(localized: "One and a half")), (2, "2×", String(localized: "Double"))], id: \.0) { factor, title, spoken in
-                let value = item.quantity * factor
-                let selected = number(quantity) == value
+                let value = draft.item.quantity * factor
+                let selected = draft.number(draft.quantity) == value
                 Button {
-                    quantity = String(value)
+                    draft.quantity = String(value)
                 } label: {
                     Text(title).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(selected ? Color.diaryActionText : Color.diaryText)
@@ -734,7 +845,7 @@ private struct FoodItemEditor: View {
     }
     /// What saving would record, using the same scaling rule as the store.
     private var preview: some View {
-        let result = edited.flatMap { try? diaryCorrectedItem($0, previous: item, explicitNutrients: explicitNutrients) }
+        let result = draft.edited.flatMap { try? diaryCorrectedItem($0, previous: draft.item, explicitNutrients: draft.explicitNutrients) }
         let kcalText = result?.nutrition.kcal.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—"
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -762,17 +873,9 @@ private struct FoodItemEditor: View {
         }
         .accessibilityElement(children: .combine)
     }
-    private var hasChanges: Bool {
-        !explicitNutrients.isEmpty || groups != item.groups || name != item.name || quantity != String(item.quantity) || unit != item.unit
-            || kcal != (item.nutrition.kcal.map { String($0) } ?? "")
-            || carbs != (item.nutrition.carbs.map { String($0) } ?? "")
-            || protein != (item.nutrition.protein.map { String($0) } ?? "")
-            || fat != (item.nutrition.fat.map { String($0) } ?? "")
-    }
     private func nutrientBinding(_ key: String, _ value: Binding<String>) -> Binding<String> {
         Binding(get: { value.wrappedValue }, set: { newValue in
-            value.wrappedValue = newValue
-            explicitNutrients.insert(key)
+            draft.setNutrient(key, to: newValue)
         })
     }
     private func nutrientField(_ title: String, text: Binding<String>, identifier: String = "") -> some View {
@@ -792,18 +895,6 @@ private struct FoodItemEditor: View {
             .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
             .monospacedDigit().focused($editingField, equals: title).accessibilityIdentifier(identifier)
             .accessibilityLabel(title)
-    }
-    private func number(_ text: String) -> Double? { Double(text.replacingOccurrences(of: ",", with: ".")) }
-    private var edited: FoodItem? {
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !unit.isEmpty, let amount = number(quantity), amount >= 0, amount <= 100_000, amount.isFinite else { return nil }
-        let inputs = [kcal, carbs, protein, fat]
-        guard inputs.allSatisfy({ $0.isEmpty || number($0).map { $0 >= 0 && $0.isFinite && $0 <= 10_000_000 } == true }) else { return nil }
-        var updated = item
-        updated.name = name; updated.quantity = amount; updated.unit = unit; updated.groups = groups
-        let values = inputs.map(number)
-        updated.nutrition = NutritionValues(kcal: values[0], carbs: values[1], protein: values[2], fat: values[3])
-        guard (try? validateItems([updated])) != nil else { return nil }
-        return updated
     }
 }
 

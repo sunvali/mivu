@@ -1,5 +1,7 @@
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 @testable import Mivu
 
 struct CoachPaneTests {
@@ -122,5 +124,140 @@ struct CoachPaneTests {
 
     @Test func followUpsNameTheirPane() {
         #expect(CoachReplyLines.FollowUp.day("2026-11-10").pane == .day("2026-11-10"))
+    }
+
+    @Test @MainActor func foodItemEditDraftPreservesUnsavedEditsAndValidates() {
+        let mealID = UUID()
+        let item = FoodItem(name: "Eggs", quantity: 2, unit: "egg", nutrition: NutritionValues(kcal: 140, carbs: 1, protein: 12, fat: 10),
+                            provenance: .estimate, reference: "Synthetic")
+        let draft = FoodItemEditDraft(mealID: mealID, item: item, revision: 3, submissionID: nil, plan: nil)
+        #expect(!draft.hasChanges)
+        draft.quantity = "3"
+        draft.name = "Scrambled eggs"
+        draft.setNutrient("kcal", to: "230")
+        draft.showDetails = true
+        #expect(draft.hasChanges)
+        #expect(draft.explicitNutrients == ["kcal"])
+        #expect(draft.edited?.name == "Scrambled eggs")
+        #expect(draft.edited?.quantity == 3)
+        #expect(draft.edited?.nutrition.kcal == 230)
+        #expect(draft.showDetails)
+    }
+
+    @Test @MainActor func foodItemEditHostPreservesActiveDraftAcrossPaneChangesAndClearsOnOwnerChange() {
+        let mealID = UUID()
+        let item = FoodItem(name: "Bread", quantity: 3, unit: "slice", nutrition: NutritionValues(kcal: 240))
+        let host = FoodItemEditHost()
+        host.begin(mealID: mealID, item: item, revision: 1, submissionID: nil, plan: nil)
+        let active = host.active
+        #expect(active != nil)
+        active?.quantity = "4.5"
+        active?.name = "Sourdough"
+        // Moving the same meal between upright push and sideways side pane keeps the open draft intact.
+        host.reconcile(pane: .meal(mealID))
+        #expect(host.active === active)
+        #expect(host.active?.quantity == "4.5")
+        #expect(host.active?.name == "Sourdough")
+        // Switching away from that meal clears the draft.
+        host.reconcile(pane: nil)
+        #expect(host.active == nil)
+    }
+
+    @Test @MainActor func hostedFoodItemEditorSurvivesCoachSplitFlip() async throws {
+        let mealID = UUID()
+        let item = FoodItem(name: "Eggs", quantity: 2, unit: "egg", nutrition: NutritionValues(kcal: 140, protein: 12),
+                            provenance: .estimate, reference: "Synthetic")
+        let day = TrackingDay(localDate: "2026-11-17", timeZoneID: "UTC", startAt: Date(timeIntervalSince1970: 1_794_900_000))
+        let meal = DiaryMeal(id: mealID, dayID: day.id, capturedAt: day.startAt, eatenAt: day.startAt, revision: 1,
+                             items: [item])
+        let snapshot = DiarySnapshot(revision: 1, profile: DiaryProfile(name: "Synthetic", timeZoneID: "UTC"),
+                                     days: [day], meals: [meal], activeDayID: day.id)
+        let fixture = try CaptureFixture(snapshot: snapshot)
+        defer { fixture.remove() }
+        let store = DiaryStore(directory: fixture.root)
+        _ = try await store.selectProfile(fixture.profileID)
+        let diary = DiaryViewModel(store: store)
+        await diary.load(createDefaultProfile: false)
+
+        let state = CoachSplitHarnessState(mealID: mealID)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = scene.effectiveGeometry.coordinateSpace.bounds
+        let controller = UIHostingController(rootView: CoachSplitHarnessView(model: diary, state: state))
+        window.rootViewController = controller
+        window.isHidden = false
+        defer { window.isHidden = true; window.rootViewController = nil }
+
+        state.host.begin(mealID: mealID, item: item, revision: 1, submissionID: nil, plan: nil)
+        state.host.active?.quantity = "3.5"
+        state.host.active?.name = "Poached eggs"
+        state.host.active?.setNutrient("kcal", to: "245")
+        let presented = await eventually { controller.presentedViewController != nil }
+        #expect(presented)
+
+        // Flip upright pushed meal -> sideways side pane.
+        state.wide = true
+        try await Task.sleep(for: .milliseconds(350))
+        #expect(state.pane == .meal(mealID))
+        #expect(controller.presentedViewController != nil)
+        #expect(state.host.active?.quantity == "3.5")
+        #expect(state.host.active?.name == "Poached eggs")
+        #expect(state.host.active?.kcal == "245")
+
+        // Flip sideways side pane -> upright pushed meal.
+        state.wide = false
+        try await Task.sleep(for: .milliseconds(350))
+        #expect(state.pane == .meal(mealID))
+        #expect(controller.presentedViewController != nil)
+        #expect(state.host.active?.quantity == "3.5")
+        #expect(state.host.active?.name == "Poached eggs")
+        #expect(state.host.active?.kcal == "245")
+    }
+
+    @MainActor private func eventually(_ condition: () -> Bool, timeout: TimeInterval = 5) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition(), Date() < deadline { try? await Task.sleep(for: .milliseconds(20)) }
+        return condition()
+    }
+}
+
+@MainActor @Observable private final class CoachSplitHarnessState {
+    var wide = false
+    var pane: CoachPane?
+    var host = FoodItemEditHost()
+    init(mealID: UUID) { pane = .meal(mealID) }
+}
+
+private struct CoachSplitHarnessView: View {
+    let model: DiaryViewModel
+    @Bindable var state: CoachSplitHarnessState
+    var body: some View {
+        DuoBeside(secondaryLeading: true, primaryFills: .constant(false)) {
+            NavigationStack {
+                Color.clear.navigationDestination(item: Binding(
+                    get: { state.wide ? nil : state.pane },
+                    set: { if $0 == nil, !state.wide { state.pane = nil } }
+                )) { pane in
+                    if case .meal(let id) = pane { MealDetailView(model: model, mealID: id) }
+                }
+            }
+        } secondary: {
+            NavigationStack {
+                Color.clear.navigationDestination(item: Binding(
+                    get: { state.pane },
+                    set: { if $0 == nil, state.wide { state.pane = nil } }
+                )) { pane in
+                    if case .meal(let id) = pane { MealDetailView(model: model, mealID: id) }
+                }
+            }
+        }
+        .environment(\.isWideLayout, state.wide)
+        .environment(\.foodItemEditHost, state.host)
+        .onChange(of: state.pane) { _, pane in state.host.reconcile(pane: pane) }
+        .sheet(item: $state.host.active) { draft in
+            FoodItemEditorSheet(model: model, draft: draft, openChat: OpenDiaryCoachAction(),
+                                onDismissMeal: { if state.pane == .meal(draft.mealID) { state.pane = nil } },
+                                onClose: { state.host.clear() })
+        }
     }
 }

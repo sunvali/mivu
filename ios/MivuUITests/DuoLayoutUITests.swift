@@ -401,8 +401,35 @@ import XCTest
         XCTAssertTrue(portion.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(portion.frame.minY, middle, "Edits sit by the field on the flat half")
         XCTAssertTrue(app.buttons["Add ingredient…"].exists)
+        XCTAssertFalse(app.buttons["coachQuickPrompt-fix.portion"].exists, "Table pose does not duplicate the portion prompt in the quick-prompt row")
+        XCTAssertTrue(app.buttons["coachQuickPrompt-add.drink"].exists, "Non-duplicate quick prompts stay available at the table")
         portion.tap()
         XCTAssertTrue((input.value as? String)?.hasPrefix("Change the") == true, "The edit fills the field for the meal")
+    }
+
+    func testClosedDuoFirstMealSitsFullyAboveCaptureBarWithEnergyAndProtein() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--diary-ui-test", UUID().uuidString, "--coach-ui-test", "--coach-inference-fixture",
+                               "--quick-prompts-fixture", "--proof-english"]
+        app.launch()
+        let window = app.windows.firstMatch.frame
+        try XCTSkipIf(window.height >= 700 || window.width > window.height, "Needs the closed Duo's short upright screen")
+        let input = app.textFields["coachInput"]
+        XCTAssertTrue(input.waitForExistence(timeout: 15))
+        send("Two eggs, three bread slices and salad", app, input)
+        XCTAssertTrue(app.buttons["coachMealLink"].waitForExistence(timeout: 20))
+        app.buttons["Today"].firstMatch.tap()
+        let snap = app.buttons["snapIt"]
+        XCTAssertTrue(snap.waitForExistence(timeout: 10))
+        XCTAssertTrue(snap.isHittable, "Snap It stays reachable without scrolling")
+        let left = app.staticTexts["todayLeft"]
+        XCTAssertTrue(left.waitForExistence(timeout: 5), "Short screen shows energy and protein left in the hero")
+        XCTAssertTrue(left.label.contains("kcal") && left.label.contains("protein"), "Hero includes both energy and protein left: \(left.label)")
+        let firstMeal = app.buttons.matching(identifier: "mealRow").firstMatch
+        XCTAssertTrue(firstMeal.waitForExistence(timeout: 5), "First meal is on screen without scrolling")
+        XCTAssertTrue(firstMeal.isHittable, "First meal is tappable without scrolling")
+        let captureTop = min(snap.frame.minY, app.buttons["logMeal"].frame.minY)
+        XCTAssertLessThanOrEqual(firstMeal.frame.maxY, captureTop + 1, "First meal sits completely above the capture bar (\(firstMeal.frame.maxY) vs \(captureTop))")
     }
 
     func testSidewaysMealDetailKeepsThePhotoBesideTheDetails() throws {

@@ -816,7 +816,7 @@ struct CoachView: View {
             weighedToday: model.weight != nil, morningCardShowing: showsMorningCard, latest: latestForQuickPrompts,
             limit: isWide || isShortWindow || typeSize >= .accessibility3 ? 2 : 4, wide: isWide,
             hidden: Set(hiddenSuggestions.split(separator: ",").map(String.init)), notice: pipNotice,
-            canSuggest: coach.connection.provider != .apple))
+            canSuggest: coach.connection.provider != .apple, kitchenPromptsShowing: !kitchenPrompts.isEmpty))
     }
     private var latestForQuickPrompts: QuickPromptLatest? {
         guard let turn = coach.timeline?.exchanges.last, coach.timeline?.window.isLatest(turn.id) == true,

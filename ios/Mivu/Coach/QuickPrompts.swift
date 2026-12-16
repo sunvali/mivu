@@ -113,6 +113,8 @@ struct QuickPromptInput: Sendable {
     var notice: PipNotice? = nil
     /// False when Coach cannot suggest options (the on-device model only logs and corrects).
     var canSuggest = true
+    /// True at the kitchen table when the kitchen edit row is already showing "Change portion…".
+    var kitchenPromptsShowing = false
 }
 
 /// Rule-based chips for the moment. Pure, so every rule is pinned by tests rather than by the view.
@@ -125,11 +127,14 @@ enum QuickPrompts {
             if let meal = input.todaysMeals.first(where: { $0.id == id }),
                meal.items.map({ [$0.id.uuidString, "\($0.quantity)", $0.unit] }) == committed.map({ [$0.itemID.uuidString, "\($0.quantity)", $0.unit] }) {
                 let slot = MealSlot.at(hour: input.calendar.component(.hour, from: meal.eatenAt))
-                chips = [calories(input)].compactMap { $0 } + [
-                         QuickPrompt(id: "fix.portion", title: String(localized: "Smaller portion…"), symbol: "minus.circle",
-                                     action: .fill(slot.smallerPortion)),
-                         QuickPrompt(id: "add.drink", title: String(localized: "Add a drink…"), symbol: "cup.and.saucer",
-                                     action: .fill(slot.addDrink))]
+                var followUps = [calories(input)].compactMap { $0 }
+                if !input.kitchenPromptsShowing {
+                    followUps.append(QuickPrompt(id: "fix.portion", title: String(localized: "Smaller portion…"), symbol: "minus.circle",
+                                                 action: .fill(slot.smallerPortion)))
+                }
+                followUps.append(QuickPrompt(id: "add.drink", title: String(localized: "Add a drink…"), symbol: "cup.and.saucer",
+                                             action: .fill(slot.addDrink)))
+                chips = followUps
             } else { chips = slotChips(input) }
         case .weight(let date) where date == input.today:
             chips = [QuickPrompt(id: "ask.trend", title: String(localized: "Weekly trend?"), symbol: "chart.line.uptrend.xyaxis",
