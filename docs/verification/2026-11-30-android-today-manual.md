@@ -50,3 +50,6 @@ AVD `Mivu_API37` (Pixel 8, API 37.0 Google Play arm64), system animations on.
 - With system animations off, `pipHoldsStillBelowHalfVisible`, `pipStopsWhenScrolledAwayAndResumes` and
   `CoachComposerTest.failedRetakeKeepsOldPhoto` time out; they pass with animations on. Run these suites with
   animations on.
+- Rebased again on main `ef9c97a5eebdc5ff002959b4692bc8ca3201e4fc` (after #209, support rows; no conflicts, shared files
+  `MivuApp.kt`, `CoachViewModel.kt`, `TodayViewModel.kt`). Source `76edfd0ab3449ff9cd1de80a9502ab6e36e37697`: unit 480 tests, 0 failed;
+  `CoachComposerTest` 30/30, `CoachScreenTest` 25/25, `TodayScreenTest` 20/20, `SupportRowsTest` 4/4.
