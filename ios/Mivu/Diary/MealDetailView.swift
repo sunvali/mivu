@@ -18,7 +18,10 @@ struct MealDetailView: View {
     @State private var showScale = false
     @State private var movedDayID: UUID?
     @State private var viewingPhoto: DiaryPhotoReference?
+    /// The photo shown beside the meal when sideways; nil means the first.
+    @State private var stagedPhotoID: UUID?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isWideLayout) private var isWide
     @AppStorage("portionsShowGrams", store: DiaryLaunch.defaults) private var showGrams = false
     /// This meal's own day decides, wherever the meal was opened from.
     private var dayPlan: TrackingPlan? { model.meal(mealID).flatMap { model.portionPlan(forDay: $0.dayID) } }
@@ -26,8 +29,12 @@ struct MealDetailView: View {
     var body: some View {
         Group {
             if let meal = model.meal(mealID), let snapshot = model.readModel {
+                // Sideways with photos, the photo stays in view on the left while the details scroll on the right.
+                // The list is `primary`, so it keeps its scroll and edits as the phone turns.
+                let photosBeside = isWide && !meal.photos.isEmpty
+                DuoSplit(showsSecondary: photosBeside, secondaryLeading: true) {
                 List {
-                    if let photo = meal.photos.first {
+                    if let photo = meal.photos.first, !photosBeside {
                         Section {
                             Button { viewingPhoto = photo } label: {
                                 DiaryPhotoPreview(model: model, reference: photo, height: 240)
@@ -48,7 +55,7 @@ struct MealDetailView: View {
                             ForEach(proposal.items, id: \.id) { item in itemRow(item, editable: true, reviewSubmissionID: review.id) }
                         }.listRowBackground(Color.diarySurface)
                     }
-                    if meal.photos.count > 1 {
+                    if meal.photos.count > 1, !photosBeside {
                         Section("Attached photos") {
                             ForEach(meal.photos, id: \.id) { photo in
                                 VStack(alignment: .leading, spacing: 8) {
@@ -141,6 +148,10 @@ struct MealDetailView: View {
                             Button("Delete meal", systemImage: "trash", role: .destructive) { deletion = .meal }.accessibilityIdentifier("deleteMeal")
                         } label: { Label("Meal actions", systemImage: "ellipsis") }
                     }
+                }
+                } secondary: {
+                    MealPhotoPane(model: model, photos: meal.photos, selectedID: $stagedPhotoID,
+                                  openFullScreen: { viewingPhoto = $0 }, delete: { deletion = .photo($0.photoID) })
                 }
             } else { ContentUnavailableView("Meal unavailable", systemImage: "fork.knife", description: Text("It may have been deleted or belong to another profile.")) }
         }
@@ -796,10 +807,88 @@ private struct FoodItemEditor: View {
     }
 }
 
+/// Sideways: one large zoomable photo, with the meal's other photos (before and after eating, when marked) to switch between.
+private struct MealPhotoPane: View {
+    @Bindable var model: DiaryViewModel
+    let photos: [DiaryPhotoReference]
+    @Binding var selectedID: UUID?
+    let openFullScreen: (DiaryPhotoReference) -> Void
+    let delete: (DiaryPhotoReference) -> Void
+    @State private var zoom: CGFloat = 1
+    private var selected: DiaryPhotoReference? { photos.first { $0.photoID == selectedID } ?? photos.first }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let selected {
+                MealPhotoStage(model: model, photo: selected, zoom: $zoom)
+                    .clipShape(RoundedRectangle(cornerRadius: 24))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                HStack(spacing: 8) {
+                    Text(selected.role.timing ?? String(localized: "Pinch to zoom")).font(.subheadline).foregroundStyle(Color.diarySecondary)
+                    Spacer(minLength: 8)
+                    Button(String(localized: "Full screen", comment: "Opens the meal photo full screen"), systemImage: "arrow.up.left.and.arrow.down.right") { openFullScreen(selected) }
+                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44).accessibilityIdentifier("viewMealPhoto")
+                    Button("Delete photo", systemImage: "trash", role: .destructive) { delete(selected) }
+                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44).accessibilityIdentifier("deleteStagedPhoto")
+                }
+                if photos.count > 1 { thumbnails(selected) }
+            }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 12)
+        .onChange(of: selected?.photoID) { zoom = 1 }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("mealPhotoPane")
+    }
+    private func thumbnails(_ selected: DiaryPhotoReference) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(photos) { photo in
+                    let current = photo.photoID == selected.photoID
+                    Button { selectedID = photo.photoID } label: {
+                        VStack(spacing: 4) {
+                            DiaryPhotoPreview(model: model, reference: photo, height: 64).frame(width: 84)
+                                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(current ? Color.diaryAccent : .clear, lineWidth: 3) }
+                            if let timing = photo.role.timing { Text(timing).font(.caption2).foregroundStyle(Color.diarySecondary).lineLimit(1) }
+                        }.frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(photo.role.timing.map { String(localized: "Meal photo, \($0)", comment: "Spoken label of a meal photo thumbnail with its timing, e.g. 'Meal photo, Before eating'") } ?? String(localized: "Meal photo"))
+                    .accessibilityAddTraits(current ? .isSelected : [])
+                    .accessibilityIdentifier("mealPhotoThumbnail")
+                }
+            }
+        }.scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// A saved photo at full resolution, zoomed around the pinch point.
+private struct MealPhotoStage: View {
+    @Bindable var model: DiaryViewModel
+    let photo: DiaryPhotoReference
+    @Binding var zoom: CGFloat
+    @State private var original: UIImage?
+    var body: some View {
+        Group {
+            if let original {
+                ZoomablePhoto(image: original, zoom: $zoom)
+            } else {
+                ContentUnavailableView("Photo unavailable", systemImage: "photo", description: Text("The saved attachment could not be displayed."))
+            }
+        }
+        .task(id: photo.id) {
+            guard let token = model.selection else { return }
+            do {
+                let data = try await model.store.photoContent(photo, expectedProfileID: token.identity.profileID)
+                try await model.store.validateSelection(epoch: token.selectionEpoch, expectedProfileID: token.identity.profileID)
+                guard !Task.isCancelled, !model.isChangingProfile, model.selection == token else { return }; original = UIImage(data: data)
+            } catch { original = nil }
+        }
+    }
+}
+
 private struct MealPhotoViewer: View {
     @Bindable var model: DiaryViewModel
     let photo: DiaryPhotoReference
-    @State private var original: UIImage?
     let delete: () async -> Bool
     @Environment(\.dismiss) private var dismiss
     @State private var zoom: CGFloat = 1
@@ -808,11 +897,7 @@ private struct MealPhotoViewer: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
-                if let original {
-                    ZoomablePhoto(image: original, zoom: $zoom)
-                } else {
-                    ContentUnavailableView("Photo unavailable", systemImage: "photo", description: Text("The saved attachment could not be displayed."))
-                }
+                MealPhotoStage(model: model, photo: photo, zoom: $zoom)
                 VStack(spacing: 8) {
                     if let timing = photo.role.timing { Text("Photo timing: \(timing)").font(.subheadline).foregroundStyle(Color.diarySecondary) }
                     HStack(spacing: 20) {
@@ -825,14 +910,6 @@ private struct MealPhotoViewer: View {
                 }.padding(.horizontal, 20).padding(.bottom, 12)
             }
             .background(Color.diaryCanvas).foregroundStyle(Color.diaryText).tint(.diaryAccent)
-            .task(id: photo.id) {
-                guard let token = model.selection else { return }
-                do {
-                    let data = try await model.store.photoContent(photo, expectedProfileID: token.identity.profileID)
-                    try await model.store.validateSelection(epoch: token.selectionEpoch, expectedProfileID: token.identity.profileID)
-                    guard !Task.isCancelled, !model.isChangingProfile, model.selection == token else { return }; original = UIImage(data: data)
-                } catch { original = nil }
-            }
             .navigationTitle("Meal photo").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.disabled(deleting).accessibilityIdentifier("closeMealPhoto") }

@@ -85,6 +85,8 @@ struct ProgressBucketChart: View {
     let range: ProgressRange
     let zone: String
     var height: CGFloat = 150
+    /// Day ranges only: the day picked on the chart, by tap or drag.
+    var selection: Binding<Date?>? = nil
 
     private var unit: Calendar.Component {
         switch range {
@@ -113,6 +115,10 @@ struct ProgressBucketChart: View {
                     .foregroundStyle(Color.diaryRule.opacity(0.6))
                     .clipShape(RoundedRectangle(cornerRadius: 3))
             }
+            if let selected = selection?.wrappedValue, calendar.isDate(selected, inSameDayAs: bucket.start) {
+                RuleMark(x: .value("Selected", bucket.start, unit: unit)).foregroundStyle(Color.diaryAccent.opacity(0.25))
+                    .lineStyle(StrokeStyle(lineWidth: 24))
+            }
             if let target = bucket.averageTarget, let end = calendar.date(byAdding: unit, value: 1, to: bucket.start) {
                 RuleMark(xStart: .value("Start", bucket.start), xEnd: .value("End", end), y: .value("Target", target))
                     .foregroundStyle(Color.diaryText.opacity(0.45))
@@ -128,7 +134,19 @@ struct ProgressBucketChart: View {
         }
         .chartYAxis(.hidden)
         .environment(\.timeZone, TimeZone(identifier: zone) ?? .gmt)
+        .modifier(DaySelection(selection: unit == .day ? selection : nil))
         .frame(height: height)
+    }
+
+    private struct DaySelection: ViewModifier {
+        let selection: Binding<Date?>?
+        func body(content: Content) -> some View {
+            if let selection {
+                content
+                    .chartXSelection(value: selection)
+                    .chartGesture { proxy in SpatialTapGesture().onEnded { proxy.selectXValue(at: $0.location.x) } }
+            } else { content }
+        }
     }
 
     private var axisStride: Int {
@@ -179,6 +197,7 @@ struct ProgressHeadlineCard: View {
     let dates: String
     let companion: CompanionView?
     let openDiary: () -> Void
+    var selectedDate: Binding<Date?>? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -194,8 +213,9 @@ struct ProgressHeadlineCard: View {
                 Button(action: openDiary) { Label("Open Diary", systemImage: "calendar").frame(minHeight: 44) }
                     .accessibilityIdentifier("openDiaryForCoverage")
             } else {
-                ProgressBucketChart(buckets: snapshot.buckets, range: snapshot.range, zone: snapshot.zone, height: 96)
+                ProgressBucketChart(buckets: snapshot.buckets, range: snapshot.range, zone: snapshot.zone, height: 96, selection: selectedDate)
                     .accessibilityElement(children: .ignore)
+                    .modifier(DayStepping(snapshot: snapshot, selectedDate: selectedDate))
                     .accessibilityLabel(snapshot.range == .week || snapshot.range == .month ? Text("Calories by day") : snapshot.range == .quarter ? Text("Calories by week") : Text("Calories by month"))
                     .accessibilityValue(ProgressSummary.buckets(snapshot.buckets, zone: snapshot.zone))
                     .accessibilityIdentifier("nutritionChartSummary")
@@ -204,6 +224,24 @@ struct ProgressHeadlineCard: View {
                 .accessibilityIdentifier("missingDayCopy")
         }
         .diaryProgressCard()
+    }
+
+    /// VoiceOver picks a day by swiping up and down on the chart, as sighted people tap a bar.
+    private struct DayStepping: ViewModifier {
+        let snapshot: ProgressSnapshot
+        let selectedDate: Binding<Date?>?
+        func body(content: Content) -> some View {
+            if let selectedDate, snapshot.range == .week || snapshot.range == .month {
+                content.accessibilityAdjustableAction { direction in
+                    let labels = snapshot.days.map(\.localDate)
+                    let current = selectedDate.wrappedValue.map { ProgressDate.label($0, zone: snapshot.zone) }
+                    let index = current.flatMap(labels.firstIndex) ?? (direction == .increment ? -1 : labels.count)
+                    let next = direction == .increment ? index + 1 : index - 1
+                    guard labels.indices.contains(next) else { return }
+                    selectedDate.wrappedValue = ProgressDate.date(labels[next], zone: snapshot.zone)
+                }
+            } else { content }
+        }
     }
 
     /// Pip stands on the right, mirrored to face the verdict and the bars (the rig itself only faces right).

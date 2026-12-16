@@ -370,4 +370,65 @@ import XCTest
         XCTAssertTrue(app.textFields["coachInput"].waitForExistence(timeout: 5))
         XCTAssertFalse(shutter.exists)
     }
+
+    func testTableSnapItSplitsPreviewAndControlsAndConfirmsTheSave() throws {
+        let app = try launchTable(["--coach-navigation-start-today", "--diary-history-fixture"])
+        let snapIt = app.buttons["snapIt"]
+        XCTAssertTrue(snapIt.waitForExistence(timeout: 15)); snapIt.tap()
+        let shutter = app.buttons["quickLogShutter"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(shutter.frame.minY, app.windows.firstMatch.frame.midY, "Shutter on the flat half")
+        XCTAssertTrue(app.buttons["quickLogTimer"].exists, "A self-timer for hands-free shots")
+        let photo = app.buttons["quickLogSyntheticPhoto"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 5)); photo.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["quickLogSaved"].waitForExistence(timeout: 5), "The camera says the meal is saved")
+        XCTAssertTrue(app.buttons["logMeal"].waitForExistence(timeout: 10), "Then it returns to Today")
+        XCTAssertFalse(shutter.exists)
+    }
+
+    func testTableCoachShowsTheMealAboveAndKitchenEditsBelow() throws {
+        let app = try launchTable(["--coach-inference-fixture"])
+        let input = app.textFields["coachInput"]
+        XCTAssertTrue(input.waitForExistence(timeout: 15))
+        send("Two eggs, three bread slices and salad", app, input)
+        let meal = app.buttons["coachKitchenMeal"]
+        XCTAssertTrue(meal.waitForExistence(timeout: 20), "The meal on the counter shows above")
+        let middle = app.windows.firstMatch.frame.midY
+        XCTAssertLessThan(meal.frame.maxY, middle, "On the standing half")
+        XCTAssertTrue(app.staticTexts["coachKitchenNutrition"].exists, "With what is left today")
+        let portion = app.buttons["Change portion…"]
+        XCTAssertTrue(portion.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(portion.frame.minY, middle, "Edits sit by the field on the flat half")
+        XCTAssertTrue(app.buttons["Add ingredient…"].exists)
+        portion.tap()
+        XCTAssertTrue((input.value as? String)?.hasPrefix("Change the") == true, "The edit fills the field for the meal")
+    }
+
+    func testSidewaysMealDetailKeepsThePhotoBesideTheDetails() throws {
+        let app = launch(wide: true)
+        try XCTSkipIf(app.windows.firstMatch.frame.width < 760, "Needs the sideways inner display")
+        app.buttons["snapIt"].tap()
+        let photo = app.buttons["quickLogSyntheticPhoto"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 5)); photo.tap()
+        XCTAssertTrue(app.buttons["logMeal"].waitForExistence(timeout: 10))
+        let row = app.buttons.matching(identifier: "mealRow").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5)); row.tap()
+        let pane = app.descendants(matching: .any)["mealPhotoPane"]
+        XCTAssertTrue(pane.waitForExistence(timeout: 5), "The photo stays in view sideways")
+        XCTAssertTrue(app.descendants(matching: .any)["mealPhotoZoom"].waitForExistence(timeout: 5), "And can be zoomed")
+        XCTAssertLessThanOrEqual(pane.frame.maxX, app.buttons["correctMeal"].frame.minX + 1, "Photo on the left, details on the right")
+    }
+
+    func testProgressChartPicksADayAndShowsItsDetails() throws {
+        let app = launch(wide: false)
+        app.buttons["Progress"].firstMatch.tap()
+        let chart = app.descendants(matching: .any)["nutritionChartSummary"]
+        XCTAssertTrue(chart.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["askPipProgressRange"].waitForExistence(timeout: 5), "With no day picked, the range is summed up")
+        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["clearProgressDay"].waitForExistence(timeout: 5), "Tapping a bar picks its day")
+        XCTAssertTrue(app.buttons["askPipProgressDay"].exists, "Pip can be asked about that day")
+        app.buttons["clearProgressDay"].tap()
+        XCTAssertTrue(app.buttons["askPipProgressRange"].waitForExistence(timeout: 5))
+    }
 }

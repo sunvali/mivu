@@ -261,4 +261,23 @@ import Testing
     @Test func headlineNotEnoughDataWithNothingLogged() {
         #expect(ProgressInsights.headline(trend: [], goalWeightKg: 75, startKg: nil, days: [day("2026-10-23", kcal: nil)]) == .notEnoughData)
     }
+
+    // MARK: Chart selection
+
+    @Test func selectedChartDateFindsItsDayInTheProfileZone() {
+        let days = [day("2026-10-22", kcal: 1800), day("2026-10-23", kcal: 2000)]
+        // Midnight UTC on the 23rd is still the 22nd in New York.
+        let date = ProgressDate.date("2026-10-23", zone: "UTC")!.addingTimeInterval(-12 * 3600)
+        #expect(ProgressInsights.selectedDay(days, at: date, zone: "UTC")?.localDate == "2026-10-23")
+        #expect(ProgressInsights.selectedDay(days, at: date, zone: "America/New_York")?.localDate == "2026-10-22")
+        #expect(ProgressInsights.selectedDay(days, at: date.addingTimeInterval(86_400 * 5), zone: "UTC") == nil)
+    }
+
+    @Test func proteinSourcesAreTheTopFoodsByProtein() {
+        func food(_ name: String, _ protein: Double?) -> FoodItem {
+            FoodItem(name: name, quantity: 1, unit: "serving", nutrition: NutritionValues(kcal: 100, protein: protein))
+        }
+        let items = [food("toast", 4), food("eggs", 12), food("coffee", nil), food("chicken", 31), food("apple", 0), food("yogurt", 10)]
+        #expect(ProgressInsights.proteinSources(items).map(\.name) == ["chicken", "eggs", "yogurt"])
+    }
 }

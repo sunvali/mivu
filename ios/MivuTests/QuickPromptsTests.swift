@@ -29,6 +29,16 @@ struct QuickPromptsTests {
                          notice: notice, canSuggest: canSuggest)
     }
 
+    @Test func kitchenOffersIngredientAndPortionForTheMeal() {
+        let chips = QuickPrompts.kitchen(for: meal(hour: 13), calendar: calendar)
+        #expect(chips.map(\.id) == ["kitchen.ingredient", "kitchen.portion"])
+        #expect(chips.map(\.action) == [.fill("Add an ingredient to lunch: "), .fill("Change the lunch portion: ")])
+    }
+
+    @Test func kitchenOffersNothingWithoutAMeal() {
+        #expect(QuickPrompts.kitchen(for: nil, calendar: calendar).isEmpty)
+    }
+
     @Test func offerChipLeadsTheRow() throws {
         let chips = QuickPrompts.choose(input(hour: 9, notice: .proteinShort(short: 9, days: 12)))
         let first = try #require(chips.first)

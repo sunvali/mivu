@@ -98,3 +98,41 @@ private func zoomText(_ zoom: CGFloat) -> String {
     let tenths = (zoom * 10).rounded() / 10
     return tenths == tenths.rounded() ? String(Int(tenths)) : String(format: "%.1f", tenths)
 }
+
+/// The hands-free timer every Mivu camera offers: counts down, then fires once unless cancelled first.
+@MainActor @Observable final class CameraTimer {
+    private(set) var remaining: Int?
+    private var task: Task<Void, Never>?
+
+    func start(seconds: Int = 3, fire: @escaping @MainActor () -> Void) {
+        cancel()
+        task = Task {
+            for second in (1...seconds).reversed() {
+                remaining = second
+                guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+            }
+            remaining = nil; task = nil
+            fire()
+        }
+    }
+    func cancel() { task?.cancel(); task = nil; remaining = nil }
+}
+
+/// The timer's big number over the preview.
+struct CameraCountdownLabel: View {
+    let remaining: Int
+    var body: some View {
+        Text("\(remaining)").font(.system(size: 96, weight: .bold, design: .rounded)).monospacedDigit()
+            .shadow(radius: 8).accessibilityLabel("Taking photo in \(remaining)")
+    }
+}
+
+/// Starts the 3-second timer; the icon alone, at a 52-point target.
+struct CameraTimerButton: View {
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Label("3-second timer", systemImage: "timer").labelStyle(.iconOnly).font(.title2).frame(minWidth: 52, minHeight: 52)
+        }
+    }
+}

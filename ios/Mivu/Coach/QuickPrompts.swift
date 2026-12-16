@@ -45,6 +45,20 @@ enum MealSlot: String, Sendable {
         case .dinner: String(localized: "Add a drink to dinner: ")
         }
     }
+    var addIngredient: String {
+        switch self {
+        case .breakfast: String(localized: "Add an ingredient to breakfast: ")
+        case .lunch: String(localized: "Add an ingredient to lunch: ")
+        case .dinner: String(localized: "Add an ingredient to dinner: ")
+        }
+    }
+    var changePortion: String {
+        switch self {
+        case .breakfast: String(localized: "Change the breakfast portion: ")
+        case .lunch: String(localized: "Change the lunch portion: ")
+        case .dinner: String(localized: "Change the dinner portion: ")
+        }
+    }
 }
 
 /// One chip in the Coach composer's quick-prompt row.
@@ -135,6 +149,14 @@ enum QuickPrompts {
             chips.insert(QuickPrompt(id: pipNoticeID, title: offer.title, symbol: nil, action: .send(offer.message)), at: 0)
         }
         return Array(chips.prefix(input.limit))
+    }
+
+    /// The kitchen counter's two edits for the meal being cooked: they fill the composer, as the follow-up chips do.
+    static func kitchen(for meal: MealReadModel?, calendar: Calendar) -> [QuickPrompt] {
+        guard let meal else { return [] }
+        let slot = MealSlot.at(hour: calendar.component(.hour, from: meal.eatenAt))
+        return [QuickPrompt(id: "kitchen.ingredient", title: String(localized: "Add ingredient…", comment: "Kitchen chip: fills the message to add an ingredient to the meal being cooked"), symbol: "plus.circle", action: .fill(slot.addIngredient)),
+                QuickPrompt(id: "kitchen.portion", title: String(localized: "Change portion…", comment: "Kitchen chip: fills the message to change the portion of the meal being cooked"), symbol: "scalemass", action: .fill(slot.changePortion))]
     }
 
     private static func slotChips(_ input: QuickPromptInput) -> [QuickPrompt] {

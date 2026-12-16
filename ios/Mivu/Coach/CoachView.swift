@@ -58,6 +58,9 @@ struct CoachView: View {
     @State private var fillTaps = 0
     @State private var sendTaps = 0
     @FocusState private var editing: Bool
+    /// When typing last stopped: moving the composer to or from the flat half drops focus, and this brings it back.
+    @State private var stoppedTypingAt: Date?
+    @State private var tableControlsHeight: CGFloat = 0
     @ScaledMetric(relativeTo: .subheadline) private var dayRowHeight: CGFloat = 36
     /// Upright, a record or day is pushed over the chat. Progress keeps its own tab there, and sideways
     /// the pane shows everything, so leaving upright must not clear what the pane will show.
@@ -122,7 +125,13 @@ struct CoachView: View {
     var body: some View {
         // Propped on a table, the conversation keeps the standing half and the controls move to the flat half.
         DuoSplit(axis: .vertical, showsSecondary: atTable, followsCrease: !editing) {
-            conversation
+            // At the kitchen table, the meal being made and what is left today stand above Pip's latest reply.
+            VStack(spacing: 0) {
+                if atTable, !editing { AnyView(kitchenSummary) }
+                conversation
+            }
+            // No minimum of its own: the summary must not push the standing half past the crease.
+            .frame(minHeight: 0, maxHeight: .infinity)
                 // The conversation scrolls behind Pip and the composer; the table insets its content by the composer's height.
                 .overlay(alignment: .bottom) {
                     if coach.diary.readModel != nil, !atTable {
@@ -130,7 +139,17 @@ struct CoachView: View {
                     }
                 }
         } secondary: {
-            composerStack.frame(minHeight: 0, maxHeight: .infinity, alignment: .bottom)
+            // Scrolls rather than spilling over the crease when large text makes the controls taller than the flat half.
+            ScrollView {
+                VStack(spacing: 0) {
+                    if !kitchenPrompts.isEmpty { AnyView(kitchenRow) }
+                    composerStack
+                }
+                .frame(maxWidth: .infinity, minHeight: tableControlsHeight, alignment: .bottom)
+            }
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { tableControlsHeight = $0 }
+            .defaultScrollAnchor(.bottom).scrollBounceBehavior(.basedOnSize).scrollIndicators(.automatic)
+            .accessibilityIdentifier("coachTableControls")
         }
         // Also behind the keyboard: on the Duo it can sit lower than the inset it reports, leaving a bare window band.
         .background { Color.diaryCanvas.ignoresSafeArea() }
@@ -245,7 +264,12 @@ struct CoachView: View {
             diagnostics.observeFocusNotification(event)
         }
         .onChange(of: [editing, showPhotos, showingDetail, companionProcessing, companionRecovery, listening]) { _, _ in reportCompanionContext() }
-        .onChange(of: editing) { _, typing in if typing { stopListening() } } // typed edits must not be overwritten by later speech
+        .onChange(of: editing) { _, typing in if typing { stopListening() }; stoppedTypingAt = typing ? nil : .now } // typed edits must not be overwritten by later speech
+        // Folding to or from the table moves the field between halves; the keyboard follows it rather than closing.
+        .onChange(of: atTable) {
+            guard editing || stoppedTypingAt.map({ Date.now.timeIntervalSince($0) < 0.5 }) == true else { return }
+            Task { try? await Task.sleep(for: .milliseconds(150)); editing = true }
+        }
         // Only background stops listening: permission alerts briefly make the scene inactive.
         .onChange(of: scenePhase) { _, phase in if phase == .background { stopListening() } }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in stopListening() }
@@ -596,6 +620,46 @@ struct CoachView: View {
     // The parts are type-erased on purpose. Inlined, the composer was one generic type nested so deeply that the Swift
     // runtime overflowed the iPhone's 1 MB main-thread stack while building it and Coach crashed on open. The simulator's
     // stack is larger, so only a real phone shows it.
+    /// The meal on the counter: the one Coach just logged or changed today, else today's latest.
+    private var kitchenMeal: MealReadModel? {
+        let meals = coach.diary.todaysMeals.filter(\.isSaved)
+        if case .meal(let id, _, _) = latestForQuickPrompts, let meal = meals.first(where: { $0.id == id }) { return meal }
+        return meals.first
+    }
+    private var kitchenPrompts: [QuickPrompt] {
+        guard atTable, coach.attachmentDraft.text.isEmpty, coach.attachmentDraft.reply == nil, voice.phase == .idle, !coach.isSending,
+              let zone = coach.diary.readModel?.profile.timeZoneID else { return [] }
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: zone) ?? .current
+        return QuickPrompts.kitchen(for: kitchenMeal, calendar: calendar)
+    }
+    private var kitchenRow: some View {
+        HStack(spacing: 8) { ForEach(kitchenPrompts, id: \.id) { quickPromptChip($0) } }
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20)
+            .accessibilityElement(children: .contain).accessibilityIdentifier("coachKitchenPrompts")
+    }
+    /// What is left today, and the meal in progress, which opens like any record.
+    private var kitchenSummary: some View {
+        let model = coach.diary.readModel
+        let nutrition = model.flatMap(leftToday) ?? model?.totals.kcal.map { String(localized: "\(kcal($0)) recorded", comment: "Calories logged today, e.g. '1,240 kcal recorded', when there is no goal") } ?? ""
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(nutrition).font(.subheadline.weight(.semibold)).monospacedDigit()
+                .accessibilityIdentifier("coachKitchenNutrition")
+            if let meal = kitchenMeal {
+                Button { pane = .meal(meal.id) } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "fork.knife").foregroundStyle(Color.diaryAccent).accessibilityHidden(true)
+                        Text(meal.displayTitle).lineLimit(1)
+                        Text(meal.totals.kcal.map(kcal) ?? "—").foregroundStyle(Color.diarySecondary).monospacedDigit()
+                        Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                    }.font(.subheadline).frame(minHeight: 44).contentShape(.rect)
+                }.buttonStyle(.plain).accessibilityHint("Opens the meal").accessibilityIdentifier("coachKitchenMeal")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20).padding(.vertical, 8)
+        .background(Color.diarySummarySurface)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("coachKitchenSummary")
+    }
     private var composer: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let timeline = coach.timeline, timeline.error != nil {
@@ -637,8 +701,9 @@ struct CoachView: View {
             if let note = voice.note {
                 Text(note).font(.caption).foregroundStyle(Color.diarySecondary).accessibilityIdentifier("coachVoiceNote")
             }
-            // Without a model, Pip's bubble offers the connection instead of a footer line.
-            if coach.connection.canInfer || DiaryLaunch.isCoachInferenceFixture {
+            // Without a model, Pip's bubble offers the connection instead of a footer line. On a short screen
+            // the keyboard leaves little room, so the footer steps aside while typing to keep the field and Pip clear.
+            if coach.connection.canInfer || DiaryLaunch.isCoachInferenceFixture, !(isShortWindow && editing) {
                 if coach.connection.provider == .apple, coach.connection.planNotEligible {
                     HStack(spacing: 4) {
                         Text("Using on-device AI. Your ChatGPT plan can’t be used in other apps.").foregroundStyle(Color.diarySecondary)
@@ -719,7 +784,7 @@ struct CoachView: View {
         return dismissedMorningDay != day.id.uuidString && skippedWeightDay != day.id.uuidString
     }
     /// The closed Duo's outer screen and other short windows, keyboard excluded.
-    private var isShortWindow: Bool { windowHeight > 0 && windowHeight < 700 }
+    private var isShortWindow: Bool { DuoLayout.isShort(height: windowHeight) }
     /// The row steps aside while the person composes, records, attaches, replies, sends, or answers Pip's question,
     /// and on a short upright screen (the closed Duo) while the check-in card already asks something.
     private var showsQuickPromptRow: Bool {

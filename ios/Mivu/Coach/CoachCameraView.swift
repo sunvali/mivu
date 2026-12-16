@@ -14,8 +14,7 @@ struct CoachCameraView: View {
     @State private var importing: Task<Void, Never>?
     @State private var closing = false
     @State private var shotsAdded = 0
-    @State private var countdown: Int?
-    @State private var timer: Task<Void, Never>?
+    @State private var timer = CameraTimer()
     // One flash choice for every mivu camera.
     @AppStorage("quickLogFlash") private var flash = AVCaptureDevice.FlashMode.auto.rawValue
     @Environment(\.scenePhase) private var scene
@@ -32,14 +31,14 @@ struct CoachCameraView: View {
         }
         .onChange(of: selected) { _, items in startImport(items) }
         // Picking the phone up stops a countdown that was set for the table.
-        .onChange(of: atTable) { timer?.cancel() }
+        .onChange(of: atTable) { timer.cancel() }
         .alert("Could not add photo", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") { error = nil; selected = []; Task { try? await camera.libraryCancelled() } }
         } message: { Text(error ?? "") }
         .task { await observeCamera() }
-        .onChange(of: scene) { _, phase in Task { guard !closing else { return }; try? await camera.setForeground(phase == .active) } }
+        .onChange(of: scene) { _, phase in timer.cancel(); Task { guard !closing else { return }; try? await camera.setForeground(phase == .active) } }
         .onDisappear {
-            closing = true; importing?.cancel()
+            closing = true; importing?.cancel(); timer.cancel()
             Task { try? await draft.endPresentation(presentationID); try? await camera.close(presentationID: presentationID) }
         }
     }
@@ -52,10 +51,7 @@ struct CoachCameraView: View {
                 Color.black.ignoresSafeArea()
                 CoachCameraPreview(camera: camera, presentationID: presentationID).ignoresSafeArea(edges: atTable ? [.top, .horizontal] : .all)
                 if scene != .active || !state.isRunning { statusCover }
-                if let countdown {
-                    Text("\(countdown)").font(.system(size: 96, weight: .bold, design: .rounded)).monospacedDigit()
-                        .shadow(radius: 8).accessibilityLabel("Taking photo in \(countdown)")
-                }
+                if let remaining = timer.remaining { CameraCountdownLabel(remaining: remaining) }
                 if !atTable { cameraControls }
             }
         } secondary: {
@@ -80,9 +76,7 @@ struct CoachCameraView: View {
         }.padding(24)
     }
     private var timerButton: some View {
-        Button { startTimer() } label: {
-            Label("3-second timer", systemImage: "timer").labelStyle(.iconOnly).font(.title2).frame(minWidth: 52, minHeight: 52)
-        }
+        CameraTimerButton { timer.start { if !shutterDisabled { shutter() } } }
         .disabled(shutterDisabled)
         .accessibilityIdentifier("coachCameraTimer")
     }
@@ -154,19 +148,8 @@ struct CoachCameraView: View {
         .accessibilityIdentifier("coachCameraShutter")
     }
     private var shutterDisabled: Bool {
-        !state.isRunning || state.isCapturing || draft.isPreparing || scene != .active || closing || countdown != nil
+        !state.isRunning || state.isCapturing || draft.isPreparing || scene != .active || closing || timer.remaining != nil
             || (atTable && draft.attachments.count >= 8)
-    }
-    private func startTimer() {
-        timer = Task {
-            for second in (1...3).reversed() {
-                countdown = second
-                guard (try? await Task.sleep(for: .seconds(1))) != nil, !closing else { countdown = nil; return }
-            }
-            countdown = nil
-            guard !shutterDisabled else { return }
-            shutter()
-        }
     }
     /// At the table the camera stays for the next plate; otherwise a photo returns straight to Coach.
     private func added() {
@@ -240,7 +223,7 @@ struct CoachCameraView: View {
         }
     }
     private func finish() {
-        guard !closing else { return }; closing = true; importing?.cancel()
+        guard !closing else { return }; closing = true; importing?.cancel(); timer.cancel()
         Task { try? await draft.endPresentation(presentationID); try? await camera.close(presentationID: presentationID); dismiss() }
     }
 }

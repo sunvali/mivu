@@ -52,4 +52,15 @@ struct DuoLayoutTests {
     @Test func unchangedOrDeletedMealsAreNoChange() {
         #expect(DuoLayout.changedMeal(previous: [first: 1, second: 1], current: [first: 1]) == nil)
     }
+
+    @Test func shortWindowIsTheClosedDuoOrSmaller() {
+        #expect(DuoLayout.isShort(height: 678))
+        #expect(!DuoLayout.isShort(height: 874))
+        #expect(!DuoLayout.isShort(height: 0)) // not measured yet
+    }
+
+    @Test func scrollAnchorIsTheFirstVisibleInScreenOrder() {
+        #expect(DuoLayout.firstVisible(["summary", "meal-a", "meal-b", "weight"], visible: ["weight", "meal-b"]) == "meal-b")
+        #expect(DuoLayout.firstVisible(["summary"], visible: []) == nil)
+    }
 }
