@@ -300,3 +300,99 @@ Notes on non-zero failures above:
 ### Remaining limits / gates
 
 - Physical camera optics/flash/timer, spoken VoiceOver audio pass, haptics, live ChatGPT authentication, signed device install, and independent UX/UI, senior QA, and Ponytail re-reviews remain outside this local simulator pass.
+
+## Senior QA blocker fixes at `5a805446`
+
+Source: `5a805446` (`fix(duo): scope hosted food editor, bind it to its diary, and cancel Snap It timer`),
+on top of `e36f9a28`. Environment: local Mac, Xcode via the `xcodebuildmcp` CLI (`simulator test`,
+`-testPlan Mivu`, `-parallel-testing-enabled NO`); synthetic fixtures only. The iPhone run started while
+HEAD was still `e36f9a28` with the `5a805446` changes uncommitted; the committed tree is byte-identical
+to what it tested. Bundles are copied to `build/evidence/qa-blockers/` (ignored by git).
+
+### What changed
+
+1. **Hosted editor scope.** `TodayView` no longer puts `foodItemEditHost` on the whole Coach
+   `DuoBeside`. `CoachView` and `CoachSidePane` take `foodEditor` and set it only on the
+   `MealDetailView` of their direct `.meal(id)` destination. Meals pushed inside Today, History or
+   Progress use their own local sheet and local `dismiss()` for delete-last-food and Ask Pip, and that
+   sheet leaves with its screen when the Duo folds or turns.
+2. **Split-flip race (`hostedFoodItemEditorSurvivesCoachSplitFlip`).** Reproduced on a cold, closed Duo:
+   the only binding write was a late `nil` from the upright stack's earlier pop
+   (`["P set nil wide=false"]`), which landed after the flip back to upright and cleared the pane.
+   `CoachView.pushed` now clears the pane only while the pushed record is on screen (`showingDetail`).
+   The test harness mirrors that and scopes the host the same way. No assertion was removed. One was
+   added: after the flip back, the meal is pushed again beneath the editor.
+3. **Editor ownership.** `FoodItemEditDraft` records `ownership` (`DiarySelectionOwnership`, which
+   includes the selection epoch) and `restoreGeneration` when it opens (`init?(model:…)`).
+   `isCurrent(in:)` gates Save, Delete food, Delete meal and Ask Pip. Writes use the captured profile
+   ID, keep the revision and submission checks, and run through `DiaryViewModel.change`, so normal
+   errors and retries are unchanged; a write still has to be current once it returns. Ask Pip uses the
+   captured selection. Local editors now close on selection or restore changes, as hosted ones
+   already did.
+4. **Minor findings.** Kitchen-row chips no longer offer the ineffective "Hide this suggestion" menu
+   (`hideable: false`). The kitchen banner appears only when it has nutrition text or a meal, so a
+   weight-only goal with nothing logged shows no blank banner. `CameraTimerButton` turns into
+   "Cancel timer" (xmark) while counting and stays enabled to cancel, in Snap It and the Coach camera.
+   The new string is translated (he/es/ru). After a Snap It save, the 700 ms confirmation runs in a
+   task that leaving the camera cancels, and `onLogged` only fires if the selection is unchanged. The
+   meal is already saved before the confirmation, so nothing is lost.
+
+### Named tests
+
+- Added `CoachPaneTests.staleFoodItemEditorRefusesAfterRestoreOrProfileSwitchWithIdenticalIDs`: a
+  same-profile restore (identical meal, item and revision IDs), then a switch away and back. The stale
+  editor's Save, Delete food and Delete meal are refused and the meal is unchanged; a fresh editor
+  saves normally.
+  **RED:** with `isCurrent` forced to `true`, it failed with 7 expectation failures (Duo, warm).
+  **GREEN:** passes with the guard.
+- `CoachPaneTests.hostedFoodItemEditorSurvivesCoachSplitFlip` (strengthened, see 2).
+  **RED** at `e36f9a28` on a cold, closed Duo: `repro-closed.xcresult` (21/22) and `cold.xcresult`
+  (21/22, with the binding log). 3 warm closed runs passed, so the failure depends on timing.
+  **GREEN** at `5a805446` on a cold, closed Duo: `fix-closed-cold.xcresult`, 23/23.
+
+| Simulator, pose and suite | Passed | Failed | Skipped | Bundle |
+| --- | ---: | ---: | ---: | --- |
+| `Mivu widget-polish 2 Duo` (`7093DB51`, iOS 27.1), closed, cold boot: `CoachPaneTests` | 23 | 0 | 0 | `fix-closed-cold.xcresult` |
+| `Mivu widget-polish 2 Duo` (`7093DB51`, iOS 27.1), open: `DuoLayoutUITests` + `CoachPaneTests` | 44 | 0 | 15 | `duo-open.xcresult` |
+| `iPhone 17 Pro` (`09189629`, iOS 27.0, `TZ=Asia/Jerusalem`): `CoachPaneTests`, `CameraTimerTests`, `QuickPromptsTests`, `CoachPicksTests`, `DiaryReviewFixTests`, `DiaryAmountEditorUITests`, `CoachNavigationUITests` | 78 | 2 | 0 | `iphone-focused.xcresult` |
+| `iPhone 17 Pro` (`09189629`), base `e36f9a28`: the 2 failing `CoachNavigationUITests` | 0 | 2 | 0 | `iphone-base-nav.xcresult` |
+
+The 15 open-Duo skips are tests gated to other poses (`XCTSkipIf`). The 2 iPhone failures
+(`testLegacyRowAndRepeatedCalendarChoicesKeepExactFirstTurns`,
+`testTappingTheConversationClosesTheKeyboardAndKeepsTheDraft`) fail the same way at base `e36f9a28`, so
+they were already failing and are not caused by this change. They are still failures, not passing evidence.
+
+Script checks: `python3 -m unittest discover -s scripts/ci -p 'test_*.py'` 92/92 OK;
+`python3 scripts/ci/languages.py check` OK; `python3 scripts/ci/parity.py` OK; `git diff --check` clean.
+
+### Device checks (T3 `device_open` + `agent-device`, Debug build of `5a805446`)
+
+On `Mivu widget-polish 2 Duo` (`7093DB51`):
+- **Direct editor across folds:** Coach meal (Review / Edit), then the Eggs editor while closed. Set
+  1½× (3.0), then closed → open sideways → closed. The sheet and the unsaved 3.0 stayed each time.
+  Sideways, the meal was in the side pane. Back on the closed screen, the meal was still pushed beneath;
+  Cancel asked "Discard changes?", and discarding returned to the meal
+  (`closed-editor.png`, `open-sideways-editor.png`, `closed-editor-after-fold.png`,
+  `closed-meal-after-cancel.png`).
+- **Nested editor:** open sideways, side pane Today → meal → Salad editor (local sheet), then closed.
+  No sheet was left over and the closed screen showed Coach (`closed-after-nested.png`).
+- **Table (half-open, upright):** Snap It shows the preview above and the controls with the timer below.
+  A synthetic photo saved ("Meal logged") (`table-snapit.png`). Kitchen Coach shows "95 kcal recorded",
+  the meal link, and the Add ingredient / Change portion chips (`table-kitchen-coach.png`).
+
+On `iPhone 17 Pro` (`09189629`), the app launched and the Coach, meal and editor flows ran under the
+UI suites above. No manual screenshot was taken there.
+
+### Limits
+
+- The simulator has no camera, so the timer button is disabled there. Cancelling the countdown and the
+  late-`onLogged` guard were not exercised on a device; they rest on code reading and
+  `CameraTimerTests` only.
+- Long presses through `agent-device` opened no context menu for kitchen or regular chips, so the
+  removal of Hide from kitchen chips is not shown on screen.
+- The weight-only blank-banner fix has no automated test.
+- Text entry through `agent-device` failed on the Duo ("no usable keyboard HID service"), so the draft
+  edit used a portion chip instead of typing.
+- No new UI test drives a nested delete-last-food or Ask Pip from History or Progress. Those paths use
+  the existing local `dismiss()` and were only checked by opening and folding.
+- Independent Ponytail review, UX/UI review and senior QA re-review are still pending.
