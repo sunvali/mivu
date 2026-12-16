@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
@@ -328,6 +329,15 @@ class OnboardingScreenTest {
         compose.onNodeWithTag("onboardingNext").assertIsEnabled()
     }
 
+    @Test fun ineligiblePlanKeepsTheEstimateAndSaysWhy() {
+        host(ConnectionState(account = AccountState.planNotEligible))
+        toResults()
+        compose.onNodeWithText("Estimate").assertIsDisplayed()
+        compose.onNodeWithText("Your ChatGPT plan can’t be used in other apps.").performScrollTo().assertIsDisplayed()
+        assertTrue(!exists(hasTestTag("connectChatGPT")))
+        compose.onNodeWithTag("onboardingNext").assertIsEnabled()
+    }
+
     @Test fun tuningAsksForSharingConsentFirst() {
         host()
         toResults()
@@ -339,8 +349,8 @@ class OnboardingScreenTest {
         var chose = 0
         host(ConnectionState(nano = NanoStatus.available), onChooseNano = { chose++ })
         toResults()
-        compose.onNodeWithText("No account, but much less accurate. It only logs meals and changes amounts.").assertIsDisplayed()
-        compose.onNodeWithTag("onboardingChooseNano").assertIsDisplayed().performClick()
+        compose.onNodeWithText("No account, but much less accurate. It only logs meals and changes amounts.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("onboardingChooseNano").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(1, chose)
     }
 
