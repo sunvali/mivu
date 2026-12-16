@@ -213,7 +213,7 @@ fun CoachCameraScreen(
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         request?.takeIf { status == null }?.let { surface ->
             CameraXViewfinder(surface, Modifier.fillMaxSize().testTag("cameraViewfinder")
-                .pointerInput(Unit) { detectTransformGestures { _, _, scale, _ -> zoomBy(scale) } }
+                .pointerInput(lenses) { detectTransformGestures { _, _, scale, _ -> zoomBy(scale) } }
                 .pointerInput(surface) {
                     detectTapGestures { tap ->
                         val at = with(transformer) { tap.transform() }
