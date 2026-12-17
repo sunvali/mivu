@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.12.0](https://github.com/sunvali/mivu/compare/ios-v1.11.0...ios-v1.12.0) (2026-12-17)
+
+
+### Features
+
+* **coach:** skip missed and half-logged days together ([#216](https://github.com/sunvali/mivu/issues/216)) ([cf7c7eb](https://github.com/sunvali/mivu/commit/cf7c7eb170912a8e513ff1a48fc51ba8603832ae))
+* **duo:** table Snap It, wide meal photos, kitchen Coach, interactive Progress and short-screen Today ([#215](https://github.com/sunvali/mivu/issues/215)) ([ccd0969](https://github.com/sunvali/mivu/commit/ccd09693b552609b8ff4ac9de568769077c9005a))
+
+
+### Bug Fixes
+
+* **widget:** Pip's line as a speech bubble that says the meal was saved ([#212](https://github.com/sunvali/mivu/issues/212)) ([90d597d](https://github.com/sunvali/mivu/commit/90d597d7b10597c6b47a170a7e76e2b5fa489ab3))
+
 ## [1.11.0](https://github.com/sunvali/mivu/compare/ios-v1.10.0...ios-v1.11.0) (2026-12-14)
 
 
