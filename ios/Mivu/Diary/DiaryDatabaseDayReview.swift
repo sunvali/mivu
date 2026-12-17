@@ -143,7 +143,7 @@ extension DiaryTransaction {
                 for record in try records("day", clause: "json_extract(CAST(payload AS TEXT), '$.localDate') = ?", values: [.text(date)]) {
                     var row = try database.decode(TrackingDay.self, record)
                     guard row.completeness == written else { continue }
-                    if added.contains(record.id), try !dayHasRecords(record.id) { try removeDay(row.id); continue }
+                    if added.contains(record.id), row.id != head.activeDayID, try !dayHasRecords(record.id) { try removeDay(row.id); continue }
                     row.completeness = outcome.before[row.id.uuidString] ?? .unknown; try saveDay(row)
                 }
             }
