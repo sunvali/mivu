@@ -16,7 +16,9 @@ Branch `feat/coach-skip-days`, from `main` at `ccd09693`.
 
 ## Evidence
 
-Source `f250dc0035782c2d128280c89b752a717628d82d`. Xcode 27.2 (27B52), macOS
+Source `34068631c5cfcd1c1be89950e961bc1034d46291`, except where a row names its
+parent `e5042865e198a253f030fa9e53bdea8e8fd79e38`, which lacks only the one
+condition that keeps Undo from removing the open day. Xcode 27.2 (27B52), macOS
 27.0.1. Regular iPhone: iOS 27.0 simulator "Mivu skip-days" (iPhone 17 Pro,
 `047F6446-3D34-4D13-8CF3-5C5B21058616`). Duo: iOS 27.1 simulator "Mivu
 skip-days Duo" (iPhone Duo, `CE0C34EC-E8AE-4842-826E-21AD1481A503`). Plain
@@ -25,28 +27,30 @@ XcodeBuildMCP's test tool. Synthetic diaries and scripted Coach replies only.
 
 | Run | Device | Result |
 | --- | --- | --- |
-| DayReviewTests | Duo | 16 tests, all passed |
-| DayReviewUITests | Duo, closed | 2 tests, all passed |
-| DayReviewUITests | iPhone | 2 tests, all passed |
-| PipNoticeUITests, CoachPicksUITests | iPhone | 6 tests, all passed, before the last change to how Undo looks up chat references |
-| Whole `MivuTests` plan | iPhone | 1,833 tests, 32 test functions failed; see below |
+| DayReviewTests | iPhone and Duo | 17 tests, all passed on each |
+| DayReviewUITests | iPhone and Duo | 2 tests, all passed on each |
+| PipNoticeUITests, CoachPicksUITests (`e5042865`) | iPhone | 6 tests, all passed |
+| Whole `MivuTests` plan (`e5042865`) | iPhone | 1,834 tests, 31 test functions failed; see below |
 | `python3 scripts/ci/languages.py check` | | passed |
 
 The whole unit plan is not clean on this Mac, with or without this change. On
-an untouched checkout of `ccd09693` 34 test functions failed the same way. Only
-`releasesNetworkListenerAfterFinishing` failed here and not there. The failing
-suites were run again without parallel testing: everything passed, that test
-included, except three that also fail on `ccd09693`:
+an untouched checkout of `ccd09693` 34 test functions failed. The suites that
+failed here were run again on the final source without parallel testing.
+Everything passed except four tests that also fail on `ccd09693`:
 `morningWeightStartsCurrentDayAndGuardedCorrectionKeepsManualTime`,
-`actualDayTransitionsRotateOnlyCurrentBoundary` and
-`summaryCountsEveryCalendarDayInTheRequestedRange`.
+`actualDayTransitionsRotateOnlyCurrentBoundary`,
+`summaryCountsEveryCalendarDayInTheRequestedRange` and
+`latestRecoveryPoseIsAppliedWhenInitialRootLoadFinishes` (two failures in two
+runs of its suite alone, on `ccd09693` and here).
 
 Looked at on screen: the list and the result card on the iPhone (light, dark,
 Hebrew, accessibility text size) and on the Duo closed and open.
 
 Found in review and fixed, each with a test or a screen check: Undo left empty
 days marked in the Diary; Today kept repeating Pip's offer after the days were
-skipped; Undo of a year-long gap read the whole chat once per day.
+skipped; Undo of a year-long gap read the whole chat once per day; Undo could
+remove a day that a hand-entered, later moved meal still names, which would
+have blocked export and backup.
 
 ## Not checked
 
