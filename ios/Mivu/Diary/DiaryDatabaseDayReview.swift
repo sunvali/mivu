@@ -136,8 +136,8 @@ extension DiaryTransaction {
         guard var turn = try self.turn(id: turnID), var review = turn.dayReview else { throw DiaryError.notFound }
         guard let outcome = review.outcome else { throw DiaryError.staleRevision }
         review.outcome = nil; review.undone = true; turn.dayReview = review; try saveTurn(turn)
-        // An export whose chat names a missing day would not import again, so such a day stays.
-        let added = outcome.added.isEmpty ? [] : Set(outcome.added).subtracting(try dayIDsNamedInChat())
+        // A diary that names a missing day can be neither exported nor backed up, so such a day stays.
+        let added = outcome.added.isEmpty ? [] : Set(outcome.added).subtracting(try namedDayIDs())
         for (dates, written) in [(outcome.skipped, DayCompleteness.untracked), (outcome.kept, .complete)] {
             for date in dates {
                 for record in try records("day", clause: "json_extract(CAST(payload AS TEXT), '$.localDate') = ?", values: [.text(date)]) {
@@ -153,12 +153,13 @@ extension DiaryTransaction {
     private func dayHasRecords(_ id: String) throws -> Bool {
         try database.mutationInteger("SELECT EXISTS(SELECT 1 FROM meal WHERE parent = ?1) OR EXISTS(SELECT 1 FROM weight WHERE parent = ?1) OR EXISTS(SELECT 1 FROM workout WHERE parent = ?1) OR EXISTS(SELECT 1 FROM coach_segment WHERE trackingDayID = ?1)", [.text(id)]) == 1
     }
-    /// One pass over the chat, however many days are undone.
-    private func dayIDsNamedInChat() throws -> Set<String> {
+    /// Days the chat names, and days foods were entered on by hand, which a moved meal still names. One pass, however many days are undone.
+    private func namedDayIDs() throws -> Set<String> {
         let statement = try database.domainStatement("""
             WITH turn AS (SELECT CAST(payload AS TEXT) AS json FROM coach_turn)
             SELECT json_extract(json, '$.resolvedDayID') FROM turn UNION SELECT json_extract(json, '$.activeDayID') FROM turn
             UNION SELECT json_extract(receipt.value, '$.dayID') FROM turn, json_each(turn.json, '$.receipts') AS receipt
+            UNION SELECT target.value FROM submission, json_tree(CAST(submission.payload AS TEXT), '$.manualAcceptance.target') AS target WHERE target.key = 'dayID'
             """)
         defer { sqlite3_finalize(statement) }
         var ids: Set<String> = []

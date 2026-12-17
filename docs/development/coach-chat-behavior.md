@@ -224,8 +224,8 @@ Skipping sets `TrackingDay.completeness` to `untracked`. Food is never touched;
 averages leave the day out. An empty day without a row gets one. Such rows are
 left out of recent-day lists, the model's 14 recent days and the report. The
 card keeps what each day was, so Undo, by button or by asking, restores exactly
-that and removes the rows it added unless a record or a chat turn now names
-them. A day changed since the skip is left as the person made it. After Undo
+that and removes the rows it added unless a record, a chat turn or a meal moved
+away since still names them. A day changed since the skip is left as the person made it. After Undo
 the list is back and can be used again.
 
 A committed skip stays on its turn through retries, paging, relaunch and

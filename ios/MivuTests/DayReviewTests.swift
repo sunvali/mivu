@@ -206,6 +206,24 @@ private actor SkipReplies {
         try after.validate()
     }
 
+    /// A hand-entered meal keeps naming the day it was entered on, even after it moves away.
+    @Test func undoKeepsAnAddedDayAMovedMealStillNames() async throws {
+        let f = try await fixture(gap); defer { try? FileManager.default.removeItem(at: f.root) }
+        let (turn, _) = try await ask(f, "skip_days", #"{"only_unfinished":true}"#, reply: "Done.")
+        let days = try await f.store.snapshotForExport().days
+        let added = try #require(days.first { $0.localDate == "2027-01-11" }), other = try #require(days.first { $0.localDate == "2027-01-12" })
+        let selection = try await f.store.selectionOwnership(expectedProfileID: f.id), mealID = UUID()
+        let item = FoodItem(name: "Synthetic", quantity: 1, unit: "serving", nutrition: NutritionValues(kcal: 300), provenance: .user)
+        _ = try await f.store.saveManualNutrition(ManualNutritionPayload(profileID: f.id, mealID: mealID, submissionID: UUID(), operation: .create,
+            target: .recorded(dayID: added.id, localDate: added.localDate, timeZoneID: added.timeZoneID), capturedAt: now, eatenAt: added.startAt, timePrecision: .dateOnly,
+            expectedMealRevision: nil, items: [item]), expectedSelection: selection, expectedProfileID: f.id)
+        try await f.store.moveMeal(mealID, to: other.id)
+        try await f.store.undoDaySkip(turnID: turn.id, expectedProfileID: f.id)
+        let after = try await f.store.snapshotForExport()
+        #expect(after.days.contains { $0.id == added.id })
+        try after.validate()
+    }
+
     @Test func undoLeavesADayThePersonChangedSince() async throws {
         let f = try await fixture(gap); defer { try? FileManager.default.removeItem(at: f.root) }
         let (turn, _) = try await ask(f, "skip_days", #"{"only_unfinished":true}"#, reply: "Done.")
