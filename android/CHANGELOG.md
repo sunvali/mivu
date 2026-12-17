@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.4.0](https://github.com/sunvali/mivu/compare/android-v0.3.1...android-v0.4.0) (2026-12-17)
+
+
+### Features
+
+* **android:** add lens, zoom, focus and flash controls to the Coach camera ([#144](https://github.com/sunvali/mivu/issues/144)) ([b8553c3](https://github.com/sunvali/mivu/commit/b8553c3ce067916449ccc201e3ae573b9f3ab079))
+* **android:** keep ChatGPT accounts whose plan can't be used in Mivu signed in, and explain it ([#208](https://github.com/sunvali/mivu/issues/208)) ([64e226b](https://github.com/sunvali/mivu/commit/64e226b0f4eba8a45a7e72e0be039df628dc08ab))
+* **android:** match the shared Coach tool contract, with meal titles, one-tap answers and model switch ([#201](https://github.com/sunvali/mivu/issues/201)) ([7f8427a](https://github.com/sunvali/mivu/commit/7f8427a7ad193b234ad93f475ae77de445a8ee4a))
+* **android:** Pip-first Today with a Snap It bar, Coach progress on meal rows and 0 on a blank day ([#210](https://github.com/sunvali/mivu/issues/210)) ([08193c5](https://github.com/sunvali/mivu/commit/08193c52ff3c948ca141383711ee910f6a64f165))
+* **android:** send feedback, share Mivu and rate Mivu from Settings ([#209](https://github.com/sunvali/mivu/issues/209)) ([ef9c97a](https://github.com/sunvali/mivu/commit/ef9c97a5eebdc5ff002959b4692bc8ca3201e4fc))
+* **android:** setup asks one question per screen with rulers, and offers ChatGPT tuning after the estimate ([#211](https://github.com/sunvali/mivu/issues/211)) ([5332860](https://github.com/sunvali/mivu/commit/5332860a2fdd1df2baa98bee39c3b388dd723173))
+* **stickers:** Pip sticker pack for WhatsApp and iMessage ([#138](https://github.com/sunvali/mivu/issues/138)) ([5b8c644](https://github.com/sunvali/mivu/commit/5b8c644c9e117089503b3f57532bebb7673a4af5))
+* **stickers:** Pip stickers in the iOS and Android apps ([#141](https://github.com/sunvali/mivu/issues/141)) ([9b24b3f](https://github.com/sunvali/mivu/commit/9b24b3fca17c4b4a4626b1c0a5f2dd51f5cb5c54))
+
+
+### Bug Fixes
+
+* **android:** keep iOS-only diary fields through import and export ([#214](https://github.com/sunvali/mivu/issues/214)) ([a022498](https://github.com/sunvali/mivu/commit/a022498c3b4f105718e577cac7f5d88bae14094b))
+* **coach:** give chat-logged meals a time ([#122](https://github.com/sunvali/mivu/issues/122)) ([90664b9](https://github.com/sunvali/mivu/commit/90664b9aa450a0bd1cac68350487ede856850330))
+* **copy:** include ChatGPT Go among eligible plans ([#125](https://github.com/sunvali/mivu/issues/125)) ([9773161](https://github.com/sunvali/mivu/commit/97731611d637b4c45bd5bd0e81423527803917af))
+
 ## [0.3.1](https://github.com/sunvali/mivu/compare/android-v0.3.0...android-v0.3.1) (2026-11-11)
 
 
