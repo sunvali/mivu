@@ -39,6 +39,12 @@ enum CoachUITestInference {
         if case .meal(let source)? = context.replyTo?.target, text.hasPrefix("for "), text.contains(" i had ") {
             return try relog(input, context: context, source: source)
         }
+        if text.contains("half logged") || text.contains("missing or half days") {
+            // Real days from the seeded diary: "show" lists them, "ignore" skips them at once.
+            let skips = text.contains("ignore"), id = UUID().uuidString
+            if hasOutput { return CoachInferenceResult(model: "native-test-fixture", text: "These days have little or nothing logged. Untick any that were real.", calls: [], outputItems: []) }
+            return CoachInferenceResult(model: "native-test-fixture", text: "", calls: [CoachToolCall(id: id, callID: id, name: skips ? "skip_days" : "review_days", namespace: "mivu", arguments: skips ? #"{"only_unfinished":true}"# : "{}")], outputItems: [])
+        }
         if text.contains("what should i order") {
             // Pip's picks: three synthetic dishes as cards, then one short line. Nothing is logged.
             if hasOutput { return CoachInferenceResult(model: "native-test-fixture", text: "The grilled chicken salad fits best today.", calls: [], outputItems: []) }

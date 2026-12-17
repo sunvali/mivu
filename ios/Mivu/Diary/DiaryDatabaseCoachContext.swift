@@ -160,7 +160,8 @@ extension DiaryDatabase {
     }
     /// What a turn's reply holds besides its words, for the model: saved records, and the options Pip suggested.
     private func replyLine(_ turn: CoachTurn) throws -> String? {
-        let lines = [try receiptLine(turn.receipts), turn.picks.map { coachBoundedText(CoachPicks.line($0), bytes: 1024) }].compactMap { $0 }
+        let lines = [try receiptLine(turn.receipts), turn.picks.map { coachBoundedText(CoachPicks.line($0), bytes: 1024) },
+                     turn.dayReview.map { coachBoundedText($0.line(turn.id), bytes: 1024) }].compactMap { $0 }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
     func coachInferenceContext(turnID: UUID, expectedProfileID: UUID) throws -> CoachContext {
@@ -179,7 +180,7 @@ extension DiaryDatabase {
                 recent.append(.init(id: turn.id, capturedAt: turn.capturedAt, text: coachBoundedText(turn.text, bytes: 1024), assistantText: turn.assistantText.map { coachBoundedText($0, bytes: 1024) }, receipts: try replyLine(turn)))
             }
             recent.reverse(); while try JSONEncoder().encode(recent).count > 8192 { recent.removeFirst() }
-            let daysQuery = try domainStatement("SELECT payload FROM day ORDER BY ordinal DESC, id DESC LIMIT 14")
+            let daysQuery = try domainStatement("SELECT d.payload FROM day d WHERE \(Self.shownDay) OR d.id = ? ORDER BY d.ordinal DESC, d.id DESC LIMIT 14", [.text(head.activeDayID?.uuidString ?? "")])
             defer { sqlite3_finalize(daysQuery) }; var days: [TrackingDay] = []
             while try mutationStep(daysQuery) { days.append(try JSONDecoder().decode(TrackingDay.self, from: mutationBlob(daysQuery, 0))) }; days.reverse()
             var context = CoachContext(profile: profile, capturedAt: work.capturedAt, captureTimeZoneID: work.captureTimeZoneID,

@@ -212,6 +212,11 @@ extension DiaryTransaction {
                 guard head.revision == revision else { throw DiaryError.staleRevision }
                 guard wakingDateLabel(turn.capturedAt, zone: turn.captureTimeZoneID) == wakingDateLabel(at, zone: head.profile.timeZoneID), try head.activeDayID.map({ try database.trackingDay(id: $0).startAt <= turn.capturedAt }) ?? true else { throw DiaryError.ambiguousDay }
             case .coverage(let date, _): _ = try diaryDateOnlyInstant(date, zone: turn.captureTimeZoneID)
+            case .skipDays:
+                // The receipt needs a day to belong to, even when there is nothing to skip.
+                guard head.activeDayID != nil else { throw DiaryError.notFound }
+            case .undo(let key) where DayReview.turnID(operationKey: key) != nil:
+                guard let id = DayReview.turnID(operationKey: key), try self.turn(id: id)?.dayReview?.outcome != nil else { throw DiaryError.staleRevision }
             case .undo(let key) where try isHeldDelete(key):
                 guard try deletedUndoUsable(key, now: at, turn: turn) else { throw DiaryError.staleRevision }
             case .undo(let key):
@@ -504,8 +509,18 @@ extension DiaryTransaction {
         case .startDay:
             let day = try startDay(at: turn.capturedAt); receipt.dayID = day.id; receipt.resultJSON = try coachJSON(day)
         case .coverage(let date, let completeness):
-            var day = try coachDay(date, turn: turn, activateIfEmpty: false, exact: true); day.completeness = completeness; try saveDay(day)
+            var day = try coachDay(date, turn: turn, activateIfEmpty: false, exact: true); day.completeness = completeness
+            // Counting a day with food again says it was real, so it is not offered for skipping next time.
+            if completeness == .unknown, try daySummary(day).savedMealCount > 0 { day.completeness = .complete }
+            try saveDay(day)
             receipt.dayID = day.id; receipt.resultJSON = try coachJSON(day)
+        case .skipDays(let from, let to, let onlyUnfinished, let keep):
+            receipt.dayID = head.activeDayID
+            receipt.resultJSON = try skipDays(from: from, to: to, onlyUnfinished: onlyUnfinished, keep: Set(keep), turnID: turn.id, now: at)
+        case .undo(let key) where DayReview.turnID(operationKey: key) != nil:
+            guard let id = DayReview.turnID(operationKey: key) else { throw DiaryError.notFound }
+            struct Undone: Encodable { var undone = true; var counted_again: [String] }
+            receipt.dayID = head.activeDayID; receipt.resultJSON = try coachJSON(Undone(counted_again: DayReview.modelDates(try undoDaySkip(turnID: id))))
         case .undo(let key) where try isHeldDelete(key):
             switch try undoDeleted(key) {
             case .meal(let id): receipt.mealID = id; receipt.dayID = try mealRecord(id: id).dayID; receipt.resultJSON = try coachJSON(mealResult(id))

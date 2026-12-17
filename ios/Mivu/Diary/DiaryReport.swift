@@ -28,7 +28,9 @@ struct DiaryReport {
             guard inRange(localDate) else { return nil }
             return Weight(localDate: localDate, time: entry.timePrecision == .dateOnly ? "" : clock(entry.measuredAt, zone), entry: entry)
         }.sorted { $0.entry.measuredAt < $1.entry.measuredAt }
-        days = snapshot.days.filter { inRange($0.localDate) }.sorted { $0.localDate < $1.localDate }.map { [weights] day in
+        let filled = Set(snapshot.meals.map(\.dayID) + snapshot.weights.compactMap(\.dayID) + snapshot.workouts.map(\.dayID))
+        // A skipped day with nothing in it would only print an empty row.
+        days = snapshot.days.filter { inRange($0.localDate) && ($0.completeness != .untracked || filled.contains($0.id)) }.sorted { $0.localDate < $1.localDate }.map { [weights] day in
             let meals = snapshot.meals.filter { $0.dayID == day.id && $0.isSaved }.sorted { $0.eatenAt < $1.eatenAt }.map { meal in
                 let name = meal.items.map(\.name).joined(separator: ", ")
                 let text = meal.submissions.first?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

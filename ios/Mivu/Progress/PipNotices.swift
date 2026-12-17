@@ -11,6 +11,8 @@ enum PipNotice: Codable, Equatable, Sendable {
     case lateDinners(count: Int)
     case lateFirstMeal(count: Int)
     case proteinShort(short: Int, days: Int)
+    /// Recent days with under half of their calorie target logged.
+    case halfLogged(count: Int)
 
     /// The case without its values; what rests after being shown.
     var kind: String {
@@ -23,6 +25,7 @@ enum PipNotice: Codable, Equatable, Sendable {
         case .lateDinners: "lateDinners"
         case .lateFirstMeal: "lateFirstMeal"
         case .proteinShort: "proteinShort"
+        case .halfLogged: "halfLogged"
         }
     }
     var isWin: Bool {
@@ -44,6 +47,8 @@ struct PipNoticeInput: Sendable {
     var loggedDays: Int
     /// The profile's time zone; its locale decides which days are the weekend.
     var calendar: Calendar
+    /// Half-logged days among the last 14 that the person has neither skipped nor called real.
+    var halfLogged = 0
 }
 
 /// Rule-based observations. Pure, so every threshold is pinned by tests and a server worker could run the same rules.
@@ -58,7 +63,8 @@ enum PipNotices {
         guard let newest = closed.keys.max(), ProgressInsights.days(from: newest, to: input.today) < 4 else { return [.welcomeBack] }
         let days = labels.map { closed[$0] }
         let weeks = (0..<4).map { Array(days[(21 - 7 * $0)..<(28 - 7 * $0)]) }
-        return [bestWeek(weeks), betterWeek(weeks), weekendDrift(labels, days, noon: noon, input.calendar),
+        // Ahead of the drifts, which half-logged days would bend.
+        return [bestWeek(weeks), betterWeek(weeks), input.halfLogged >= 3 ? .halfLogged(count: input.halfLogged) : nil, weekendDrift(labels, days, noon: noon, input.calendar),
                 weekdayDrift(days, weekday: input.calendar.component(.weekday, from: noon)),
                 lateDinners(labels, days, input), lateFirstMeal(labels, days, input), proteinShort(days)].compactMap { $0 }
     }
@@ -231,14 +237,19 @@ extension PipNotice {
             }
         case .lateDinners(let count): String(localized: "Your last meal came after 9:30 pm on \(count) days this week.")
         case .lateFirstMeal(let count): String(localized: "Your first meal came after 1 pm on \(count) days this week.")
+        case .halfLogged(let count): String(localized: "\(count) recent days have very little logged. Leave them out of your averages?")
         case .proteinShort(let short, let days): String(localized: "Protein came in short on \(short) of your last \(days) logged days.")
         }
     }
 
-    /// The one next step Pip offers: a chip title and the message it sends to Coach, in the person's voice. Wins need none.
+    /// The one next step Pip offers: a chip title and the message it sends to Coach, in the person's voice. Good weeks need none.
     var offer: (title: String, message: String)? {
         switch self {
-        case .welcomeBack, .bestWeek, .betterWeek: nil
+        case .bestWeek, .betterWeek: nil
+        case .welcomeBack:
+            (String(localized: "Skip the days I missed"), String(localized: "Show me the days I missed or only half logged, so I can skip them."))
+        case .halfLogged:
+            (String(localized: "Choose days to skip"), String(localized: "Show me my recent days that look half logged, so I can choose which to skip."))
         case .weekendDrift(over: true):
             (String(localized: "Plan a lighter weekend"), String(localized: "My weekends usually run over my calorie target. Help me plan a lighter one."))
         case .weekendDrift(over: false):

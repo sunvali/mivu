@@ -194,7 +194,7 @@ struct PipNoticesTests {
     private let protein = PipNotice.proteinShort(short: 9, days: 12)
     private var everyNotice: [PipNotice] {
         [.welcomeBack, .bestWeek(near: 6, days: 7), .betterWeek(near: 5, before: 3), .weekendDrift(over: true), .weekendDrift(over: false),
-         .lateDinners(count: 3), .lateFirstMeal(count: 4), protein]
+         .lateDinners(count: 3), .lateFirstMeal(count: 4), protein, .halfLogged(count: 3)]
             + (1...7).flatMap { [.weekdayDrift(weekday: $0, over: true), .weekdayDrift(weekday: $0, over: false)] }
     }
 
@@ -237,6 +237,9 @@ struct PipNoticesTests {
     @Test func englishCopy() {
         func offer(_ notice: PipNotice) -> [String] { notice.offer.map { [$0.title, $0.message] } ?? [] }
         #expect(PipNotice.welcomeBack.text == "Good to see you again. Pick up from today?")
+        #expect(offer(.welcomeBack) == ["Skip the days I missed", "Show me the days I missed or only half logged, so I can skip them."])
+        #expect(PipNotice.halfLogged(count: 3).text == "3 recent days have very little logged. Leave them out of your averages?")
+        #expect(offer(.halfLogged(count: 3)) == ["Choose days to skip", "Show me my recent days that look half logged, so I can choose which to skip."])
         #expect(PipNotice.bestWeek(near: 6, days: 7).text == "6 of 7 days near target. Your best week this month!")
         #expect(PipNotice.betterWeek(near: 5, before: 3).text == "5 days near target this week, up from 3.")
         #expect(PipNotice.weekendDrift(over: true).text == "Weekends tend to run over for you.")
@@ -262,14 +265,24 @@ struct PipNoticesTests {
         #expect(everyNotice.allSatisfy { !$0.text.isEmpty })
     }
 
-    @Test func winsCarryNoOffer() {
-        for notice in everyNotice { #expect((notice.offer == nil) == notice.isWin) }
+    @Test func onlyGoodWeeksCarryNoOffer() {
+        for notice in everyNotice { #expect((notice.offer == nil) == ["bestWeek", "betterWeek"].contains(notice.kind)) }
+    }
+
+    /// Three half-logged days are worth asking about; a good week still comes first.
+    @Test func halfLoggedDaysAreOfferedFromThree() {
+        func found(_ count: Int) -> [PipNotice] {
+            PipNotices.candidates(PipNoticeInput(today: today, reports: reports(), meals: [], loggedDays: 20, calendar: calendar("en_US"), halfLogged: count))
+        }
+        #expect(!found(2).contains { $0.kind == "halfLogged" })
+        #expect(found(3).first { !$0.isWin } == .halfLogged(count: 3))
     }
 
     @Test func copyAvoidsBlame() {
         for notice in everyNotice {
             let words = ([notice.text] + (notice.offer.map { [$0.title, $0.message] } ?? [])).joined(separator: " ").lowercased()
-            for banned in ["bad", "cheat", "fail", "streak", "skip"] { #expect(!words.contains(banned), "\(notice.kind) says \(banned)") }
+            // Skipping a day is the app's word for leaving it out; skipping meals would be blame.
+            for banned in ["bad", "cheat", "fail", "streak"] + (["welcomeBack", "halfLogged"].contains(notice.kind) ? [] : ["skip"]) { #expect(!words.contains(banned), "\(notice.kind) says \(banned)") }
         }
     }
 }
