@@ -59,6 +59,8 @@ enum CoachCommand: Sendable {
     case setModel(String)
     /// Options to show as cards; nothing is saved.
     case suggest([CoachPick])
+    /// Missed or half-logged days to show as a list; nothing is skipped.
+    case reviewDays(from: String?, to: String?)
 
     /// New foods remember the model that estimated them; edits keep the food's original source.
     func estimated(by model: String) -> CoachCommand {
@@ -91,7 +93,7 @@ enum CoachTools {
     /// The iOS engine passes the subjects the person's diet chips make Pip check: that adds the chip
     /// switch to update_preferences, and `checks` on foods when there is a subject.
     /// `portions` adds `groups` on foods, for a person whose goal counts in portions.
-    /// `picks` adds suggest_options, which only the iOS engine sends.
+    /// `picks` adds suggest_options, review_days and skip_days, which only the iOS engine sends.
     static func declarations(checking watched: [String]? = nil, portions: Bool = false, picks: Bool = false) throws -> Data {
         let subjects = watched ?? []
         let groups: [String: Any]? = portions ? ["type": "array", "description": "The portion groups this food counts in, following the portion rules. Empty for a free food.",
@@ -132,7 +134,9 @@ enum CoachTools {
             ("suggest_options", CoachPicks.toolDescription, object(["options": ["type": "array", "maxItems": 4, "items": object(
                 (checks.map { ["checks": $0] } ?? [:]).merging(groups.map { ["groups": $0] } ?? [:]) { _, new in new }
                     .merging(["name": string, "reason": string, "kcal": number, "carbs": number, "protein": number, "fat": number]) { _, new in new },
-                required: ["name", "reason", "kcal", "carbs", "protein", "fat"])]], required: ["options"]))
+                required: ["name", "reason", "kcal", "carbs", "protein", "fat"])]], required: ["options"])),
+            ("review_days", DayReview.reviewDescription, object(["from_date": string, "to_date": string], required: [])),
+            ("skip_days", DayReview.skipDescription, object(["only_unfinished": ["type": "boolean"], "from_date": string, "to_date": string, "keep_dates": ["type": "array", "items": string]], required: ["only_unfinished"]))
         ] : [])
         let tools = schemas.map { ["type":"function", "name":$0.0, "description":$0.1, "parameters":$0.2, "strict":true] as [String: Any] }
         return try JSONSerialization.data(withJSONObject: ["type":"namespace", "name":namespace, "description":"Private local diary and progress operations", "tools":tools])
@@ -254,6 +258,8 @@ enum CoachTools {
             try keys(["model"], ["model"]); let name = try string("model")
             guard !name.isEmpty, name.utf8.count <= 100 else { throw CoachError.invalidArguments }; return .setModel(name)
         case "suggest_options": try keys(["options"], ["options"]); return .suggest(try CoachPicks.parse(args["options"], watched: watched))
+        case "review_days":
+            try keys(["from_date", "to_date"], []); let period = try dayPeriod(args); return .reviewDays(from: period.from, to: period.to)
         case "lookup_nutrition":
             try keys(["query"], ["query"]); let query = try string("query")
             guard query.utf8.count <= 200 else { throw CoachError.invalidArguments }; return .lookup(query)

@@ -849,6 +849,27 @@ private final class CoachNavigationReadFence: Sendable {
         await diary.change { try await self.diary.store.undoCoachChange(operationKey: receipt.operationKey, expectedProfileID: owner) }
         await refreshLinks()
     }
+    /// Days the person unticked on a list card, kept here so scrolling the card away does not tick them again.
+    private var keptDays: [UUID: Set<String>] = [:]
+    private var changingDays: Set<UUID> = []
+    func keptDays(_ turnID: UUID) -> Set<String> { keptDays[turnID] ?? [] }
+    func setDays(_ dates: [String], kept: Bool, turnID: UUID) {
+        if kept { keptDays[turnID, default: []].formUnion(dates) } else { keptDays[turnID, default: []].subtract(dates) }
+    }
+    func isChangingDays(_ turnID: UUID) -> Bool { changingDays.contains(turnID) }
+    /// Skips the ticked days of a list card; a direct diary edit, not a chat exchange.
+    func skipReviewedDays(_ turnID: UUID) async -> Bool {
+        let keep = keptDays(turnID)
+        return await changeDays(turnID) { try await self.diary.store.skipReviewedDays(turnID: turnID, keep: keep, expectedProfileID: $0) }
+    }
+    func undoDaySkip(_ turnID: UUID) async -> Bool {
+        await changeDays(turnID) { try await self.diary.store.undoDaySkip(turnID: turnID, expectedProfileID: $0) }
+    }
+    private func changeDays(_ turnID: UUID, _ work: (UUID) async throws -> Void) async -> Bool {
+        guard let owner = diary.selection?.identity.profileID, changingDays.insert(turnID).inserted else { return false }
+        defer { changingDays.remove(turnID) }
+        return await diary.change { try await work(owner) }
+    }
     func linkedMeals(_ turn: CoachExchangeSummary) -> [MealReadModel] {
         guard linksAreCurrent else { return [] }
         return turn.linkedMealIDs.compactMap { if case .meal(let meal, _) = receiptTargets[$0] { meal } else { nil } }

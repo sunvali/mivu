@@ -251,6 +251,7 @@ struct CoachView: View {
             onNavigationConsumed(request.requestID)
         }
         .onDisappear { surfaceVisible = false; diagnostics.stop(); stopListening(); reportCompanionContext() }
+        .onChange(of: answersPipOffer, initial: true) { _, answered in if answered { coach.diary.markPipOfferTapped() } }
         .onChange(of: coach.captureReceipt) { _, id in
             if let id, fixtureDiagnostics != nil { diagnostics.expectReply(id, alreadyCompleted: coach.historyFixtureLatest?.id == id && coach.historyFixtureLatest?.state == .completed && coach.historyFixtureLatest?.assistantText != nil) }
         }
@@ -794,9 +795,17 @@ struct CoachView: View {
     /// Matches the compact card, which shows only while it still asks for today's weight.
     private var showsMorningCard: Bool {
         guard !editing, let day = coach.diary.activeDay, coach.diary.morningRecap != nil, coach.diary.todaysMeals.isEmpty,
-              coach.diary.readModel?.weight == nil else { return false }
+              // The pinned check-in would cover the list of days someone back from a break came to settle.
+              coach.diary.readModel?.weight == nil, !showsDayReview else { return false }
         return dismissedMorningDay != day.id.uuidString && skippedWeightDay != day.id.uuidString
     }
+    /// The newest reply is from today and carries the card of missed days.
+    private var showsDayReview: Bool {
+        guard let last = coach.timeline?.exchanges.last, last.dayReview != nil else { return false }
+        return last.displayLocalDate == coach.diary.activeDay?.localDate
+    }
+    /// Asked for in words, the list answers Pip's offer as a tap would, so Today and Coach stop repeating it.
+    private var answersPipOffer: Bool { showsDayReview && ["welcomeBack", "halfLogged"].contains(coach.diary.visiblePipNotice?.kind) }
     /// The closed Duo's outer screen and other short windows, keyboard excluded.
     private var isShortWindow: Bool { DuoLayout.isShort(height: windowHeight) }
     /// The row steps aside while the person composes, records, attaches, replies, sends, or answers Pip's question,
@@ -1242,6 +1251,7 @@ struct CoachView: View {
                            await coach.timeline?.jumpToLatest() }
                 })
             }
+            if let review = turn.dayReview { CoachDayReviewView(review: review, turnID: turn.id, coach: coach) }
             if let options = turn.question?.options {
                 let isLatest = coach.timeline?.window.isLatest(turn.id) == true
                 VStack(alignment: .leading, spacing: 8) {

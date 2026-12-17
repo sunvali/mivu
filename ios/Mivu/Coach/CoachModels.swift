@@ -120,6 +120,8 @@ struct CoachTurn: Codable, Equatable, Sendable, Identifiable {
     var failureReason: String? = nil
     /// Options Pip suggested in this reply, shown as cards; written once, when the turn completes.
     var picks: [CoachPick]? = nil
+    /// Missed or half-logged days this reply listed or skipped; only a skip and its undo change it later.
+    var dayReview: DayReview? = nil
 }
 
 struct CoachCaptureContext: Codable, Equatable, Sendable {

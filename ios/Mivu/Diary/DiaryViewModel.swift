@@ -201,6 +201,10 @@ enum DiaryCaptureResult: Equatable, Sendable {
                 _ = try await store.importProfile(PortionsUITestFixture.snapshot())
                 profiles = try await store.profiles()
             }
+            if DayReviewUITestFixture.isEnabled, profiles.isEmpty {
+                _ = try await store.importProfile(DayReviewUITestFixture.snapshot())
+                profiles = try await store.profiles()
+            }
             if ProgressUITestFixture.isEnabled, profiles.isEmpty {
                 _ = try await store.importProfile(ProgressUITestFixture.snapshot())
                 profiles = try await store.profiles()
@@ -379,16 +383,17 @@ enum DiaryCaptureResult: Equatable, Sendable {
         let meals = try await store.recentMeals(from: start, to: end, expectedProfileID: profileID)
         return WeeklyLetter.compose(week: week, reports: progress.dailyReports ?? [], weightChangeKg: progress.weight.changeFromSevenDaysAgoKg, meals: meals)
     }
-    /// Candidates for `today` from three bounded reads; nil when a read fails.
+    /// Candidates for `today` from four bounded reads; nil when a read fails.
     nonisolated static func pipNoticeCandidates(store: DiaryStore, profileID: UUID, today: String, zone: String) async -> [PipNotice]? {
         let week = ProgressAnalytics.window(endingOn: today, days: 7, offset: 1, zone: zone)
         guard let from = week.first, let yesterday = week.last, let logged = try? await store.loggedDayCount(expectedProfileID: profileID) else { return nil }
         guard logged >= 14 else { return [] }
         guard let progress = try? await store.progressForDisplay(endingOn: yesterday, days: 30, expectedProfileID: profileID),
-              let meals = try? await store.recentMeals(from: from, to: yesterday, expectedProfileID: profileID) else { return nil }
+              let meals = try? await store.recentMeals(from: from, to: yesterday, expectedProfileID: profileID),
+              let halfLogged = try? await store.halfLoggedDayCount(expectedProfileID: profileID) else { return nil }
         // The region of the phone, not the app language, decides which days are the weekend.
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: zone) ?? .current; calendar.locale = .current
-        return PipNotices.candidates(PipNoticeInput(today: today, reports: progress.dailyReports ?? [], meals: meals, loggedDays: logged, calendar: calendar))
+        return PipNotices.candidates(PipNoticeInput(today: today, reports: progress.dailyReports ?? [], meals: meals, loggedDays: logged, calendar: calendar, halfLogged: halfLogged))
     }
     /// The person's usual meal times for the widgets' Pip, kept with the day they were read for so another profile's never publish.
     private var usualMeals: (dayID: UUID, minutes: [Int])?

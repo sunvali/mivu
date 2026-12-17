@@ -21,7 +21,9 @@ struct CoachReceiptPresentation: Equatable {
     private static func write(_ key: String) -> Substring { key.split(separator: "/", maxSplits: 1).last ?? "" }
     /// Decided by the receipt alone, so a card never vanishes while undo availability reloads.
     static func showsCard(_ receipt: CoachCommittedReceipt) -> Bool {
-        receipt.mealID != nil || receipt.workoutID != nil || ["delete_weight/", "undo/"].contains { write(receipt.operationKey).hasPrefix($0) }
+        // Days that count again have no record to open; the list card above already shows them.
+        if write(receipt.operationKey).hasPrefix("undo/"), receipt.operationKey.contains("/skip_days") { return false }
+        return receipt.mealID != nil || receipt.workoutID != nil || ["delete_weight/", "undo/"].contains { write(receipt.operationKey).hasPrefix($0) }
     }
     /// A whole record the Coach deleted; its card only offers Undo.
     var isRemoval: Bool { ["delete_meal/", "delete_weight/", "delete_workout/"].contains { Self.write(receipt.operationKey).hasPrefix($0) } }

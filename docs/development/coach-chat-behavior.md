@@ -198,6 +198,46 @@ with an ordinary receipt and Undo. The card itself never changes, and the
 button is never disabled while Coach works: a timeline row is not redrawn when
 that ends, and a tap then only queues the message.
 
+## Skipping missed and half-logged days
+
+`review_days` and `skip_days` (sent only by iOS, beside `suggest_options`) let a
+person settle many past days at once. The app finds the days; the model never
+judges one. A day is listed when nothing is logged on it, or when its food is
+under half of that day's calorie target. Without a target, with a food of
+unknown calories, or with unfinished input a day with food is never listed. The
+period is the one the person named, the last 30 days by default and at most a
+year back. Today, days before the first log and days already skipped stay out.
+
+- `review_days` writes nothing. Its days are stored on the turn (`dayReview`)
+  when the turn completes and show as a card with every day ticked; all empty
+  days share one row. Unticking keeps a day. **Skip N days** is a direct diary
+  edit, not a chat exchange, and leaves alone a day that changed since the list
+  was made. Unticked days with food are stored as `complete`, meaning the person
+  said they were real, and are not offered again.
+- `skip_days` is for "detect missing or half days and ignore them"
+  (`only_unfinished: true`) and for dates the person names
+  (`only_unfinished: false`, dates required). It skips without asking, has an
+  ordinary receipt, and shows the same card in its done state. Several periods
+  in one message share one card and one Undo.
+
+Skipping sets `TrackingDay.completeness` to `untracked`. Food is never touched;
+averages leave the day out. An empty day without a row gets one. Such rows are
+left out of recent-day lists, the model's 14 recent days and the report. The
+card keeps what each day was, so Undo, by button or by asking, restores exactly
+that and removes the rows it added unless a record or a chat turn now names
+them. A day changed since the skip is left as the person made it. After Undo
+the list is back and can be used again.
+
+A committed skip stays on its turn through retries, paging, relaunch and
+archives. The model reads a `[skipped days key=…]` or `[days to skip shown …]`
+line (1 KB) on that message.
+
+Pip offers the list at most once a week and never skips by himself: on return
+after days away, and when 3 or more of the last 14 days look half logged. Once
+today's newest reply carries the card, the offer counts as answered on Today
+and Coach, and the pinned morning check-in steps aside so it cannot cover the
+list.
+
 ## Partial success
 
 If a turn has committed receipts and a later step fails, the turn completes as
