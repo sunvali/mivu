@@ -120,10 +120,16 @@ actor DiaryStore {
         guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
         let ids = Set(try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .filter { ["sqlite", "json"].contains($0.pathExtension) }.compactMap { UUID(uuidString: $0.deletingPathExtension().lastPathComponent) })
-        return try ids.map { id in
-            try ensureDatabase(for: id)
-            return try DiaryDatabase(url: file(id), diagnostics: diagnostics).profileMetadata(expectedProfileID: id)
-        }.sorted { $0.name < $1.name }
+        // One damaged profile must not hide the healthy ones; only when none opens (a locked phone) is it an error.
+        var firstError: Error?
+        let healthy = ids.compactMap { id -> DiaryProfile? in
+            do {
+                try ensureDatabase(for: id)
+                return try DiaryDatabase(url: file(id), diagnostics: diagnostics).profileMetadata(expectedProfileID: id)
+            } catch { firstError = firstError ?? error; return nil }
+        }
+        if healthy.isEmpty, let firstError { throw firstError }
+        return healthy.sorted { $0.name < $1.name }
     }
     func selectProfile(_ id: UUID) throws -> DiaryReadModel {
         try ensureDatabase(for: id)
@@ -315,9 +321,23 @@ actor DiaryStore {
     }
     func restore(_ incoming: DiarySnapshot, expectedProfileID: UUID? = nil) async throws {
         let request = try exportRequest(expectedProfileID: selectedOwner(expectedProfileID))
+        sweepAbandonedReplacements()
         let coordinator = DiaryExportCoordinator(store: self), ticket = try await coordinator.makeClone(request)
-        do { let prepared = try await coordinator.prepareReplacement(incoming, replacing: ticket); _ = try installReplacement(prepared); try await coordinator.release(ticket) }
-        catch { try? await coordinator.release(ticket); throw error }
+        var prepared: DiaryPreparedReplacement?
+        do { prepared = try await coordinator.prepareReplacement(incoming, replacing: ticket); _ = try installReplacement(prepared!); try await coordinator.release(ticket) }
+        catch {
+            if let prepared { try? FileManager.default.removeItem(at: prepared.protectedDatabaseURL.deletingLastPathComponent()) }
+            try? await coordinator.release(ticket); throw error
+        }
+    }
+    /// Staging left by a crash mid-restore; an hour-old folder cannot belong to a restore still running.
+    private func sweepAbandonedReplacements() {
+        let cutoff = currentTime().addingTimeInterval(-3600)
+        let entries = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        for url in entries where url.lastPathComponent.hasPrefix("diary-replacement-")
+            && ((try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantFuture) < cutoff {
+            try? FileManager.default.removeItem(at: url)
+        }
     }
     private func file(_ id: UUID) -> URL { selectedFile(id).appendingPathComponent("diary.sqlite") }
     private func legacyFile(_ id: UUID) -> URL { directory.appendingPathComponent(id.uuidString + ".json") }

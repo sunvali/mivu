@@ -85,12 +85,15 @@ struct DiaryExportButton: View {
     @State private var exportPicker = false
     @State private var exportDocument: DiaryExportDocument?
     @State private var exported = false
+    @State private var preparing = false
 
     var body: some View {
         Group {
         Button {
-            guard let token = model.selection else { return }
+            guard let token = model.selection, !preparing else { return }
+            preparing = true
             Task {
+                defer { preparing = false }
                 do {
                     let request = try await model.store.exportRequest(expectedProfileID: token.identity.profileID)
                     let ticket = try await model.exportCoordinator.makeClone(request)
@@ -108,7 +111,7 @@ struct DiaryExportButton: View {
                 if let caption { Text(caption).font(.footnote).foregroundStyle(Color.diarySecondary).fixedSize(horizontal: false, vertical: true) }
             }.frame(minHeight: 44)
         }
-        .disabled(model.selection == nil)
+        .disabled(model.selection == nil || preparing || exportPicker)
         if exported { Label("Export saved", systemImage: "checkmark.circle").font(.subheadline) }
         }
         .fileExporter(isPresented: $exportPicker, document: exportDocument, contentType: .json, defaultFilename: "Mivu-private-diary") { result in
@@ -117,5 +120,7 @@ struct DiaryExportButton: View {
             case .failure: model.errorMessage = String(localized: "Export was not saved. Your local diary is preserved.")
             }
         }
+        // The archive can be hundreds of megabytes; drop it once the exporter closes, saved or cancelled.
+        .onChange(of: exportPicker) { _, open in if !open { exportDocument = nil } }
     }
 }

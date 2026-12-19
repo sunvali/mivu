@@ -227,7 +227,9 @@ extension DiaryTransaction {
         }
     }
     private func coachDay(_ date: String, turn: CoachTurn, activateIfEmpty: Bool = true, exact: Bool = false) throws -> TrackingDay {
-        let noon = try diaryDateOnlyInstant(date, zone: turn.captureTimeZoneID), current = diaryDateLabel(turn.capturedAt, zone: turn.captureTimeZoneID) == date
+        // A send after midnight but before the cutoff is current for its waking date too.
+        let noon = try diaryDateOnlyInstant(date, zone: turn.captureTimeZoneID)
+        let current = [diaryDateLabel(turn.capturedAt, zone: turn.captureTimeZoneID), wakingDateLabel(turn.capturedAt, zone: turn.captureTimeZoneID)].contains(date)
         var rollsOver = false
         if !exact && current {
             if let id = turn.resolvedDayID { return try database.trackingDay(id: id) }

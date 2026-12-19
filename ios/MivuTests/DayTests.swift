@@ -16,6 +16,11 @@ struct DayTests {
         #expect(wakingDateLabel(Self.date("2026-10-11T04:00:00Z"), zone: "UTC", cutoffHour: 4) == "2026-10-11")
         #expect(wakingDateLabel(Self.date("2026-10-11T01:30:00Z"), zone: "UTC", cutoffHour: 0) == "2026-10-11")
     }
+    @Test func wakingDateFollowsTheLocalClockAcrossDaylightSavingChanges() {
+        // 04:30 on the spring-forward morning is past the cutoff; 03:30 on the fall-back morning is not.
+        #expect(wakingDateLabel(Self.date("2027-03-14T08:30:00Z"), zone: "America/New_York", cutoffHour: 4) == "2027-03-14")
+        #expect(wakingDateLabel(Self.date("2027-11-07T08:30:00Z"), zone: "America/New_York", cutoffHour: 4) == "2027-11-06")
+    }
     @Test func lateFoodStaysInTheWakingDayAndTheCutoffStartsTheNextWithoutAsking() async throws {
         let (store, _, day) = try await Self.ready()
         #expect(try await store.dayAssignment(at: Self.date("2026-10-10T22:30:00Z")) == .existing(day.id))

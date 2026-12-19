@@ -697,7 +697,10 @@ func diaryDateLabel(_ at: Date, zone: String) -> String {
 
 /// The waking day an instant belongs to: before the cutoff hour it still counts for the previous date.
 func wakingDateLabel(_ at: Date, zone: String, cutoffHour: Int = DayCutoff.hour) -> String {
-    diaryDateLabel(at.addingTimeInterval(-Double(cutoffHour) * 3600), zone: zone)
+    // Compare the local clock hour, not a fixed offset, so daylight-saving mornings keep the cutoff.
+    var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: zone) ?? .current
+    let date = diaryDateLabel(at, zone: zone)
+    return calendar.component(.hour, from: at) < cutoffHour ? DiaryWeek.adding(-1, to: date) ?? date : date
 }
 
 enum DayCutoff {
@@ -790,7 +793,8 @@ enum WakingDayInstruction {
         guard (cutoffHour..<cutoffHour + 3).contains(calendar.component(.hour, from: capturedAt)) else {
             return "The current waking day is \(today); log new intake to it unless the person names another day."
         }
-        let previous = DiaryWeek.adding(-1, to: today) ?? wakingDateLabel(capturedAt.addingTimeInterval(-86_400), zone: zone, cutoffHour: cutoffHour)
+        let previous = DiaryWeek.adding(-1, to: today)
+            ?? calendar.date(byAdding: .day, value: -1, to: capturedAt).map { wakingDateLabel($0, zone: zone, cutoffHour: cutoffHour) } ?? today
         return "This was captured early in the morning, so choose the waking day from the food without asking: late-night intake such as alcohol, fast food or party snacks belongs to the night before (\(previous)); breakfast or anything else belongs to \(today)."
     }
 }

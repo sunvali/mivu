@@ -361,6 +361,13 @@ struct DiarySnapshot: Codable, Equatable, Sendable {
     func goal(on localDate: String) -> GoalRecord? {
         goals.filter { $0.effectiveLocalDate <= localDate }.max { $0.effectiveLocalDate < $1.effectiveLocalDate }
     }
+    /// The next revision's lineage. Its first token is a permanent anchor (the root, or the head of the last archive
+    /// restored), so a device that exchanged that archive can still prove descent after any number of later revisions.
+    static func successorLineage(_ lineage: [UUID]?, anchor: UUID? = nil) -> [UUID] {
+        let anchor = anchor ?? lineage?.first
+        let recent = (lineage ?? []).filter { $0 != anchor }.suffix(anchor == nil ? 255 : 254)
+        return (anchor.map { [$0] } ?? []) + recent + [UUID()]
+    }
     func isVerifiedSuccessor(of prior: DiarySnapshot) -> Bool {
         guard let head = prior.lineage?.last, let lineage, lineage.last != head else { return false }
         return lineage.dropLast().contains(head)

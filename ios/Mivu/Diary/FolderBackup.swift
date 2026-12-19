@@ -90,12 +90,12 @@ actor FolderBackup {
         }
     }
 
-    func authorizeRestoredProfile(_ profileID: UUID) throws -> UUID {
+    func authorizeRestoredProfile(_ profileID: UUID) async throws -> UUID {
         let retired = try metadata {
             guard selectedProfileID == profileID else { throw DiaryError.wrongOwner }
             return try configuration(profileID)?.retired == true
         }
-        if retired { try removeProfile(profileID) }
+        if retired { try await removeProfile(profileID) }
         return try metadata {
             var configuration = try self.configuration(profileID) ?? Configuration()
             if retired { configuration = Configuration() }
@@ -110,9 +110,10 @@ actor FolderBackup {
         do {
             return try metadata {
                 guard let configuration = try configuration(profileID) else { return FolderBackupStatus() }
-                let acknowledged = !configuration.retired && configuration.bookmark.flatMap { try? resolve($0).standardizedFileURL }
-                    == configuration.acknowledgedBookmark.flatMap { try? resolve($0).standardizedFileURL }
-                    && configuration.acknowledgedBookmark != nil
+                // A folder that no longer resolves (deleted, unmounted) is never reported as saved.
+                let current = configuration.bookmark.flatMap { try? resolve($0).standardizedFileURL }
+                let acknowledged = !configuration.retired && current != nil
+                    && current == configuration.acknowledgedBookmark.flatMap { try? resolve($0).standardizedFileURL }
                 return FolderBackupStatus(configured: configuration.bookmark != nil && !configuration.retired,
                     savedAt: acknowledged ? configuration.savedAt : nil, pendingError: configuration.pendingError)
             }
@@ -203,6 +204,8 @@ actor FolderBackup {
     }
 
     private func recordFailure(_ error: Error, profileID: UUID, generation: UUID, bookmark: Data?) {
+        // A switched profile or cancelled task is not a backup failure.
+        guard !(error is CancellationError), error as? DiaryError != .wrongOwner else { return }
         try? metadata {
             guard var current = try configuration(profileID), !current.retired,
                   current.generation == generation, current.bookmark == bookmark else { return }
@@ -225,11 +228,12 @@ actor FolderBackup {
         }
     }
 
-    private func cleanFormerDestinations(_ intent: Intent) throws {
+    private func cleanFormerDestinations(_ intent: Intent) async throws {
         let profileID = intent.snapshot.profile.id
         let current = try acknowledgedConfiguration(intent)
         for bookmark in current.previousBookmarks ?? [] {
-            try delete(profileID: profileID, folder: resolve(bookmark), expectedHead: current.acknowledgedHeads?[bookmark.base64EncodedString()])
+            guard let folder = try? resolve(bookmark) else { continue }
+            try await Self.delete(profileID: profileID, folder: folder, expectedHead: current.acknowledgedHeads?[bookmark.base64EncodedString()])
         }
         try metadata {
             var latest = try acknowledgedConfiguration(intent)
@@ -241,16 +245,17 @@ actor FolderBackup {
         }
     }
 
-    func save(_ snapshot: DiarySnapshot, generation: UUID) throws {
+    func save(_ snapshot: DiarySnapshot, generation: UUID) async throws {
         let snapshot = snapshot.withoutHealthWorkouts()
+        try refreshStaleBookmark(snapshot.profile.id, generation: generation)
         let selection = try selectedConfiguration(snapshot.profile.id, generation: generation)
         guard selection.bookmark != nil else { return }
         do {
             let data = try DiaryArchive.encode(snapshot)
             let intent = try beginSave(snapshot, generation: generation)
-            try write(data, snapshot: snapshot, folder: resolve(intent.configuration.bookmark!))
+            try await Self.write(data, snapshot: snapshot, folder: resolve(intent.configuration.bookmark!), acknowledgedHead: acknowledgedHead(intent))
             try acknowledgement(intent).commit()
-            try cleanFormerDestinations(intent)
+            try await cleanFormerDestinations(intent)
         } catch {
             recordFailure(error, profileID: snapshot.profile.id, generation: generation, bookmark: selection.bookmark)
             throw error
@@ -259,6 +264,7 @@ actor FolderBackup {
 
     func save(_ request: DiaryExportRequest, coordinator: DiaryExportCoordinator) async throws {
         guard let generation = request.backupGeneration else { throw DiaryError.wrongOwner }
+        try refreshStaleBookmark(request.profileID, generation: generation)
         let selection = try selectedConfiguration(request.profileID, generation: generation)
         guard selection.bookmark != nil else { return }
         var ticket: DiaryExportTicket?
@@ -273,7 +279,7 @@ actor FolderBackup {
             try Task.checkCancellation()
             try await coordinator.store.validateExportRequest(request, cloneHead: cloned.head)
             try validate(intent)
-            try write(archive.data, snapshot: archive.snapshot, folder: folder)
+            try await Self.write(archive.data, snapshot: archive.snapshot, folder: folder, acknowledgedHead: acknowledgedHead(intent))
             try await coordinator.checkpoint(.providerWritten, target)
             try Task.checkCancellation()
             try await coordinator.checkpoint(.acknowledgement, target)
@@ -281,7 +287,7 @@ actor FolderBackup {
             let pending = try acknowledgement(intent)
             try await coordinator.store.acknowledgeExport(request, cloneHead: cloned.head, acknowledgement: pending)
             try await coordinator.checkpoint(.acknowledged, target)
-            try cleanFormerDestinations(intent)
+            try await cleanFormerDestinations(intent)
             try await coordinator.release(cloned); ticket = nil
         } catch {
             if let ticket { try? await coordinator.release(ticket) }
@@ -290,7 +296,7 @@ actor FolderBackup {
         }
     }
 
-    func removeProfile(_ profileID: UUID) throws {
+    func removeProfile(_ profileID: UUID) async throws {
         let recoverable = try metadata {
             var configuration = try self.configuration(profileID) ?? Configuration()
             configuration.generation = UUID(); configuration.savedAt = nil; configuration.acknowledgedBookmark = nil
@@ -302,7 +308,9 @@ actor FolderBackup {
         do {
             var firstError: Error?
             for bookmark in recoverable.destinations {
-                do { try delete(profileID: profileID, folder: resolve(bookmark), expectedHead: recoverable.acknowledgedHeads?[bookmark.base64EncodedString()]) }
+                // A folder that no longer resolves holds nothing this device can delete; it must not block removal.
+                guard let folder = try? resolve(bookmark) else { continue }
+                do { try await Self.delete(profileID: profileID, folder: folder, expectedHead: recoverable.acknowledgedHeads?[bookmark.base64EncodedString()]) }
                 catch { if firstError == nil { firstError = error } }
             }
             if let firstError { throw firstError }
@@ -319,7 +327,23 @@ actor FolderBackup {
         }
     }
 
-    private func write(_ data: Data, snapshot: DiarySnapshot, folder: URL) throws {
+    private func acknowledgedHead(_ intent: Intent) -> UUID? {
+        intent.configuration.acknowledgedHeads?[intent.configuration.bookmark!.base64EncodedString()]
+    }
+
+    /// A stale but resolvable bookmark is renewed in place; the same folder keeps its acknowledged head.
+    private func refreshStaleBookmark(_ profileID: UUID, generation: UUID) throws {
+        guard let bookmark = try selectedConfiguration(profileID, generation: generation).bookmark,
+              let resolved = try? resolveMarkingStale(bookmark), resolved.stale else { return }
+        try selectFolder(resolved.url, profileID: profileID)
+    }
+
+    // Provider coordination can block for a long time, so it runs off this actor.
+    private static func write(_ data: Data, snapshot: DiarySnapshot, folder: URL, acknowledgedHead: UUID?) async throws {
+        try await Task.detached { try writeNow(data, snapshot: snapshot, folder: folder, acknowledgedHead: acknowledgedHead) }.value
+    }
+
+    private static func writeNow(_ data: Data, snapshot: DiarySnapshot, folder: URL, acknowledgedHead: UUID?) throws {
         try BackupFileAccess.withAccess(to: folder) {
             let target = folder.appendingPathComponent(Self.filename(profileID: snapshot.profile.id))
             var operationError: Error?, coordinationError: NSError?
@@ -327,10 +351,12 @@ actor FolderBackup {
                 do {
                     if FileManager.default.fileExists(atPath: coordinated.path) {
                         let prior = try DiaryArchive.readContents(coordinated, expectedProfileID: snapshot.profile.id)
+                        // The folder still holds this device's own last write on the same anchored timeline, which only advances here.
+                        let ownWrite = acknowledgedHead != nil && prior.lineage?.last == acknowledgedHead && prior.lineage?.first == snapshot.lineage?.first
                         guard snapshot.revision >= prior.revision,
                               Set(snapshot.meals.map(\.id)).isDisjoint(with: prior.deletedMealIDs),
                               Set(snapshot.deletedMealIDs).isSuperset(of: prior.deletedMealIDs),
-                              snapshot == prior || (snapshot.revision > prior.revision && snapshot.isVerifiedSuccessor(of: prior))
+                              snapshot == prior || (snapshot.revision > prior.revision && (snapshot.isVerifiedSuccessor(of: prior) || ownWrite))
                         else { throw DiaryError.staleArchive }
                     }
                     #if os(iOS)
@@ -346,8 +372,13 @@ actor FolderBackup {
         }
     }
 
-    private func delete(profileID: UUID, folder: URL, expectedHead: UUID?) throws {
+    private static func delete(profileID: UUID, folder: URL, expectedHead: UUID?) async throws {
+        try await Task.detached { try deleteNow(profileID: profileID, folder: folder, expectedHead: expectedHead) }.value
+    }
+
+    private static func deleteNow(profileID: UUID, folder: URL, expectedHead: UUID?) throws {
         try BackupFileAccess.withAccess(to: folder) {
+            guard FileManager.default.fileExists(atPath: folder.path) else { return }
             let target = folder.appendingPathComponent(Self.filename(profileID: profileID))
             var operationError: Error?, coordinationError: NSError?
             NSFileCoordinator().coordinate(writingItemAt: target, options: .forDeleting, error: &coordinationError) { coordinated in
@@ -364,15 +395,16 @@ actor FolderBackup {
         }
     }
 
-    private func resolve(_ bookmark: Data) throws -> URL {
+    private func resolve(_ bookmark: Data) throws -> URL { try resolveMarkingStale(bookmark).url }
+
+    private func resolveMarkingStale(_ bookmark: Data) throws -> (url: URL, stale: Bool) {
         var stale = false
         #if os(macOS)
         let url = try URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI], relativeTo: nil, bookmarkDataIsStale: &stale)
         #else
         let url = try URL(resolvingBookmarkData: bookmark, options: [.withoutUI], relativeTo: nil, bookmarkDataIsStale: &stale)
         #endif
-        guard !stale else { throw DiaryError.persistenceFailed }
-        return url
+        return (url, stale)
     }
 
     private func configuration(_ profileID: UUID) throws -> Configuration? {

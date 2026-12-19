@@ -343,6 +343,19 @@ import Testing
         #expect(snapshot.totals(dayID: try #require(receipt.dayID)).kcal == 140)
     }
 
+    @Test func firstChatAfterMidnightStartsTheWakingDay() async throws {
+        let root = URL.temporaryDirectory.appending(path: "FirstNightCoachDay-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = DiaryStore(directory: root); let profile = DiaryProfile(name: "Synthetic night chat", timeZoneID: "UTC")
+        _ = try await store.createProfile(profile)
+        // 01:00 on Jan 16 is still the Jan 15 waking day before the 4 am cutoff.
+        let turn = try await capturedTurn(store, text: "Late toast", photos: [], at: now.addingTimeInterval(17 * 3600), expectedProfileID: profile.id)
+        let receipt = try await store.applyCoachFood(turnID: turn.id, targetLocalDate: "2027-01-15", items: [food("Toast", 1, 90)], expectedProfileID: profile.id)
+        let snapshot = try await store.snapshotForExport()
+        #expect(receipt.dayID != nil && snapshot.activeDayID == receipt.dayID)
+        #expect(snapshot.days.map(\.localDate) == ["2027-01-15"])
+    }
+
     @Test func mixedManualAdditionAndCorrectionCommitTogetherAndReplay() async throws {
         let (store, profile, root) = try await fixture(); defer { try? FileManager.default.removeItem(at: root) }
         let day = try await store.snapshotForExport().days[0], items = [food("Eggs", 2, 140), food("Bread", 3, 240), food("Salad", 1, 40)]

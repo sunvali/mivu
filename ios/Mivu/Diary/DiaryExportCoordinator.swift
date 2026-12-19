@@ -152,8 +152,9 @@ struct DiaryExportCoordinator: Sendable {
         let root = ticket.request.sourceURL.deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "diary-replacement-" + UUID().uuidString)
         let destination = root.appending(path: "diary.sqlite")
-        var validated = false, ownsRoot = false
-        defer { if ownsRoot && !validated { try? FileManager.default.removeItem(at: root) } }
+        // Only a returned replacement hands its staging folder to the caller; every failure or cancellation removes it.
+        var handedOff = false, ownsRoot = false
+        defer { if ownsRoot && !handedOff { try? FileManager.default.removeItem(at: root) } }
         try Self.checkCapacity(at: root.deletingLastPathComponent(), source: ticket.request.sourceURL)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         ownsRoot = true
@@ -169,9 +170,9 @@ struct DiaryExportCoordinator: Sendable {
         }
         guard try DiaryArchive.completeSnapshot(at: destination, request: ticket.request) == replacement else { throw DiaryError.invalidData }
         let head = try DiaryArchive.cloneHead(at: destination, request: ticket.request)
-        validated = true
         try await checkpoint(.replacementValidated, destination)
         try Task.checkCancellation()
+        handedOff = true
         return DiaryPreparedReplacement(request: ticket.request, originalHead: ticket.head,
             protectedDatabaseURL: destination, head: head, legacySnapshot: ticket.request.storageVersion == 0 ? replacement : nil)
     }

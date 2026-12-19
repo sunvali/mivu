@@ -387,7 +387,7 @@ final class DiaryTransaction {
               head.revision == originalHead.revision, head.lineage == originalHead.lineage else { throw DiaryError.staleRevision }
         let previousRevision = originalHead.revision
         head.revision = previousRevision + 1
-        head.lineage = Array((originalHead.lineage ?? []).suffix(255)) + [UUID()]
+        head.lineage = DiarySnapshot.successorLineage(originalHead.lineage)
         try validateDiaryMetadataFields(schemaVersion: 1, revision: head.revision, profile: head.profile,
             lineage: head.lineage, previousDayConfirmedAt: head.previousDayConfirmedAt)
         head.effectiveConversationSegmentID = try database.effectiveConversationSegmentID(for: head)
