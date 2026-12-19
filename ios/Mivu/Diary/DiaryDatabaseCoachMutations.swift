@@ -227,16 +227,19 @@ extension DiaryTransaction {
         }
     }
     private func coachDay(_ date: String, turn: CoachTurn, activateIfEmpty: Bool = true, exact: Bool = false) throws -> TrackingDay {
-        let noon = try diaryDateOnlyInstant(date, zone: turn.captureTimeZoneID), current = diaryDateLabel(turn.capturedAt, zone: turn.captureTimeZoneID) == date
+        let noon = try diaryDateOnlyInstant(date, zone: turn.captureTimeZoneID)
+        let calendarDate = diaryDateLabel(turn.capturedAt, zone: turn.captureTimeZoneID), waking = wakingDateLabel(turn.capturedAt, zone: turn.captureTimeZoneID)
+        let active = date == calendarDate || date == waking ? try turn.activeDayID.map { try database.trackingDay(id: $0) } : nil
+        // A send after midnight is current for its waking date too, unless a later day already started (early start, flying west).
+        let current = date == calendarDate || (date == waking && (active == nil || active!.localDate <= waking))
         var rollsOver = false
         if !exact && current {
             if let id = turn.resolvedDayID { return try database.trackingDay(id: id) }
-            if let id = turn.activeDayID {
-                let active = try database.trackingDay(id: id), waking = wakingDateLabel(turn.capturedAt, zone: turn.captureTimeZoneID)
+            if let active {
                 // The open day also covers a waking date at or before it (before the cutoff, or after flying west), so food stays in it.
                 if waking <= active.localDate { return active }
                 // After the cutoff with yesterday still open (the app stayed open), this capture starts the new day.
-                rollsOver = active.localDate < waking && date == waking && head.activeDayID == id
+                rollsOver = active.localDate < waking && date == waking && head.activeDayID == active.id
                 if active.localDate != date && !rollsOver { throw DiaryError.ambiguousDay }
             }
         }

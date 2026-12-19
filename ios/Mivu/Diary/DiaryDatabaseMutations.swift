@@ -24,6 +24,13 @@ extension DiaryDatabase {
         return head
     }
 
+    /// The head this database was created from (an import), kept in its lineage so the source device can restore later.
+    func lineageAnchor() throws -> UUID? {
+        let statement = try mutationStatement("SELECT token FROM lineage_anchor WHERE id = 1")
+        defer { sqlite3_finalize(statement) }
+        return try mutationStep(statement) ? UUID(uuidString: try mutationText(statement, 0)) : nil
+    }
+
     func trackingDay(id: UUID) throws -> TrackingDay {
         let statement = try mutationStatement("SELECT payload FROM day WHERE id = ?", [.text(id.uuidString)])
         defer { sqlite3_finalize(statement) }
@@ -387,7 +394,7 @@ final class DiaryTransaction {
               head.revision == originalHead.revision, head.lineage == originalHead.lineage else { throw DiaryError.staleRevision }
         let previousRevision = originalHead.revision
         head.revision = previousRevision + 1
-        head.lineage = Array((originalHead.lineage ?? []).suffix(255)) + [UUID()]
+        head.lineage = DiarySnapshot.successorLineage(originalHead.lineage, pinning: try database.lineageAnchor())
         try validateDiaryMetadataFields(schemaVersion: 1, revision: head.revision, profile: head.profile,
             lineage: head.lineage, previousDayConfirmedAt: head.previousDayConfirmedAt)
         head.effectiveConversationSegmentID = try database.effectiveConversationSegmentID(for: head)

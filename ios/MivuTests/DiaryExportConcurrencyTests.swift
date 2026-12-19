@@ -312,10 +312,7 @@ import Testing
         #expect(await probe.reached)
         #expect(try f.durableState() == before && Data(contentsOf: f.url) == bytes)
         let candidate = try #require(await probe.url)
-        if stage == .replacementValidated {
-            #expect(FileManager.default.fileExists(atPath: candidate.path))
-            #expect(try ChatHistoryFixture.completeReference(databaseURL: candidate).revision == f.before.revision + 1)
-        } else { #expect(!FileManager.default.fileExists(atPath: candidate.path)) }
+        #expect(!FileManager.default.fileExists(atPath: candidate.deletingLastPathComponent().path))
         let payload = try f.payload(head: head)
         #expect(try await capturedSubmission(store, payload, expectedProfileID: f.profileID).id == payload.submissionID)
         try await coordinator.release(ticket)
@@ -718,7 +715,7 @@ import Testing
     }
 
     @Test(arguments: [DiaryExportStage.replacementBuild, .replacementValidated])
-    func replacementCancellationCleansOnlyIncompleteOwnedArtifacts(stage: DiaryExportStage) async throws {
+    func replacementCancellationCleansOwnedArtifacts(stage: DiaryExportStage) async throws {
         let f = try CaptureFixture(); defer { f.remove() }
         let store = DiaryStore(directory: f.root), gate = ExportStageGate(stage)
         _ = try await store.selectPagedProfile(f.profileID)
@@ -730,10 +727,7 @@ import Testing
         try await gate.waitUntilReached(); operation.cancel(); await gate.release()
         await #expect(throws: CancellationError.self) { try await operation.value }
         let candidate = try #require(await gate.visitedURL)
-        if stage == .replacementValidated {
-            #expect(FileManager.default.fileExists(atPath: candidate.path))
-            #expect(try ChatHistoryFixture.completeReference(databaseURL: candidate).revision == f.before.revision + 1)
-        } else { #expect(!FileManager.default.fileExists(atPath: candidate.path)) }
+        #expect(!FileManager.default.fileExists(atPath: candidate.deletingLastPathComponent().path))
         #expect(try f.durableState() == before)
         try await coordinator.release(ticket)
     }

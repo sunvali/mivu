@@ -740,7 +740,9 @@ enum DiaryCaptureResult: Equatable, Sendable {
                     guard selection == pending.0, !Task.isCancelled else { return }
                     backupStatus = await backup.status(profileID: owner)
                     if backupStatus.pendingError == nil { backupStatus.pendingError = String(localized: "Backup pending") }
-                    return
+                    // The failed revision may be retried later; a newer one queued meanwhile still runs now.
+                    backupScheduledRevision = backupRequested?.1
+                    continue
                 }
                 if selection == pending.0 { backupStatus = await backup.status(profileID: owner) }
             }
@@ -768,7 +770,14 @@ enum DiaryCaptureResult: Equatable, Sendable {
                 guard previous == archive.profile.id else { throw DiaryError.wrongOwner }
                 try await store.restore(archive, expectedProfileID: archive.profile.id)
                 try await install(try await store.diaryReadModel(expectedProfileID: archive.profile.id))
-            } else { try await install(try await store.importProfile(archive)); profiles = try await store.profiles() }
+            } else {
+                try await install(try await store.importProfile(archive)); profiles = try await store.profiles()
+                // A profile deleted earlier on this iPhone retired its backup settings; restoring it starts them fresh.
+                if let backup, backupGeneration == nil {
+                    backupGeneration = try await backup.authorizeRestoredProfile(archive.profile.id)
+                    backupStatus = await backup.status(profileID: archive.profile.id)
+                }
+            }
             restoreGeneration += 1; return true
         } catch { await recoverProfileSelection(previous); present(error); return false }
     }
