@@ -59,7 +59,8 @@ struct MorningCheckInCard: View {
             }
             HStack {
                 if let onTellCoach {
-                    Button("Tell Coach instead", action: onTellCoach).accessibilityIdentifier("morningTellCoach")
+                    Button(action: onTellCoach) { Text("Tell Coach instead").frame(minHeight: 44).contentShape(.rect) }
+                        .accessibilityIdentifier("morningTellCoach")
                 }
                 Spacer()
                 skipButton
@@ -67,6 +68,7 @@ struct MorningCheckInCard: View {
         }
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 20).fill(Color.diarySurface).shadow(color: .black.opacity(0.06), radius: 8, y: 3))
+        .task(id: todayWeight?.revision) { await loadWeights() }
     }
 
     private var card: some View {
@@ -104,14 +106,15 @@ struct MorningCheckInCard: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(wakingDayTitle(previous.day.localDate, relativeTo: day.localDate))
                 .font(.subheadline).foregroundStyle(Color.diarySecondary)
-            let kcal = previous.totals.kcal ?? 0
+            // Unknown while a meal waits for its estimate: a dash, not a false 0.
+            let kcal = previous.totals.kcal
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(kcal.formatted(.number.precision(.fractionLength(0))))
+                Text(kcal.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—")
                     .font(.title2.weight(.bold)).monospacedDigit().foregroundStyle(Color.diaryText)
                 Text(previousTarget.map { String(localized: "of \($0.formatted(.number.precision(.fractionLength(0)))) kcal") } ?? String(localized: "kcal"))
                     .font(.subheadline).foregroundStyle(Color.diarySecondary)
             }
-            if let target = previousTarget, target > 0 {
+            if let kcal, let target = previousTarget, target > 0 {
                 ProgressView(value: min(kcal / target, 1)).tint(Color.diaryEnergy)
                     .accessibilityLabel("Intake toward that day's goal")
             }
@@ -165,13 +168,14 @@ struct MorningCheckInCard: View {
     }
     private var skipButton: some View {
         Button { weightFocused = false; skippedDay = day.id.uuidString } label: {
-            Text("Skip").font(.subheadline.weight(.semibold)).frame(maxWidth: compact ? nil : .infinity, minHeight: 44)
+            Text("Skip").font(.subheadline.weight(.semibold)).frame(minWidth: 44, maxWidth: compact ? nil : .infinity, minHeight: 44)
+                .contentShape(.rect)
         }.accessibilityIdentifier("morningWeightSkip")
     }
     private var saveButton: some View {
         Button { Task { await save() } } label: {
             Group { if saving { ProgressView() } else { Text("Save") } }
-                .font(.subheadline.weight(.semibold)).frame(maxWidth: compact ? nil : .infinity, minHeight: compact ? 36 : 44)
+                .font(.subheadline.weight(.semibold)).frame(maxWidth: compact ? nil : .infinity, minHeight: 44)
                 .padding(.horizontal, compact ? 8 : 0)
         }.buttonStyle(.borderedProminent).tint(Color.diaryAccent).buttonBorderShape(.capsule)
             .disabled(enteredKg == nil || saving).accessibilityIdentifier("morningWeightSave")

@@ -120,3 +120,20 @@ import Testing
         #expect(usual([13, 14, 15].map { Self.meal(day: $0, 13, 0, timed: false) }).isEmpty)
     }
 }
+
+@Suite struct TodayTotalsTests {
+    @Test func pendingMealKeepsTheTotalUnknown() throws {
+        let start = try #require(ISO8601DateFormatter().date(from: "2026-10-20T05:00:00Z"))
+        let day = TrackingDay(localDate: "2026-10-20", timeZoneID: "UTC", startAt: start)
+        let head = DiaryHead(profile: DiaryProfile(name: "Synthetic today", timeZoneID: "UTC"), revision: 1,
+                             lineage: nil, activeDayID: day.id, previousDayConfirmedAt: nil, timelineGeneration: UUID())
+        let pending = MealReadModel(id: UUID(), dayID: day.id, capturedAt: start, eatenAt: start, revision: 0, timePrecision: nil,
+                                    items: [], submissions: [], photos: [], sourceTurnID: nil)
+        let waiting = DiaryReadModel(head: head, activeDay: day, meals: [pending], weight: nil, workouts: [], activeGoal: nil, pendingAnalysisCount: 1)
+        #expect(waiting.todayTotals.kcal == nil, "a pending meal is not 0 kcal")
+        let empty = DiaryReadModel(head: head, activeDay: day, meals: [], weight: nil, workouts: [], activeGoal: nil, pendingAnalysisCount: 0)
+        #expect(empty.todayTotals.kcal == 0, "nothing logged reads 0")
+        let elsewhere = DiaryReadModel(head: head, activeDay: day, meals: [], weight: nil, workouts: [], activeGoal: nil, pendingAnalysisCount: 1)
+        #expect(elsewhere.todayTotals.kcal == 0, "work pending on another day does not blank today")
+    }
+}

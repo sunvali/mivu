@@ -96,4 +96,14 @@ struct SeededGenerator: RandomNumberGenerator {
         let fresh = scheduler.next(after: input, now: input, surface: .today).beat
         #expect(fresh != .curlUp && fresh != .hugTail)
     }
+
+    @Test func resetForgetsTheCurl() {
+        var scheduler = scheduler()
+        var now = start.addingTimeInterval(95)
+        while scheduler.next(after: start, now: now, surface: .today).beat != .curlUp { now.addTimeInterval(3) }
+        scheduler.reset()
+        var beats: [PipIdleScheduler.Beat] = []
+        for _ in 0..<10 { now.addTimeInterval(3); beats.append(scheduler.next(after: start, now: now, surface: .today).beat) }
+        #expect(beats.contains { ![.blink, .doubleBlink, .earFlick].contains($0) }, "an awake Pip idles fully again")
+    }
 }

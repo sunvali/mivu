@@ -178,6 +178,7 @@ struct ManualNutritionView: View {
             }
             .disabled(saving || asking)
             .onChange(of: description) { _, _ in askID = UUID(); askFailed = false }
+            .onChange(of: model.selection) { _, selected in if let ownership, selected != ownership { dismiss() } }
             .scrollContentBackground(.hidden).background(Color.diaryCanvas)
             .scrollDismissesKeyboard(.interactively).foregroundStyle(Color.diaryText).tint(.diaryAccent)
             .navigationTitle(appendingTo == nil ? "Enter nutrition" : "Add food manually").navigationBarTitleDisplayMode(.inline)

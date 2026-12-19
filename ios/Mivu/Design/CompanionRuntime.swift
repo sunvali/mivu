@@ -256,6 +256,7 @@ import UIKit
 
     private func show(_ surface: CompanionSurface) {
         curled = false
+        scheduler.reset()
         displayedSurface = surface
         if let asset { rig?.visibleRect = asset.frames[surface == .coach ? "coach" : "today"] ?? rig?.visibleRect ?? .zero }
         rig?.apply(restPose(surface), animated: false)
@@ -308,7 +309,11 @@ import UIKit
             do { try await sleep(max(0, next.at.timeIntervalSince(now))) } catch { return }
             // The wait can outlast a touch, a reaction or a surface change; a beat chosen before them is stale.
             guard !Task.isCancelled, let rig, live, displayedPose == .resting, !gestureActive,
-                  lastInput <= now, displayedSurface == surface else { continue }
+                  lastInput <= now, displayedSurface == surface else {
+                // The scheduler already counted a stale hug or curl as played; Pip never did it.
+                if next.beat == .hugTail || next.beat == .curlUp { scheduler.reset() }
+                continue
+            }
             idleBeatCount += 1
             switch next.beat {
             case .blink: rig.blink()

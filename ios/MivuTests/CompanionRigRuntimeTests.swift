@@ -244,6 +244,14 @@ func animationKeys(in layer: CALayer) -> [String] {
         #expect(update(0.5) == update(0.5))
     }
 
+    @Test func runtimeUpdateChangesBetweenHiddenAndStill() {
+        func update(_ playback: MotionPolicy.Playback) -> DiaryRootView.RuntimeUpdate {
+            DiaryRootView.RuntimeUpdate(output: output(playback: playback), surface: .today, characterID: "pip",
+                                        darkMode: false, loaded: true, ready: true)
+        }
+        #expect(update(.hidden) != update(.staticPose), "uncovering a still Pip must re-attach the rig")
+    }
+
     /// Everything the rig shows: which parts are visible, where they are and how opaque.
     private func look(of rig: PipRigView, _ asset: PipRigAsset) -> [String] {
         asset.parts.map { part in
@@ -310,6 +318,23 @@ func animationKeys(in layer: CALayer) -> [String] {
         harness.release()
         #expect(await eventually { harness.sleeps > sleeps })
         #expect(runtime.idleBeatCount == 0)
+    }
+
+    @Test func staleCurlLeavesAnAwakePipIdlingFully() async throws {
+        let harness = IdleHarness()
+        harness.fast = true
+        let runtime = await ready(harness)
+        defer { runtime.stop() }
+        await runtime.apply(output(), darkMode: false)
+        #expect(await eventually(60) { runtime.playedGestures.last == "idle-hug-tail" }, "a quiet Pip hugs its tail")
+        harness.holdBeat = true
+        #expect(await eventually { harness.held != nil }, "the curl-up after the hug waits for its time")
+        runtime.earTwitch() // a touch that is not input: the held curl goes stale without moving lastInput
+        harness.release()
+        let awake: Set = ["idle-weight-shift", "idle-yawn", "idle-stretch", "idle-hug-tail"]
+        #expect(await eventually(30) { runtime.playedGestures.last.map(awake.contains) == true },
+                "Pip never curled, so the scheduler must not keep him to sleepy beats")
+        #expect(!runtime.curled)
     }
 
     @Test func wakeEndsInTheSurfacesRestingSet() async throws {

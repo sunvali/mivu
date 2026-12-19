@@ -626,7 +626,9 @@ private struct MoveMealSheet: View {
         do {
             let page = try await model.store.diaryHistory(before: historyCursor, expectedProfileID: ownerID)
             guard model.readModel?.profile.id == ownerID else { return }
-            destinations = page.days.map(\.day); historyCursor = page.cursor
+            // Earlier pages add to the list, so the days already shown (and a chosen one) stay.
+            destinations += page.days.map(\.day).filter { day in !destinations.contains { $0.id == day.id } }
+            historyCursor = page.hasMore ? page.cursor : nil
             if let original = model.day(originalDayID), !destinations.contains(where: { $0.id == originalDayID }) { destinations.append(original) }
         } catch { model.errorMessage = error.localizedDescription }
     }
