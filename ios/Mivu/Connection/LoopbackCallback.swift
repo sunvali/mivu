@@ -3,6 +3,7 @@ import Network
 
 @MainActor final class LoopbackCallback {
     private let timeout: Duration
+    private let readTimeout: Duration
     private(set) var listener: NWListener?
     private var callbackURL: URL?
     private var connections: [ObjectIdentifier: NWConnection] = [:]
@@ -15,7 +16,10 @@ import Network
     private var started = false
     private var stopped = false
 
-    init(timeout: Duration = .seconds(300)) { self.timeout = timeout }
+    init(timeout: Duration = .seconds(300), readTimeout: Duration = .seconds(10)) {
+        self.timeout = timeout
+        self.readTimeout = readTimeout
+    }
 
     func start() async throws -> URL {
         guard !started, !stopped else { throw OAuthError.alreadyConsumed }
@@ -41,6 +45,7 @@ import Network
                     self.ready?.resume(returning: url)
                     self.ready = nil
                 case .failed(let error): self.finish(.failure(error))
+                case .cancelled: self.finish(.failure(CancellationError()))
                 default: break
                 }
             }
@@ -110,6 +115,11 @@ import Network
         connections[ObjectIdentifier(connection)] = connection
         connection.start(queue: .main)
         read(connection, accumulated: Data())
+        // A silent socket must not hold one of the few slots until the whole sign-in times out.
+        Task { [weak self, readTimeout] in
+            try? await Task.sleep(for: readTimeout)
+            self?.close(connection)
+        }
     }
 
     private func read(_ connection: NWConnection, accumulated: Data) {
@@ -137,7 +147,11 @@ import Network
             respond(connection, status: 400); return
         }
         let parts = firstLine.split(separator: " ", omittingEmptySubsequences: false)
-        guard parts.count == 3, parts[0] == "GET", parts[2] == "HTTP/1.1",
+        let hosts = request.components(separatedBy: "\r\n").dropFirst()
+            .filter { $0.lowercased().hasPrefix("host:") }
+            .map { $0.dropFirst(5).trimmingCharacters(in: .whitespaces) }
+        guard !accepted, parts.count == 3, parts[0] == "GET", parts[2] == "HTTP/1.1",
+              parts[1].hasPrefix("/"), hosts == ["127.0.0.1:\(port)"],
               let url = URL(string: "http://127.0.0.1:\(port)\(parts[1])"),
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               components.percentEncodedPath == "/auth/callback", components.fragment == nil,

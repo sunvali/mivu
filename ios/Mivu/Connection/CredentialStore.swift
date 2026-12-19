@@ -36,10 +36,10 @@ struct CredentialStore: CredentialStoring {
     }
 
     func registrations() throws -> [AccountRegistration] {
+        // Attributes only: token blobs stay in the Keychain until one account is loaded.
         var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                   kSecAttrService as String: service,
                                   kSecReturnAttributes as String: true,
-                                  kSecReturnData as String: true,
                                   kSecMatchLimit as String: kSecMatchLimitAll]
         query[kSecAttrSynchronizable as String] = false
         var result: CFTypeRef?
@@ -50,9 +50,10 @@ struct CredentialStore: CredentialStoring {
         }
         return try items.compactMap { item in
             guard let account = item[kSecAttrAccount as String] as? String,
-                  account.hasPrefix("registration:"), let data = item[kSecValueData as String] as? Data else { return nil }
-            let registration = try JSONDecoder().decode(AccountRegistration.self, from: data)
-            guard account == "registration:\(registration.id)" else { throw CredentialStoreError.invalidRecord }
+                  account.hasPrefix("registration:"), let data = try read(account: account) else { return nil }
+            // A corrupt record hides only itself, never the other accounts.
+            guard let registration = try? JSONDecoder().decode(AccountRegistration.self, from: data),
+                  account == "registration:\(registration.id)" else { return nil }
             return registration
         }.sorted { $0.id < $1.id }
     }
@@ -78,10 +79,13 @@ struct CredentialStore: CredentialStoring {
         try write(data, account: "credentials:\(credentials.registrationID)")
     }
 
+    /// Ends the account here: a later sign-in starts fresh and may choose any ChatGPT account.
     func delete(registrationID: String) throws {
-        let status = SecItemDelete(baseQuery(account: "credentials:\(registrationID)") as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw CredentialStoreError.keychain(status)
+        for account in ["registration:\(registrationID)", "credentials:\(registrationID)"] {
+            let status = SecItemDelete(baseQuery(account: account) as CFDictionary)
+            guard status == errSecSuccess || status == errSecItemNotFound else {
+                throw CredentialStoreError.keychain(status)
+            }
         }
     }
 

@@ -16,7 +16,15 @@ actor AuthSession {
     private var trustedKeys: Data?
     private var refreshing: (id: UUID, task: Task<Credentials, any Error>)?
 
-    init(session: URLSession = .shared, store: any CredentialStoring = CredentialStore()) {
+    /// No cookies or HTTP cache: a stale key set must never answer the refetch after a key rotation.
+    private static let network: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: configuration)
+    }()
+
+    init(session: URLSession = AuthSession.network, store: any CredentialStoring = CredentialStore()) {
         self.session = session
         self.store = store
     }
@@ -62,18 +70,20 @@ actor AuthSession {
         try Task.checkCancellation()
         guard revision == generation, attempt == connectionAttempt else { throw SessionError.sessionChanged }
         guard let idToken = reply.id_token, !idToken.isEmpty else { throw SessionError.invalidResponse }
-        if trustedKeys == nil { trustedKeys = try await Self.fetchKeys(session: session) }
-        guard let keys = trustedKeys else { throw SessionError.invalidResponse }
+        var keys: Data
+        if let trustedKeys { keys = trustedKeys } else { keys = try await Self.fetchKeys(session: session) }
         let identity: VerifiedIdentity
         do {
             identity = try IDTokenValidator().validate(idToken, jwks: keys, clientID: code.issuedClientID,
                                                        nonce: nonce, now: now ?? .now)
-        } catch IDTokenError.unknownKey {
-            let refreshed = try await Self.fetchKeys(session: session)
-            trustedKeys = refreshed
-            identity = try IDTokenValidator().validate(idToken, jwks: refreshed, clientID: code.issuedClientID,
+        } catch IDTokenError.unknownKey, IDTokenError.invalidKey {
+            // Rotated keys, or a portal page in place of keys: fetch once more.
+            keys = try await Self.fetchKeys(session: session)
+            identity = try IDTokenValidator().validate(idToken, jwks: keys, clientID: code.issuedClientID,
                                                        nonce: nonce, now: now ?? .now)
         }
+        // Keys are kept only once they verified a token.
+        trustedKeys = keys
         try Task.checkCancellation()
         guard revision == generation, attempt == connectionAttempt else { throw SessionError.sessionChanged }
         guard expected == nil || expected?.identity == identity else { throw SessionError.identityMismatch }
@@ -220,7 +230,7 @@ actor AuthSession {
     }
 
     private static func fetchKeys(session: URLSession) async throws -> Data {
-        let (data, response) = try await send(URLRequest(url: jwksURL), session: session)
+        let (data, response) = try await send(URLRequest(url: jwksURL, cachePolicy: .reloadIgnoringLocalCacheData), session: session)
         guard response.statusCode == 200 else { throw SessionError.providerFailure(response.statusCode) }
         return data
     }
