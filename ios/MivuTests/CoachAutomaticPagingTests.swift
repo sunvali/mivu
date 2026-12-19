@@ -21,6 +21,7 @@ private actor AutomaticPageSource {
         case .latest: upper = total
         case .aroundTurn(let id): upper = id == CoachTimelineTestData.id(1) ? 20 : total
         case .before(let cursor): upper = Int(cursor.sequence) - 1
+        case .after(let cursor): return CoachTimelineTestData.page(Int(cursor.sequence) + 1...min(total, Int(cursor.sequence) + 20), total: total)
         default: throw CoachQueryError.invalidCursor
         }
         return CoachTimelineTestData.page(max(1, upper - 19)...upper, total: total)
@@ -48,9 +49,9 @@ private struct AutomaticPageHost: View {
         if let value = view as? CoachTimelineTable { return value }
         return view.subviews.lazy.compactMap { table(in: $0) }.first
     }
-    private func mount(_ model: CoachTimelineViewModel, jumpAction: (@MainActor () -> Void)? = nil) async throws -> (UIWindow, CoachTimelineTable, CoachTimelineView.Coordinator) {
+    private func mount(_ model: CoachTimelineViewModel, jumpAction: (@MainActor () -> Void)? = nil, height: CGFloat = 500) async throws -> (UIWindow, CoachTimelineTable, CoachTimelineView.Coordinator) {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene); window.frame = CGRect(x: 0, y: 0, width: 390, height: 500)
+        let window = UIWindow(windowScene: scene); window.frame = CGRect(x: 0, y: 0, width: 390, height: height)
         window.rootViewController = UIHostingController(rootView: AutomaticPageHost(model: model, jumpAction: jumpAction)); window.makeKeyAndVisible()
         try await waitFor { self.table(in: window)?.rows.isEmpty == false }
         let table = try #require(table(in: window)), coordinator = try #require(table.delegate as? CoachTimelineView.Coordinator)
@@ -221,6 +222,21 @@ private struct AutomaticPageHost: View {
         #expect(model.window.edgeState(.earlier) == .exhausted)
         #expect(coordinator.requestPageNearEdge(.earlier) == nil)
         #expect(await source.calls == 3)
+    }
+    @Test func shortPageInATallViewportStillLoadsLater() async throws {
+        let source = AutomaticPageSource(total: 40)
+        let model = CoachTimelineViewModel(source: { try await source.page($0, $1) })
+        await model.seek(.turn(CoachTimelineTestData.id(1)))
+        #expect(model.window.edgeState(.later) == .available)
+        let (window, table, coordinator) = try await mount(model, height: 3000)
+        defer { window.rootViewController = nil; window.isHidden = true }
+        revealStart(table, coordinator: coordinator)
+        let last = try #require(table.measuredFrames()[CoachTimelineTestData.id(20)])
+        let bottom = table.bounds.height - table.contentInset.bottom
+        try #require(last.maxY < bottom - 200)
+        let loading = try #require(coordinator.requestPageNearEdge(.later))
+        await loading.value
+        #expect(model.exchanges.count == 40)
     }
     @Test func measuredAutomaticEdgeDefersAtCapacityUntilInteractionEnds() async throws {
         let source = AutomaticPageSource(total: 160)

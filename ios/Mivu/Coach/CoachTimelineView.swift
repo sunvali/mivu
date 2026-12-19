@@ -317,7 +317,8 @@ struct CoachTimelineView: UIViewRepresentable {
                   let cell = table.visibleCells.compactMap({ $0 as? CoachTimelineCell }).first(where: { $0.rowID == edge.id }),
                   let anchor = table.measuredAnchor() else { return nil }
             let frame = cell.convert(cell.bounds, to: table).offsetBy(dx: -table.bounds.minX, dy: -table.bounds.minY)
-            let near = direction == .earlier ? abs(frame.minY) <= 200 : abs(frame.maxY - table.bounds.height + table.contentInset.bottom) <= 200
+            // One-sided: on a short page or a tall viewport the edge row sits well inside the screen and still counts.
+            let near = direction == .earlier ? frame.minY >= -200 : frame.maxY <= table.bounds.height - table.contentInset.bottom + 200
             guard near else { return nil }
             // Reservation/deduplication, failure retry and eviction remain the window's responsibility.
             return direction == .earlier ? owner.timeline.loadEarlier(anchor: anchor) : owner.timeline.loadLater(anchor: anchor)

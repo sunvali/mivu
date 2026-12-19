@@ -143,14 +143,15 @@ import Testing
         let currentIDs = coach.turns.map(\.id), active = f.diary.activeDay?.id
         let noChat = CoachNavigationRequest(identity: owner.identity, target: .day(empty.id), requestID: UUID())
         f.metrics.reset()
-        #expect(await coach.seek(noChat) == false)
+        // A failed link is still consumed, so its banner does not replay on every return to Coach.
+        #expect(await coach.follow(noChat))
         #expect(coach.timeline?.queryError == .noChatForDay(empty.id))
         #expect(coach.turns.map(\.id) == currentIDs)
         #expect(f.metrics.counters.coachPageReads == 1 && f.metrics.counters.decodedTurnPayloads == 0)
         let missingSourceID = UUID()
         let missingTurn = CoachNavigationRequest(identity: owner.identity, target: .turn(missingSourceID), requestID: UUID())
         f.metrics.reset()
-        #expect(await coach.seek(missingTurn) == false)
+        #expect(await coach.follow(missingTurn))
         #expect(coach.timeline?.queryError == .missingTurn(missingSourceID))
         #expect(coach.turns.map(\.id) == currentIDs && f.diary.activeDay?.id == active)
         #expect(f.metrics.counters.coachPageReads == 1 && f.metrics.counters.decodedTurnPayloads == 0)

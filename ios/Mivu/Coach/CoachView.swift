@@ -243,7 +243,7 @@ struct CoachView: View {
         .task(id: receiptRefreshKey) { await coach.refreshLinks() }
         .task(id: navigationRequest?.requestID) {
             guard let request = navigationRequest else { return }
-            if request.target != nil { _ = await coach.seek(request) }
+            guard await coach.follow(request) else { return }
             // The quote goes first: startReply refuses a composer that already has text.
             if let reply = request.reply, !Task.isCancelled, coach.startReply(reply) { editing = true }
             if let draft = request.draft, !Task.isCancelled { coach.prefill(draft) }
@@ -1075,14 +1075,7 @@ struct CoachView: View {
                 ForEach(Array(coach.attachmentDraft.attachments.enumerated()), id: \.element.id) { index, photo in
                     let remove = { _ = Task { try? await coach.attachmentDraft.remove(photo.id) } }
                     ZStack(alignment: .topTrailing) {
-                        Button { openCamera(replacing: photo.id) } label: {
-                            if let image = UIImage(data: photo.data) {
-                                // The fill and hairline keep a pale or cut-out photo reading as a tile.
-                                Image(uiImage: image).resizable().scaledToFill().frame(width: 60, height: 60)
-                                    .background(Color.diaryRule.opacity(0.3)).clipShape(RoundedRectangle(cornerRadius: 12))
-                                    .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.diaryRule, lineWidth: 0.5) }
-                            }
-                        }
+                        Button { openCamera(replacing: photo.id) } label: { CoachDraftThumbnail(id: photo.id, data: photo.data, limiter: coach.diary.photoWorkLimiter) }
                         .padding(.top, 8).padding(.trailing, 8)
                         .contextMenu {
                             Button("Retake", systemImage: "camera") { openCamera(replacing: photo.id) }
@@ -1372,5 +1365,29 @@ private struct ShownIfItFits<Content: View>: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { needs = $0 }
             }
             .overlay { if needs <= room { content } }
+    }
+}
+
+/// Decodes a small tile off the main thread once per photo, so typing in the composer never decodes full-size JPEGs.
+/// It shares the app's photo permits, so eight tiles never decode beside a photo being prepared all at once.
+private struct CoachDraftThumbnail: View {
+    let id: UUID
+    let data: Data
+    let limiter: PhotoWorkLimiter
+    @State private var image: CGImage?
+    var body: some View {
+        // The fill and hairline keep a pale or cut-out photo reading as a tile.
+        Color.diaryRule.opacity(0.3)
+            .overlay { if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() } }
+            .frame(width: 60, height: 60).clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.diaryRule, lineWidth: 0.5) }
+            // A retake keeps the photo's ID but brings new bytes; the size tells them apart without comparing every byte.
+            .task(id: "\(id)-\(data.count)") {
+                let data = data
+                // The nonisolated permit work runs off the main actor and belongs to this view's task, so leaving cancels it.
+                let decoded = try? await limiter.withPermit { try DiaryPhotoLoader.decode(data, pixelSize: 240).image }
+                guard !Task.isCancelled else { return }
+                image = decoded
+            }
     }
 }

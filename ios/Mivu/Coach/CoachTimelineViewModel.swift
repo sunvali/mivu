@@ -37,6 +37,12 @@ struct CoachTimelineRefresh: Sendable {
         var id = UUID()
     }
     private var pendingReplacement: ReplacementIntent?
+    private var roomWaiter: CheckedContinuation<Void, Never>?
+    private func retryDeferredReplacement() { roomWaiter?.resume(); roomWaiter = nil }
+    private func abandonWaiting(_ request: CoachPageRequest) {
+        guard roomWaiter != nil, pendingReplacement?.request == request else { return }
+        pendingReplacement = nil; retryDeferredReplacement()
+    }
     private var replacementTask: Task<Void, Never>?
     private var retiredRequests: [UUID: Task<Void, Never>] = [:]
     private var mutationGeneration = UUID()
@@ -60,7 +66,9 @@ struct CoachTimelineRefresh: Sendable {
     func jumpToLatest() async { await loadLatest() }
     func seek(_ target: CoachSeekTarget) async {
         let request: CoachPageRequest = switch target { case .turn(let id): .aroundTurn(id); case .day(let id): .atDay(id) }
-        await beginReplacement(request).value
+        let task = beginReplacement(request)
+        // A seek given up while it waits for room must not evict a page later.
+        await withTaskCancellationHandler { await task.value } onCancel: { Task { @MainActor in self.abandonWaiting(request) } }
     }
 
     /// New navigation coalesces to one pending intent while an older read drains.
@@ -93,6 +101,9 @@ struct CoachTimelineRefresh: Sendable {
             guard window.reserveReplacement(anchor: window.viewportAnchor) else {
                 replacementID = nil
                 isLoadDeferred = true; error = nil; queryError = nil
+                // A full window evicts only once the reader settles or a retired read exits; keep the intent until then.
+                pendingReplacement = intent
+                await withCheckedContinuation { roomWaiter = $0 }
                 continue
             }
             recordCapacity()
@@ -142,7 +153,8 @@ struct CoachTimelineRefresh: Sendable {
             }
             replacementID = nil
         }
-        replacementID = nil
+        // Nothing waits any more: every intent was applied, dropped or abandoned.
+        replacementID = nil; isLoadDeferred = false
     }
 
     @discardableResult func loadEarlier(anchor: CoachViewportAnchor?) -> Task<Void, Never>? { load(.earlier, anchor: anchor) }
@@ -163,6 +175,7 @@ struct CoachTimelineRefresh: Sendable {
             defer {
                 window.finishRead(reservation)
                 retiredRequests[reservation.id] = nil
+                retryDeferredReplacement()
                 if current == generation, requestIDs[direction] == reservation.id {
                     requests[direction] = nil
                     requestIDs[direction] = nil
@@ -197,6 +210,7 @@ struct CoachTimelineRefresh: Sendable {
         case .latest: restoration = .none
         case .history(let anchor): restoration = .preserve(anchor)
         }
+        if !isInteracting { retryDeferredReplacement() }
     }
 
     @discardableResult func apply(_ changes: DiaryChanges) -> Task<Void, Never>? {
@@ -284,9 +298,10 @@ struct CoachTimelineRefresh: Sendable {
     }
     /// Abandon only the source-owning navigation; resident deltas and edge work stay owned.
     func abandonReplacement(sourceGeneration: UUID) {
-        guard generation == sourceGeneration, replacementID != nil else { return }
+        guard generation == sourceGeneration, replacementID != nil || roomWaiter != nil else { return }
         replacementID = nil
         if pendingReplacement?.generation == sourceGeneration { pendingReplacement = nil }
+        retryDeferredReplacement()
     }
 
     private func supersede() {
@@ -298,6 +313,7 @@ struct CoachTimelineRefresh: Sendable {
         pendingChangedIDs = []
         pendingLatestChange = false
         pendingReplacement = nil
+        retryDeferredReplacement()
     }
     private func retirePagingRequests() {
         for reservation in Array(window.reservations.values) {

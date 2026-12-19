@@ -13,6 +13,8 @@ struct CoachCameraView: View {
     @State private var error: String?
     @State private var importing: Task<Void, Never>?
     @State private var closing = false
+    /// Set in the tap itself, before the camera can publish that it is busy, so a double tap adds one photo.
+    @State private var adding = false
     @State private var shotsAdded = 0
     @State private var timer = CameraTimer()
     // One flash choice for every mivu camera.
@@ -134,7 +136,7 @@ struct CoachCameraView: View {
             Label("Choose photos", systemImage: "photo.on.rectangle").labelStyle(.titleAndIcon).frame(minHeight: 52)
         }
         .accessibilityIdentifier("coachCameraLibrary")
-        .disabled(draft.isPreparing || (retaking == nil && draft.attachments.count >= 8))
+        .disabled(draft.isPreparing || adding || state.isCapturing || (retaking == nil && draft.attachments.count >= 8))
     }
     private var shutterButton: some View {
         Button { shutter() } label: {
@@ -148,7 +150,7 @@ struct CoachCameraView: View {
         .accessibilityIdentifier("coachCameraShutter")
     }
     private var shutterDisabled: Bool {
-        !state.isRunning || state.isCapturing || draft.isPreparing || scene != .active || closing || timer.remaining != nil
+        !state.isRunning || state.isCapturing || adding || draft.isPreparing || scene != .active || closing || timer.remaining != nil
             || (atTable && draft.attachments.count >= 8)
     }
     /// At the table the camera stays for the next plate; otherwise a photo returns straight to Coach.
@@ -211,14 +213,22 @@ struct CoachCameraView: View {
         Task { try? await camera.choosePhotos(); guard !closing else { return }; selected = []; showLibrary = true }
     }
     private func shutter() {
+        guard !adding else { return }; adding = true
         importing = Task {
+            defer { adding = false }
             do { try await draft.capture(using: camera, presentationID: presentationID, replacing: retaking, flash: AVCaptureDevice.FlashMode(rawValue: flash) ?? .auto); added() }
             catch { if !Task.isCancelled, !closing { self.error = String(localized: "Could not take photo. Your note and other photos are kept.") } }
         }
     }
     private func importData(_ data: Data) {
+        guard !adding else { return }; adding = true
         importing = Task {
-            do { _ = try await draft.importSelections([.init { data }], presentationID: presentationID); added() }
+            defer { adding = false }
+            do {
+                if let retaking { try await draft.retake(retaking, selection: .init { data }, presentationID: presentationID) }
+                else if try await !draft.importSelections([.init { data }], presentationID: presentationID).isEmpty { throw DiaryError.invalidData }
+                added()
+            }
             catch { if !Task.isCancelled, !closing { self.error = String(localized: "Could not add photo. Your input is kept.") } }
         }
     }
