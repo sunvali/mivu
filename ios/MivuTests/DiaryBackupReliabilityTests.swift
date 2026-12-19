@@ -22,11 +22,16 @@ import Testing
         let destination = try folder(root, "Shared")
         let store = DiaryStore(directory: root.appending(path: "Diary")), profile = DiaryProfile(name: "Synthetic offline")
         _ = try await store.createProfile(profile)
+        // Past the two kept anchors, so only the own-write rule can prove the folder copy.
+        try await edit(store, profile.id, times: 2)
         let backup = FolderBackup(directory: root.appending(path: "Metadata"))
         await backup.selectProfile(profile.id)
         try await backup.selectFolder(destination, profileID: profile.id)
         let generation = try await backup.generation(profileID: profile.id)
         try await backup.save(try await store.snapshotForExport(), generation: generation)
+        // Choosing the same folder again renews its bookmark the way a stale bookmark is renewed.
+        try await backup.selectFolder(destination, profileID: profile.id)
+        #expect(await backup.status(profileID: profile.id).savedAt != nil)
         try await edit(store, profile.id, times: 300)
         let latest = try await store.snapshotForExport()
         try await backup.save(latest, generation: generation)
@@ -49,6 +54,57 @@ import Testing
         try await phone.updateProfile(DiaryProfile(id: profile.id, name: "Synthetic fork"))
         try await edit(tablet, profile.id, times: 1)
         await #expect(throws: DiaryError.staleArchive) { try await phone.restore(try await tablet.snapshotForExport()) }
+    }
+
+    @Test func firstTransferToANewDeviceStaysRestorableAfterLongHistory() async throws {
+        let root = try temporaryDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+        let phone = DiaryStore(directory: root.appending(path: "Phone")), tablet = DiaryStore(directory: root.appending(path: "Tablet"))
+        let profile = DiaryProfile(name: "Synthetic moved")
+        _ = try await phone.createProfile(profile)
+        try await edit(phone, profile.id, times: 5)
+        _ = try await tablet.importProfile(try await phone.snapshotForExport())
+        try await edit(tablet, profile.id, times: 300)
+        let ahead = try await tablet.snapshotForExport()
+        try await phone.restore(ahead)
+        #expect(try await phone.snapshotForExport().profile.name == ahead.profile.name)
+    }
+
+    @Test func ownBackupSurvivesLongOfflineHistoryAfterARestore() async throws {
+        let root = try temporaryDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+        let destination = try folder(root, "Shared")
+        let phone = DiaryStore(directory: root.appending(path: "Phone")), tablet = DiaryStore(directory: root.appending(path: "Tablet"))
+        let profile = DiaryProfile(name: "Synthetic offline restore")
+        _ = try await phone.createProfile(profile)
+        try await edit(phone, profile.id, times: 2)
+        let backup = FolderBackup(directory: root.appending(path: "Metadata"))
+        await backup.selectProfile(profile.id)
+        try await backup.selectFolder(destination, profileID: profile.id)
+        let generation = try await backup.generation(profileID: profile.id)
+        try await backup.save(try await phone.snapshotForExport(), generation: generation)
+        _ = try await tablet.importProfile(try await phone.snapshotForExport())
+        try await edit(tablet, profile.id, times: 1)
+        try await phone.restore(try await tablet.snapshotForExport())
+        try await edit(phone, profile.id, times: 300)
+        let latest = try await phone.snapshotForExport()
+        try await backup.save(latest, generation: generation)
+        #expect(try DiaryArchive.read(destination.appending(path: FolderBackup.filename(profileID: profile.id))) == latest)
+    }
+
+    @Test func olderBackupLosingToANewerOneRecordsNoConflict() async throws {
+        let root = try temporaryDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+        let destination = try folder(root, "Shared")
+        let store = DiaryStore(directory: root.appending(path: "Diary")), profile = DiaryProfile(name: "Synthetic overlap")
+        _ = try await store.createProfile(profile)
+        let older = try await store.snapshotForExport()
+        try await edit(store, profile.id, times: 1)
+        let backup = FolderBackup(directory: root.appending(path: "Metadata"))
+        await backup.selectProfile(profile.id)
+        try await backup.selectFolder(destination, profileID: profile.id)
+        let generation = try await backup.generation(profileID: profile.id)
+        try await backup.save(try await store.snapshotForExport(), generation: generation)
+        await #expect(throws: DiaryError.staleArchive) { try await backup.save(older, generation: generation) }
+        let status = await backup.status(profileID: profile.id)
+        #expect(status.savedAt != nil && status.pendingError == nil)
     }
 
     @Test func missingFolderIsNotReportedAsSaved() async throws {
@@ -155,6 +211,17 @@ import Testing
         try await store.restore(newer)
         let staging = try FileManager.default.contentsOfDirectory(atPath: diary.path).filter { $0.hasPrefix("diary-replacement-") }
         #expect(staging.isEmpty)
+    }
+
+    @Test func launchSweepsAbandonedStaging() async throws {
+        let root = try temporaryDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = DiaryStore(directory: root)
+        _ = try await store.createProfile(DiaryProfile(name: "Synthetic sweep"))
+        let abandoned = root.appending(path: "diary-replacement-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: abandoned, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -2 * 3600)], ofItemAtPath: abandoned.path)
+        _ = try await store.profiles()
+        #expect(!FileManager.default.fileExists(atPath: abandoned.path))
     }
 
     @Test func oneDamagedProfileDoesNotHideTheOthers() async throws {

@@ -741,7 +741,7 @@ enum DiaryCaptureResult: Equatable, Sendable {
                     backupStatus = await backup.status(profileID: owner)
                     if backupStatus.pendingError == nil { backupStatus.pendingError = String(localized: "Backup pending") }
                     // The failed revision may be retried later; a newer one queued meanwhile still runs now.
-                    backupScheduledRevision = nil
+                    backupScheduledRevision = backupRequested?.1
                     continue
                 }
                 if selection == pending.0 { backupStatus = await backup.status(profileID: owner) }

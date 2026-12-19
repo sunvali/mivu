@@ -118,6 +118,7 @@ actor DiaryStore {
     }
     func profiles() throws -> [DiaryProfile] {
         guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
+        sweepAbandonedReplacements()
         let ids = Set(try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .filter { ["sqlite", "json"].contains($0.pathExtension) }.compactMap { UUID(uuidString: $0.deletingPathExtension().lastPathComponent) })
         // One damaged profile must not hide the healthy ones; only when none opens (a locked phone) is it an error.

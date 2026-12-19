@@ -715,7 +715,7 @@ import Testing
     }
 
     @Test(arguments: [DiaryExportStage.replacementBuild, .replacementValidated])
-    func replacementCancellationCleansOnlyIncompleteOwnedArtifacts(stage: DiaryExportStage) async throws {
+    func replacementCancellationCleansOwnedArtifacts(stage: DiaryExportStage) async throws {
         let f = try CaptureFixture(); defer { f.remove() }
         let store = DiaryStore(directory: f.root), gate = ExportStageGate(stage)
         _ = try await store.selectPagedProfile(f.profileID)

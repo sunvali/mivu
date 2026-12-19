@@ -97,6 +97,7 @@ actor FolderBackup {
         }
         if retired { try await removeProfile(profileID) }
         return try metadata {
+            guard selectedProfileID == profileID else { throw DiaryError.wrongOwner }
             var configuration = try self.configuration(profileID) ?? Configuration()
             if retired { configuration = Configuration() }
             configuration.generation = UUID()
@@ -144,6 +145,7 @@ actor FolderBackup {
             if sameFolder, let formerBookmark, let head = configuration.acknowledgedHeads?[formerBookmark.base64EncodedString()] {
                 configuration.acknowledgedHeads?[bookmark.base64EncodedString()] = head
             }
+            if sameFolder, configuration.acknowledgedBookmark == formerBookmark { configuration.acknowledgedBookmark = bookmark }
             let retainedKeys = Set(configuration.destinations.map { $0.base64EncodedString() })
             configuration.acknowledgedHeads = configuration.acknowledgedHeads?.filter { retainedKeys.contains($0.key) }
             if !sameFolder {
@@ -203,12 +205,14 @@ actor FolderBackup {
         }
     }
 
-    private func recordFailure(_ error: Error, profileID: UUID, generation: UUID, bookmark: Data?) {
+    private func recordFailure(_ error: Error, profileID: UUID, generation: UUID, bookmark: Data?, revision: Int? = nil) {
         // A switched profile or cancelled task is not a backup failure.
         guard !(error is CancellationError), error as? DiaryError != .wrongOwner else { return }
         try? metadata {
+            // A newer save already owns the folder; an older one losing to it is not a failure.
             guard var current = try configuration(profileID), !current.retired,
-                  current.generation == generation, current.bookmark == bookmark else { return }
+                  current.generation == generation, current.bookmark == bookmark,
+                  revision.map({ $0 >= (current.revision ?? 0) }) ?? true else { return }
             current.pendingError = error.localizedDescription
             configurations[profileID] = current
             try persist(current, profileID: profileID)
@@ -247,31 +251,29 @@ actor FolderBackup {
 
     func save(_ snapshot: DiarySnapshot, generation: UUID) async throws {
         let snapshot = snapshot.withoutHealthWorkouts()
-        try refreshStaleBookmark(snapshot.profile.id, generation: generation)
-        let selection = try selectedConfiguration(snapshot.profile.id, generation: generation)
-        guard selection.bookmark != nil else { return }
+        guard var bookmark = try selectedConfiguration(snapshot.profile.id, generation: generation).bookmark else { return }
         do {
+            bookmark = try renewedBookmark(bookmark, profileID: snapshot.profile.id)
             let data = try DiaryArchive.encode(snapshot)
             let intent = try beginSave(snapshot, generation: generation)
             try await Self.write(data, snapshot: snapshot, folder: resolve(intent.configuration.bookmark!), acknowledgedHead: acknowledgedHead(intent))
             try acknowledgement(intent).commit()
             try await cleanFormerDestinations(intent)
         } catch {
-            recordFailure(error, profileID: snapshot.profile.id, generation: generation, bookmark: selection.bookmark)
+            recordFailure(error, profileID: snapshot.profile.id, generation: generation, bookmark: bookmark, revision: snapshot.revision)
             throw error
         }
     }
 
     func save(_ request: DiaryExportRequest, coordinator: DiaryExportCoordinator) async throws {
         guard let generation = request.backupGeneration else { throw DiaryError.wrongOwner }
-        try refreshStaleBookmark(request.profileID, generation: generation)
-        let selection = try selectedConfiguration(request.profileID, generation: generation)
-        guard selection.bookmark != nil else { return }
-        var ticket: DiaryExportTicket?
+        guard var bookmark = try selectedConfiguration(request.profileID, generation: generation).bookmark else { return }
+        var ticket: DiaryExportTicket?, revision = request.head.revision
         do {
+            bookmark = try renewedBookmark(bookmark, profileID: request.profileID)
             let cloned = try await coordinator.makeClone(request); ticket = cloned
             let content = try await coordinator.archiveContent(cloned).snapshot.withoutHealthWorkouts()
-            let archive = (snapshot: content, data: try DiaryArchive.encode(content))
+            let archive = (snapshot: content, data: try DiaryArchive.encode(content)); revision = content.revision
             let intent = try beginSave(archive.snapshot, generation: generation)
             let folder = try resolve(intent.configuration.bookmark!)
             let target = folder.appendingPathComponent(Self.filename(profileID: request.profileID))
@@ -291,7 +293,7 @@ actor FolderBackup {
             try await coordinator.release(cloned); ticket = nil
         } catch {
             if let ticket { try? await coordinator.release(ticket) }
-            recordFailure(error, profileID: request.profileID, generation: generation, bookmark: selection.bookmark)
+            recordFailure(error, profileID: request.profileID, generation: generation, bookmark: bookmark, revision: revision)
             throw error
         }
     }
@@ -315,6 +317,8 @@ actor FolderBackup {
             }
             if let firstError { throw firstError }
             try metadata {
+                // Another call may have configured the profile while folders were cleaned; never retire that.
+                guard try self.configuration(profileID)?.generation == recoverable.generation else { throw DiaryError.wrongOwner }
                 var configuration = recoverable
                 configuration.retired = true; configuration.bookmark = nil; configuration.previousBookmarks = nil
                 configuration.savedAt = nil; configuration.acknowledgedBookmark = nil; configuration.acknowledgedHeads = nil; configuration.pendingError = nil
@@ -331,11 +335,11 @@ actor FolderBackup {
         intent.configuration.acknowledgedHeads?[intent.configuration.bookmark!.base64EncodedString()]
     }
 
-    /// A stale but resolvable bookmark is renewed in place; the same folder keeps its acknowledged head.
-    private func refreshStaleBookmark(_ profileID: UUID, generation: UUID) throws {
-        guard let bookmark = try selectedConfiguration(profileID, generation: generation).bookmark,
-              let resolved = try? resolveMarkingStale(bookmark), resolved.stale else { return }
+    /// A stale but resolvable bookmark is renewed in place; the same folder keeps its acknowledged head and save.
+    private func renewedBookmark(_ bookmark: Data, profileID: UUID) throws -> Data {
+        guard let resolved = try? resolveMarkingStale(bookmark), resolved.stale else { return bookmark }
         try selectFolder(resolved.url, profileID: profileID)
+        return try metadata { try configuration(profileID)?.bookmark } ?? bookmark
     }
 
     // Provider coordination can block for a long time, so it runs off this actor.

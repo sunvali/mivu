@@ -122,7 +122,7 @@ enum DiaryArchive {
         let days = Set(result.days.map(\.id)), kept = Set(result.workouts.map(\.id)).union(result.deletedWorkoutIDs)
         result.workouts += original.workouts.filter { $0.isFromHealth && days.contains($0.dayID) && !kept.contains($0.id) }
         result.revision = max(incoming.revision, original.revision) + 1
-        result.lineage = DiarySnapshot.successorLineage(incoming.lineage, anchor: incoming.lineage?.last)
+        result.lineage = DiarySnapshot.restoredLineage(incoming.lineage)
         return result
     }
 }
