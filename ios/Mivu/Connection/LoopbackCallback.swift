@@ -44,8 +44,9 @@ import Network
                     self.callbackURL = url
                     self.ready?.resume(returning: url)
                     self.ready = nil
-                case .failed(let error): self.finish(.failure(error))
-                case .cancelled: self.finish(.failure(CancellationError()))
+                // An accepted callback is already finishing with its result.
+                case .failed(let error) where !self.accepted: self.finish(.failure(error))
+                case .cancelled where !self.accepted: self.finish(.failure(CancellationError()))
                 default: break
                 }
             }
@@ -53,7 +54,8 @@ import Network
         deadline = Task { [weak self, timeout] in
             do { try await Task.sleep(for: timeout) }
             catch { return }
-            self?.finish(.failure(CallbackError.timedOut))
+            guard let self, !self.accepted else { return }
+            self.finish(.failure(CallbackError.timedOut))
         }
         return try await withTaskCancellationHandler {
             try Task.checkCancellation()
@@ -141,13 +143,15 @@ import Network
     }
 
     private func handle(_ bytes: Data, connection: NWConnection) {
+        // Only the header block counts; anything after the blank line is body or a pipelined request.
         guard let request = String(data: bytes, encoding: .utf8),
-              let firstLine = request.components(separatedBy: "\r\n").first,
+              let headers = request.components(separatedBy: "\r\n\r\n").first?.components(separatedBy: "\r\n"),
+              let firstLine = headers.first,
               let base = callbackURL, let port = base.port else {
             respond(connection, status: 400); return
         }
         let parts = firstLine.split(separator: " ", omittingEmptySubsequences: false)
-        let hosts = request.components(separatedBy: "\r\n").dropFirst()
+        let hosts = headers.dropFirst()
             .filter { $0.lowercased().hasPrefix("host:") }
             .map { $0.dropFirst(5).trimmingCharacters(in: .whitespaces) }
         guard !accepted, parts.count == 3, parts[0] == "GET", parts[2] == "HTTP/1.1",

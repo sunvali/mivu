@@ -92,10 +92,21 @@ import Testing
         #expect(try await received.value == url)
     }
 
+    @Test(.timeLimit(.minutes(1))) func cancelledListenerEndsPendingReceive() async throws {
+        let callback = LoopbackCallback()
+        _ = try await callback.start()
+        let received = Task { try await callback.receive { _ in } }
+        await Task.yield()
+        callback.listener?.cancel()
+        await #expect(throws: CancellationError.self) { try await received.value }
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: [
         "GET @synthetic.invalid/auth/callback HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\n\r\n",
         "GET /auth/callback HTTP/1.1\r\nHost: synthetic.invalid\r\n\r\n",
         "GET /auth/callback HTTP/1.1\r\n\r\n",
+        "GET /auth/callback HTTP/1.1\r\n\r\nHost: 127.0.0.1:PORT\r\n\r\n",
+        "GET /auth/callback HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nHost: 127.0.0.1:PORT\r\n\r\n",
     ])
     func refusesForeignHostOrRequestTarget(request: String) async throws {
         let listener = LoopbackCallback()

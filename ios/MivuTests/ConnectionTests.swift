@@ -341,6 +341,28 @@ extension ConnectionTests {
         #expect(connection.activeRegistrationID != nil && connection.activeRegistrationID != expired.registrationID)
     }
 
+    @Test func expiredSessionOnIneligiblePlanOffersSignInAgain() async throws {
+        let store = ConnectionCredentialStore()
+        let credentials = savedCredentials(now: .now)
+        try store.replace(credentials)
+        let session = syntheticSession { _ in SessionReply(status: 400, data: Data(#"{"error":"invalid_grant"}"#.utf8)) }
+        let preferences = UserDefaults(suiteName: UUID().uuidString)!
+        for key in ["selectedRegistrationID", "notEligibleRegistrationID", "notEligibleNoticeSeenRegistrationID"] {
+            preferences.set(credentials.registrationID, forKey: key)
+        }
+        preferences.set(true, forKey: "openAISharingConsent")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let connection = ChatGPTConnection(auth: AuthSession(session: session, store: store),
+            client: ResponsesClient(session: session), jobStore: ProbeJobStore(directory: directory), preferences: preferences)
+        await connection.restore()
+        #expect(connection.accountState == .disconnected)
+        #expect(connection.notice == .revoked)
+        for key in ["selectedRegistrationID", "notEligibleRegistrationID", "notEligibleNoticeSeenRegistrationID"] {
+            #expect(preferences.string(forKey: key) == nil)
+        }
+    }
+
     @Test func selectedKeychainRegistrationRestoresWithoutChoosingAnother() async throws {
         let store = CredentialStore(service: "com.yakov103.mivu.tests.connection.\(UUID().uuidString)")
         let selected = savedCredentials(now: .now, expired: false)

@@ -81,7 +81,7 @@ struct CredentialStore: CredentialStoring {
 
     /// Ends the account here: a later sign-in starts fresh and may choose any ChatGPT account.
     func delete(registrationID: String) throws {
-        for account in ["registration:\(registrationID)", "credentials:\(registrationID)"] {
+        for account in ["credentials:\(registrationID)", "registration:\(registrationID)"] {
             let status = SecItemDelete(baseQuery(account: account) as CFDictionary)
             guard status == errSecSuccess || status == errSecItemNotFound else {
                 throw CredentialStoreError.keychain(status)

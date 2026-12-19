@@ -362,6 +362,9 @@ final class ChatGPTConnection {
         } catch ResponsesClient.Failure.notEligible {
             guard revision == generation else { return }
             markNotEligible(await auth.snapshot())
+        } catch SessionError.invalidRefresh {
+            guard revision == generation else { return }
+            await reflectFailure(SessionError.invalidRefresh, revision: revision)
         } catch {}
     }
 
@@ -634,7 +637,11 @@ final class ChatGPTConnection {
             notice = .revoked
         } else if error as? SessionError == .invalidRefresh || snapshot == nil {
             // The expired session is gone, so the next sign-in may choose any ChatGPT account.
-            if error as? SessionError == .invalidRefresh { preferences.removeObject(forKey: "selectedRegistrationID") }
+            if error as? SessionError == .invalidRefresh {
+                for key in ["selectedRegistrationID", "notEligibleRegistrationID", "notEligibleNoticeSeenRegistrationID"] {
+                    preferences.removeObject(forKey: key)
+                }
+            }
             accountState = .disconnected; models = []; selectedModel = ""; notice = .revoked
         } else if error as? SessionError == .planPermissionMissing { accountState = .planPermissionMissing; notice = .permission }
         else { notice = job == nil ? .unavailable : .retry }
