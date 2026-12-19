@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Testing
 @testable import Mivu
 
@@ -74,5 +75,63 @@ import Testing
         request.setValue(String(repeating: "x", count: 17000), forHTTPHeaderField: "X-Synthetic")
         let (_, large) = try await URLSession.shared.data(for: request)
         #expect((large as? HTTPURLResponse)?.statusCode == 400)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func stalledConnectionsTimeOutAndFreeTheCallback() async throws {
+        let listener = LoopbackCallback(readTimeout: .milliseconds(200))
+        defer { listener.stop() }
+        let url = try await listener.start()
+        let received = Task { try await listener.receive { _ in } }
+        let port = try #require(url.port.flatMap { NWEndpoint.Port(rawValue: UInt16($0)) })
+        let stalled = (0..<4).map { _ in NWConnection(host: "127.0.0.1", port: port, using: .tcp) }
+        defer { stalled.forEach { $0.cancel() } }
+        stalled.forEach { $0.start(queue: .main) }
+        try await Task.sleep(for: .milliseconds(600))
+        let (_, response) = try await URLSession.shared.data(from: url)
+        #expect((response as? HTTPURLResponse)?.statusCode == 200)
+        #expect(try await received.value == url)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func cancelledListenerEndsPendingReceive() async throws {
+        let callback = LoopbackCallback()
+        _ = try await callback.start()
+        let received = Task { try await callback.receive { _ in } }
+        await Task.yield()
+        callback.listener?.cancel()
+        await #expect(throws: CancellationError.self) { try await received.value }
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [
+        "GET @synthetic.invalid/auth/callback HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\n\r\n",
+        "GET /auth/callback HTTP/1.1\r\nHost: synthetic.invalid\r\n\r\n",
+        "GET /auth/callback HTTP/1.1\r\n\r\n",
+        "GET /auth/callback HTTP/1.1\r\n\r\nHost: 127.0.0.1:PORT\r\n\r\n",
+        "GET /auth/callback HTTP/1.1\r\nHost: 127.0.0.1:PORT\r\nHost: 127.0.0.1:PORT\r\n\r\n",
+    ])
+    func refusesForeignHostOrRequestTarget(request: String) async throws {
+        let listener = LoopbackCallback()
+        defer { listener.stop() }
+        let url = try await listener.start()
+        let received = Task { try await listener.receive { _ in } }
+        defer { received.cancel() }
+        let port = try #require(url.port)
+        let reply = try await rawExchange(request.replacingOccurrences(of: "PORT", with: "\(port)"), port: port)
+        #expect(reply.hasPrefix("HTTP/1.1 400"))
+    }
+}
+
+/// Sends exact request bytes, which URLSession would normalize, and returns the reply.
+private func rawExchange(_ request: String, port: Int) async throws -> String {
+    let connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: UInt16(port))!, using: .tcp)
+    defer { connection.cancel() }
+    connection.start(queue: .main)
+    return try await withCheckedThrowingContinuation { continuation in
+        connection.send(content: Data(request.utf8), completion: .contentProcessed { error in
+            if let error { continuation.resume(throwing: error); return }
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { data, _, _, error in
+                if let error { continuation.resume(throwing: error) }
+                else { continuation.resume(returning: String(decoding: data ?? Data(), as: UTF8.self)) }
+            }
+        })
     }
 }

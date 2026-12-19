@@ -23,6 +23,8 @@ struct FoodEvidenceTests {
         let items = try #require(URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems)
         #expect(items.first { $0.name == "query" }?.value == "Fixture brand / restaurant & soup")
         #expect(items.first { $0.name == "pageSize" }?.value == "10")
+        #expect(!items.contains { $0.name == "api_key" })
+        #expect(request.value(forHTTPHeaderField: "X-Api-Key") == "fixture-key")
         #expect(request.timeoutInterval == 30)
         #expect(!result.reference.contains("fixture-key"))
     }

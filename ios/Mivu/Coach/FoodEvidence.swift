@@ -13,7 +13,8 @@ struct FoodEvidenceClient: Sendable {
     enum Failure: Error, Equatable { case notConfigured, unauthorized, rateLimit, unavailable, invalidResponse, invalidInput }
     let session: URLSession
     let clock: @Sendable () -> Date
-    init(session: URLSession = URLSession(configuration: .ephemeral), clock: @escaping @Sendable () -> Date = { Date() }) {
+    private static let network = URLSession(configuration: .ephemeral)
+    init(session: URLSession = FoodEvidenceClient.network, clock: @escaping @Sendable () -> Date = { Date() }) {
         self.session = session
         self.clock = clock
     }
@@ -53,10 +54,12 @@ struct FoodEvidenceClient: Sendable {
         components.scheme = "https"
         components.host = "api.nal.usda.gov"
         components.path = path
-        components.queryItems = items + [URLQueryItem(name: "api_key", value: key)]
+        components.queryItems = items.isEmpty ? nil : items
         guard let url = components.url else { throw Failure.invalidInput }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        // In a header, the key stays out of URLs that errors and logs can echo.
+        request.setValue(key, forHTTPHeaderField: "X-Api-Key")
         do {
             let (bytes, response) = try await session.bytes(for: request, delegate: FoodEvidenceRedirectPolicy())
             defer { bytes.task.cancel() }

@@ -80,7 +80,7 @@ final class ChatGPTConnection {
     @ObservationIgnored private var probeTask: Task<Void, Never>?
     @ObservationIgnored private var listener: LoopbackCallback?
     private var generation = 0
-    @ObservationIgnored private var isForeground = true
+    private var isForeground = true
     @ObservationIgnored private var lastEligibilityCheck: Date?
 
     @ObservationIgnored private let appleModelAvailable: @Sendable () -> Bool
@@ -362,6 +362,9 @@ final class ChatGPTConnection {
         } catch ResponsesClient.Failure.notEligible {
             guard revision == generation else { return }
             markNotEligible(await auth.snapshot())
+        } catch SessionError.invalidRefresh {
+            guard revision == generation else { return }
+            await reflectFailure(SessionError.invalidRefresh, revision: revision)
         } catch {}
     }
 
@@ -539,9 +542,10 @@ final class ChatGPTConnection {
 
     func enterBackground() {
         isForeground = false
-        cancelConnection()
+        // A sign-in outlives a quick switch to Mail or a password app (the loopback timeout still ends it),
+        // and a disconnect still reports its outcome.
+        if !isConnecting, !isDisconnecting { cancelConnection() }
         probeTask?.cancel()
-        isLoadingModels = false
         lastCompletedProbe = nil
     }
 
@@ -632,6 +636,12 @@ final class ChatGPTConnection {
             pausePermission(snapshot)
             notice = .revoked
         } else if error as? SessionError == .invalidRefresh || snapshot == nil {
+            // The expired session is gone, so the next sign-in may choose any ChatGPT account.
+            if error as? SessionError == .invalidRefresh {
+                for key in ["selectedRegistrationID", "notEligibleRegistrationID", "notEligibleNoticeSeenRegistrationID"] {
+                    preferences.removeObject(forKey: key)
+                }
+            }
             accountState = .disconnected; models = []; selectedModel = ""; notice = .revoked
         } else if error as? SessionError == .planPermissionMissing { accountState = .planPermissionMissing; notice = .permission }
         else { notice = job == nil ? .unavailable : .retry }

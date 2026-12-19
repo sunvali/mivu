@@ -1,4 +1,6 @@
 import Foundation
+import Observation
+import Security
 import Testing
 @testable import Mivu
 
@@ -302,6 +304,63 @@ extension ConnectionTests {
         #expect(requests.values.count == 1)
         #expect(requests.values.first?.url?.path == "/api/accounts/oauth/token")
         #expect(try store.load(registrationID: credentials.registrationID) == nil)
+        #expect(preferences.string(forKey: "selectedRegistrationID") == nil)
+    }
+
+    @Test func expiredKeychainSessionAllowsSigningInWithAnotherAccount() async throws {
+        let service = "com.yakov103.mivu.tests.connection.\(UUID().uuidString)"
+        let store = CredentialStore(service: service)
+        defer { SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] as CFDictionary) }
+        let expired = savedCredentials(now: .now, subject: "other-synthetic-account")
+        try store.replace(expired)
+        let signing = try ConnectionSigningFixture()
+        let session = syntheticSession { request in
+            switch request.url?.path {
+            case "/api/accounts/oauth/token":
+                if formFields(request)["grant_type"] == "refresh_token" {
+                    return SessionReply(status: 400, data: Data(#"{"error":"invalid_grant"}"#.utf8))
+                }
+                return try tokenReply(idToken: signing.token())
+            case "/.well-known/jwks.json": return SessionReply(status: 200, data: signing.keys)
+            case "/v1/models": return connectionCatalog()
+            default: throw URLError(.badURL)
+            }
+        }
+        let preferences = UserDefaults(suiteName: UUID().uuidString)!
+        preferences.set(expired.registrationID, forKey: "selectedRegistrationID")
+        preferences.set(true, forKey: "openAISharingConsent")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let connection = ChatGPTConnection(auth: AuthSession(session: session, store: store),
+            client: ResponsesClient(session: session), jobStore: ProbeJobStore(directory: directory), preferences: preferences)
+        await connection.restore()
+        #expect(connection.accountState == .disconnected)
+        #expect(try store.registrations().isEmpty)
+        await connection.connect { url in try await completeSyntheticSignIn(url, signing: signing) }
+        #expect(connection.accountState == .connected)
+        #expect(connection.activeRegistrationID != nil && connection.activeRegistrationID != expired.registrationID)
+    }
+
+    @Test func expiredSessionOnIneligiblePlanOffersSignInAgain() async throws {
+        let store = ConnectionCredentialStore()
+        let credentials = savedCredentials(now: .now)
+        try store.replace(credentials)
+        let session = syntheticSession { _ in SessionReply(status: 400, data: Data(#"{"error":"invalid_grant"}"#.utf8)) }
+        let preferences = UserDefaults(suiteName: UUID().uuidString)!
+        for key in ["selectedRegistrationID", "notEligibleRegistrationID", "notEligibleNoticeSeenRegistrationID"] {
+            preferences.set(credentials.registrationID, forKey: key)
+        }
+        preferences.set(true, forKey: "openAISharingConsent")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let connection = ChatGPTConnection(auth: AuthSession(session: session, store: store),
+            client: ResponsesClient(session: session), jobStore: ProbeJobStore(directory: directory), preferences: preferences)
+        await connection.restore()
+        #expect(connection.accountState == .disconnected)
+        #expect(connection.notice == .revoked)
+        for key in ["selectedRegistrationID", "notEligibleRegistrationID", "notEligibleNoticeSeenRegistrationID"] {
+            #expect(preferences.string(forKey: key) == nil)
+        }
     }
 
     @Test func selectedKeychainRegistrationRestoresWithoutChoosingAnother() async throws {
@@ -411,7 +470,8 @@ extension ConnectionTests {
         #expect(fixture.requests.values.count == count)
     }
 
-    @Test func consumedCallbackExchangesOnceAndEnablesValidatedRegistration() async throws {
+    @Test(arguments: [false, true])
+    func consumedCallbackExchangesOnceAndEnablesValidatedRegistration(backgrounded: Bool) async throws {
         let signing = try ConnectionSigningFixture()
         let requests = ConnectionRequests()
         let store = ConnectionCredentialStore()
@@ -431,16 +491,11 @@ extension ConnectionTests {
         let connection = ChatGPTConnection(auth: AuthSession(session: session, store: store),
             client: ResponsesClient(session: session), jobStore: ProbeJobStore(directory: directory), preferences: preferences)
         await connection.connect { url in
-            let query = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
-            signing.setNonce(try #require(query.first { $0.name == "nonce" }?.value))
-            #expect(query.first { $0.name == "client_id" }?.value == "dynamic_agent_client")
-            let redirect = try #require(query.first { $0.name == "redirect_uri" }?.value)
-            var callback = try #require(URLComponents(string: redirect))
-            callback.queryItems = [URLQueryItem(name: "state", value: try #require(query.first { $0.name == "state" }?.value)),
-                URLQueryItem(name: "code", value: "synthetic-code"), URLQueryItem(name: "client_id", value: "oaiapp_synthetic")]
-            _ = try await URLSession.shared.data(from: #require(callback.url))
-            throw CancellationError()
+            // A brief switch to another app, such as for a one-time code, keeps the sign-in.
+            if backgrounded { connection.enterBackground() }
+            try await completeSyntheticSignIn(url, signing: signing)
         }
+        if backgrounded { await connection.enterForeground() }
         #expect(connection.accountState == .connected)
         let owner = try #require(connection.activeRegistrationID)
         #expect(preferences.string(forKey: "selectedRegistrationID") == owner)
@@ -448,6 +503,19 @@ extension ConnectionTests {
         #expect(requests.values.filter { $0.url?.path == "/api/accounts/oauth/token" }.count == 1)
         #expect(connection.models.map(\.slug) == ["fixture-model", "second-model"])
     }
+}
+
+/// Plays the browser: answers the loopback callback with a code for the dynamic client.
+@MainActor private func completeSyntheticSignIn(_ url: URL, signing: ConnectionSigningFixture) async throws {
+    let query = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+    signing.setNonce(try #require(query.first { $0.name == "nonce" }?.value))
+    #expect(query.first { $0.name == "client_id" }?.value == "dynamic_agent_client")
+    let redirect = try #require(query.first { $0.name == "redirect_uri" }?.value)
+    var callback = try #require(URLComponents(string: redirect))
+    callback.queryItems = [URLQueryItem(name: "state", value: try #require(query.first { $0.name == "state" }?.value)),
+        URLQueryItem(name: "code", value: "synthetic-code"), URLQueryItem(name: "client_id", value: "oaiapp_synthetic")]
+    _ = try await URLSession.shared.data(from: #require(callback.url))
+    throw CancellationError()
 }
 
 private final class ConnectionSigningFixture: @unchecked Sendable {
@@ -535,6 +603,19 @@ extension ConnectionTests {
         #expect(!fixture.connection.isAnalyzing)
         #expect(fixture.connection.accountState == .disconnected)
         #expect(fixture.preferences.string(forKey: "selectedRegistrationID") == nil)
+        #expect(fixture.connection.notice == .unconfirmed)
+    }
+
+    @Test func foregroundChangesNotifyCaptureObservers() async throws {
+        let fixture = try ConnectionFixture()
+        defer { fixture.cleanup() }
+        await fixture.connection.restore()
+        #expect(fixture.connection.canCapture)
+        nonisolated(unsafe) var changed = false
+        withObservationTracking { _ = fixture.connection.canCapture } onChange: { changed = true }
+        fixture.connection.enterBackground()
+        #expect(changed)
+        #expect(!fixture.connection.canCapture)
     }
 }
 
