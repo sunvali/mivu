@@ -628,7 +628,7 @@ struct OnboardingView: View {
         switch next {
         case .height: react(.attentive)
         case .results: if forward { showEstimate() }
-        default: if forward { react(.saved) }
+        default: react(forward ? .saved : .resting, reaction: forward ? UUID() : nil) // back leaves thinking or recovery
         }
     }
 
@@ -645,7 +645,8 @@ struct OnboardingView: View {
     }
 
     private func askChatGPT() async {
-        guard let answers else { return }
+        // Back or a closed setup cancels before this runs; it must not start a request or leave Pip thinking.
+        guard !Task.isCancelled, step == .results, let answers else { return }
         asking = true; askFailed = false
         react(.thinking)
         do {

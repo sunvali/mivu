@@ -119,7 +119,6 @@ final class PipRigView: UIView {
         visibleViews = views
         mountHead(on: pose.set)
         CATransaction.commit()
-        if blinking, turned, old.eyes == pose.eyes { blink() } // the turn still lands while the eyes are shut
     }
 
     override func layoutSubviews() {
@@ -699,8 +698,12 @@ extension PipRigView {
             model[id] = Self.components.map { Float((container.value(forKeyPath: $0.path) as? NSNumber)?.floatValue ?? 0) } + [container.opacity]
         }
         let leftward = target.headTurn < pose.headTurn
+        let blinking = containers.values.contains { $0.animation(forKey: "blink") != nil || $0.animation(forKey: "blink2") != nil }
+        let sameEyes = pose.eyes == target.eyes
         apply(target, animated: false)
         if newView != oldView { morphHead(from: oldView, to: newView, leftward: leftward) }
+        // `apply` ended the old view's blink; an animated turn blinks again so it still lands while the eyes are shut.
+        if blinking, sameEyes, newView != oldView { blink() }
         for part in asset.parts {
             // A part of the new head view carries on from its twin in the old one, so nothing snaps across the turn.
             let source = part.view == newView && newView != oldView ? "\(part.name)@\(oldView)" : part.id

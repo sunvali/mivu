@@ -320,6 +320,23 @@ func animationKeys(in layer: CALayer) -> [String] {
         #expect(runtime.idleBeatCount == 0)
     }
 
+    @Test func staleCurlLeavesAnAwakePipIdlingFully() async throws {
+        let harness = IdleHarness()
+        harness.fast = true
+        let runtime = await ready(harness)
+        defer { runtime.stop() }
+        await runtime.apply(output(), darkMode: false)
+        #expect(await eventually(60) { runtime.playedGestures.last == "idle-hug-tail" }, "a quiet Pip hugs its tail")
+        harness.holdBeat = true
+        #expect(await eventually { harness.held != nil }, "the curl-up after the hug waits for its time")
+        runtime.earTwitch() // a touch that is not input: the held curl goes stale without moving lastInput
+        harness.release()
+        let awake: Set = ["idle-weight-shift", "idle-yawn", "idle-stretch", "idle-hug-tail"]
+        #expect(await eventually(30) { runtime.playedGestures.last.map(awake.contains) == true },
+                "Pip never curled, so the scheduler must not keep him to sleepy beats")
+        #expect(!runtime.curled)
+    }
+
     @Test func wakeEndsInTheSurfacesRestingSet() async throws {
         #expect(PipGestureLibrary.wake(endingIn: .seated).endSet == .seated)
         #expect(PipGestureLibrary.wake(endingIn: .standing).endSet == .standing)

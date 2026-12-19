@@ -168,7 +168,8 @@ struct MorningCheckInCard: View {
     }
     private var skipButton: some View {
         Button { weightFocused = false; skippedDay = day.id.uuidString } label: {
-            Text("Skip").font(.subheadline.weight(.semibold)).frame(maxWidth: compact ? nil : .infinity, minHeight: 44)
+            Text("Skip").font(.subheadline.weight(.semibold)).frame(minWidth: 44, maxWidth: compact ? nil : .infinity, minHeight: 44)
+                .contentShape(.rect)
         }.accessibilityIdentifier("morningWeightSkip")
     }
     private var saveButton: some View {

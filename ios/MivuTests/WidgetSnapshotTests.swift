@@ -133,5 +133,7 @@ import Testing
         #expect(waiting.todayTotals.kcal == nil, "a pending meal is not 0 kcal")
         let empty = DiaryReadModel(head: head, activeDay: day, meals: [], weight: nil, workouts: [], activeGoal: nil, pendingAnalysisCount: 0)
         #expect(empty.todayTotals.kcal == 0, "nothing logged reads 0")
+        let elsewhere = DiaryReadModel(head: head, activeDay: day, meals: [], weight: nil, workouts: [], activeGoal: nil, pendingAnalysisCount: 1)
+        #expect(elsewhere.todayTotals.kcal == 0, "work pending on another day does not blank today")
     }
 }

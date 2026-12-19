@@ -446,7 +446,7 @@ import UIKit
         let other = try rig()
         other.blink(double: true)
         other.apply(shut, animated: false)
-        for (rig, view) in [(view, "right"), (other, "right")] {
+        for (rig, view) in [(view, "right"), (view, "front"), (other, "right")] {
             for shape in ["open", "half", "closedSleepy"] {
                 let layer = try #require(rig.layer(named: "eye-l.\(shape)@\(view)"))
                 #expect(layer.animation(forKey: "blink") == nil && layer.animation(forKey: "blink2") == nil, "\(shape)")
