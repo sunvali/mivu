@@ -653,6 +653,40 @@ private actor CoachInputFixture {
         #expect(feedback.count == 1 && feedback[0].contains("\"saved\":false"))
     }
 
+    @Test func missingMealReadIsAnsweredToTheModel() async throws {
+        let (store, profile, turn, root) = try await fixture(); defer { try? FileManager.default.removeItem(at: root) }
+        let missing = #"{"meal_id":"\#(UUID().uuidString)"}"#
+        let replies = CoachFixture([result([call("get_meal", missing)]), result(text: "I could not find that meal.")])
+        let completed = try await CoachEngine(store: store, infer: { try await replies.infer($0, $1) }).run(turnID: turn.id, expectedProfileID: profile.id)
+        #expect(completed.state == .completed)
+        let feedback = await replies.inputs[1].compactMap { item -> String? in
+            if case .functionOutput("call1", let output) = item { return output }; return nil
+        }
+        #expect(feedback.count == 1 && feedback[0].contains("notFound"))
+    }
+
+    @Test func mealEditedWhileTheBatchRunsIsAnsweredToTheModel() async throws {
+        let (store, profile, turn, root) = try await fixture(); defer { try? FileManager.default.removeItem(at: root) }
+        let first = CoachFixture([result([call("log_food", logArgs)]), result(text: "Done")])
+        _ = try await CoachEngine(store: store, infer: { try await first.infer($0, $1) }).run(turnID: turn.id, expectedProfileID: profile.id)
+        let meal = try #require(try await store.snapshotForExport().meals.first)
+        let edit = try await capturedTurn(store, text: "Make it one egg", photos: [], at: now, expectedProfileID: profile.id)
+        let correct = #"{"meal_id":"\#(meal.id.uuidString)","item_id":"\#(meal.items[0].id.uuidString)","expected_revision":\#(meal.revision),"quantity":1}"#
+        let replies = CoachFixture([result([call("get_meal", #"{"meal_id":"\#(meal.id.uuidString)"}"#)]),
+                                    result([call("lookup_nutrition", #"{"query":"egg"}"#, id: "lookup"), call("correct_item", correct, id: "egg")]),
+                                    result(text: "Tell me again which to change.")])
+        // The person edits the meal by hand after the batch was validated and before it is applied.
+        let completed = try await CoachEngine(store: store, infer: { try await replies.infer($0, $1) }, lookup: { _ in
+            try await store.scaleMeal(mealID: meal.id, targetKcal: 210, expectedRevision: meal.revision, expectedProfileID: profile.id); return []
+        }).run(turnID: edit.id, expectedProfileID: profile.id)
+        #expect(completed.state == .completed && completed.receipts.isEmpty)
+        let feedback = await replies.inputs[2].compactMap { item -> String? in
+            if case .functionOutput("egg", let output) = item { return output }; return nil
+        }
+        #expect(feedback.count == 1 && feedback[0].contains("\"saved\":false"))
+        #expect(try await store.snapshotForExport().meals.first?.revision == meal.revision + 1)
+    }
+
     @Test func modelOutputFailureRetriesOnceWithoutShowingIt() async throws {
         let (store, profile, turn, root) = try await fixture(); defer { try? FileManager.default.removeItem(at: root) }
         let replies = CoachFixture([result(text: "Nutrition remains uncertain.")])

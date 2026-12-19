@@ -427,6 +427,20 @@ struct ResponsesClientTests {
         }
     }
 
+    @Test func cancellingWhileReadingAForbiddenBodyStaysCancellation() async throws {
+        let (headers, sent) = AsyncStream<Void>.makeStream()
+        let session = sessionReturning(status: 403, body: Data(), headersSent: { sent.yield() })
+        let reported = DiagnosticLog()
+        let run = Task {
+            try await ResponsesClient(session: session).run(model: "fixture-model", text: "Synthetic", image: nil, accessToken: "fixture-token",
+                                                            diagnostic: { await reported.add($0) })
+        }
+        for await _ in headers { break }
+        run.cancel()
+        await #expect(throws: CancellationError.self) { try await run.value }
+        #expect(await reported.items.map(\.classification) == ["cancelled"])
+    }
+
     @Test func notEligibleForbiddenIsClassified() async throws {
         let body = Data(#"{"error":{"code":"subscription_sharing_user_not_eligible","message":"Synthetic"}}"#.utf8)
         await #expect(throws: ResponsesClient.Failure.notEligible) {
@@ -550,7 +564,7 @@ private final class RequestCapture: @unchecked Sendable {
 }
 
 private final class ResponseFixtureProtocol: URLProtocol, @unchecked Sendable {
-    struct Fixture: Sendable { let status: Int; let body: Data; let capture: RequestCapture? }
+    struct Fixture: Sendable { let status: Int; let body: Data; let capture: RequestCapture?; var headersSent: (@Sendable () -> Void)? = nil }
     final class Fixtures: @unchecked Sendable {
         private let lock = NSLock()
         private var values: [String: Fixture] = [:]
@@ -567,15 +581,22 @@ private final class ResponseFixtureProtocol: URLProtocol, @unchecked Sendable {
         fixture.capture?.record(request)
         let response = HTTPURLResponse(url: url, statusCode: fixture.status, httpVersion: nil, headerFields: ["Content-Type": "text/event-stream"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        // A held body never arrives; the request ends only when the caller cancels it.
+        if let headersSent = fixture.headersSent { headersSent(); return }
         for byte in fixture.body { client?.urlProtocol(self, didLoad: Data([byte])) }
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
 }
 
-private func sessionReturning(status: Int, body: Data, capture: RequestCapture? = nil) -> URLSession {
+private actor DiagnosticLog {
+    var items: [ResponseFailureDiagnostic] = []
+    func add(_ item: ResponseFailureDiagnostic) { items.append(item) }
+}
+
+private func sessionReturning(status: Int, body: Data, capture: RequestCapture? = nil, headersSent: (@Sendable () -> Void)? = nil) -> URLSession {
     let id = UUID().uuidString
-    ResponseFixtureProtocol.fixtures.add(.init(status: status, body: body, capture: capture), id: id)
+    ResponseFixtureProtocol.fixtures.add(.init(status: status, body: body, capture: capture, headersSent: headersSent), id: id)
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [ResponseFixtureProtocol.self]
     configuration.httpAdditionalHeaders = ["Fixture-ID": id]

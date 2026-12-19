@@ -228,6 +228,12 @@ private final class CoachNavigationReadFence: Sendable {
         attachmentDraft.reply = reply
         return true
     }
+    /// Opens a Diary or history link. False only when cancelled or still waiting for room: the link then stays queued.
+    /// A link that failed (no chat that day, a missing message) is done; its banner shows once.
+    func follow(_ request: CoachNavigationRequest) async -> Bool {
+        if request.target != nil { _ = await seek(request) }
+        return !Task.isCancelled && timeline?.isLoadDeferred != true
+    }
     func seek(_ request: CoachNavigationRequest) async -> Bool {
         guard let target = request.target else { return false }
         traceHistoryNavigation("entered", request)
@@ -444,6 +450,7 @@ private final class CoachNavigationReadFence: Sendable {
                 let acceptedDiaryCaptureAtPassStart = diary.captureReceipt
                 var processingFailed = false
                 var unfinished: (turnID: UUID, error: any Error)?
+                var skipped: Set<UUID> = []
                 do {
                     await requeueFailed(selected)
                     try await recoverLegacyCaptures(owner: owner)
@@ -522,11 +529,18 @@ private final class CoachNavigationReadFence: Sendable {
                             }).run(turnID: turn.id, expectedProfileID: owner)
                             // The reply already says it switched, so apply it before anything can stop this pass; it restarts the worker.
                             applyRequestedModel()
+                            // A skipped turn keeps its own Try again; the banner no longer describes the newest reply.
+                            if !skipped.isEmpty { errorMessage = nil }
                         } catch {
                             guard !Task.isCancelled, diary.selection == selected else { break }
                             errorMessage = message(for: error)
                             // Trying again cannot help until the plan's usage resets.
                             if error as? ResponsesClient.Failure == .quotaReached { autoRetried.insert(turn.id) }
+                            // One turn's own failure must not strand the turns queued behind it.
+                            if Self.isTurnScoped(error), skipped.insert(turn.id).inserted {
+                                await settle(turn.id, after: error, owner: owner)
+                                continue
+                            }
                             processingFailed = true
                             unfinished = (turn.id, error)
                             break
@@ -548,7 +562,7 @@ private final class CoachNavigationReadFence: Sendable {
                 if let unfinished, !Task.isCancelled, diary.selection == selected, !diary.isChangingProfile {
                     await settle(unfinished.turnID, after: unfinished.error, owner: owner)
                     retrySoon()
-                }
+                } else if !skipped.isEmpty, !Task.isCancelled, diary.selection == selected, !diary.isChangingProfile { retrySoon() }
                 if diary.selection == selected, !diary.isChangingProfile { try? await diary.refresh(profileID: owner) }
                 if processingFailed {
                     guard captureReceipt != acceptedCaptureAtPassStart || diary.captureReceipt != acceptedDiaryCaptureAtPassStart else { break }
@@ -559,6 +573,16 @@ private final class CoachNavigationReadFence: Sendable {
         }
     }
 
+    /// A failure caused by this turn's content; network, sign-in, plan and profile failures stop every turn alike.
+    nonisolated static func isTurnScoped(_ error: any Error) -> Bool {
+        if let error = error as? DiaryError { return ![.noProfile, .wrongOwner, .persistenceFailed].contains(error) }
+        if let error = error as? CoachError { return error != .connectionRequired }
+        switch error as? ResponsesClient.Failure {
+        case .malformedResponse, .responseFailed, .limitExceeded, .invalidInput: return true
+        case .http(let status): return (400..<500).contains(status) && ![401, 403, 408, 429].contains(status)
+        default: return false
+        }
+    }
     /// The engine records a failure only while its selection epoch holds. A turn it left unfinished still ends with its
     /// saved-food summary or a Try again, never "Thinking…" with no way out.
     private func settle(_ turnID: UUID, after error: any Error, owner: UUID) async {
@@ -594,6 +618,7 @@ private final class CoachNavigationReadFence: Sendable {
     }
     /// Runs that retry after a pause instead of waiting for the app to be reopened.
     private func retrySoon() {
+        autoRetry?.cancel()
         autoRetry = Task { [weak self, retryPause] in
             guard (try? await Task.sleep(for: retryPause)) != nil else { return }
             // A pass still finishing would make resume a no-op and lose the retry.
@@ -672,18 +697,22 @@ private final class CoachNavigationReadFence: Sendable {
               let owner = diary.selection else { diary.enterBackground(); enterBackground(); connection.enterBackground(); return }
         let generation = UUID()
         backgroundGeneration = generation
+        // Set before begin: iOS may run the expiration handler before begin returns, and it must still end the task.
+        backgroundEnd = end
         guard begin({ [weak self] in
             guard let self, backgroundGeneration == generation else { return }
             guard diary.selection == owner, !diary.isChangingProfile else { endBackgroundLease(); return }
             diary.enterBackground(); enterBackground(); connection.enterBackground(); endBackgroundLease()
         }) else {
-            backgroundGeneration = nil
+            backgroundGeneration = nil; backgroundEnd = nil
             diary.enterBackground(); enterBackground(); connection.enterBackground()
             return
         }
-        backgroundEnd = end
+        guard backgroundGeneration == generation else { return }
         active = true
         diary.resumeWorker(allowProcessing: true)
+        // Turns already queued need no new capture to wake the worker; checked once so exhausted retries are not restarted.
+        if hasPendingWork { resume() }
         backgroundCompletion = Task {
             _ = await sending?.value
             await diary.waitForCapture()

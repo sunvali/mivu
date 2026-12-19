@@ -48,6 +48,7 @@ private actor SuspendedCoachTimelineSource {
             waiters.removeValue(forKey: index)?.resume(returning: calls[index])
         }
     }
+    func count() -> Int { calls.count }
     func request(_ index: Int) async -> Request {
         if calls.indices.contains(index) { return calls[index] }
         guard !failed else { return failedRequest }
@@ -342,6 +343,44 @@ private actor SuspendedCoachTimelineSource {
         #expect(model.exchanges.count == 40)
         #expect(model.error == nil)
     }
+    private func fillWindow(_ model: CoachTimelineViewModel, source: SuspendedCoachTimelineSource) async throws {
+        await open(model, source: source, page: Data.page(141...160))
+        for (index, upper) in [140, 120, 100, 80].enumerated() {
+            let task = try #require(model.loadEarlier(anchor: Data.anchor(upper + 1)))
+            _ = await source.request(index + 1)
+            await source.finish(index + 1, Data.page((upper - 19)...upper))
+            await task.value
+        }
+    }
+    @Test func cancelledDeferredSeekStopsWaitingAndNeverEvicts() async throws {
+        let source = SuspendedCoachTimelineSource()
+        let model = model(source)
+        try await fillWindow(model, source: source)
+        let seek = Task { await model.seek(.turn(Data.id(150))) }
+        while !model.isLoadDeferred { await Task.yield() }
+        seek.cancel()
+        await seek.value
+        #expect(!model.isLoadDeferred)
+        model.setViewport(.latest, visibleIDs: [Data.id(150)], measuredAnchor: Data.anchor(150))
+        for _ in 0..<20 { await Task.yield() }
+        #expect(await source.count() == 5)
+        #expect(model.exchanges.count == 100)
+    }
+    @Test func automaticLatestDroppedForHistoryClearsTheDeferral() async throws {
+        let source = SuspendedCoachTimelineSource()
+        let model = model(source)
+        try await fillWindow(model, source: source)
+        model.setViewport(.latest)
+        let refresh = try #require(model.apply(DiaryChanges(turnIDs: [Data.id(999)])))
+        _ = await source.refreshRequest(0)
+        await source.finishRefresh(0, CoachTimelineRefresh(identity: Data.identity, exchanges: [], latestCursor: Data.cursor(170), latestEmptySegment: nil))
+        while !model.isLoadDeferred { await Task.yield() }
+        // The reader scrolled back before there was room; the automatic move to latest is dropped, not left pending.
+        model.setViewport(.history(Data.anchor(150)), visibleIDs: [Data.id(150)], measuredAnchor: Data.anchor(150))
+        await refresh.value
+        #expect(!model.isLoadDeferred)
+        #expect(await source.count() == 5)
+    }
     @Test func fullWindowDefersReplacementUntilAVisibleAnchorIsAvailable() async throws {
         let source = SuspendedCoachTimelineSource()
         let model = model(source)
@@ -356,13 +395,12 @@ private actor SuspendedCoachTimelineSource {
         model.setViewport(.latest)
         let refresh = try #require(model.apply(DiaryChanges(turnIDs: [Data.id(999)])))
         #expect(await source.refreshRequest(0) == [])
-        // No source call can start until the renderer supplies a measured anchor.
-        await model.jumpToLatest()
-        #expect(model.isLoadDeferred)
+        // No source call can start until the renderer supplies a measured anchor; the tap is kept, not dropped.
+        let jump = Task { await model.jumpToLatest() }
+        while !model.isLoadDeferred { await Task.yield() }
         #expect(model.showsJumpToLatest)
         #expect(model.exchanges.count == 100)
         model.setViewport(.latest, visibleIDs: [Data.id(150)], measuredAnchor: Data.anchor(150))
-        let jump = Task { await model.jumpToLatest() }
         #expect((await source.request(5)).request == .latest)
         #expect(model.restoration == .preserve(Data.anchor(150)))
         #expect(model.window.residentCount + model.window.reservedCapacity == 100)

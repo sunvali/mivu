@@ -148,6 +148,56 @@ private actor RecoveryCalls {
         #expect(try await turn(diary).state == .needsRetry, "Try again stays for the person")
     }
 
+    @Test func oneTurnsOwnFailureDoesNotStrandTheNextQueuedTurn() async throws {
+        let (diary, path) = try await fixture(); defer { try? FileManager.default.removeItem(at: path) }
+        let owner = try #require(diary.readModel?.profile.id)
+        let calls = RecoveryCalls()
+        let coach = coach(diary, calls: calls) { call in
+            if call == 1 { throw ResponsesClient.Failure.invalidInput }
+            return "Synthetic guidance"
+        }
+        coach.enterBackground()
+        _ = try await capturedTurn(diary.store, text: "Synthetic first", photos: [], expectedProfileID: owner)
+        _ = try await capturedTurn(diary.store, text: "Synthetic second", photos: [], at: Date().addingTimeInterval(1), expectedProfileID: owner)
+        coach.enterForeground(); await coach.waitForWorker()
+        let states = try await diary.store.snapshotForExport().coachTurns.map(\.state)
+        #expect(states.sorted { $0.rawValue < $1.rawValue } == [.completed, .needsRetry])
+        #expect(coach.errorMessage == nil && !coach.companionNeedsRecovery)
+    }
+
+    @Test func networkFailureStillStopsTheQueue() {
+        #expect(!CoachViewModel.isTurnScoped(URLError(.notConnectedToInternet)))
+        #expect(!CoachViewModel.isTurnScoped(ResponsesClient.Failure.quotaReached))
+        #expect(!CoachViewModel.isTurnScoped(ResponsesClient.Failure.unauthorized))
+        #expect(!CoachViewModel.isTurnScoped(DiaryError.wrongOwner))
+        #expect(CoachViewModel.isTurnScoped(DiaryError.staleRevision))
+    }
+
+    @Test func backgroundLeaseExpiringInsideBeginIsStillEnded() async throws {
+        let (diary, path) = try await fixture(); defer { try? FileManager.default.removeItem(at: path) }
+        let owner = try #require(diary.readModel?.profile.id)
+        let coach = coach(diary, calls: RecoveryCalls()) { _ in "Synthetic guidance" }
+        coach.enterBackground()
+        _ = try await capturedTurn(diary.store, text: "Synthetic pending", photos: [], expectedProfileID: owner)
+        try await diary.refresh(profileID: owner)
+        var ends = 0
+        coach.continueInBackground(begin: { expire in expire(); return true }, end: { ends += 1 })
+        #expect(ends == 1)
+    }
+
+    @Test func backgroundFinishesAPendingTurnWithoutANewCapture() async throws {
+        let (diary, path) = try await fixture(); defer { try? FileManager.default.removeItem(at: path) }
+        let owner = try #require(diary.readModel?.profile.id)
+        let coach = coach(diary, calls: RecoveryCalls()) { _ in "Synthetic guidance" }
+        coach.enterBackground()
+        _ = try await capturedTurn(diary.store, text: "Synthetic pending", photos: [], expectedProfileID: owner)
+        try await diary.refresh(profileID: owner)
+        #expect(coach.hasPendingWork)
+        coach.continueInBackground(begin: { _ in true }, end: {})
+        await coach.waitForBackgroundCompletion()
+        #expect(try await turn(diary).assistantText == "Synthetic guidance")
+    }
+
     @Test func usageLimitIsNotRetried() async throws {
         let (diary, path) = try await fixture(); defer { try? FileManager.default.removeItem(at: path) }
         let calls = RecoveryCalls()

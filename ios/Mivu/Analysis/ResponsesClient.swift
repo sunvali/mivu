@@ -190,7 +190,11 @@ struct ResponsesClient: Sendable {
             for try await byte in bytes { try stream.append(byte) }
             return try stream.finishInference()
         } catch {
-            let metadata = failureDiagnostic ?? stream.failureDiagnostic ?? ResponseFailureDiagnostic(error: error, httpStatus: httpStatus)
+            // A caller that left gets cancellation, whichever await it left during, never a transport or status failure.
+            let cancelled = Task.isCancelled || error is CancellationError
+            let error = cancelled ? CancellationError() : error
+            let metadata = cancelled ? ResponseFailureDiagnostic(error: error, httpStatus: httpStatus)
+                : failureDiagnostic ?? stream.failureDiagnostic ?? ResponseFailureDiagnostic(error: error, httpStatus: httpStatus)
             await diagnostic?(metadata)
             throw error
         }
@@ -228,6 +232,8 @@ struct ResponsesClient: Sendable {
                 body.append(byte)
             }
         } catch {
+            // A cancelled read is the caller leaving, not a status failure to report.
+            if error is CancellationError || Task.isCancelled { diagnostic = nil; throw CancellationError() }
             // Keep the existing status failure even when an admission body cannot be read.
             if response.statusCode == 503 { throw error }
             throw failure
