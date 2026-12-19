@@ -659,7 +659,7 @@ struct DiaryRootView: View {
         let surface: CompanionSurface?
         let characterID: String
         let pose: Int
-        let animated: Bool
+        let playback: MotionPolicy.Playback
         let reactionID: UUID?
         /// The draft grows while the pose stays attentive; the eyes follow it.
         let typing: Double
@@ -670,7 +670,7 @@ struct DiaryRootView: View {
 
         init(output: CompanionOutput, surface: CompanionSurface?, characterID: String, darkMode: Bool, loaded: Bool, ready: Bool) {
             self.surface = surface; self.characterID = characterID; pose = output.pose.rawValue
-            animated = output.playback == .animated; reactionID = output.reactionID; typing = output.typingProgress
+            playback = output.playback; reactionID = output.reactionID; typing = output.typingProgress
             self.darkMode = darkMode; self.loaded = loaded; self.ready = ready
         }
     }
@@ -795,7 +795,7 @@ struct TodayView: View {
                         }
                     } else { summaryDate }
                     if let day = model.activeDay {
-                        intakeHero(totals: snapshot.totals.zeroIfEmpty, day: day, items: snapshot.meals.filter(\.isSaved).flatMap(\.items))
+                        intakeHero(totals: snapshot.todayTotals, day: day, items: snapshot.meals.filter(\.isSaved).flatMap(\.items))
                         if snapshot.activeGoal != nil, !isShort {
                             todayGoal(snapshot: snapshot, day: day)
                         }

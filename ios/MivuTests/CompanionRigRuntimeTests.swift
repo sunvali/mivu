@@ -244,6 +244,14 @@ func animationKeys(in layer: CALayer) -> [String] {
         #expect(update(0.5) == update(0.5))
     }
 
+    @Test func runtimeUpdateChangesBetweenHiddenAndStill() {
+        func update(_ playback: MotionPolicy.Playback) -> DiaryRootView.RuntimeUpdate {
+            DiaryRootView.RuntimeUpdate(output: output(playback: playback), surface: .today, characterID: "pip",
+                                        darkMode: false, loaded: true, ready: true)
+        }
+        #expect(update(.hidden) != update(.staticPose), "uncovering a still Pip must re-attach the rig")
+    }
+
     /// Everything the rig shows: which parts are visible, where they are and how opaque.
     private func look(of rig: PipRigView, _ asset: PipRigAsset) -> [String] {
         asset.parts.map { part in

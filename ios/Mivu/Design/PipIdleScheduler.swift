@@ -48,6 +48,9 @@ struct PipIdleScheduler {
         return (beat, now.addingTimeInterval(.random(in: 2...6, using: &random)))
     }
 
+    /// Forgets the hug and the curl, for a Pip that was reset or moved surface and is awake again.
+    mutating func reset() { hugged = nil; curled = nil }
+
     private mutating func glanceTarget() -> CGPoint {
         CGPoint(x: .random(in: -0.9...0.9, using: &random), y: .random(in: -0.4...0.4, using: &random))
     }

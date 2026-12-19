@@ -24,7 +24,7 @@ struct OnboardingAnswers: Equatable {
     func weeklyKg(_ pace: ProfileAbout.Pace) -> Double { min(pace.kgPerWeek, weightKg / 100) }
 
     /// Mifflin–St Jeor resting energy × activity (light when not asked).
-    func maintenance(year: Int = Calendar.current.component(.year, from: Date())) -> Double {
+    func maintenance(year: Int = Calendar(identifier: .gregorian).component(.year, from: Date())) -> Double {
         let base = 10 * weightKg + 6.25 * about.heightCm - 5 * Double(year - about.birthYear)
         let sexOffset: Double = switch about.sex { case .female: -161; case .male: 5; case .unspecified: -78 }
         return (base + sexOffset) * (about.activity ?? .some).factor
@@ -32,7 +32,7 @@ struct OnboardingAnswers: Equatable {
 
     /// Maintenance moved by the capped pace, never under the floor.
     /// Protein 1.6 g per kg, fat 30% of energy, carbs the rest.
-    func estimate(_ pace: ProfileAbout.Pace? = nil, year: Int = Calendar.current.component(.year, from: Date())) -> NutritionValues {
+    func estimate(_ pace: ProfileAbout.Pace? = nil, year: Int = Calendar(identifier: .gregorian).component(.year, from: Date())) -> NutritionValues {
         let change = holdsWeight ? 0 : weeklyKg(pace ?? about.pace) * 7700 / 7 * (targetKg < weightKg ? -1 : 1)
         let kcal = max(floor, ((maintenance(year: year) + change) / 10).rounded() * 10)
         let protein = (1.6 * weightKg).rounded(), fat = (0.3 * kcal / 9).rounded()
@@ -40,7 +40,7 @@ struct OnboardingAnswers: Equatable {
     }
 
     /// When the goal is reached at the real energy gap, which the floor can shrink; nil when weight holds or the gap is negligible.
-    func goalDate(_ pace: ProfileAbout.Pace, from now: Date = Date(), year: Int = Calendar.current.component(.year, from: Date())) -> Date? {
+    func goalDate(_ pace: ProfileAbout.Pace, from now: Date = Date(), year: Int = Calendar(identifier: .gregorian).component(.year, from: Date())) -> Date? {
         guard !holdsWeight, let kcal = estimate(pace, year: year).kcal else { return nil }
         // Signed toward the goal: at the floor a loss goal can mean eating above maintenance, which never arrives.
         let gap = targetKg < weightKg ? maintenance(year: year) - kcal : kcal - maintenance(year: year)
@@ -53,7 +53,7 @@ struct OnboardingAnswers: Equatable {
 enum OnboardingTargets {
     struct Reply: Equatable { var targets: NutritionValues; var explanation: String }
 
-    static func input(_ answers: OnboardingAnswers, estimate: NutritionValues, year: Int = Calendar.current.component(.year, from: Date()), language: String = CoachEngine.appLanguage) -> [CoachInferenceInput] {
+    static func input(_ answers: OnboardingAnswers, estimate: NutritionValues, year: Int = Calendar(identifier: .gregorian).component(.year, from: Date()), language: String = CoachEngine.appLanguage) -> [CoachInferenceInput] {
         let about = answers.about
         let activity = switch about.activity { case .sitting: "mostly sitting"; case .active: "very active"; case .some: "on their feet some of the day"; case nil: "unknown, assume light" }
         let facts: [String: Any] = [

@@ -163,6 +163,10 @@ extension DiaryReadModel {
     var totals: NutritionTotals {
         dayNutritionTotals(meals: meals, complete: activeDay?.completeness == .complete)
     }
+    /// What Today shows: 0 only when nothing is logged or waiting; a pending meal keeps the total unknown.
+    var todayTotals: NutritionTotals {
+        pendingCount > 0 || meals.contains(where: \.hasUnresolvedInput) ? totals : totals.zeroIfEmpty
+    }
 }
 
 extension DiaryDayReadModel {

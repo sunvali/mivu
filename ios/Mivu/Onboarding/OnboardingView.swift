@@ -8,8 +8,8 @@ struct OnboardingView: View {
     let onFinish: () -> Void
 
     private enum Step: Int, CaseIterable { case hello, height, weight, birthYear, sex, goal, pace, diet, results }
-    private enum Field: Hashable { case height, weight, target, notes }
-    private static let thisYear = Calendar.current.component(.year, from: Date())
+    private enum Field: Hashable { case height, weight, target, notes, kcal, protein, carbs, fat, portion(FoodGroup) }
+    private static let thisYear = Calendar(identifier: .gregorian).component(.year, from: Date())
     private static let kgPerLb = 0.45359237
 
     @State private var step = Step.hello
@@ -32,12 +32,15 @@ struct OnboardingView: View {
     @State private var reply: OnboardingTargets.Reply?
     @State private var asking = false
     @State private var askFailed = false
+    @State private var askTask: Task<Void, Never>?
     @State private var saving = false
     @State private var savedCount = 0
     @State private var runtime = CompanionRuntime()
     @FocusState private var focus: Field?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var thermalState = ProcessInfo.processInfo.thermalState
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var energySize = 48.0
 
@@ -99,9 +102,9 @@ struct OnboardingView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    CompanionView(presentation: CompanionOutput(pose: .resting, playback: reduceMotion ? .staticPose : .animated, reactionID: nil, nextDeadline: nil),
+                    CompanionView(presentation: CompanionOutput(pose: .resting, playback: playback, reactionID: nil, nextDeadline: nil),
                                   darkMode: colorScheme == .dark, size: pipSize, runtime: runtime)
-                        .animation(.snappy, value: pipSize)
+                        .animation(reduceMotion ? nil : .snappy, value: pipSize)
                     VStack(alignment: .leading, spacing: 20) { page }
                         .id(step)
                         .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
@@ -133,11 +136,26 @@ struct OnboardingView: View {
             await runtime.attach(eligible: true)
             react(.greeting)
         }
-        .onDisappear { runtime.stop() }
+        .onDisappear { runtime.stop(); askTask?.cancel() }
+        .onChange(of: playback) { _, _ in react(.resting, reaction: nil) }
+        .onChange(of: colorScheme) { _, _ in react(.resting, reaction: nil) }
+        .onChange(of: scenePhase) { _, phase in
+            // A suspended app misses thermal notifications.
+            if phase == .active { thermalState = ProcessInfo.processInfo.thermalState }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification).receive(on: RunLoop.main)) { _ in
+            thermalState = ProcessInfo.processInfo.thermalState
+        }
         // Connecting from the targets screen asks ChatGPT as soon as the account is ready.
         .onChange(of: connection.tunesTargets && connection.models.contains { $0.slug == connection.selectedModel }) { _, ready in
-            if ready && step == .results && reply == nil && !asking { Task { await askChatGPT() } }
+            if ready && step == .results && reply == nil && !asking { ask() }
         }
+    }
+
+    /// Pip moves only when the shared motion policy allows it: Reduce Motion, heat and a backgrounded scene hold him still or hide him.
+    private var playback: MotionPolicy.Playback {
+        MotionPolicy.playback(reduceMotion: reduceMotion, thermalState: thermalState, sceneActive: scenePhase == .active,
+                              selected: true, visible: true, covered: false)
     }
 
     private var pipSize: CGFloat {
@@ -399,7 +417,7 @@ struct OnboardingView: View {
         case .active: String(localized: "Very active", comment: "Onboarding activity level option")
         }
         let chosen = (about.activity ?? .some) == activity
-        return Button { withAnimation(.snappy) { about.activity = activity } } label: {
+        return Button { withAnimation(reduceMotion ? nil : .snappy) { about.activity = activity } } label: {
             HStack {
                 Text(name).fontWeight(chosen ? .semibold : .regular).foregroundStyle(Color.diaryText)
                 Spacer()
@@ -430,7 +448,7 @@ struct OnboardingView: View {
             String(localized: "\(kcal) kcal a day · by \($0.formatted(.dateTime.month(.wide).year()))")
         } ?? String(localized: "\(kcal) kcal a day")
         let chosen = about.pace == pace
-        return Button { withAnimation(.snappy) { about.pace = pace } } label: {
+        return Button { withAnimation(reduceMotion ? nil : .snappy) { about.pace = pace } } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(name) · \(amount)").fontWeight(chosen ? .semibold : .regular).foregroundStyle(Color.diaryText)
@@ -460,7 +478,7 @@ struct OnboardingView: View {
                         energy {
                             TextField("0", value: $targets.kcal, format: .number.precision(.fractionLength(0)))
                                 .keyboardType(.numberPad).font(.system(size: energySize, weight: .semibold, design: .rounded).monospacedDigit())
-                                .fixedSize().accessibilityLabel("Calories per day")
+                                .fixedSize().focused($focus, equals: .kcal).accessibilityLabel("Calories per day")
                             Text("kcal a day").font(.title3.weight(.medium)).foregroundStyle(Color.diarySecondary)
                             if !typeSize.isAccessibilitySize {
                                 Spacer(minLength: 0)
@@ -501,7 +519,7 @@ struct OnboardingView: View {
             if askFailed {
                 VStack(alignment: .leading, spacing: 8) {
                     footnote(String(localized: "ChatGPT couldn't answer just now. You can keep the estimate or try again."))
-                    Button("Try again", systemImage: "arrow.clockwise") { Task { await askChatGPT() } }
+                    Button("Try again", systemImage: "arrow.clockwise") { ask() }
                         .buttonStyle(.glass).tint(.diaryAccent).frame(minHeight: 44)
                 }
             }
@@ -543,7 +561,7 @@ struct OnboardingView: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 TextField("0", value: Binding(get: { budget[group] }, set: { budget[group] = $0; budgetEdited = true }), format: .number.precision(.fractionLength(0...1)))
                     .keyboardType(.decimalPad).font(.title2.weight(.semibold).monospacedDigit()).fixedSize()
-                    .accessibilityLabel(group.portionsTitle).accessibilityIdentifier("onboardingPortions-" + group.rawValue)
+                    .focused($focus, equals: .portion(group)).accessibilityLabel(group.portionsTitle).accessibilityIdentifier("onboardingPortions-" + group.rawValue)
                 Image(systemName: "pencil").font(.footnote).foregroundStyle(Color.diarySecondary).accessibilityHidden(true)
             }
             Text("portions", comment: "Unit under a daily portion number in onboarding, e.g. 5 portions").font(.footnote).foregroundStyle(Color.diarySecondary)
@@ -552,9 +570,9 @@ struct OnboardingView: View {
     }
 
     @ViewBuilder private var macros: some View {
-        macro(String(localized: "Protein"), $targets.protein, .diaryProtein)
-        macro(String(localized: "Carbs"), $targets.carbs, .diaryCarbs)
-        macro(String(localized: "Fat"), $targets.fat, .diaryFat)
+        macro(String(localized: "Protein"), $targets.protein, .diaryProtein, field: .protein)
+        macro(String(localized: "Carbs"), $targets.carbs, .diaryCarbs, field: .carbs)
+        macro(String(localized: "Fat"), $targets.fat, .diaryFat, field: .fat)
     }
 
     @ViewBuilder private var status: some View {
@@ -602,6 +620,8 @@ struct OnboardingView: View {
 
     private func go(to next: Step) {
         focus = nil
+        // Leaving the targets drops any ChatGPT answer still on its way; it was asked for the old answers.
+        askTask?.cancel(); askTask = nil; asking = false
         forward = next.rawValue > step.rawValue
         if next == .goal, targetText.isEmpty { targetText = weightText }
         withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy) { step = next }
@@ -615,7 +635,13 @@ struct OnboardingView: View {
     private func showEstimate() {
         guard let answers else { return }
         targets = answers.estimate(); reply = nil; askFailed = false
-        if connection.tunesTargets { Task { await askChatGPT() } } else { react(.saved) }
+        if connection.tunesTargets { ask() } else { react(.saved) }
+    }
+
+    /// One ChatGPT request at a time; a newer one, or leaving the step, cancels the older.
+    private func ask() {
+        askTask?.cancel()
+        askTask = Task { await askChatGPT() }
     }
 
     private func askChatGPT() async {
@@ -625,10 +651,12 @@ struct OnboardingView: View {
         do {
             let respond = try connection.inference()
             let result = try await respond(OnboardingTargets.input(answers, estimate: answers.estimate()), nil)
+            guard !Task.isCancelled, step == .results else { return }
             guard let parsed = OnboardingTargets.parse(result.text, floor: answers.floor) else { throw ResponsesClient.Failure.malformedResponse }
-            withAnimation { reply = parsed; targets = parsed.targets }
+            withAnimation(reduceMotion ? nil : .default) { reply = parsed; targets = parsed.targets }
             react(.saved)
         } catch {
+            guard !Task.isCancelled, step == .results else { return }
             askFailed = true
             react(.recovery)
         }
@@ -673,8 +701,8 @@ struct OnboardingView: View {
         _ = try await store.setGoals(goal, expectedRevision: existing?.revision, expectedProfileID: profile.id)
     }
 
-    private func react(_ pose: CompanionPose) {
-        let output = CompanionOutput(pose: pose, playback: reduceMotion ? .staticPose : .animated, reactionID: UUID(), nextDeadline: nil)
+    private func react(_ pose: CompanionPose, reaction: UUID? = UUID()) {
+        let output = CompanionOutput(pose: pose, playback: playback, reactionID: reaction, nextDeadline: nil)
         Task { await runtime.apply(output, darkMode: colorScheme == .dark) }
     }
 
@@ -719,14 +747,14 @@ struct OnboardingView: View {
 
     private func chip(_ tag: String) -> some View { DietChip(tag: tag, tags: $about.dietTags) }
 
-    private func macro(_ name: String, _ value: Binding<Double?>, _ color: Color) -> some View {
+    private func macro(_ name: String, _ value: Binding<Double?>, _ color: Color, field: Field) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Label { Text(name) } icon: { Circle().fill(color).frame(width: 8, height: 8) }
                 .font(.subheadline.weight(.medium)).foregroundStyle(Color.diarySecondary)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 TextField("0", value: value, format: .number.precision(.fractionLength(0)))
                     .keyboardType(.numberPad).font(.title2.weight(.semibold).monospacedDigit()).fixedSize()
-                    .accessibilityLabel("\(name) grams")
+                    .focused($focus, equals: field).accessibilityLabel("\(name) grams")
                 Text("g").foregroundStyle(Color.diarySecondary)
             }
         }
@@ -740,10 +768,11 @@ struct OnboardingView: View {
 struct DietChip: View {
     let tag: String
     @Binding var tags: [String]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         let chosen = tags.contains(tag)
         Button {
-            withAnimation(.snappy) { if chosen { tags.removeAll { $0 == tag } } else { tags.append(tag) } }
+            withAnimation(reduceMotion ? nil : .snappy) { if chosen { tags.removeAll { $0 == tag } } else { tags.append(tag) } }
         } label: {
             HStack(spacing: 6) {
                 if chosen { Image(systemName: "checkmark").font(.footnote.weight(.bold)) }

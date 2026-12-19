@@ -421,4 +421,36 @@ import UIKit
         #expect(view.layer(named: "eye-l.open@right")?.isHidden == true, "eyes did not open")
         #expect(view.layer(named: "lid-upper-l@right")?.animation(forKey: "blink") == nil, "no blink on closed eyes")
     }
+
+    @Test func glanceNodReturnsToLevel() async throws {
+        let view = try rig(.rest)
+        let head = try #require(view.layer(named: "head@right"))
+        func angle() -> CGFloat { atan2(head.transform.m12, head.transform.m11) }
+        let level = angle()
+        view.look(at: CGPoint(x: 0, y: 0.4))
+        await spin { abs(angle() - level) > 0.001 }
+        #expect(abs(angle() - level) > 0.001, "precondition: the glance nods")
+        view.look(at: .zero)
+        await spin { abs(angle() - level) < 0.0001 }
+        #expect(abs(angle() - level) < 0.0001, "looking back ahead levels the head")
+    }
+
+    @Test func faceChangeEndsAnInFlightBlink() throws {
+        let view = try rig()
+        view.blink(double: true)
+        var turned = PipPose.rest
+        turned.headTurn = 0
+        view.apply(turned, animated: false)
+        var shut = PipPose.rest
+        shut.eyes = .closedSleepy
+        let other = try rig()
+        other.blink(double: true)
+        other.apply(shut, animated: false)
+        for (rig, view) in [(view, "right"), (other, "right")] {
+            for shape in ["open", "half", "closedSleepy"] {
+                let layer = try #require(rig.layer(named: "eye-l.\(shape)@\(view)"))
+                #expect(layer.animation(forKey: "blink") == nil && layer.animation(forKey: "blink2") == nil, "\(shape)")
+            }
+        }
+    }
 }
