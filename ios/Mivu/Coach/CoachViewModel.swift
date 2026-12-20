@@ -40,6 +40,11 @@ private final class CoachNavigationReadFence: Sendable {
         didSet { if errorMessage != nil { errorRevision += 1 } }
     }
     private var errorRevision = 0
+    private var workerErrorRevision: Int?
+    private func reportWorkerError(_ error: Error) {
+        errorMessage = message(for: error)
+        workerErrorRevision = errorRevision
+    }
     private var sendingErrorRevision = 0
     @ObservationIgnored private let timelinePageLoading: (@Sendable (CoachPageRequest, DiarySelectionOwnership) async throws -> CoachPage)?
     @ObservationIgnored private let beginCaptureProtection: @MainActor () -> (@MainActor () -> Void)
@@ -317,7 +322,7 @@ private final class CoachNavigationReadFence: Sendable {
     }
     func refreshActiveOperation() async {
         guard let owner = diary.selection else { activeOperationTurn = nil; activeOperationOwnership = nil; return }
-        let operation = activityTurnID ?? companionSubmission.flatMap { $0.profileID == owner.identity.profileID ? $0.operationID : nil } ?? diary.workStatus.pendingTurnID
+        let operation = activityTurnID ?? diary.workStatus.pendingTurnID
         let request = UUID(); activeOperationRead = request
         do {
             var turn: CoachOperationMetadata?
@@ -529,11 +534,11 @@ private final class CoachNavigationReadFence: Sendable {
                             }).run(turnID: turn.id, expectedProfileID: owner)
                             // The reply already says it switched, so apply it before anything can stop this pass; it restarts the worker.
                             applyRequestedModel()
-                            // A skipped turn keeps its own Try again; the banner no longer describes the newest reply.
-                            if !skipped.isEmpty { errorMessage = nil }
+                            // Snap It can finish in a later pass. Keep newer input errors and the older turn’s own retry.
+                            if diary.selection == selected, workerErrorRevision == errorRevision { errorMessage = nil }
                         } catch {
                             guard !Task.isCancelled, diary.selection == selected else { break }
-                            errorMessage = message(for: error)
+                            reportWorkerError(error)
                             // Trying again cannot help until the plan's usage resets.
                             if error as? ResponsesClient.Failure == .quotaReached { autoRetried.insert(turn.id) }
                             // One turn's own failure must not strand the turns queued behind it.
@@ -557,7 +562,7 @@ private final class CoachNavigationReadFence: Sendable {
                     CoachEngine.logger.error("Coach worker failed: \(CoachEngine.failureReason(error), privacy: .public)")
                     // A failure outside any turn (e.g. a reload after saved food) only shows when a waiting turn can retry.
                     if unfinished == nil, let pending = diary.workStatus.pendingTurnID { unfinished = (pending, error) }
-                    if unfinished != nil, !Task.isCancelled, diary.selection == selected { errorMessage = message(for: error) }
+                    if unfinished != nil, !Task.isCancelled, diary.selection == selected { reportWorkerError(error) }
                 }
                 if let unfinished, !Task.isCancelled, diary.selection == selected, !diary.isChangingProfile {
                     await settle(unfinished.turnID, after: unfinished.error, owner: owner)
