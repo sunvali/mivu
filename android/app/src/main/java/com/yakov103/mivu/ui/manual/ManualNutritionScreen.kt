@@ -1,44 +1,65 @@
 package com.yakov103.mivu.ui.manual
 
 import android.text.format.DateFormat
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -46,15 +67,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.yakov103.mivu.R
+import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.ui.CaptureDialog
+import com.yakov103.mivu.ui.MeasureRuler
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.isLargeText
+import com.yakov103.mivu.ui.today.tabular
+import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import androidx.compose.ui.platform.LocalConfiguration
 import java.util.UUID
+import kotlin.math.ceil
 import kotlinx.coroutines.launch
 
 /** iOS `ManualNutritionView` as an M3 full-screen dialog: Close and Save in the top bar, outlined fields, "Discard changes?" on back. */
@@ -99,7 +127,6 @@ fun ManualNutritionScreen(
         }
         // iOS only disables Save; Android also names a blank field, once the person has left it.
         var nameLeft by rememberSaveable { mutableStateOf(false) }
-        var unitLeft by rememberSaveable { mutableStateOf(false) }
         if (askPip != null) DescribeSection(
             description, { description = it; askID = UUID.randomUUID().toString(); askFailed = false }, asking, askFailed,
             onAsk = {
@@ -112,14 +139,9 @@ fun ManualNutritionScreen(
         Field(draft.name, { model.update(draft.copy(name = it)) }, "Food name", "manualFoodName", Modifier.fillMaxWidth(),
             fieldsEnabled, error = "Enter a food name.".takeIf { nameLeft && draft.name.isBlank() },
             keyboard = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Next), onLeave = { nameLeft = true })
-        pair(
-            { Field(draft.quantity, { v -> model.update(draft.copy(quantity = v)) }, "Amount", "manualAmount", it, fieldsEnabled,
-                error = draft.amountError, keyboard = Decimal) },
-            { Field(draft.unit, { v -> model.update(draft.copy(unit = v)) }, "Unit", "manualUnit", it, fieldsEnabled,
-                error = "Enter a unit.".takeIf { unitLeft && draft.unit.isBlank() }, keyboard = KeyboardOptions(imeAction = ImeAction.Next),
-                onLeave = { unitLeft = true }) },
-        )
-        SectionTitle("Nutrition for this amount", Modifier.padding(top = 16.dp))
+        if (model.recentFoods.isNotEmpty()) RecentFoods(model.recentFoods, draft.name, fieldsEnabled) { focus.clearFocus(); model.update(draft.using(it)) }
+        AmountCard(draft, fieldsEnabled, model::update)
+        SectionTitle(stringResource(R.string.manual_nutrition_for_amount), Modifier.padding(top = 16.dp))
         NutrientField(draft.kcal, { model.update(draft.copy(kcal = it)) }, "Energy (kcal)", "manualCalories", Modifier.fillMaxWidth(), draft, fieldsEnabled)
         pair(
             { NutrientField(draft.protein, { v -> model.update(draft.copy(protein = v)) }, "Protein (g)", "manualProtein", it, draft, fieldsEnabled) },
@@ -127,7 +149,7 @@ fun ManualNutritionScreen(
         )
         NutrientField(draft.fat, { model.update(draft.copy(fat = it)) }, "Fat (g)", "manualFat", Modifier.fillMaxWidth(), draft, fieldsEnabled,
             keyboard = Decimal.copy(imeAction = ImeAction.Done), onDone = { focus.clearFocus() })
-        Text("Enter at least one nutrient. Leave unknown values blank; zero means a known zero. Saved as entered manually.",
+        Text(stringResource(if (draft.usesRecentFood) R.string.manual_footer_recent else R.string.manual_footer),
             Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         model.recordedDay?.let { RecordedDay(it, model.appending) }
@@ -184,6 +206,106 @@ private fun DescribeSection(
     HorizontalDivider(Modifier.padding(vertical = 8.dp))
 }
 
+/** iOS `recentRow`: foods logged before, one tap refills name, amount and nutrients. */
+@Composable
+private fun RecentFoods(foods: List<FoodItem>, name: String, enabled: Boolean, onUse: (FoodItem) -> Unit) {
+    Text(stringResource(R.string.manual_recent_foods), Modifier.padding(start = 4.dp, top = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        foods.forEach { food ->
+            FilterChip(food.name == name, { onUse(food) }, { Text(food.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                Modifier.widthIn(max = 220.dp).heightIn(min = 48.dp).testTag("recentFood"), enabled)
+        }
+    }
+}
+
+/** iOS's amount section: the ruler, the unit, presets and what the amount adds up to, live. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AmountCard(draft: ManualNutritionDraft, enabled: Boolean, onChange: (ManualNutritionDraft) -> Unit) {
+    val focus = LocalFocusManager.current
+    val mass = ManualNutritionDraft.isMass(draft.unit)
+    // Grows to fit a typed amount, up to five times its usual end; larger typed amounts still save. Zero keeps labelled
+    // marks on round numbers.
+    val top = if (mass) 1000.0 else 10.0
+    val end = (ceil((draft.amount ?: 0.0) / top) * top).coerceIn(top, top * 5)
+    Surface(Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // A fresh ruler per unit, so its marks start clean.
+            key(draft.unit) {
+                MeasureRuler(stringResource(R.string.manual_amount), draft.quantity, { onChange(draft.withAmount(it)) }, 0.0..end, if (mass) 5.0 else 0.5,
+                    shownUnit(draft.unit), if (mass) 100.0 else 1.0, "manualAmount", feedbackEvery = if (mass) 10 else 2, enabled = enabled, decimal = true)
+            }
+            if (draft.amount == null) Text(stringResource(R.string.manual_amount_invalid), Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+            val units = ManualNutritionDraft.UNITS + listOfNotNull(draft.unit.takeIf { it !in ManualNutritionDraft.UNITS })
+            val unitLabel = stringResource(R.string.manual_unit)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = unitLabel }) {
+                units.forEachIndexed { i, unit ->
+                    SegmentedButton(unit == draft.unit, { if (unit != draft.unit) { focus.clearFocus(); onChange(draft.withUnit(unit)) } },
+                        SegmentedButtonDefaults.itemShape(i, units.size), Modifier.heightIn(min = 48.dp).testTag("manualUnit-$unit"), enabled, icon = {}) {
+                        // The units share one row: at 200% text they shrink to fit instead of clipping.
+                        Text(shownUnit(unit), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = LocalTextStyle.current.fontSize))
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (if (mass) listOf(50.0, 100.0, 150.0, 200.0, 300.0) else listOf(0.5, 1.0, 1.5, 2.0)).forEach { value ->
+                    val text = ManualNutritionDraft.text(value, 2)
+                    val spoken = "$text ${shownUnit(draft.unit)}"
+                    FilterChip(draft.amount == value, { focus.clearFocus(); onChange(draft.withAmount(text)) },
+                        { Text(when (value) { 0.5 -> "½"; 1.5 -> "1½"; else -> text }) },
+                        Modifier.heightIn(min = 48.dp).testTag("manualPreset-$text").semantics { contentDescription = spoken }, enabled)
+                }
+            }
+            if (listOf(draft.kcal, draft.protein, draft.carbs, draft.fat).any { it.isNotEmpty() }) LiveSummary(draft)
+        }
+    }
+}
+
+/** Energy and the macro split follow the ruler live, so the effect of an amount is visible while dragging. */
+@Composable
+private fun LiveSummary(draft: ManualNutritionDraft) {
+    val colors = MivuTheme.colors
+    val grams = listOf(draft.protein, draft.carbs, draft.fat).map(ManualNutritionDraft::number)
+    val macros = listOf(Triple(R.string.manual_protein_grams, colors.protein, 4), Triple(R.string.manual_carbs_grams, colors.carbs, 4), Triple(R.string.manual_fat_grams, colors.fat, 9))
+    val legend = macros.zip(grams).mapNotNull { (macro, g) -> g?.let { stringResource(macro.first, it.amount()) to macro.second } }
+    val energy = draft.kcal.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.manual_kcal, it) }
+    val spoken = (listOfNotNull(energy) + legend.map { it.first }).joinToString().ifEmpty { "Unknown" }
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("manualLiveSummary").clearAndSetSemantics { contentDescription = spoken },
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (draft.kcal.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(draft.kcal, Modifier.alignByBaseline(), style = MaterialTheme.typography.displaySmall.tabular(), fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary)
+            Text("kcal", Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        // The split only adds up when every macro is known; unknown is not zero.
+        val parts = macros.zip(grams).map { (macro, g) -> g?.takeIf { it.isFinite() && it >= 0 }?.let { (it * macro.third).toFloat() to macro.second } }
+        if (parts.all { it != null } && parts.any { it!!.first > 0 }) Row(Modifier.fillMaxWidth().height(8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            parts.filterNotNull().filter { it.first > 0 }.forEach { (weight, color) -> Box(Modifier.weight(weight).fillMaxHeight().background(color, CircleShape)) }
+        }
+        if (legend.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            legend.forEach { (text, color) ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.size(8.dp).background(color, CircleShape))
+                    Text(text, style = MaterialTheme.typography.labelMedium.tabular())
+                }
+            }
+        }
+    }
+}
+
+private fun Double.amount() = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(this)
+
+/** The unit as people read it; the stored value stays canonical. */
+@Composable
+private fun shownUnit(unit: String): String = when (unit.lowercase()) {
+    "g" -> stringResource(R.string.unit_g)
+    "ml" -> stringResource(R.string.unit_ml)
+    "serving" -> stringResource(R.string.unit_serving)
+    "piece" -> stringResource(R.string.unit_piece)
+    else -> unit
+}
+
 private val Decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next)
 
 @Composable
@@ -196,7 +318,7 @@ internal fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 private fun NutrientField(
     value: String, onChange: (String) -> Unit, label: String, tag: String, modifier: Modifier, draft: ManualNutritionDraft, enabled: Boolean,
     keyboard: KeyboardOptions = Decimal, onDone: () -> Unit = {},
-) = Field(value, onChange, label, tag, modifier, enabled, draft.nutrientError(value), keyboard, onDone,
+) = Field(value, onChange, label, tag, modifier, enabled, stringResource(R.string.manual_nutrient_invalid).takeIf { draft.nutrientInvalid(value) }, keyboard, onDone,
     // iOS shows "Unknown" in a blank row; an outlined field hides its placeholder under the label until focused.
     hint = "Unknown".takeIf { value.isEmpty() })
 

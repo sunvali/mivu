@@ -100,6 +100,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * @param formatted replaces the text field with a read-only label, for values like 5′ 7″ that do not type as one number
  * @param majorEvery steps between labelled marks; by default every whole unit for 0.1 steps, else every 10
  * @param feedbackEvery steps between haptic ticks while dragging, so fine rulers tick only on round values
+ * @param decimal whether a fraction can be typed; a coarse ruler may still take one, such as 62.5 g
  * @param enabled false dims the control and ignores input, while what it edits is still loading
  */
 @Composable
@@ -117,6 +118,7 @@ fun MeasureRuler(
     majorEvery: Int? = null,
     feedbackEvery: Int = 1,
     enabled: Boolean = true,
+    decimal: Boolean = step < 1,
 ) {
     val count = ((range.endInclusive - range.start) / step).roundToInt() + 1
     val major = majorEvery ?: if (step < 1) (1 / step).roundToInt() else 10
@@ -161,7 +163,7 @@ fun MeasureRuler(
     var focused by remember { mutableStateOf(false) }
 
     Column(modifier.fillMaxWidth().graphicsLayer { alpha = if (enabled) 1f else 0.5f }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Readout(title, text, onTextChange, formatted?.invoke(current), unit, placeholder, step, tag, enabled)
+        Readout(title, text, onTextChange, formatted?.invoke(current), unit, placeholder, step, tag, enabled, decimal)
         // Numbers grow to the right on a scale in every language.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             BoxWithConstraints(
@@ -223,7 +225,7 @@ fun MeasureRuler(
 private val TickWidth = 10.dp
 
 @Composable
-private fun Readout(title: String, text: String, onTextChange: (String) -> Unit, fixed: String?, unit: String, placeholder: Double, step: Double, tag: String, enabled: Boolean) {
+private fun Readout(title: String, text: String, onTextChange: (String) -> Unit, fixed: String?, unit: String, placeholder: Double, step: Double, tag: String, enabled: Boolean, decimal: Boolean) {
     // Scales with the system font size up to 1.5x, so the largest settings still fit beside the unit.
     val fontScale = LocalDensity.current.fontScale
     // Start-aligned on purpose: a one-line field lays text out in unbounded width, where end alignment hides an untouched value.
@@ -238,7 +240,7 @@ private fun Readout(title: String, text: String, onTextChange: (String) -> Unit,
             LaunchedEffect(text) { if (field.text != text) field = TextFieldValue(text, TextRange(text.length)) }
             BasicTextField(
                 field, { value ->
-                    val typed = value.text.filter { it.isDigit() || (step < 1 && (it == '.' || it == ',')) }.take(7)
+                    val typed = value.text.filter { it.isDigit() || (decimal && (it == '.' || it == ',')) }.take(7)
                     field = value.copy(text = typed)
                     if (typed != text) onTextChange(typed)
                 },
@@ -247,7 +249,7 @@ private fun Readout(title: String, text: String, onTextChange: (String) -> Unit,
                     // Selecting the whole number on focus lets typing replace it, like a scale's display.
                     .onFocusChanged { if (it.isFocused) field = field.copy(selection = TextRange(0, field.text.length)) },
                 enabled = enabled, singleLine = true, textStyle = numberStyle,
-                keyboardOptions = KeyboardOptions(keyboardType = if (step < 1) KeyboardType.Decimal else KeyboardType.Number),
+                keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterEnd) {

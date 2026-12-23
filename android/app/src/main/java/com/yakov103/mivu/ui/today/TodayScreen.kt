@@ -496,11 +496,11 @@ internal fun SampleBanner() {
  * waking day it joined and, while its calendar date is still today, offers to move it there.
  */
 @Composable
-private fun SavedReceipt(late: LateReceipt?, onOpen: (() -> Unit)?, onMove: () -> Unit) = Column {
+internal fun SavedReceipt(late: LateReceipt?, onOpen: (() -> Unit)?, modifier: Modifier = Modifier, tag: String = "savedMealReceipt", onMove: () -> Unit = {}) = Column(modifier) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClick = onOpen) else Modifier)
-            .testTag("savedMealReceipt"),
+            .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
