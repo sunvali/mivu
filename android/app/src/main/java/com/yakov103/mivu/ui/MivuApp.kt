@@ -123,6 +123,7 @@ import java.util.UUID
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import com.yakov103.mivu.connection.CoachProvider
+import com.yakov103.mivu.backup.FolderBackup
 import com.yakov103.mivu.connection.ChatGPTConnection
 import com.yakov103.mivu.connection.ConnectionState
 import com.yakov103.mivu.ui.settings.BackupExportScreen
@@ -212,6 +213,7 @@ fun MivuApp(
     onMealCaptured: (UUID) -> Unit = {},
     coach: CoachHooks = CoachHooks(),
     connection: ChatGPTConnection? = null,
+    backup: FolderBackup? = null,
     /** Outlives screens and configuration changes; a disconnect runs here. */
     appScope: CoroutineScope = rememberCoroutineScope(),
     setupNewDiary: Boolean = false,
@@ -229,7 +231,7 @@ fun MivuApp(
         when (state) {
             // Keyed by the diary: a switch closes every screen, form and dialog of the one before it.
             is Bootstrap.Ready -> key((state as Bootstrap.Ready).profileID) {
-                Shell(repository, (state as Bootstrap.Ready).profileID, onMealCaptured, coach, connection, appScope, setupNewDiary, quickRequest,
+                Shell(repository, (state as Bootstrap.Ready).profileID, onMealCaptured, coach, connection, backup, appScope, setupNewDiary, quickRequest,
                     openedMeal, requestReview)
             }
             Bootstrap.Failed -> SetupMessage("Couldn't open your diary") {
@@ -256,7 +258,7 @@ private fun SetupMessage(text: String, action: @Composable () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: (UUID) -> Unit, hooks: CoachHooks, connection: ChatGPTConnection?,
-    appScope: CoroutineScope, setupNewDiary: Boolean, quickRequest: MutableStateFlow<QuickAction?>,
+    backup: FolderBackup?, appScope: CoroutineScope, setupNewDiary: Boolean, quickRequest: MutableStateFlow<QuickAction?>,
     openedMeal: () -> UUID?, requestReview: (Activity) -> Unit) {
     val navController = rememberNavController()
     // Single top: after a system kill the restored back stack may already show setup.
@@ -299,6 +301,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
     val deleteProfile: suspend (UUID) -> Unit = { id ->
         withContext(NonCancellable) {
             val signedIn = connection?.state?.value?.let { it.registrationID != null || it.savedRegistration } == true
+            backup?.removeProfile(id) // first, as iOS: a copy that cannot be removed safely keeps the profile
             if (repository.deleteProfile(id) && signedIn) connection.disconnect()
         }
     }
@@ -539,7 +542,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     currentProfile = { (repository.bootstrapState.value as? Bootstrap.Ready)?.profileID },
                     onBack = { navController.popBackStack() },
                     // The app scope: switching diaries replaces this screen, which must not cancel the switch.
-                    onImported = { id -> appScope.launch { repository.choose(id) } }, workScope = appScope)
+                    onImported = { id -> appScope.launch { repository.choose(id) } }, workScope = appScope, backup = backup)
             }
             composable<Route.Connection> {
                 ConnectionScreen(

@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             MivuTheme {
-                MivuApp(app.repository, onMealCaptured = { app.drainSampleAnalysis() }, coach = coach, connection = app.chatGPT,
+                MivuApp(app.repository, onMealCaptured = { app.drainSampleAnalysis() }, coach = coach, connection = app.chatGPT, backup = app.folderBackup,
                     appScope = app.scope, setupNewDiary = true, quickRequest = app.quickRequest, openedMeal = { app.openedMeal },
                     requestReview = PlayReview::request)
             }

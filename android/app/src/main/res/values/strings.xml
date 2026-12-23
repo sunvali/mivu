@@ -187,6 +187,7 @@
     <string name="profiles_delete_title">Delete %1$s?</string>
     <string name="profiles_delete_message">This removes %1$s\'s meals, photos, weights and preferences from this phone. Export first if you want to keep your records. Other profiles are preserved. Deleting your last profile also disconnects ChatGPT.</string>
     <string name="profiles_delete_failed">Could not delete this profile. It is still on this phone.</string>
+    <string name="profiles_delete_conflict">Could not delete this profile. The copy in its backup folder is not the one this phone saved. Move that copy elsewhere, then try again.</string>
     <string name="cancel">Cancel</string>
     <string name="ok">OK</string>
 
@@ -204,4 +205,17 @@
     <string name="coach_open_profiles">Open local profiles</string>
     <string name="coach_open_connection">Open ChatGPT connection</string>
     <string name="coach_open_backup">Open backup and Files</string>
+
+    <!-- Backup to a folder the person picked in the system file picker -->
+    <string name="backup_folder">Backup folder</string>
+    <string name="backup_saved">Saved to backup folder</string>
+    <string name="backup_pending">Backup pending</string>
+    <string name="backup_saving">Saving…</string>
+    <string name="backup_none">No backup folder selected</string>
+    <string name="backup_retry">Retry backup</string>
+    <string name="backup_choose">Choose private backup folder</string>
+    <string name="backup_note">Choose a private folder in Files. Folder acknowledgement does not confirm remote upload.</string>
+    <string name="backup_problem">Backup pending. Check that the folder is available, then retry. Your local diary is saved.</string>
+    <string name="backup_conflict">Backup copies conflict. Your local diary and existing backup are preserved. Export a copy and resolve the folder copy in Files before retrying.</string>
+    <string name="backup_choose_failed">Could not choose this backup folder. Your local diary is preserved.</string>
 </resources>
