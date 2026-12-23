@@ -156,7 +156,7 @@ private fun Details(presentation: CoachReceiptPresentation) {
         if (open) rows.forEach { row ->
             val spoken = (listOf(row.name, row.amount, if (row.kcal == "—") "calories unknown" else row.kcal + " calories") +
                 row.checks.mapNotNull { check -> check.label?.let { stringResource(it) } }).joinToString(", ")
-            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clearAndSetSemantics { contentDescription = spoken }.testTag("coachReceiptFood"),
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).clearAndSetSemantics { contentDescription = spoken }.testTag("coachReceiptFood"),
                 verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Name and amount share what the calories leave, so a long name gets the whole row.

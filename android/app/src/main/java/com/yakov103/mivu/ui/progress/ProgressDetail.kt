@@ -302,7 +302,7 @@ private fun LazyListScope.content(
             window.exposures.groupBy { it.localDate }.forEach { (date, foods) ->
                 item(key = date) { SectionTitle(format(date, "EEE d MMM")) }
                 items(foods.withIndex().toList(), key = { "$date-${it.index}" }) { (_, food) ->
-                    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+                    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 6.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
                         Text(food.name, style = MaterialTheme.typography.bodyLarge)
                         FoodCheckMark(food.check)
                     }

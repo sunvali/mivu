@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -31,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -38,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.FoodCheck
 import com.yakov103.mivu.diary.FoodCheck.Level
@@ -65,7 +68,7 @@ private val Level.tone: Color @Composable get() = when (this) {
 internal fun FoodCheckMark(check: FoodCheck, modifier: Modifier = Modifier) {
     val label = check.label ?: return
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(check.level.icon), contentDescription = null, Modifier.size(16.dp), tint = check.level.tone)
+        Icon(painterResource(check.level.icon), contentDescription = null, Modifier.size(with(LocalDensity.current) { 16.sp.toDp() }), tint = check.level.tone)
         Text(stringResource(label), style = MaterialTheme.typography.labelMedium,
             color = if (check.level == Level.notExpected) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
     }
@@ -86,7 +89,7 @@ internal fun FoodCheckButton(item: FoodItem, onClick: () -> Unit, modifier: Modi
         .testTag("foodCheckMark"), contentAlignment = Alignment.CenterStart) {
         Row(Modifier.background(MivuTheme.colors.summarySurface, CircleShape).padding(horizontal = 12.dp, vertical = 7.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            checks.forEach { FoodCheckMark(it) }
+            checks.forEach { FoodCheckMark(it, Modifier.weight(1f, fill = false)) }
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -129,8 +132,9 @@ internal fun FoodCheckSheet(
                 }
             }
             Text(stringResource(R.string.food_check_disclaimer), style = MaterialTheme.typography.bodySmall, color = secondary)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalButton(onTellPip, Modifier.weight(1f, fill = false).heightIn(min = 48.dp).testTag("foodCheckTellPip")) {
+            // One row, or two at large text.
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                FilledTonalButton(onTellPip, Modifier.heightIn(min = 48.dp).testTag("foodCheckTellPip")) {
                     Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = null, Modifier.size(18.dp))
                     Text(stringResource(R.string.food_check_tell_pip), Modifier.padding(start = 8.dp))
                 }
