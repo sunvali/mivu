@@ -87,6 +87,9 @@ fun SettingsScreen(
     onRedoSetup: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
     onOpenFeedback: () -> Unit = {},
+    profileName: String? = null,
+    onOpenProfiles: () -> Unit = {},
+    onDeleteProfile: () -> Unit = {},
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val uri = LocalUriHandler.current
@@ -109,6 +112,16 @@ fun SettingsScreen(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            WhiteCard(onClick = onOpenProfiles) {
+                ListItem(
+                    headlineContent = { Text(profileName ?: stringResource(R.string.profiles_title), fontWeight = FontWeight.SemiBold) },
+                    supportingContent = { Text(stringResource(R.string.profiles_private_diary)) },
+                    leadingContent = { Icon(painterResource(R.drawable.ic_profile), contentDescription = null, Modifier.size(40.dp),
+                        tint = MaterialTheme.colorScheme.primary) },
+                    modifier = Modifier.heightIn(min = 72.dp).testTag("localProfiles"),
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                )
+            }
             DaySettings()
             GroupHeader("Setup")
             WhiteCard {
@@ -141,6 +154,12 @@ fun SettingsScreen(
             }
             Footnote("Calorie and nutrition figures are estimates, not medical advice. Check with a doctor or registered dietitian " +
                 "before big changes to how you eat.")
+            Footnote(stringResource(R.string.profiles_keep_backup))
+            TextButton(onDeleteProfile, Modifier.heightIn(min = 48.dp).testTag("deleteProfile"),
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                Icon(painterResource(R.drawable.ic_delete), contentDescription = null, Modifier.size(20.dp))
+                Text(stringResource(R.string.profiles_delete), Modifier.padding(start = 8.dp))
+            }
         }
     }
 }

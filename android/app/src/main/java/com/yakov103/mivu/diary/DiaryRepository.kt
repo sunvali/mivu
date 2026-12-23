@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import java.io.File
+import java.io.IOException
 import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -20,7 +21,7 @@ import kotlinx.coroutines.withContext
 sealed interface Bootstrap {
     data class Ready(val profileID: UUID) : Bootstrap
     data object Failed : Bootstrap
-    /** The stored diary is gone but others exist: the person picks one rather than the app guessing. */
+    /** The stored diary is gone or signed out but others exist: the person picks one rather than the app guessing. */
     data class Choose(val profiles: List<DiaryProfile>) : Bootstrap
 }
 
@@ -36,6 +37,7 @@ class DiaryRepository(
     /** App preferences ([preferences]): the selection, the day cutoff and the morning check-in state. */
     val preferences: SharedPreferences = preferences(context)
     private val databases = mutableMapOf<UUID, DiaryDatabase>()
+    private val deleted = mutableSetOf<UUID>()
     private val bootstrapLock = Mutex()
     private val _bootstrapState = MutableStateFlow<Bootstrap?>(null)
     private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -50,26 +52,73 @@ class DiaryRepository(
      * Opens the selected diary, or creates "My diary" only when the diary folder is readable and empty. Never touches an existing diary's data, and
      * never silently opens a different diary than the stored selection: when that diary is gone it asks to [choose].
      */
-    suspend fun bootstrap(): Bootstrap = publish {
+    suspend fun bootstrap(): Bootstrap = publish(::openStored)
+
+    private fun openStored(): Bootstrap {
         val profiles = File(context.filesDir, "profiles")
         // A folder that exists but cannot be listed is unreadable, not empty: never start a second diary next to it.
-        val listing = profiles.listFiles() ?: if (profiles.exists()) return@publish Bootstrap.Failed else emptyArray()
+        val listing = profiles.listFiles() ?: if (profiles.exists()) return Bootstrap.Failed else emptyArray()
+        listing.filter { it.name.startsWith(DELETED) }.forEach { it.deleteRecursively() } // a deletion the process died in
         val diaries = listing
             .filter { File(it, DIARY_FILE).isFile }
             .mapNotNull { dir -> runCatching { UUID.fromString(dir.name) }.getOrNull()?.let { it to dir } }
-        val stored = preferences.getString(SELECTED_PROFILE, null)?.let { runCatching { UUID.fromString(it) }.getOrNull() }
-        when {
-            diaries.isEmpty() -> createFirstDiary().let { id ->
-                preferences.edit(commit = true) { putBoolean(setupKey(id), true) }
-                open(id)
-            }
+        val selection = preferences.getString(SELECTED_PROFILE, null)
+        val stored = selection?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+        return when {
+            diaries.isEmpty() -> open(createDiary("My diary", setUp = true))
             diaries.any { it.first == stored } -> open(stored!!)
             // A device transfer brings files but not preferences: with no selection at all, take the latest diary.
-            stored == null -> open(diaries.maxBy { File(it.second, DIARY_FILE).lastModified() }.first)
-            else -> diaries.mapNotNull { runCatching { database(it.first).head().profile }.getOrNull() }
-                .sortedBy { it.name }
-                .let { if (it.isEmpty()) Bootstrap.Failed else Bootstrap.Choose(it) }
+            selection == null -> open(diaries.maxBy { File(it.second, DIARY_FILE).lastModified() }.first)
+            else -> profiles().let { if (it.isEmpty()) Bootstrap.Failed else Bootstrap.Choose(it) }
         }
+    }
+
+    /** The diaries on this phone that can be read, by name. */
+    fun profiles(): List<DiaryProfile> = File(context.filesDir, "profiles").listFiles().orEmpty()
+        .filter { File(it, DIARY_FILE).isFile }
+        .mapNotNull { dir -> runCatching { database(UUID.fromString(dir.name)).head().profile }.getOrNull() }
+        .sortedBy { it.name.lowercase() }
+
+    /**
+     * Makes an empty diary and opens it; [setUp] opens setup with Pip over it. When it cannot be made the diary that was
+     * open stays open and this throws.
+     */
+    suspend fun createProfile(name: String, setUp: Boolean) {
+        val id = withContext(Dispatchers.IO) { createDiary(name, setUp) }
+        choose(id)
+    }
+
+    /** Closes the open diary and lists the ones on this phone; its data stays, and the next launch asks again. */
+    suspend fun signOut(): Bootstrap = publish {
+        preferences.edit(commit = true) { putString(SELECTED_PROFILE, SIGNED_OUT) }
+        openStored()
+    }
+
+    /**
+     * Deletes [profileID]'s diary and what the app keeps beside it, and nothing of any other diary. Deleting the open one
+     * leads to the others, or to a new first diary when none is left. True when it was the last one. Throws with the
+     * diary still in place when its files cannot be removed.
+     */
+    suspend fun deleteProfile(profileID: UUID): Boolean {
+        val last = bootstrapLock.withLock {
+            withContext(Dispatchers.IO) {
+                synchronized(databases) {
+                    databases.remove(profileID)?.close()
+                    // Renamed first: the diary is there whole or gone, never half deleted.
+                    val doomed = File(context.filesDir, "profiles/$DELETED${UUID.randomUUID()}")
+                    if (!folder(profileID).renameTo(doomed)) throw IOException("diary not deleted")
+                    deleted += profileID
+                    doomed.deleteRecursively()
+                }
+                // Whatever is kept per profile, such as Pip's notices, has the ID in its key; the selection has it as a value.
+                val kept = preferences.all.keys.filter { it.contains(profileID.toString(), ignoreCase = true) }
+                preferences.edit(commit = true) { kept.forEach(::remove) }
+                draftPhotos(context, profileID).deleteRecursively()
+                !hasDiary()
+            }
+        }
+        if ((bootstrapState.value as? Bootstrap.Ready)?.profileID == profileID) bootstrap()
+        return last
     }
 
     /** Whether any diary file exists; an entry from outside the app checks this so it never creates the first diary. */
@@ -98,6 +147,7 @@ class DiaryRepository(
         } finally {
             temporary.deleteRecursively()
         }
+        synchronized(databases) { deleted -= id }
         database(id).head() // owner and schema check, as `open` does before selecting
         return id
     }
@@ -119,6 +169,8 @@ class DiaryRepository(
     suspend fun choose(profileID: UUID): Bootstrap = publish { open(profileID) }
 
     fun database(profileID: UUID): DiaryDatabase = synchronized(databases) {
+        // Late work for a deleted diary, such as a Coach reply, must not start an empty one in its place.
+        if (profileID in deleted) throw DiaryError.WrongOwner
         databases.getOrPut(profileID) { watched(DiaryDatabase.open(context, profileID)) }
     }
 
@@ -143,8 +195,8 @@ class DiaryRepository(
 
     private fun watched(db: DiaryDatabase) = db.apply { onCommit = { _changes.tryEmit(Unit) } }
 
-    private fun createFirstDiary(): UUID {
-        val profile = DiaryProfile(UUID.randomUUID(), "My diary", "en", ZoneId.systemDefault().id, "")
+    private fun createDiary(name: String, setUp: Boolean): UUID {
+        val profile = DiaryProfile(UUID.randomUUID(), name, "en", ZoneId.systemDefault().id, "")
         val db = try {
             create(context, profile)
         } catch (e: Exception) {
@@ -153,6 +205,10 @@ class DiaryRepository(
             throw e
         }
         synchronized(databases) { databases[profile.id] = watched(db) }
+        if (setUp) {
+            preferences.edit(commit = true) { putBoolean(setupKey(profile.id), true) }
+            setupOffered.set(false)
+        }
         return profile.id
     }
 
@@ -163,6 +219,12 @@ class DiaryRepository(
     companion object {
         private const val SELECTED_PROFILE = "selectedProfile"
         private const val DIARY_FILE = "diary.sqlite"
+        /** A stored selection that names no diary, so a launch asks instead of opening the latest one. */
+        private const val SIGNED_OUT = "signedOut"
+        private const val DELETED = "deleted-"
+
+        /** Photos waiting in the unsent Coach message of [profileID]'s diary. */
+        fun draftPhotos(context: Context, profileID: UUID) = File(context.cacheDir, "coach/$profileID")
 
         /** App preferences; the sharedpref domain is excluded from backup and transfer in data_extraction_rules. */
         fun preferences(context: Context): SharedPreferences =
