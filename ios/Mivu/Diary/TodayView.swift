@@ -800,7 +800,7 @@ struct TodayView: View {
                     } else {
                         intakeHero(totals: nutritionTotals([]).zeroIfEmpty, day: nil)
                     }
-                }.diarySummaryCard(padding: isShort ? 12 : 20, verticalInset: isShort ? 4 : 8).duoScrollAnchor("summary", in: scrollMemory)
+                }.diarySummaryCard(padding: isShort ? 12 : 20, verticalInset: isShort ? 4 : 8).duoScrollAnchor("summary", in: scrollMemory).diaryCardRow(verticalInset: isShort ? 4 : 8)
             }
             if !showsMorningCard, whatsNew.pending == nil, !updateCardHidden, update.showsCard(), let version = update.available {
                 Section {
@@ -829,6 +829,7 @@ struct TodayView: View {
                         .accessibilityHint(justChanged ? "Just updated" : "") // A value here would hide MealRow's "Needs review".
                         .modifier(MealRowDeletion(meal: meal, model: model))
                         .duoScrollAnchor(meal.id.uuidString, in: scrollMemory)
+                        .diaryCardRow(verticalInset: isShort ? 4 : 8)
                 }
                 .animation(reduceMotion ? nil : .snappy, value: changedMealID)
             } header: { DiarySectionHeader(title: "Meals") }
@@ -849,7 +850,7 @@ struct TodayView: View {
                             Text("\(entry.value.formatted(.number.precision(.fractionLength(1)))) \(entry.shownUnit)").monospacedDigit()
                         } else { Text("Log weight").foregroundStyle(Color.diarySecondary) }
                     }.frame(minHeight: 44)
-                }.accessibilityIdentifier("logWeight").diarySummaryCard().duoScrollAnchor("weight", in: scrollMemory)
+                }.accessibilityIdentifier("logWeight").diarySummaryCard().duoScrollAnchor("weight", in: scrollMemory).diaryCardRow()
             }
         }
     }
