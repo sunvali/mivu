@@ -54,7 +54,6 @@ import com.yakov103.mivu.diary.DayCompleteness
 import com.yakov103.mivu.diary.DayDetail
 import com.yakov103.mivu.diary.DayStatus
 import com.yakov103.mivu.diary.dayStatus
-import com.yakov103.mivu.diary.NutritionTotals
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.isLargeText
 import com.yakov103.mivu.ui.today.tabular
@@ -67,8 +66,9 @@ internal fun Double.fixed(digits: Int): String =
 
 /** iOS DaySections summary: the date and status chip, recorded intake, the kcal target and the morning weight. */
 @Composable
-internal fun DaySummaryCard(title: String, detail: DayDetail, totals: NutritionTotals, activeDayID: UUID?, onSetSkipped: (Boolean) -> Unit,
+internal fun DaySummaryCard(title: String, detail: DayDetail, activeDayID: UUID?, onSetSkipped: (Boolean) -> Unit,
                             modifier: Modifier = Modifier) {
+    val totals = detail.totals
     val status = dayStatus(listOf(detail.day), activeDayID, detail.meals.any { it.revision > 0 })!!
     Surface(modifier.fillMaxWidth().testTag("diaryDaySummary"), shape = RoundedCornerShape(28.dp), color = MivuTheme.colors.summarySurface) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

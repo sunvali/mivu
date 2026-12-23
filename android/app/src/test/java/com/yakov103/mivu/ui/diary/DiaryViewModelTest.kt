@@ -15,7 +15,7 @@ class DiaryViewModelTest {
     private fun date(s: String) = LocalDate.parse(s)
     private val day = TrackingDay(UUID.randomUUID(), "2026-10-12", "UTC", Instant.parse("2026-10-12T06:00:00Z"), DayCompleteness.unknown)
     private fun summary(meals: Int, saved: Int, d: TrackingDay? = day) =
-        DiaryDaySummary(d, "2026-10-12", meals, saved, 0, NutritionTotals(null, null, null, null, 0))
+        DiaryDaySummary(listOfNotNull(d), "2026-10-12", meals, saved, 0, NutritionTotals(null, null, null, null, 0))
 
     @Test fun weekStartsOnTheLocaleFirstDay() {
         // 2026-10-14 is a Wednesday.

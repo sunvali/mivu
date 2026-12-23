@@ -20,6 +20,7 @@ import com.yakov103.mivu.diary.SwiftJson
 import com.yakov103.mivu.diary.dayAssignment
 import com.yakov103.mivu.diary.manualNutritionResult
 import com.yakov103.mivu.diary.prepareManualNutritionTarget
+import com.yakov103.mivu.diary.recentFoods
 import com.yakov103.mivu.diary.saveManualNutrition
 import com.yakov103.mivu.diary.validateManualNutritionPayload
 import com.yakov103.mivu.ui.today.failureMessage
@@ -42,7 +43,7 @@ class ManualNutritionViewModel(
     private val mealID: UUID?,
     private val state: SavedStateHandle,
 ) : ViewModel() {
-    var draft by mutableStateOf(state[DRAFT] ?: ManualNutritionDraft())
+    var draft by mutableStateOf(state.get<String>(DRAFT)?.let { SwiftJson.decodeFromString(ManualNutritionDraft.serializer(), it) } ?: ManualNutritionDraft())
         private set
     var saving by mutableStateOf(false)
         private set
@@ -56,6 +57,9 @@ class ManualNutritionViewModel(
     /** The target day's local date, for the "Recorded day" row; null when saving to the current day. */
     var recordedDay by mutableStateOf<String?>(null)
         private set
+    /** Up to eight foods logged before, newest first, for one-tap entry. */
+    var recentFoods by mutableStateOf(emptyList<FoodItem>())
+        private set
     val appending get() = mealID != null
 
     private var frozen: ManualNutritionPayload?
@@ -64,6 +68,7 @@ class ManualNutritionViewModel(
 
     init {
         IDS.forEach(::id) // made when the draft starts, as iOS
+        viewModelScope.launch { recentFoods = runCatching { withContext(Dispatchers.IO) { repository.database(profileID).recentFoods() } }.getOrDefault(emptyList()) }
         if (dayID != null || mealID != null) viewModelScope.launch {
             recordedDay = runCatching {
                 withContext(Dispatchers.IO) {
@@ -75,7 +80,7 @@ class ManualNutritionViewModel(
 
     fun update(next: ManualNutritionDraft) {
         draft = next
-        state[DRAFT] = next
+        state[DRAFT] = SwiftJson.encodeToString(ManualNutritionDraft.serializer(), next)
     }
 
     fun save() {

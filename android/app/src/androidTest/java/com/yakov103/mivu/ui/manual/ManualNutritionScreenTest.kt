@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -18,6 +19,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -26,6 +29,7 @@ import com.yakov103.mivu.diary.Bootstrap
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.MealTimePrecision
+import com.yakov103.mivu.diary.recentFoods
 import com.yakov103.mivu.ui.MivuApp
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.TodayFixture
@@ -232,5 +236,30 @@ class ManualNutritionScreenTest {
         compose.waitUntil(10_000) { second.savedMealID != null }
         assertNotNull(second.savedMealID)
         assertEquals(1, todayMeals(repository, id).count { it.items.single().name == "Oats" })
+    }
+
+    // iOS ManualNutritionUITests/testAmountPresetScalesNutritionAndRecentFoodRefills.
+    @Test fun amountPresetScalesNutritionAndRecentFoodRefills() {
+        val id = TodayFixture.seed(context, photo = false)
+        launch()
+        openEntry()
+        waitFor("recentFood")
+        enter("manualFoodName", "Rice")
+        enter("manualCalories", "130")
+        compose.onNodeWithTag("manualPreset-200").performScrollTo().performClick()
+        compose.onNodeWithTag("manualCalories").assertTextContains("260")
+        compose.onNodeWithTag("manualAmount").assertTextContains("200")
+        compose.onNodeWithTag("manualLiveSummary").assert(hasContentDescription("260 kcal"))
+        // The ruler scales too, and a unit switch keeps the total.
+        compose.onNodeWithTag("manualAmountRuler").performSemanticsAction(SemanticsActions.SetProgress) { it(300f) }
+        compose.onNodeWithTag("manualCalories").assertTextContains("390")
+        compose.onNodeWithTag("manualUnit-piece").performScrollTo().performClick()
+        compose.onNodeWithTag("manualAmount").assertTextContains("1")
+        compose.onNodeWithTag("manualCalories").assertTextContains("390")
+        // One tap on a food logged before refills everything.
+        val recent = repository!!.database(id).recentFoods().first()
+        compose.onAllNodesWithTag("recentFood")[0].performScrollTo().performClick()
+        compose.onNodeWithTag("manualFoodName").assertTextContains(recent.name)
+        compose.onNodeWithTag("manualCalories").assertTextContains(ManualNutritionDraft().using(recent).kcal)
     }
 }

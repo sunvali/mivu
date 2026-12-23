@@ -13,9 +13,11 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -109,6 +111,15 @@ class MeasureRulerTest {
         compose.waitForIdle()
         assertEquals("88.5", text)
         assertEquals(88.5f, range().current, 0.001f)
+    }
+
+    @Test fun typingAfterATapAnywhereOnTheNumberReplacesIt() {
+        host()
+        compose.onNodeWithTag("ruler").performTouchInput { click(centerLeft.copy(x = 4f)) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ruler").performTextInput("8")
+        compose.waitForIdle()
+        assertEquals("8", text)
     }
 
     @Test fun worksRightToLeftAtFontScale2() {

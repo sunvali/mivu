@@ -63,7 +63,7 @@ internal fun weekStarts(earliest: LocalDate?, selected: LocalDate, today: LocalD
 internal fun shiftedSelection(selected: LocalDate, from: LocalDate, to: LocalDate, today: LocalDate): LocalDate =
     minOf(selected.plusDays(ChronoUnit.DAYS.between(from, to)), today)
 
-internal fun DiaryDaySummary.status(activeDayID: UUID?): DayStatus? = dayStatus(listOfNotNull(day), activeDayID, savedMealCount > 0)
+internal fun DiaryDaySummary.status(activeDayID: UUID?): DayStatus? = dayStatus(days, activeDayID, savedMealCount > 0)
 
 /** iOS `pillLabel`: "Monday 12 October, Open, 2 meals", or ", nothing logged" when the date has no record. */
 internal fun pillLabel(date: LocalDate, summary: DiaryDaySummary?, activeDayID: UUID?): String {
@@ -82,8 +82,8 @@ data class DiaryUiState(
     val earliest: LocalDate?,
     /** The selected week's summaries by date; null while that week loads. */
     val week: Map<LocalDate, DiaryDaySummary>?,
-    /** The selected date's recorded day; null when the date has no record or it is loading. */
-    val detail: DayDetail?,
+    /** The selected date's recorded days (several when it was lived in two zones); empty with no record or while loading. */
+    val details: List<DayDetail>,
     val activeDayID: UUID?,
     val error: String?,
 ) {
@@ -107,6 +107,9 @@ class DiaryViewModel(
     private val _messages = Channel<String>(Channel.BUFFERED)
     private var skipping = false // a second tap while a skip writes would race the first
 
+    private val _receipt = MutableStateFlow<UUID?>(null)
+    val receipt: StateFlow<UUID?> = _receipt
+
     /** Null until the first read; a first read that fails is a state with only [DiaryUiState.error]. */
     val state: StateFlow<DiaryUiState?> = _state
 
@@ -121,7 +124,7 @@ class DiaryViewModel(
                     current?.copy(
                         selected = date,
                         week = current.week.takeIf { weekDates(date, firstDay).first() == weekDates(current.selected, firstDay).first() },
-                        detail = current.detail.takeIf { date == current.selected },
+                        details = if (date == current.selected) current.details else emptyList(),
                     )
                 }
                 val loaded = try {
@@ -132,7 +135,7 @@ class DiaryViewModel(
                     _state.value?.copy(error = "Could not load this week. ${failureMessage(e)}") ?: withContext(Dispatchers.IO) {
                         val zone = runCatching { ZoneId.of(repository.database(profileID).head().profile.timeZoneID) }.getOrDefault(ZoneId.systemDefault())
                         val today = calendarToday(zone)
-                        DiaryUiState(date ?: today, today, null, null, null, null, failureMessage(e))
+                        DiaryUiState(date ?: today, today, null, null, emptyList(), null, failureMessage(e))
                     }
                 }
                 if (selection.value == date) _state.value = loaded
@@ -140,8 +143,14 @@ class DiaryViewModel(
         }
     }
 
+    /** The "Saved on this phone" receipt after manual entry adds [mealID] to the shown day; another day clears it. */
+    fun showReceipt(mealID: UUID) { _receipt.value = mealID }
+
     fun select(date: LocalDate) {
-        _state.value?.let { if (date <= it.today) selection.value = date }
+        _state.value?.let {
+            if (date != it.selected) _receipt.value = null
+            if (date <= it.today) selection.value = date
+        }
     }
 
     fun retry() { retries.tryEmit(Unit) }
@@ -198,7 +207,7 @@ class DiaryViewModel(
             today = today,
             earliest = tx.earliestRecordDate()?.let(LocalDate::parse),
             week = week,
-            detail = week[selected]?.day?.let { tx.dayDetail(it.id) },
+            details = week[selected]?.days.orEmpty().map { tx.dayDetail(it.id) },
             activeDayID = head.activeDayID,
             error = null,
         )

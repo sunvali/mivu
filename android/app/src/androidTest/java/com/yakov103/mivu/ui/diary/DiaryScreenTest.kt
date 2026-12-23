@@ -2,23 +2,23 @@ package com.yakov103.mivu.ui.diary
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -26,38 +26,48 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import com.yakov103.mivu.diary.Bootstrap
 import com.yakov103.mivu.diary.CalendarDayRule
+import com.yakov103.mivu.diary.DayCompleteness
+import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.DiaryRepository
+import com.yakov103.mivu.diary.FoodItem
+import com.yakov103.mivu.diary.NutritionProvenance
+import com.yakov103.mivu.diary.NutritionValues
+import com.yakov103.mivu.diary.TrackingDay
 import com.yakov103.mivu.ui.MivuApp
 import com.yakov103.mivu.ui.coach.AskPip
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.TodayFixture
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import androidx.test.platform.app.InstrumentationRegistry
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -231,7 +241,7 @@ class DiaryScreenTest {
         compose.onNodeWithTag("enterNutritionForDay").performClick()
         waitForText("Recorded day")
         val pattern = android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEMMMd")
-        compose.onNodeWithText(target.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))).assertIsDisplayed()
+        compose.onNodeWithText(target.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun rapidReloadsForTheSameDateNeverReportAnError() {
@@ -245,7 +255,7 @@ class DiaryScreenTest {
         try {
             compose.waitUntil(10_000) { model.state.value?.week != null }
             repeat(30) { InstrumentationRegistry.getInstrumentation().runOnMainSync { model.select(seeded.today); model.retry() } }
-            compose.waitUntil(10_000) { model.state.value?.week != null && model.state.value?.detail != null }
+            compose.waitUntil(10_000) { model.state.value?.week != null && !model.state.value?.details.isNullOrEmpty() }
             Thread.sleep(500)
             assertEquals(emptyList<String>(), synchronized(errors) { errors.toList() })
         } finally {
@@ -260,5 +270,48 @@ class DiaryScreenTest {
         waitFor(hasTestTag("mealActions"))
         compose.onNodeWithContentDescription("Back").performClick()
         waitFor(hasText("Today") and isHeading())
+    }
+
+    /** A date lived in two zones has two tracking days; both are shown, each with its own meals and totals. */
+    @Test fun everyTrackingDayOfADateIsShown() {
+        val seeded = DiaryFixture.seed(context)
+        val repository = DiaryRepository(context).also { repository = it; profileID = seeded.profileID }
+        val db = repository.database(seeded.profileID)
+        db.transaction(null) { tx ->
+            val zone = if (java.time.ZoneId.systemDefault().id == "Asia/Tokyo") "Europe/Paris" else "Asia/Tokyo"
+            val day = TrackingDay(UUID.randomUUID(), seeded.today.toString(), zone, Instant.now(), DayCompleteness.unknown).also(tx::putDay)
+            tx.putMeal(DiaryMeal(UUID.randomUUID(), day.id, Instant.now(), Instant.now(), 1, items = listOf(FoodItem(UUID.randomUUID(), "Ramen", 1.0, "serving",
+                NutritionValues(kcal = 640.0), NutritionProvenance.user, "Entered manually", false, emptyMap())), photos = emptyList(), submissions = emptyList()))
+        }
+        val model = DiaryViewModel(repository, seeded.profileID, sampleMode = false)
+        compose.setContent { MivuTheme { DiaryScreen(model, onOpenMeal = {}, onAskPip = {}, onEnterNutrition = {}, onProfile = {}) } }
+        waitForText("Chicken salad")
+        compose.onNode(hasScrollToNodeAction() and hasAnyDescendant(hasTestTag("diaryDaySummary"))).performScrollToNode(hasText("Ramen"))
+        compose.onNodeWithText("Ramen", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(listOf(830.0, 640.0), model.state.value!!.details.map { it.totals.kcal })
+        assertEquals(1470.0, model.state.value!!.week!!.getValue(seeded.today).totals.kcal!!, 0.0)
+    }
+
+    // iOS DiaryUITests: a manual save for a day shows "Saved on this phone" there, and opens the meal.
+    @Test fun manualEntryForADayShowsItsReceipt() {
+        val seeded = launchApp()
+        waitFor(hasText("Today") and isHeading())
+        compose.onNode(hasText("Diary") and isSelectable()).performClick()
+        waitFor(hasTestTag("diaryDayPill"))
+        chooseDate(seeded.today.minusDays(3))
+        waitForText("Lentil soup")
+        compose.onNodeWithTag("diaryAddMenu").performClick()
+        compose.onNodeWithTag("enterNutritionForDay").performClick()
+        waitFor(hasTestTag("manualFoodName"))
+        compose.onNodeWithTag("manualFoodName").performTextInput("Pear")
+        compose.onNodeWithTag("manualCalories").performScrollTo().performTextInput("60")
+        compose.onNodeWithTag("saveManualNutrition").performClick()
+        waitFor(hasTestTag("savedDayMealReceipt"))
+        compose.onNodeWithTag("savedDayMealReceipt").performClick()
+        waitFor(hasTestTag("mealActions"))
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitFor(hasTestTag("savedDayMealReceipt"))
+        chooseDate(seeded.today.minusDays(16))
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("savedDayMealReceipt").fetchSemanticsNodes().isEmpty() }
     }
 }
