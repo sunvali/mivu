@@ -1,5 +1,7 @@
 package com.yakov103.mivu.ui.progress
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +29,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -36,6 +40,8 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.yakov103.mivu.R
+import com.yakov103.mivu.locale
 import com.yakov103.mivu.progress.ProgressBand
 import com.yakov103.mivu.progress.ProgressBucket
 import com.yakov103.mivu.progress.ProgressCalendarDot
@@ -47,7 +53,6 @@ import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 import kotlin.math.floor
 
 // Compose Canvas ports of the iOS Swift Charts on Progress (ProgressCards.swift ProgressBucketChart, the weight
@@ -63,35 +68,42 @@ internal fun bandColor(band: ProgressBand?): Color? = when (band) {
     null -> null
 }
 
-private fun format(date: LocalDate, pattern: String) = date.format(DateTimeFormatter.ofPattern(pattern, Locale.US))
+private fun format(resources: Resources, date: LocalDate, pattern: Int) =
+    date.format(DateTimeFormatter.ofPattern(resources.getString(pattern), resources.locale))
 
-internal fun oneDecimal(value: Double): String =
-    NumberFormat.getNumberInstance(Locale.US).apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }.format(value)
+internal fun oneDecimal(resources: Resources, value: Double): String =
+    NumberFormat.getNumberInstance(resources.locale).apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }.format(value)
 
 /** iOS `ProgressSummary.buckets`: every logged bar, "Oct 21: 1,940 kcal, near". Missing days are left out, never zero. */
-internal fun bucketSummary(buckets: List<ProgressBucket>): String {
+internal fun bucketSummary(resources: Resources, buckets: List<ProgressBucket>): String {
     val logged = buckets.filter { it.averageKcal != null }
-    if (logged.isEmpty()) return "No logged days in this range."
-    return logged.joinToString("; ") { "${format(it.start, "MMM d")}: ${kcal(it.averageKcal!!)}${it.band?.let { b -> ", ${b.title.lowercase()}" }.orEmpty()}" }
+    if (logged.isEmpty()) return resources.getString(R.string.progress_no_logged_days)
+    return logged.joinToString("; ") { barValue(resources, format(resources, it.start, R.string.date_month_day), it.averageKcal!!, it.band) }
 }
+
+private fun barValue(resources: Resources, date: String, value: Double, band: ProgressBand?): String =
+    if (band == null) resources.getString(R.string.progress_bar_value, date, kcal(resources, value))
+    else resources.getString(R.string.progress_bar_value_band, date, kcal(resources, value), resources.getString(band.spoken))
 
 /** iOS `ProgressSummary.weights`. */
-internal fun weightSummary(trend: List<TrendPoint>): String {
-    val last = trend.lastOrNull() ?: return "No weigh-ins in this range."
-    return "${trend.size} weigh-ins. Trend ${oneDecimal(last.trend)} kg on ${last.localDate}."
+internal fun weightSummary(resources: Resources, trend: List<TrendPoint>): String {
+    val last = trend.lastOrNull() ?: return resources.getString(R.string.weight_no_weigh_ins)
+    return resources.getQuantityString(R.plurals.weight_summary, trend.size, trend.size, oneDecimal(resources, last.trend), last.localDate)
 }
 
-/** What one bar stands for: a day (Week, Month), a week (3M) or a month (Year). */
-internal fun bucketUnit(range: ProgressRange) = when (range) {
-    ProgressRange.Week, ProgressRange.Month -> "day"
-    ProgressRange.Quarter -> "week"
-    ProgressRange.Year -> "month"
+/** The chart's name by what one bar stands for: a day (Week, Month), a week (3M) or a month (Year). */
+@StringRes
+internal fun caloriesBy(range: ProgressRange): Int = when (range) {
+    ProgressRange.Week, ProgressRange.Month -> R.string.progress_calories_by_day
+    ProgressRange.Quarter -> R.string.progress_calories_by_week
+    ProgressRange.Year -> R.string.progress_calories_by_month
 }
 
 /** "Oct 21: 1,940 kcal" for a selected bar, or "Oct 21: no log". */
-internal fun bucketValue(bucket: ProgressBucket, range: ProgressRange): String {
-    val date = format(bucket.start, if (range == ProgressRange.Year) "MMMM yyyy" else "MMM d")
-    return "$date: ${bucket.averageKcal?.let(::kcal) ?: "no log"}${bucket.band?.let { ", ${it.title.lowercase()}" }.orEmpty()}"
+internal fun bucketValue(resources: Resources, bucket: ProgressBucket, range: ProgressRange): String {
+    val date = format(resources, bucket.start, if (range == ProgressRange.Year) R.string.date_month_year else R.string.date_month_day)
+    val value = bucket.averageKcal ?: return resources.getString(R.string.progress_bar_no_log, date)
+    return barValue(resources, date, value, bucket.band)
 }
 
 /**
@@ -117,8 +129,9 @@ internal fun BucketChart(
     val fills = buckets.map { bandColor(it.band) ?: if (it.complete) muted else muted.copy(alpha = 0.45f) }
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = muted)
-    val labels = axisLabels(buckets, range, today)
-    val summary = "$label. ${bucketSummary(buckets)}"
+    val resources = LocalResources.current
+    val labels = axisLabels(resources, buckets, range, today)
+    val summary = stringResource(R.string.progress_chart_spoken, label, bucketSummary(resources, buckets))
     val tap = if (onSelect == null) Modifier else Modifier.pointerInput(buckets.size) {
         detectTapGestures { offset -> if (buckets.isNotEmpty()) onSelect(floor(offset.x / (size.width / buckets.size)).toInt().coerceIn(0, buckets.lastIndex)) }
     }
@@ -167,14 +180,15 @@ internal fun BucketChart(
 }
 
 /** Axis labels by bar index, counted back from the newest so the latest bar is always named. */
-private fun axisLabels(buckets: List<ProgressBucket>, range: ProgressRange, today: LocalDate?): List<Pair<Int, String>> {
+private fun axisLabels(resources: Resources, buckets: List<ProgressBucket>, range: ProgressRange, today: LocalDate?): List<Pair<Int, String>> {
     val stride = when (range) { ProgressRange.Week -> 1; ProgressRange.Month -> 7; ProgressRange.Quarter -> 4; ProgressRange.Year -> 3 }
     return buckets.indices.reversed().filter { (buckets.lastIndex - it) % stride == 0 }.map { i ->
         val start = buckets[i].start
         i to when (range) {
-            ProgressRange.Week -> if (start == today) "Today" else format(start, "EEEEE")
-            ProgressRange.Month, ProgressRange.Quarter -> format(start, "MMM d")
-            ProgressRange.Year -> format(start, "MMM")
+            ProgressRange.Week -> if (start == today) resources.getString(R.string.today_title)
+                else format(resources, start, R.string.progress_date_weekday_narrow)
+            ProgressRange.Month, ProgressRange.Quarter -> format(resources, start, R.string.date_month_day)
+            ProgressRange.Year -> format(resources, start, R.string.progress_date_month)
         }
     }
 }
@@ -192,7 +206,7 @@ internal fun ChartLegend(modifier: Modifier = Modifier) {
                 if (color != null) drawCircle(color)
                 else drawCircle(rule, style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 2f))))
             }
-            Text(band?.title ?: "No log", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(band?.title ?: R.string.progress_no_log), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     // The bars already speak each band; the key is decorative for TalkBack.
@@ -255,14 +269,17 @@ internal fun MacroDonut(protein: Double?, carbs: Double?, fat: Double?, averageK
     val track = MaterialTheme.colorScheme.outlineVariant
     val parts = listOf((protein ?: 0.0) * 4 to colors.protein, (carbs ?: 0.0) * 4 to colors.carbs, (fat ?: 0.0) * 9 to colors.fat)
     val total = parts.sumOf { it.first }
-    fun grams(v: Double?) = v?.let { "${NumberFormat.getIntegerInstance(Locale.US).format(it)} g" } ?: "unknown"
-    val spoken = "Average day: ${averageKcal?.let(::kcal) ?: "no complete days"}. Protein ${grams(protein)}, carbs ${grams(carbs)}, fat ${grams(fat)}."
+    val resources = LocalResources.current
+    val integer = NumberFormat.getIntegerInstance(resources.locale)
+    fun grams(v: Double?) = v?.let { resources.getString(R.string.amount_grams, integer.format(it)) } ?: resources.getString(R.string.unknown)
+    val spoken = stringResource(R.string.progress_donut_spoken,
+        averageKcal?.let { kcal(resources, it) } ?: stringResource(R.string.progress_no_complete_days_inline), grams(protein), grams(carbs), grams(fat))
     Box(modifier.size(size).clearAndSetSemantics { contentDescription = spoken }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(size)) { ring(parts, total, track) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(averageKcal?.let { NumberFormat.getIntegerInstance(Locale.US).format(it) } ?: "—",
+            Text(averageKcal?.let { integer.format(it) } ?: "—",
                 style = MaterialTheme.typography.titleLarge.tabularBold())
-            Text("kcal", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.kcal_unit), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

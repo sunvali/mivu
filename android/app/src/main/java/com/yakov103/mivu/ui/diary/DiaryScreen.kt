@@ -67,6 +67,9 @@ import com.yakov103.mivu.ui.today.WhiteCard
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 
 private val Gutter = 16.dp
 
@@ -97,44 +100,44 @@ fun DiaryScreen(
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = {
-                Text("Diary", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.diary), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             },
             actions = {
-                ToolbarButton("Choose date", R.drawable.ic_calendar, "chooseDiaryDate", enabled = state?.week != null) { choosingDate = true }
-                ToolbarButton("Ask Pip", R.drawable.ic_auto_awesome, "diaryAskPip", enabled = state != null) {
+                ToolbarButton(stringResource(R.string.choose_date), R.drawable.ic_calendar, "chooseDiaryDate", enabled = state?.week != null) { choosingDate = true }
+                ToolbarButton(stringResource(R.string.ask_pip), R.drawable.ic_auto_awesome, "diaryAskPip", enabled = state != null) {
                     state?.let { onAskPip(AskPip.Day(it.recordedDayID, it.selected.toString())) }
                 }
                 Box {
-                    ToolbarButton("Add to this day", R.drawable.ic_add, "diaryAddMenu", enabled = state?.recordedDayID != null) { addMenu = true }
+                    ToolbarButton(stringResource(R.string.diary_add_to_day), R.drawable.ic_add, "diaryAddMenu", enabled = state?.recordedDayID != null) { addMenu = true }
                     DropdownMenu(addMenu, onDismissRequest = { addMenu = false }, shape = RoundedCornerShape(16.dp)) {
                         // Logging starts with Pip (iOS #186): the recorded day is quoted in Coach.
                         if (!viewModel.sampleMode) DropdownMenuItem(
-                            text = { Text("Log with Pip") },
+                            text = { Text(stringResource(R.string.diary_log_with_pip)) },
                             onClick = { addMenu = false; state?.let { onLogWithPip(AskPip.Day(it.recordedDayID, it.selected.toString())) } },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = null) },
                             modifier = Modifier.testTag("logWithPipForDay"),
                         )
                         DropdownMenuItem(
-                            text = { Text("Enter nutrition manually") },
+                            text = { Text(stringResource(R.string.enter_nutrition_manually)) },
                             onClick = { addMenu = false; state?.recordedDayID?.let(onEnterNutrition) },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_numbers), contentDescription = null) },
                             modifier = Modifier.testTag("enterNutritionForDay"),
                         )
                         DropdownMenuItem(
-                            text = { Text("Add weight manually") },
+                            text = { Text(stringResource(R.string.add_weight_manually)) },
                             onClick = { addMenu = false; state?.recordedDayID?.let(onAddWeight) },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_monitor_weight), contentDescription = null) },
                             modifier = Modifier.testTag("logWeightForDay"),
                         )
                         DropdownMenuItem(
-                            text = { Text("Add workout manually") },
+                            text = { Text(stringResource(R.string.add_workout_manually)) },
                             onClick = { addMenu = false; state?.let { s -> s.recordedDayID?.let { onAddWorkout(s.selected.toString(), it) } } },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_fitness_center), contentDescription = null) },
                             modifier = Modifier.testTag("logWorkoutForDay"),
                         )
                     }
                 }
-                ToolbarButton("Profile and settings", R.drawable.ic_profile, "profileSettings", onClick = onProfile)
+                ToolbarButton(stringResource(R.string.app_profile_and_settings), R.drawable.ic_profile, "profileSettings", onClick = onProfile)
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
@@ -157,6 +160,7 @@ fun DiaryScreen(
 private fun DiaryContent(state: DiaryUiState, viewModel: DiaryViewModel, onOpenMeal: (UUID) -> Unit, onOpenWorkout: (UUID) -> Unit) {
     val receipt = viewModel.receipt.collectAsStateWithLifecycle().value?.takeIf { id -> state.details.any { d -> d.meals.any { it.id == id } } }
     val list = rememberLazyListState()
+    val resources = LocalResources.current
     LaunchedEffect(receipt) { if (receipt != null) list.animateScrollToItem(0) }
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -174,17 +178,17 @@ private fun DiaryContent(state: DiaryUiState, viewModel: DiaryViewModel, onOpenM
             state.error == null && (state.week == null || (state.recordedDayID != null && state.details.isEmpty())) -> item(key = "loading") {
                 Box(Modifier.fillMaxWidth().heightIn(min = 120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             }
-            state.week != null && state.recordedDayID == null -> item(key = "nothing") { NothingLogged(dayTitle(state.selected), padded) }
+            state.week != null && state.recordedDayID == null -> item(key = "nothing") { NothingLogged(dayTitle(resources, state.selected), padded) }
             // Each of the date's days is whole: its summary, then its own meals and workouts.
             else -> state.details.forEach { detail ->
                 val day = detail.day.id
                 item(key = "summary-$day") {
-                    DaySummaryCard(dayTitle(state.selected), detail, state.activeDayID, { skip -> viewModel.setSkipped(day, skip) }, padded)
+                    DaySummaryCard(dayTitle(resources, state.selected), detail, state.activeDayID, { skip -> viewModel.setSkipped(day, skip) }, padded)
                 }
-                item(key = "mealsHeader-$day") { SectionHeader("Meals", padded) }
+                item(key = "mealsHeader-$day") { SectionHeader(stringResource(R.string.meals), padded) }
                 if (detail.meals.isEmpty()) item(key = "noMeals-$day") {
                     WhiteCard(padded) {
-                        Text("No meals recorded for this day.", Modifier.padding(20.dp), style = MaterialTheme.typography.bodyLarge,
+                        Text(stringResource(R.string.diary_no_meals), Modifier.padding(20.dp), style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -192,7 +196,7 @@ private fun DiaryContent(state: DiaryUiState, viewModel: DiaryViewModel, onOpenM
                     MealCard(meal, viewModel::photoBytes, { onOpenMeal(meal.id) }, viewModel::deleteMeal, padded.testTag("historyMeal"))
                 }
                 if (detail.workouts.isNotEmpty()) {
-                    item(key = "workoutsHeader-$day") { SectionHeader("Workouts", padded) }
+                    item(key = "workoutsHeader-$day") { SectionHeader(stringResource(R.string.workouts), padded) }
                     items(detail.workouts.sortedBy { it.performedAt }, key = { it.id }) { WorkoutRow(it, padded) { onOpenWorkout(it.id) } }
                 }
             }
@@ -223,8 +227,8 @@ private fun WorkoutRow(workout: WorkoutSession, modifier: Modifier, onClick: () 
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Icon(painterResource(R.drawable.ic_fitness_center), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Text(workout.kind.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            Text("${workout.durationMinutes} minutes", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(workout.kind.title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Text(pluralStringResource(R.plurals.diary_workout_minutes, workout.durationMinutes, workout.durationMinutes), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -240,8 +244,8 @@ private fun NothingLogged(title: String, modifier: Modifier) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(painterResource(R.drawable.ic_today), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text("Nothing logged", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("Ask Pip to add what you ate on this day.", style = MaterialTheme.typography.bodyMedium,
+                Text(stringResource(R.string.diary_nothing_logged), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.diary_nothing_logged_hint), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -254,7 +258,7 @@ private fun LoadFailure(message: String, onRetry: () -> Unit, modifier: Modifier
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FilledTonalButton(onRetry, Modifier.heightIn(min = 48.dp).testTag("retryDiaryHistory")) { Text("Retry") }
+            FilledTonalButton(onRetry, Modifier.heightIn(min = 48.dp).testTag("retryDiaryHistory")) { Text(stringResource(R.string.retry)) }
         }
     }
 }
@@ -280,12 +284,12 @@ private fun ChooseDate(selected: LocalDate, earliest: LocalDate?, today: LocalDa
                 onClick = { picker.selectedDateMillis?.let { onChoose(java.time.Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) } },
                 modifier = Modifier.testTag("applyDiaryDate"),
                 enabled = picker.selectedDateMillis != null,
-            ) { Text("Show date") }
+            ) { Text(stringResource(R.string.show_date)) }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     ) {
         DatePicker(picker, title = {
-            Text("Choose date", Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp))
+            Text(stringResource(R.string.choose_date), Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp))
         })
     }
 }

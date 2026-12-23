@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.DayAssignment
 import com.yakov103.mivu.diary.DiaryError
 import com.yakov103.mivu.diary.DiaryRepository
@@ -137,7 +138,7 @@ class MealComposerViewModel(
                     state[SUBMISSION] = UUID.randomUUID() // the next save is a new meal
                     state[ATTEMPTED] = null
                     if (earlier != null) {
-                        message = "Your earlier meal was saved. These changes have not been saved."
+                        message = repository.context.getString(R.string.composer_earlier_saved)
                         return@launch
                     }
                 }
@@ -159,7 +160,7 @@ class MealComposerViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                message = failureMessage(e)
+                message = failureMessage(repository.context.resources, e)
             } finally {
                 saving = false
             }

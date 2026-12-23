@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.coach
 
+import com.yakov103.mivu.locale
 import kotlinx.coroutines.delay
 import java.time.ZoneId
 import java.text.NumberFormat
@@ -208,10 +209,12 @@ fun CoachComposer(
     // Leaving, backgrounding or covering Coach (the camera, a picker) pauses it: the microphone is released, the text stays.
     LifecycleResumeEffect(voice, model) { onPauseOrDispose { voice.stop() } }
     val view = LocalView.current
+    val listening = stringResource(R.string.coach_listening)
+    val stoppedListening = stringResource(R.string.coach_stopped_listening)
     var announced by remember { mutableStateOf(false) }
     LaunchedEffect(phase) {
-        if (phase == CoachVoiceInput.Phase.Listening) view.announceForAccessibility("Listening")
-        else if (phase == CoachVoiceInput.Phase.Idle && announced) view.announceForAccessibility("Stopped listening")
+        if (phase == CoachVoiceInput.Phase.Listening) view.announceForAccessibility(listening)
+        else if (phase == CoachVoiceInput.Phase.Idle && announced) view.announceForAccessibility(stoppedListening)
         announced = phase == CoachVoiceInput.Phase.Listening
     }
     // The quick prompts step aside while the person composes, records, attaches, replies, sends, or answers Pip's question.
@@ -219,14 +222,14 @@ fun CoachComposer(
         preferences.suggestionsEnabled && !draft.canSend && draft.text.isEmpty() && draft.reply == null &&
             phase == CoachVoiceInput.Phase.Idle && !sending && !timeline.hasOpenQuestion
     }?.let { diary ->
-        QuickPrompts.choose(QuickPromptInput(currentHour(diary.zone), diary, timeline.quickPromptLatest(diary.dayID), morningCardShowing = bubble != null,
+        QuickPrompts.choose(resources, QuickPromptInput(currentHour(diary.zone), diary, timeline.quickPromptLatest(diary.dayID), morningCardShowing = bubble != null,
             limit = (if (shortWindow || LocalDensity.current.fontScale >= 2f) 2 else 4) - (if (offer != null) 1 else 0), hidden = preferences.hidden,
             canSuggest = connection.provider != CoachProvider.onDevice))
     }
     val showsPrompts = prompts != null && (prompts.isNotEmpty() || offer != null)
     val collapsed = preferences.suggestionsCollapsed
     val pipLine = { tipping: Boolean ->
-        PipLine.current(LocalTime.now().hour, coachDay?.mealsLogged == true, focused, connected, pip.processing, pip.withPhotos, pip.recovery,
+        PipLine.current(resources, LocalTime.now().hour, coachDay?.mealsLogged == true, focused, connected, pip.processing, pip.withPhotos, pip.recovery,
             message ?: coachFailureDetail(pip.failureReason)?.takeIf { pip.turnState == CoachTurnState.needsRetry }?.let(resources::getString),
             pip.turnState, connection.provider == CoachProvider.onDevice, connection.nanoMissing,
             chips = showsPrompts && !collapsed, tip = tipping, notice = noticed?.text(resources))
@@ -259,7 +262,7 @@ fun CoachComposer(
             is QuickPrompt.Action.Camera -> { model.updateText(resources.getString(action.text)); addPhotos() }
             is QuickPrompt.Action.Relog -> {
                 model.relog(resources.getString(action.text, action.foods), CoachReply(CoachReply.Target.Meal(action.meal.id),
-                    resources.getString(R.string.prompt_relog_quote, resources.getString(prompt.title), NumberFormat.getIntegerInstance().format(prompt.kcal))))
+                    resources.getString(R.string.prompt_relog_quote, resources.getString(prompt.title), NumberFormat.getIntegerInstance(resources.locale).format(prompt.kcal))))
                 focusRequester.requestFocus()
             }
             QuickPrompt.Action.Send -> { focus.clearFocus(); model.updateText(resources.getString(prompt.title)); model.send() }
@@ -310,12 +313,14 @@ fun CoachComposer(
                             onAddPhotos = addPhotos)
                     }
                     // One round action: Stop while voice runs, the mic while the draft is empty, Send once there is something to send.
-                    if (phase != CoachVoiceInput.Phase.Idle) FilledIconButton(voice::stop, Modifier.size(48.dp).semantics { contentDescription = "Stop listening" },
+                    val stop = stringResource(R.string.coach_stop_listening)
+                    val send = stringResource(R.string.send)
+                    if (phase != CoachVoiceInput.Phase.Idle) FilledIconButton(voice::stop, Modifier.size(48.dp).semantics { contentDescription = stop },
                         colors = IconButtonDefaults.filledIconButtonColors(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError)) {
                         if (phase == CoachVoiceInput.Phase.Preparing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onError)
                         else Icon(painterResource(R.drawable.ic_stop), contentDescription = null)
                     } else if (draft.canSend || sending) FilledIconButton({ focus.clearFocus(); model.send() },
-                        Modifier.size(48.dp).semantics { contentDescription = "Send" }, enabled = !sending && !importing) {
+                        Modifier.size(48.dp).semantics { contentDescription = send }, enabled = !sending && !importing) {
                         if (sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                         else Icon(painterResource(R.drawable.ic_arrow_upward), contentDescription = null)
                     } else FilledTonalIconButton({
@@ -323,23 +328,23 @@ fun CoachComposer(
                         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) listen()
                         else microphone.launch(Manifest.permission.RECORD_AUDIO)
                     }, Modifier.size(48.dp), enabled = voice.available) {
-                        Icon(painterResource(R.drawable.ic_mic), contentDescription = "Speak your meal")
+                        Icon(painterResource(R.drawable.ic_mic), contentDescription = stringResource(R.string.coach_speak))
                     }
                 }
             }
         }
         note?.let {
-            Text(it, inset.testTag("coachVoiceNote").semantics { liveRegion = LiveRegionMode.Polite },
+            Text(stringResource(it), inset.testTag("coachVoiceNote").semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (connected && connection.provider == CoachProvider.onDevice && connection.account == AccountState.planNotEligible) Row(
             inset.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(PlanCopy.ON_DEVICE, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall,
+            Text(stringResource(PlanCopy.ON_DEVICE), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             PlanLearnMore()
         }
         else if (connected && connection.provider == CoachProvider.onDevice) Text(
-            "Gemini Nano on this phone only logs meals and changes amounts, with lower accuracy. Choose ChatGPT in Settings → Coach AI for more.",
+            stringResource(R.string.coach_on_device_note),
             inset.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else if (connected) Footnote(inset)
     }
@@ -410,18 +415,18 @@ private fun PipBubble(line: PipLine, connection: ConnectionState, onAgree: () ->
                         Text(line.text, Modifier.testTag("coachError"))
                         line.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         if (line.canRetry && retry != null) TextButton(retry, Modifier.heightIn(min = 48.dp), enabled = !working,
-                            contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Try again", style = action) }
+                            contentPadding = PaddingValues(horizontal = 4.dp)) { Text(stringResource(R.string.try_again), style = action) }
                         // Only Problem lines that offer a retry are needsRetry; waiting for the network or a sign-in is not a bug to report.
                         if (line.canRetry && report != null) TextButton(report, Modifier.heightIn(min = 48.dp).testTag("coachReportProblem"),
-                            contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Report this problem", style = action) }
+                            contentPadding = PaddingValues(horizontal = 4.dp)) { Text(stringResource(R.string.coach_report_problem), style = action) }
                     }
                     PipLine.Connect -> if (connection.account == AccountState.planNotEligible) {
-                        Text(PlanCopy.SHORT)
+                        Text(stringResource(PlanCopy.SHORT))
                         PlanLearnMore()
                     } else {
-                        if (connection.account != AccountState.planPermissionMissing) Text("Connect ChatGPT so I can count for you")
+                        if (connection.account != AccountState.planPermissionMissing) Text(stringResource(R.string.coach_connect_prompt))
                         ChatGPTPlanHint(connection)
-                        ChatGPTConnectButton(connection, onAgree, onConnect, title = "Connect", style = ConnectStyle.Link)
+                        ChatGPTConnectButton(connection, onAgree, onConnect, title = R.string.coach_connect, style = ConnectStyle.Link)
                     }
                 }
             }
@@ -432,7 +437,8 @@ private fun PipBubble(line: PipLine, connection: ConnectionState, onAgree: () ->
 /** "Today · 1,240 / 2,000 kcal": the logging day and its intake; opens Today. The tap area reaches 48 dp around the capsule. */
 @Composable
 private fun DayChip(chip: CoachDayChip, onSeeToday: () -> Unit) {
-    Surface(onSeeToday, Modifier.testTag("coachDate").semantics { contentDescription = chip.spoken; onClick("Opens Today") { onSeeToday(); true } }
+    val opensToday = stringResource(R.string.coach_opens_today)
+    Surface(onSeeToday, Modifier.testTag("coachDate").semantics { contentDescription = chip.spoken; onClick(opensToday) { onSeeToday(); true } }
         .heightIn(min = 48.dp), shape = CircleShape, color = Color.Transparent) {
         Box(contentAlignment = Alignment.CenterStart) {
             Text(chip.text, Modifier.background(MivuTheme.colors.summarySurface, CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
@@ -503,7 +509,7 @@ private fun Field(
             if (listening) Wave(levels, Modifier.padding(start = 4.dp, bottom = 16.dp))
             IconButton(onAddPhotos, Modifier.size(48.dp), enabled = !sending && draft.photos.size < MAX_PHOTOS) {
                 Icon(painterResource(if (hasCamera) R.drawable.ic_photo_camera else R.drawable.ic_photo_library),
-                    contentDescription = if (hasCamera) "Add photos" else "Choose photos", Modifier.size(22.dp),
+                    contentDescription = stringResource(if (hasCamera) R.string.coach_add_photos else R.string.camera_choose_photos), Modifier.size(22.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -579,10 +585,10 @@ internal fun DraftPhotos(photos: List<String>, enabled: Boolean, onRemove: (Stri
 private fun Footnote(modifier: Modifier) {
     val uri = LocalUriHandler.current
     FlowRow(modifier, itemVerticalAlignment = Alignment.CenterVertically) {
-        Text("Using ChatGPT plan", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodySmall,
+        Text(stringResource(R.string.coach_using_plan), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton({ uri.openUri(MivuLinks.USAGE) }, Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 4.dp)) {
-            Text("Manage usage", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.manage_usage), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
         }
     }
 }

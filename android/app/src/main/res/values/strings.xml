@@ -1,6 +1,114 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Copy is iOS's verbatim, with "iPhone" as "phone". -->
 <resources>
+    <!-- This file's own language, as a BCP 47 tag: numbers and dates on screen follow it. -->
+    <string name="app_language">en</string>
+
+    <!-- Shared words. A title starts with a capital; the plain form sits inside a sentence. -->
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="remove">Remove</string>
+    <string name="edit">Edit</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="copy">Copy</string>
+    <string name="share">Share</string>
+    <string name="retry">Retry</string>
+    <string name="try_again">Try again</string>
+    <string name="keep_editing">Keep editing</string>
+    <string name="today_title">Today</string>
+    <string name="today_plain">today</string>
+    <string name="yesterday_title">Yesterday</string>
+    <string name="yesterday_plain">yesterday</string>
+    <string name="calories">Calories</string>
+    <string name="carbs">Carbs</string>
+    <string name="protein">Protein</string>
+    <string name="fat">Fat</string>
+    <string name="weight">Weight</string>
+    <string name="meal">Meal</string>
+    <string name="workout">Workout</string>
+    <string name="kind_strength">Strength</string>
+    <string name="kind_cardio">Cardio</string>
+    <string name="kind_other">Other</string>
+    <!-- Words several screens share. -->
+    <string name="diary">Diary</string>
+    <string name="progress">Progress</string>
+    <string name="chat_history">Chat history</string>
+    <string name="retry_earlier_messages">Retry earlier messages</string>
+    <string name="retry_later_messages">Retry later messages</string>
+    <string name="meals">Meals</string>
+    <string name="kcal_goal">%1$s kcal goal</string>
+    <string name="could_not_complete_action">Could not complete action. %1$s</string>
+    <string name="manage_usage">Manage usage</string>
+    <string name="learn_more">Learn more</string>
+    <string name="morning_weight">Morning weight</string>
+    <string name="not_estimated_yet">Not estimated yet</string>
+    <string name="delete_meal_title">Delete this meal?</string>
+    <string name="delete_meal_message">This removes the meal and its attached photos from this diary.</string>
+    <string name="delete_meal">Delete meal</string>
+    <string name="expanded">Expanded</string>
+    <string name="collapsed">Collapsed</string>
+    <string name="saved_on_this_phone">Saved on this phone</string>
+    <string name="log_meal">Log meal</string>
+    <string name="waiting_to_start">Waiting to start</string>
+    <string name="thinking">Thinking…</string>
+    <string name="completed">Completed</string>
+    <string name="needs_review">Needs review</string>
+    <string name="time_unspecified">Time unspecified</string>
+    <string name="morning_check_in">Morning check-in</string>
+    <string name="of_kcal">of %1$s kcal</string>
+    <string name="choose_date">Choose date</string>
+    <string name="show_date">Show date</string>
+    <string name="ask_pip">Ask Pip</string>
+    <string name="enter_nutrition_manually">Enter nutrition manually</string>
+    <string name="add_weight_manually">Add weight manually</string>
+    <string name="add_workout_manually">Add workout manually</string>
+    <string name="workouts">Workouts</string>
+    <string name="unknown">unknown</string>
+    <string name="enable_chatgpt_plan_usage">Enable ChatGPT plan usage</string>
+    <string name="photo">Photo</string>
+    <string name="photo_number">Photo %1$d</string>
+    <string name="photos_not_imported">%1$s from this selection could not be imported.</string>
+    <string name="send">Send</string>
+    <string name="navigate_up">Navigate up</string>
+    <string name="copy_address">Copy address</string>
+    <string name="mivu_address">Mivu address</string>
+    <string name="from_package_label">From package label</string>
+    <string name="estimated_nutrition">Estimated nutrition</string>
+    <string name="moved_to">Moved to %1$s</string>
+    <string name="energy_kcal">Energy (kcal)</string>
+    <string name="protein_g">Protein (g)</string>
+    <string name="carbs_g">Carbs (g)</string>
+    <string name="fat_g">Fat (g)</string>
+    <string name="target">target %1$s</string>
+    <string name="kcal_a_day">kcal a day</string>
+    <string name="weight_change_title">Weight change</string>
+    <string name="kg_a_week">%1$s kg a week</string>
+    <string name="goals">Goals</string>
+    <!-- Amounts with their unit; the number arrives formatted. -->
+    <string name="kcal_unit">kcal</string>
+    <string name="amount_kcal">%1$s kcal</string>
+    <string name="amount_grams">%1$s g</string>
+    <string name="amount_kg">%1$s kg</string>
+    <!-- Any amount and its unit, already in the app's language. -->
+    <string name="amount_unit">%1$s %2$s</string>
+    <!-- Food units after a quantity, singular and plural as the food was saved. -->
+    <string name="unit_pieces">pieces</string>
+    <string name="unit_slice">slice</string>
+    <string name="unit_slices">slices</string>
+    <string name="unit_cup">cup</string>
+    <string name="unit_cups">cups</string>
+    <string name="unit_servings">servings</string>
+    <string name="unit_bowl">bowl</string>
+    <string name="unit_medium">medium</string>
+    <string name="unit_tbsp">tbsp</string>
+    <string name="unit_tsp">tsp</string>
+    <!-- Date patterns (java.time letters): each language orders its own. -->
+    <string name="date_month_day">MMM d</string>
+    <string name="date_month_day_year">MMM d, yyyy</string>
+    <string name="date_weekday_day_month">EEE d MMM</string>
+    <string name="date_month_year">MMMM yyyy</string>
+
     <string name="shortcut_snap_it">Snap It</string>
     <string name="shortcut_snap_it_long">Photograph a meal and log it in Mivu.</string>
     <string name="shortcut_coach">Coach</string>
@@ -54,8 +162,16 @@
     <!-- Pip's observations: one sentence a day about the person's own diary, in his Coach bubble and the morning check-in. Numbers are day counts. -->
     <string name="pip_observations">Pip’s observations</string>
     <string name="pip_notice_welcome_back">Good to see you again. Pick up from today?</string>
-    <string name="pip_notice_best_week">%1$d of %2$d days near target. Your best week this month!</string>
-    <string name="pip_notice_better_week">%1$d days near target this week, up from %2$d.</string>
+    <!-- Plural by all the days, %2$d. -->
+    <plurals name="pip_notice_best_week">
+        <item quantity="one">%1$d of %2$d day near target. Your best week this month!</item>
+        <item quantity="other">%1$d of %2$d days near target. Your best week this month!</item>
+    </plurals>
+    <!-- Plural by this week's days, %1$d. -->
+    <plurals name="pip_notice_better_week">
+        <item quantity="one">%1$d day near target this week, up from %2$d.</item>
+        <item quantity="other">%1$d days near target this week, up from %2$d.</item>
+    </plurals>
     <string name="pip_notice_weekend_over">Weekends tend to run over for you.</string>
     <string name="pip_notice_weekend_under">Weekends tend to come in well under for you.</string>
     <!-- Monday first. -->
@@ -83,9 +199,19 @@
         <item quantity="one">%1$d recent day has very little logged. Leave it out of your averages?</item>
         <item quantity="other">%1$d recent days have very little logged. Leave them out of your averages?</item>
     </plurals>
-    <string name="pip_notice_late_dinners">Your last meal came after 9:30 pm on %1$d days this week.</string>
-    <string name="pip_notice_late_first_meal">Your first meal came after 1 pm on %1$d days this week.</string>
-    <string name="pip_notice_protein_short">Protein came in short on %1$d of your last %2$d logged days.</string>
+    <plurals name="pip_notice_late_dinners">
+        <item quantity="one">Your last meal came after 9:30 pm on %1$d day this week.</item>
+        <item quantity="other">Your last meal came after 9:30 pm on %1$d days this week.</item>
+    </plurals>
+    <plurals name="pip_notice_late_first_meal">
+        <item quantity="one">Your first meal came after 1 pm on %1$d day this week.</item>
+        <item quantity="other">Your first meal came after 1 pm on %1$d days this week.</item>
+    </plurals>
+    <!-- Plural by the logged days, %2$d. -->
+    <plurals name="pip_notice_protein_short">
+        <item quantity="one">Protein came in short on %1$d of your last %2$d logged day.</item>
+        <item quantity="other">Protein came in short on %1$d of your last %2$d logged days.</item>
+    </plurals>
     <!-- Pip's offer beside an observation: a short button, and the message it sends to Coach in the person's voice. -->
     <string name="pip_offer_weekend_over">Plan a lighter weekend</string>
     <string name="pip_offer_weekend_over_message">My weekends usually run over my calorie target. Help me plan a lighter one.</string>
@@ -117,7 +243,10 @@
     <string name="pip_letter_logged">You logged %1$d of 7 days.</string>
     <string name="pip_letter_logged_near">You logged %1$d of 7 days, and %2$d of them landed near your calorie target.</string>
     <!-- %1$s is a food name the person typed; %2$d is at least 2. -->
-    <string name="pip_letter_favourite">The food you logged most was %1$s, in %2$d meals.</string>
+    <plurals name="pip_letter_favourite">
+        <item quantity="one">The food you logged most was %1$s, in %2$d meal.</item>
+        <item quantity="other">The food you logged most was %1$s, in %2$d meals.</item>
+    </plurals>
     <string name="pip_letter_protein_up">Protein was up from the week before.</string>
     <string name="pip_letter_protein_steady">Protein held steady with the week before.</string>
     <!-- %1$s is an amount such as 0.4 and %2$s its unit, kg or lb. -->
@@ -422,6 +551,1367 @@
     <string name="travel_day">Travel day</string>
     <string name="meal_time_spoken">%1$s, %2$s time</string>
 
+    <!-- ==== Today, Diary and the tabs ==== -->
+    <!-- Tabs and app shell. -->
+    <!-- Spoken label of the profile button in the top bar. -->
+    <string name="app_profile_and_settings">Profile and settings</string>
+    <string name="app_open_failed">Couldn\'t open your diary</string>
+    <string name="app_setting_up">Setting up your diary</string>
+    <string name="app_load_earlier">Load earlier messages</string>
+    <string name="app_load_later">Load later messages</string>
+
+    <string name="today_waking_day">Your waking day</string>
+    <string name="today_above_goal">%1$s above goal</string>
+    <string name="today_to_goal">%1$s to goal</string>
+    <!-- TalkBack: eaten of target, both calorie amounts. -->
+    <string name="today_kilocalories_of">%1$s of %2$s kilocalories</string>
+    <string name="today_exercise_adjusted">Exercise-adjusted remaining: %1$s kcal</string>
+    <!-- %1$s is a date such as Fri, Oct 23. -->
+    <string name="today_added_to">Added to %1$s</string>
+    <string name="today_move_to">Move to %1$s</string>
+    <string name="today_error_invalid_data">This diary contains invalid or unsupported data.</string>
+    <string name="today_error_wrong_owner">The profile changed. Please try again.</string>
+    <string name="today_error_not_found">This diary entry no longer exists.</string>
+    <string name="today_error_save">Could not save on this phone. Your input is still here.</string>
+    <string name="today_load_failed">Could not load today. Your diary is preserved.</string>
+    <string name="today_plan_welcome_title">You\'re using your ChatGPT plan</string>
+    <string name="today_plan_welcome_message">Coach and meal analysis in Mivu use your ChatGPT plan and count toward its usage limits.</string>
+    <string name="today_some_unknown">Some nutrients are unknown. Recorded totals may be incomplete.</string>
+    <string name="today_edit_goals">Edit goals</string>
+    <string name="today_set_goal">Set a goal</string>
+    <string name="today_log_weight">Log weight</string>
+    <!-- TalkBack: the button showing the day; %1$s is its date. -->
+    <string name="today_day_actions">Day actions, %1$s</string>
+    <string name="today_start_new_day">Start new day</string>
+    <!-- Under the large calorie number. -->
+    <string name="today_kcal_recorded">kcal recorded</string>
+    <string name="today_no_meals">No meals recorded</string>
+    <string name="today_goal_progress">Recorded intake toward your goal</string>
+    <string name="today_first_meal_title">Your first meal starts here</string>
+    <string name="today_first_meal_message">Snap a photo, or chat with Pip to describe it.</string>
+    <string name="today_sample_mode">Apple sample mode</string>
+    <string name="today_sample_mode_note">Every capture gets a synthetic apple estimate. Photos and text are saved, but no food recognition runs.</string>
+    <!-- Small line under the Snap It button. -->
+    <string name="today_instant_photo_log">Instant photo log</string>
+    <string name="today_chat_with_pip">Chat with Pip</string>
+    <string name="today_add_manually">Add manually</string>
+
+    <!-- Meal row: where the meal stands. -->
+    <string name="today_state_captured">Captured</string>
+    <string name="today_state_waiting_connection">Waiting for connection</string>
+    <string name="today_state_analyzing">Analyzing</string>
+    <string name="today_state_awaiting_review">Awaiting review</string>
+    <!-- A meal that is saved. -->
+    <string name="today_state_saved">Saved</string>
+    <string name="today_state_needs_retry">Needs retry</string>
+    <string name="today_state_cancelled">Cancelled</string>
+    <!-- No network connection. -->
+    <string name="today_coach_offline">Offline</string>
+    <string name="today_coach_needs_detail">Needs more detail</string>
+    <!-- After a meal\'s time: its nutrition is an estimate. -->
+    <string name="today_estimated">Estimated</string>
+
+    <!-- Morning check-in -->
+    <string name="checkin_good_morning">Good morning</string>
+    <string name="checkin_good_afternoon">Good afternoon</string>
+    <string name="checkin_good_evening">Good evening</string>
+    <string name="checkin_notification_text">Log your weight or breakfast.</string>
+    <!-- %1$s is a greeting such as Good morning. -->
+    <string name="checkin_weighed_in">%1$s. Weighed in yet?</string>
+    <string name="checkin_tell_coach">Tell Coach instead</string>
+    <!-- Button: do not weigh in today. -->
+    <string name="checkin_skip">Skip</string>
+    <string name="checkin_intake_toward_goal">Intake toward that day\'s goal</string>
+    <!-- %1$s is + or − or empty, %2$s an amount, %3$s kg or lb. -->
+    <string name="checkin_trend_week">%1$s%2$s %3$s this week</string>
+    <string name="checkin_set_for_today">You\'re set for today</string>
+    <string name="checkin_hide">Hide check-in</string>
+    <string name="checkin_weight_pounds">Weight in pounds</string>
+    <string name="checkin_weight_kilograms">Weight in kilograms</string>
+    <!-- TalkBack: the unit menu; %1$s is kg or lb. -->
+    <string name="checkin_unit_spoken">Unit, %1$s</string>
+
+    <string name="diary_add_to_day">Add to this day</string>
+    <string name="diary_log_with_pip">Log with Pip</string>
+    <string name="diary_no_meals">No meals recorded for this day.</string>
+    <plurals name="diary_workout_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="diary_nothing_logged">Nothing logged</string>
+    <string name="diary_nothing_logged_hint">Ask Pip to add what you ate on this day.</string>
+    <string name="diary_load_week_failed">Could not load this week. %1$s</string>
+    <!-- TalkBack: a day in the week strip. %1$s date, %2$s Open, Closed or Skipped, %3$d meals. -->
+    <plurals name="diary_day_pill">
+        <item quantity="one">%1$s, %2$s, %3$d meal</item>
+        <item quantity="other">%1$s, %2$s, %3$d meals</item>
+    </plurals>
+    <!-- TalkBack: a day in the week strip; %1$s is its date. -->
+    <string name="diary_day_nothing_logged">%1$s, nothing logged</string>
+    <!-- Date patterns (java.time letters): the spoken day in the week strip, the day\'s card title, a waking day. -->
+    <string name="diary_date_spoken">EEEE d MMMM</string>
+    <string name="diary_date_title">EEEE, d MMMM</string>
+    <string name="diary_date_waking">EEE, MMM d</string>
+    <!-- A day still being logged. -->
+    <string name="diary_status_open">Open</string>
+    <!-- A finished day. -->
+    <string name="diary_status_closed">Closed</string>
+    <!-- A day left out of statistics. -->
+    <string name="diary_status_skipped">Skipped</string>
+    <string name="diary_day_status">Day status</string>
+    <string name="diary_skipped_note">Skipped days stay out of your statistics.</string>
+    <string name="diary_count_day">Count This Day</string>
+    <string name="diary_skip_day">Skip This Day</string>
+    <string name="diary_recorded_intake">Recorded intake</string>
+    <!-- Both are calorie amounts: eaten, then the target. -->
+    <string name="diary_kcal_of_target">%1$s of %2$s kcal target</string>
+    <!-- %1$s is an amount, %2$s kg or lb. -->
+    <string name="diary_morning_weight">Morning weight %1$s %2$s</string>
+
+    <!-- ==== Coach screens ==== -->
+    <!-- Pip's line beside the Coach message box. -->
+    <string name="pip_line_on_device_resume">I\'ll finish this when you\'re back in Mivu.</string>
+    <string name="pip_line_offline">I’m offline. I’ll pick this up when you’re back.</string>
+    <string name="pip_line_detail">I need a bit more detail. My question is above.</string>
+    <string name="pip_line_retry">That one didn’t go through.</string>
+    <string name="pip_line_wrong">Something went wrong.</string>
+    <string name="pip_line_photo">Looking at your photo…</string>
+    <string name="pip_line_counting">Counting that up…</string>
+    <string name="pip_line_nano">Gemini Nano isn’t ready on this phone.</string>
+    <string name="pip_line_nano_detail">Your meals are saved. To use ChatGPT instead, choose it in Settings → Coach AI.</string>
+    <string name="pip_line_anything_else">Anything else to log?</string>
+    <string name="pip_line_morning">Morning! What’s for breakfast?</string>
+    <string name="pip_line_lunch">Ready for lunch?</string>
+    <string name="pip_line_afternoon">What have you had today?</string>
+    <string name="pip_line_dinner">What’s for dinner?</string>
+    <string name="pip_line_anything">Anything to log?</string>
+
+    <!-- The chip under Pip: the logging day, calories eaten and the calorie target. The amounts arrive formatted. -->
+    <string name="coach_chip">%1$s · %2$s kcal</string>
+    <string name="coach_chip_goal">%1$s · %2$s / %3$s kcal</string>
+    <string name="coach_chip_spoken">Logging to %1$s, %2$s kcal</string>
+    <string name="coach_chip_spoken_goal">Logging to %1$s, %2$s of %3$s kcal</string>
+    <string name="coach_chip_at_least">at least %1$s</string>
+    <string name="coach_opens_today">Opens Today</string>
+    <!-- The share sheet's line; %1$s is "today", "yesterday" or a date. -->
+    <string name="coach_logging_to">Logging to %1$s</string>
+
+    <string name="coach_connect_settings">Connect ChatGPT in Settings to continue</string>
+    <string name="coach_offline">Offline. I\'ll reply when you\'re back online.</string>
+    <string name="coach_pip_break">Pip needs a break. Try later, or use ChatGPT in Settings.</string>
+    <string name="coach_photos_need_chatgpt">Photos need ChatGPT on this phone. Your meal is saved.</string>
+    <string name="coach_could_not_finish">Couldn\'t finish. Your message is saved.</string>
+    <string name="coach_needs_detail">I need a little more detail. Reply with it, or edit the record.</string>
+    <string name="coach_looking_at_photos">Looking at your photos…</string>
+    <string name="coach_checking_diary">Checking your diary…</string>
+    <string name="coach_message_saved">Your message is saved.</string>
+
+    <!-- A failed action, in Pip's bubble. -->
+    <string name="coach_error_undo_expired">Undo is no longer available.</string>
+    <string name="coach_error_stale">Something changed while I was working. Check it, then try again.</string>
+    <string name="coach_error_day">Which day is this for?</string>
+    <string name="coach_error_detail">I need a little more detail to log that.</string>
+    <string name="coach_error_save">Couldn\'t save that. Your message is kept; tap Try again.</string>
+    <string name="coach_meal_changed">This meal changed. Review it before retrying its earlier input.</string>
+    <string name="coach_load_failed">Could not load this conversation. Try again.</string>
+    <string name="coach_conversation_unavailable">This conversation is unavailable for the current diary.</string>
+    <string name="coach_page_invalid">The conversation page was invalid. Try again.</string>
+
+    <!-- %1$s is a list such as "Photo 9, Photo 10"; plural by how many photos it names. -->
+    <plurals name="coach_photos_not_added">
+        <item quantity="one">%1$s was not added: a meal holds up to 8 photos.</item>
+        <item quantity="other">%1$s were not added: a meal holds up to 8 photos.</item>
+    </plurals>
+    <!-- Above the thumbnails in a sent message. -->
+    <plurals name="coach_photos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <!-- Sent to Coach in the person's voice to finish an incomplete answer. -->
+    <string name="coach_finish_rest">Finish the rest</string>
+
+    <!-- One message and its reply. -->
+    <string name="coach_selected_source">Selected source message</string>
+    <string name="coach_message_clip">Coach message</string>
+    <string name="coach_copied">Copied</string>
+    <!-- Menu action: quote this message and answer it. -->
+    <string name="coach_reply">Reply</string>
+    <string name="coach_report_reply">Report reply</string>
+    <string name="coach_something_else">Something else? Type it</string>
+    <string name="coach_finish_failed">Couldn\'t finish the rest</string>
+    <!-- %1$s is a short date. -->
+    <string name="coach_log_to">Log to %1$s</string>
+    <string name="coach_report_problem">Report this problem</string>
+
+    <!-- The message box. -->
+    <string name="coach_listening">Listening</string>
+    <string name="coach_stopped_listening">Stopped listening</string>
+    <string name="coach_stop_listening">Stop listening</string>
+    <string name="coach_speak">Speak your meal</string>
+    <string name="coach_on_device_note">Gemini Nano on this phone only logs meals and changes amounts, with lower accuracy. Choose ChatGPT in Settings → Coach AI for more.</string>
+    <string name="coach_connect_prompt">Connect ChatGPT so I can count for you</string>
+    <!-- Button: connect the ChatGPT account. -->
+    <string name="coach_connect">Connect</string>
+    <string name="coach_add_photos">Add photos</string>
+    <string name="coach_using_plan">Using ChatGPT plan</string>
+
+    <!-- The timeline. -->
+    <string name="coach_jump_latest">Jump to latest</string>
+    <string name="coach_loading_earlier">Loading earlier messages</string>
+    <string name="coach_loading_later">Loading later messages</string>
+    <string name="coach_empty_title">What would you like to record?</string>
+    <string name="coach_empty_detail">Describe a meal, add a photo, or record a weigh-in or workout. You can review and correct every estimate. Coach gives estimates, not medical advice.</string>
+
+    <!-- Answers to Coach's question. "Remove it" and "Keep it" are sent as the person's message. -->
+    <string name="coach_remove_it">Remove it</string>
+    <string name="coach_keep_it">Keep it</string>
+    <!-- Button: do not remove the meal. -->
+    <string name="coach_keep">Keep</string>
+
+    <!-- Quoting a message or a diary record. Who wrote the quoted content: -->
+    <string name="coach_author_pip">Pip</string>
+    <string name="coach_author_you">You</string>
+    <string name="coach_replying_pip">Replying to Pip</string>
+    <string name="coach_replying_you">Replying to you</string>
+    <string name="coach_from_diary">From Diary</string>
+    <string name="coach_from_progress">From Progress</string>
+    <!-- TalkBack: the author, then the quoted words. -->
+    <string name="coach_reply_to">Reply to %1$s: %2$s</string>
+    <string name="coach_reply_to_you">Reply to your message: %1$s</string>
+    <string name="coach_cancel_reply">Cancel reply</string>
+    <string name="coach_shows_original">Shows the original</string>
+    <!-- Date pattern (java.time letters) for a quoted diary day. -->
+    <string name="coach_date_weekday_full">EEEE, d MMM</string>
+    <!-- What Ask Pip writes into the message box; the trailing space, kept by the quotes, waits for the person's words. -->
+    <string name="coach_for_day_fill">"For %1$s: "</string>
+    <string name="coach_about_food_fill">"About the %1$s: "</string>
+    <string name="coach_about_food_day_fill">"About the %1$s from %2$s: "</string>
+
+    <string name="coach_selected_date">Selected date</string>
+    <string name="coach_history_show_all">Show all chat history</string>
+    <string name="coach_history_unavailable_title">History unavailable</string>
+    <string name="coach_history_unavailable">Chat history is unavailable. Try again.</string>
+    <string name="coach_history_loading">Loading chat history</string>
+    <string name="coach_history_empty">No saved chat</string>
+    <string name="coach_history_empty_date">No chat for this date</string>
+    <string name="coach_history_empty_date_detail">No saved conversation is labeled %1$s.</string>
+    <string name="coach_history_empty_detail">Your saved conversations will appear here.</string>
+    <string name="coach_history_earlier">Earlier conversations</string>
+    <!-- TalkBack: what tapping a conversation does. -->
+    <string name="coach_history_open">Open conversation</string>
+    <string name="coach_history_date_title">Conversation date</string>
+    <string name="coach_history_date_note">Choose the date shown in your conversation. Separate visits remain separate choices.</string>
+
+    <!-- TalkBack: the model menu; %1$s is a model's name. -->
+    <string name="coach_model_menu">Model %1$s. Choose another model</string>
+    <string name="coach_current_model">Current model</string>
+
+    <!-- Reporting a Coach reply. -->
+    <string name="coach_report_harmful">Harmful or unsafe</string>
+    <string name="coach_report_wrong">Wrong or misleading</string>
+    <string name="coach_report_offensive">Offensive or inappropriate</string>
+    <string name="coach_report_other">Something else</string>
+    <string name="coach_report_send_title">Send report</string>
+    <string name="coach_report_sent">Report sent</string>
+    <string name="coach_report_thanks">Thanks for telling us.</string>
+    <string name="coach_report_saved">Report saved</string>
+    <string name="coach_report_no_email">Report saved on this phone, but it couldn\'t be sent and no email app was found. Send it to %1$s.</string>
+    <string name="coach_report_title">Report this reply?</string>
+    <string name="coach_report_detail">Mivu sends this reply to us so we can review it. Nothing else from your diary is included.</string>
+    <string name="coach_report_note">Note (optional)</string>
+    <string name="coach_report_failed">Couldn\'t save this report. Try again.</string>
+    <string name="coach_report_sending">Sending…</string>
+    <!-- Button: send the report. -->
+    <string name="coach_report_button">Report</string>
+
+    <!-- Notifications. "Coach" is the tab's name. -->
+    <string name="coach_title">Coach</string>
+    <string name="coach_needs_answer">The Coach needs a quick answer.</string>
+    <string name="coach_notification_saved">Your message is saved. Open Mivu for the Coach\'s reply.</string>
+    <string name="coach_replies_channel">Coach replies</string>
+    <!-- Grams in the meal notification; the second form is a minimum. -->
+    <string name="coach_meal_grams">%1$sg</string>
+    <string name="coach_meal_grams_floor">≥%1$sg</string>
+
+    <!-- After sharing something to Mivu. -->
+    <string name="coach_told_sent">Sent to the Coach.</string>
+    <string name="coach_told_connect">Saved. Open Mivu to connect the Coach.</string>
+    <string name="coach_told_finish">Saved. Pip will finish when you open Mivu.</string>
+    <string name="coach_told_setup">Open Mivu to finish setup first.</string>
+    <string name="coach_told_failed">I couldn\'t save that. Please try again.</string>
+
+    <!-- The card under a Coach reply for what it saved. -->
+    <string name="card_removed">Removed</string>
+    <string name="card_photo_removed">Photo removed</string>
+    <string name="card_saved_food">Saved food</string>
+    <string name="card_awaiting_review">Estimate awaiting review</string>
+    <string name="card_recorded">Recorded operation</string>
+    <string name="card_some_unknown">Some nutrients unknown</string>
+    <string name="card_provenance_unknown">Nutrition provenance unknown</string>
+    <string name="card_loading">Loading current record</string>
+    <string name="card_unavailable">Record unavailable</string>
+    <string name="card_load_failed">Could not load current record</string>
+    <string name="card_needs_retry">Analysis needs retry</string>
+    <string name="card_saved_meal">Current saved meal</string>
+    <string name="card_captured">Captured on this device</string>
+    <string name="card_current_workout">Current workout</string>
+    <!-- %1$s is a short date. -->
+    <string name="card_edited_moved">Edited · moved to %1$s</string>
+    <string name="card_edited">Edited later</string>
+    <string name="card_status_changed">Status changed later</string>
+    <string name="card_weight_saved">Weight saved</string>
+    <string name="card_weight_saved_value">Weight saved · %1$s %2$s</string>
+    <!-- Each part is an amount such as "62 g" or "unknown". Keep the " · " between the three parts and their order. -->
+    <string name="card_macros">Carbs %1$s · Protein %2$s · Fat %3$s</string>
+    <string name="card_undone">Undone</string>
+    <string name="card_review">Review / Edit</string>
+    <string name="card_nutrition_details">Nutrition details</string>
+    <!-- TalkBack, after a food's name and amount. -->
+    <string name="card_calories_unknown">calories unknown</string>
+    <string name="card_calories">%1$s calories</string>
+
+    <!-- Speech to text -->
+    <string name="voice_permission">Allow microphone access in Settings to log by voice.</string>
+    <string name="voice_unavailable">Voice input isn\'t available on this phone. Type, or use the keyboard microphone.</string>
+    <string name="voice_stopped">Voice input stopped. Your text is kept.</string>
+
+    <!-- Coach's camera -->
+    <string name="camera_flash">Flash</string>
+    <!-- The flash setting, read after "Flash". -->
+    <string name="camera_flash_on">On</string>
+    <string name="camera_flash_off">Off</string>
+    <string name="camera_flash_auto">Auto</string>
+    <!-- %1$s is a number such as 0.5 or 2. -->
+    <string name="camera_zoom">%1$s times zoom</string>
+    <string name="camera_denied">Allow camera access in Settings, or choose photos.</string>
+    <string name="camera_unavailable">Camera is unavailable. Choose photos instead.</string>
+    <string name="camera_interrupted">Camera was interrupted. Your input is kept.</string>
+    <string name="camera_preparing">Preparing camera…</string>
+    <string name="camera_photo_not_taken">Could not take photo. Your note and other photos are kept.</string>
+    <!-- Photos taken so far, of the most a meal holds; plural by the most, %2$d. -->
+    <plurals name="camera_photo_count">
+        <item quantity="one">%1$d of %2$d photo</item>
+        <item quantity="other">%1$d of %2$d photos</item>
+    </plurals>
+    <string name="camera_choose_photos">Choose photos</string>
+    <string name="camera_take_photo">Take photo</string>
+    <string name="camera_retake_photo">Retake photo</string>
+
+    <!-- What Coach writes itself: replies made from saved facts, receipts and questions. Numbers arrive formatted, foods are the person's words. -->
+    <string name="coach_line_preferences">Your preferences are up to date.</string>
+    <string name="coach_line_done">Done.</string>
+    <string name="coach_line_nothing_to_change">Nothing to change.</string>
+    <string name="coach_line_nothing">I couldn\'t find anything to add there.</string>
+    <string name="coach_line_no_food">There\'s no food recorded for %1$s yet.</string>
+    <!-- A day, then what was eaten and the target. The next three each add to the end of this line. -->
+    <string name="coach_line_eaten_goal">%1$s: %2$s of %3$s kcal</string>
+    <string name="coach_line_eaten">%1$s: %2$s kcal</string>
+    <string name="coach_line_left">%1$s, about %2$s left</string>
+    <string name="coach_line_over">%1$s, about %2$s over</string>
+    <string name="coach_line_weight">%1$s. Weight average %2$s kg</string>
+    <string name="coach_line_goal">Goal: %1$s kcal a day.</string>
+    <string name="coach_line_goal_protein">Goal: %1$s kcal a day, %2$s g protein.</string>
+    <plurals name="coach_line_unfinished">
+        <item quantity="one">No finished days in the last %1$d day yet.</item>
+        <item quantity="other">No finished days in the last %1$d days yet.</item>
+    </plurals>
+    <!-- Plural by the tracked days, %3$d. -->
+    <plurals name="coach_line_period">
+        <item quantity="one">Last %1$d days: about %2$s kcal a day on %3$d tracked day.</item>
+        <item quantity="other">Last %1$d days: about %2$s kcal a day on %3$d tracked days.</item>
+    </plurals>
+    <plurals name="coach_line_strength">
+        <item quantity="one">Strength, %1$d minute.</item>
+        <item quantity="other">Strength, %1$d minutes.</item>
+    </plurals>
+    <plurals name="coach_line_cardio">
+        <item quantity="one">Cardio, %1$d minute.</item>
+        <item quantity="other">Cardio, %1$d minutes.</item>
+    </plurals>
+    <plurals name="coach_line_other">
+        <item quantity="one">Other, %1$d minute.</item>
+        <item quantity="other">Other, %1$d minutes.</item>
+    </plurals>
+    <string name="receipt_undone_days">Undone. Those days count again.</string>
+    <string name="receipt_removed_that">Removed that meal.</string>
+    <string name="receipt_removed">Removed %1$s.</string>
+    <string name="receipt_undid_that">Undid the change to that meal.</string>
+    <string name="receipt_undid">Undid the change to %1$s.</string>
+    <string name="receipt_meal_deleted">This meal was deleted.</string>
+    <string name="receipt_item_deleted">This item was deleted.</string>
+    <string name="receipt_estimate_ready">Your estimate is ready for review.</string>
+    <!-- A list of the next line, such as "rice to 150 g, eggs to 2 piece". -->
+    <string name="receipt_updated">Updated %1$s.</string>
+    <string name="receipt_updated_item">%1$s to %2$s %3$s</string>
+    <string name="receipt_scaled">Updated %1$s: %2$s kcal.</string>
+    <string name="receipt_scaled_from">Updated %1$s: %2$s → %3$s kcal.</string>
+    <string name="receipt_uncounted_one">%1$s has no calories set, so it isn\'t counted.</string>
+    <string name="receipt_uncounted">%1$s have no calories set, so they aren\'t counted.</string>
+    <string name="receipt_retrying">Trying that meal again.</string>
+    <string name="receipt_moved">Moved to %1$s.</string>
+    <string name="receipt_photo_added">Added the photo.</string>
+    <string name="receipt_photo_removed">Removed the photo.</string>
+    <string name="receipt_photo_check">Check the meal\'s photos.</string>
+    <string name="receipt_saved_about">Saved — about **%1$s** kcal.</string>
+    <string name="receipt_saved">Saved.</string>
+    <string name="receipt_weight_saved">Weight saved.</string>
+    <string name="receipt_weight_saved_value">Weight saved: **%1$s %2$s**.</string>
+    <string name="receipt_weight_deleted">This weight was deleted.</string>
+    <string name="receipt_workout_saved">Workout saved.</string>
+    <string name="receipt_workout_deleted">This workout was deleted.</string>
+    <string name="receipt_goals">Your goals are updated.</string>
+    <string name="receipt_settings">Use the Settings link to continue.</string>
+    <string name="receipt_preferences">Your preferences are updated.</string>
+    <string name="receipt_no_days">There were no days to skip there.</string>
+    <string name="receipt_marked_skipped">Marked %1$s as skipped.</string>
+    <string name="receipt_marked_counted">Marked %1$s as counted.</string>
+    <plurals name="receipt_photos_added">
+        <item quantity="one">Added %1$d photo.</item>
+        <item quantity="other">Added %1$d photos.</item>
+    </plurals>
+    <plurals name="receipt_workout_strength">
+        <item quantity="one">Workout saved: strength, %1$d minute.</item>
+        <item quantity="other">Workout saved: strength, %1$d minutes.</item>
+    </plurals>
+    <plurals name="receipt_workout_cardio">
+        <item quantity="one">Workout saved: cardio, %1$d minute.</item>
+        <item quantity="other">Workout saved: cardio, %1$d minutes.</item>
+    </plurals>
+    <plurals name="receipt_workout_other">
+        <item quantity="one">Workout saved: other, %1$d minute.</item>
+        <item quantity="other">Workout saved: other, %1$d minutes.</item>
+    </plurals>
+    <plurals name="receipt_days_skipped">
+        <item quantity="one">Done. %1$d day no longer counts in your averages.</item>
+        <item quantity="other">Done. %1$d days no longer count in your averages.</item>
+    </plurals>
+    <string name="ask_portion">How much did you eat? Give grams, a serving size, or a container size.</string>
+    <string name="ask_food">What food did you eat?</string>
+    <string name="ask_day">Which day should this be recorded on?</string>
+    <string name="ask_meal">Which meal do you mean?</string>
+    <string name="ask_workout">Which workout do you mean?</string>
+    <string name="ask_confirm">Remove this whole meal?</string>
+    <string name="ask_confirm_whole">Remove the whole meal?</string>
+    <string name="ask_confirm_named">Remove the whole %1$s meal?</string>
+    <string name="ask_which">Which one did you mean?</string>
+    <string name="ask_what_is">What is “%1$s”?</string>
+    <string name="ask_which_item">Which saved food item should I update?</string>
+    <string name="ask_more">How much was the additional serving? Give its amount and unit.</string>
+
+    <!-- ==== Meals, foods and photos ==== -->
+    <!-- Meal detail screen. -->
+    <string name="meal_load_failed">Could not load this meal</string>
+    <string name="meal_diary_preserved">Your diary is preserved.</string>
+    <string name="meal_unavailable">Meal unavailable</string>
+    <string name="meal_unavailable_detail">It may have been deleted or belong to another profile.</string>
+    <!-- Section header: the photos saved with a meal. -->
+    <string name="meal_attached_photos">Attached photos</string>
+    <!-- Section header above the list of foods in a meal. -->
+    <string name="meal_foods">Foods</string>
+    <string name="meal_add_food_manually">Add food manually</string>
+    <!-- %1$s is the meal title, %2$s its day. -->
+    <string name="meal_delete_named_on">Delete “%1$s” on %2$s?</string>
+    <!-- TalkBack: the menu of actions for one meal. -->
+    <string name="meal_actions">Meal actions</string>
+    <string name="meal_move_to_day">Move to another day</string>
+    <!-- Menu item: estimate the nutrition again. -->
+    <string name="meal_retry_analysis">Retry analysis</string>
+    <string name="meal_historical">Historical meal</string>
+    <string name="meal_sample_estimate">Apple sample estimate — not food recognition</string>
+    <!-- TalkBack: what the Adjust total button does. -->
+    <string name="meal_adjust_hint">Resizes every food in this meal to reach a calorie total</string>
+    <!-- Button and sheet title: change the meal calorie total. -->
+    <string name="meal_adjust_total">Adjust total</string>
+    <!-- Card heading. -->
+    <string name="meal_nutrition">Nutrition</string>
+    <string name="meal_analysis_cancelled">Analysis was cancelled. Your note and photos are kept.</string>
+    <string name="meal_analysis_retry">Your meal is saved. Retry analysis when you’re ready.</string>
+    <string name="meal_analysis_resume">Your meal is saved. Analysis will resume when available.</string>
+    <string name="meal_analysis_connect">Connect ChatGPT to analyze this saved meal.</string>
+    <string name="meal_review_estimate">Review estimate</string>
+    <string name="meal_review_note">Check the portions before marking this reviewed. This proposal does not count in totals until you save it.</string>
+    <string name="meal_estimated_totals">Estimated totals</string>
+    <!-- TalkBack: what tapping a proposed food does. -->
+    <string name="meal_edit_ingredient">Edit ingredient amount and nutrition</string>
+    <!-- Disclosure: where a food's numbers came from. -->
+    <string name="meal_source_details">Source details</string>
+    <string name="meal_no_items">No saved items yet</string>
+    <!-- TalkBack: what tapping a food does. -->
+    <string name="meal_edit_food_hint">Edit amount, nutrition or delete</string>
+    <!-- %1$s is a food name. -->
+    <string name="meal_ask_pip_about">Ask Pip about %1$s</string>
+    <string name="meal_ask_pip_meal">Ask Pip about this meal</string>
+    <!-- Button: confirm the proposed estimate. -->
+    <string name="meal_mark_reviewed">Mark reviewed</string>
+    <!-- java.time pattern for the day a meal was moved to. -->
+    <string name="meal_date_moved">EEEE, d MMM</string>
+    <!-- %1$s is a sentence saying why. -->
+    <string name="meal_load_error">Could not load this meal. %1$s</string>
+    <!-- %1$s is a sentence saying why. -->
+    <string name="meal_days_error">Could not load days. %1$s</string>
+    <string name="meal_changed">Could not complete action. This meal changed; check it and try again.</string>
+    <!-- Record history: notes Mivu saved for changes made by hand. -->
+    <string name="meal_note_edit">Direct item edit</string>
+    <string name="meal_note_delete">Direct item delete</string>
+    <string name="meal_note_scale">Direct meal scale</string>
+    <!-- Sheet title and button. -->
+    <string name="meal_move_title">Move meal</string>
+    <string name="meal_move_destination">Destination waking day</string>
+    <!-- %1$s is a date. -->
+    <string name="meal_current_day">%1$s · Current day</string>
+    <string name="meal_earlier_days">Earlier days</string>
+    <string name="meal_move_note">Only this meal will move. The destination changes when you tap Move.</string>
+    <!-- Button: move the meal to the chosen day. -->
+    <string name="meal_move">Move</string>
+    <!-- Section header: the meal's new calorie total. -->
+    <string name="meal_new_total">New total</string>
+    <string name="meal_total_calories">Total calories</string>
+    <!-- %1$s is a calorie amount. -->
+    <string name="meal_scale_note">Every food in this meal is resized by the same amount. Allowed: 10%% to 300%% of the current %1$s kcal.</string>
+    <!-- Section header above the result of the change. -->
+    <string name="meal_preview">Preview</string>
+    <string name="meal_no_valid_total">No valid total</string>
+    <!-- %1$s is a ratio such as 1.50. -->
+    <string name="meal_scale_ratio">%1$s× of the current portions</string>
+    <!-- Disclosure with a food's name and nutrients. -->
+    <string name="meal_more_details">More details</string>
+    <!-- Foods: names, sources and the editor. -->
+    <string name="food_sample_apple">Apple (sample)</string>
+    <!-- Where a food's numbers came from. -->
+    <string name="food_source_sample">Synthetic apple estimate</string>
+    <string name="food_source_user">Edited by you</string>
+    <string name="food_source_retrieved">Retrieved nutrition source</string>
+    <!-- Saved references Mivu wrote itself, under Source details. -->
+    <string name="food_reference_manual">Entered manually</string>
+    <string name="food_reference_label">Read from package label</string>
+    <string name="food_reference_estimate">Unverified portion estimate</string>
+    <string name="food_reference_sample">Synthetic medium apple</string>
+    <string name="food_uncertain">Portion or nutrients are uncertain</string>
+    <string name="food_delete_message">Only this food is removed. The meal keeps its other foods.</string>
+    <!-- Button. -->
+    <string name="food_delete">Delete food</string>
+    <string name="food_gone">Could not complete action. This food is no longer in this meal.</string>
+    <!-- Screen title. -->
+    <string name="food_edit_title">Edit food</string>
+    <string name="food_discard_message">The saved ingredient will keep its original values.</string>
+    <!-- Section header above this food's calories and macros. -->
+    <string name="food_this_food">This food</string>
+    <!-- Field label: the food's name. -->
+    <string name="food_name_label">Name</string>
+    <string name="food_edit_note">Leave unknown values blank. Changing only the amount scales the recorded nutrients. Changes update this meal only.</string>
+    <string name="food_ask_pip_fix">Ask Pip to fix this</string>
+    <string name="food_only_food_note">This is the meal’s only food, so deleting it deletes the meal.</string>
+    <!-- TalkBack: the portion multiples, read as "Half portion". -->
+    <string name="food_scale_half">Half</string>
+    <string name="food_scale_original">Original</string>
+    <string name="food_scale_one_and_half">One and a half</string>
+    <string name="food_scale_double">Double</string>
+    <!-- %1$s is Half, Original, One and a half or Double. -->
+    <string name="food_scale_spoken">%1$s portion</string>
+    <!-- Meal photos and the full-screen viewer. -->
+    <string name="photo_meal_photo">Meal photo</string>
+    <string name="photo_before_eating">Before eating</string>
+    <string name="photo_after_eating">After eating</string>
+    <!-- %1$s is Before eating or After eating. -->
+    <string name="photo_timing">Photo timing: %1$s</string>
+    <string name="photo_open_viewer">Open full-screen photo viewer</string>
+    <!-- Button. -->
+    <string name="photo_delete">Delete photo</string>
+    <string name="photo_delete_title">Delete this photo?</string>
+    <string name="photo_delete_message">Only this photo will be removed. The meal and its notes are kept.</string>
+    <string name="photo_unavailable">Photo unavailable</string>
+    <string name="photo_unavailable_detail">The saved attachment could not be displayed.</string>
+    <!-- %1$d is the zoom level. -->
+    <string name="photo_zoom_percent">%1$d%%</string>
+    <!-- TalkBack. %1$d is the zoom level. -->
+    <string name="photo_zoom_state">Zoom %1$d percent</string>
+    <string name="photo_zoom_in">Zoom in</string>
+    <string name="photo_zoom_out">Zoom out</string>
+    <!-- The Log meal screen. -->
+    <string name="composer_discard_message">Your unsaved note and photos will be discarded.</string>
+    <!-- Dialog title. -->
+    <string name="composer_discard_title">Discard changes?</string>
+    <!-- Button. -->
+    <string name="composer_discard">Discard changes</string>
+    <!-- TalkBack: the Save button while it is saving. -->
+    <string name="composer_saving">Saving</string>
+    <string name="composer_details">Meal details</string>
+    <string name="composer_placeholder">Write what you ate or what changed</string>
+    <string name="composer_hint">Add a note, a photo, or both.</string>
+    <!-- Section header. -->
+    <string name="composer_photos">Photos</string>
+    <string name="composer_photo_library">Photo library</string>
+    <!-- %1$d photos attached of %2$d allowed; the plural follows %2$d. -->
+    <plurals name="composer_photo_count">
+        <item quantity="one">%1$d of %2$d photo</item>
+        <item quantity="other">%1$d of %2$d photos</item>
+    </plurals>
+    <string name="composer_importing">Importing photo</string>
+    <!-- The person's current diary day. -->
+    <string name="composer_waking_day">Waking day</string>
+    <string name="composer_day_will_start">A waking day will be started when you save.</string>
+    <string name="composer_review_first">Review before saving totals</string>
+    <string name="composer_saved_note">Saved on this phone before analysis. Pending or unreviewed results do not count in totals. We’ll ask if the waking day needs confirming.</string>
+    <string name="composer_enter_manually_note">Save known nutrition directly, including when offline.</string>
+    <string name="composer_food_saved">Food saved. Your note and photos are still here and have not been sent.</string>
+    <string name="composer_earlier_saved">Your earlier meal was saved. These changes have not been saved.</string>
+    <!-- TalkBack. %1$d is the photo's position. -->
+    <string name="composer_attached_photo">Attached meal photo %1$d</string>
+    <plurals name="composer_photo_limit">
+        <item quantity="one">Up to %1$d photo per meal</item>
+        <item quantity="other">Up to %1$d photos per meal</item>
+    </plurals>
+    <string name="composer_import_failed_title">Could not import selected photos</string>
+    <!-- %1$s lists photos such as "Photo 1, Photo 3". -->
+    <string name="composer_import_failed_only">%1$s from this selection could not be imported. Your other photos and note are preserved. Choose a smaller image or another photo.</string>
+    <!-- %1$s lists the photos left out; the plural follows how many they are. -->
+    <plurals name="composer_not_added">
+        <item quantity="one">%1$s was not added: a meal holds up to 8 photos.</item>
+        <item quantity="other">%1$s were not added: a meal holds up to 8 photos.</item>
+    </plurals>
+    <string name="composer_others_preserved">Your other photos and note are preserved.</string>
+    <string name="composer_choose_smaller">Choose a smaller image or another photo.</string>
+    <!-- Manual nutrition entry. -->
+    <!-- Screen title. -->
+    <string name="manual_title">Enter nutrition</string>
+    <string name="manual_discard_message">Your unsaved food and nutrition will be discarded.</string>
+    <!-- Section header. -->
+    <string name="manual_food">Food</string>
+    <string name="manual_food_name">Food name</string>
+    <string name="manual_food_name_missing">Enter a food name.</string>
+    <string name="manual_view_saved">View previously saved food</string>
+    <string name="manual_describe_title">Easier: just describe it</string>
+    <string name="manual_describe_label">Describe what you ate</string>
+    <string name="manual_describe_example">2 eggs and toast</string>
+    <string name="manual_ask_failed">Could not send to Pip. Your text is still here.</string>
+    <string name="manual_ask_note">Pip works out the nutrition. Know the exact numbers? Type them below.</string>
+    <!-- The diary day the food is added to. -->
+    <string name="manual_recorded_day">Recorded day</string>
+    <string name="manual_time_kept">The meal’s original day and time are kept.</string>
+    <string name="manual_time_unspecified">Time will be unspecified.</string>
+    <string name="manual_earlier_saved">Your earlier food was saved. These changed values have not been saved.</string>
+    <string name="manual_day_changed">Your day just changed. Save again to add this to the new day.</string>
+    <string name="manual_unconfirmed">Could not confirm this save. Retry with the same food to check it safely.</string>
+    <!-- TalkBack action on a measure ruler: one step up. -->
+    <string name="manual_increase">Increase</string>
+    <!-- TalkBack action on a measure ruler: one step down. -->
+    <string name="manual_decrease">Decrease</string>
+    <!-- The share sheet: send text or photos from another app to Coach. -->
+    <!-- Sheet title. -->
+    <string name="share_title">Tell Coach</string>
+    <!-- Placeholder of the text box. -->
+    <string name="share_message">Message</string>
+    <string name="share_open_mivu">Open Mivu</string>
+    <string name="share_send">Send to Coach</string>
+
+    <!-- ==== Progress, goals, weight and workouts ==== -->
+    <!-- Progress: how far a day landed from its calorie target. The capitalised form is a key or a state; the plain one sits inside a sentence. -->
+    <string name="progress_band_near">Near</string>
+    <string name="progress_band_bit_off">A bit off</string>
+    <!-- Calories well away from the target, not "switched off". -->
+    <string name="progress_band_off">Off</string>
+    <string name="progress_band_far_off">Far off</string>
+    <string name="progress_band_near_inline">near</string>
+    <string name="progress_band_bit_off_inline">a bit off</string>
+    <string name="progress_band_off_inline">off</string>
+    <string name="progress_band_far_off_inline">far off</string>
+    <!-- Range picker on Progress. -->
+    <string name="progress_range_week">Week</string>
+    <string name="progress_range_month">Month</string>
+    <!-- Three months, as a short range label. -->
+    <string name="progress_range_quarter">3M</string>
+    <string name="progress_range_year">Year</string>
+    <!-- The verdict at the top of Progress. -->
+    <string name="progress_headline_on_track">You\'re on track</string>
+    <string name="progress_headline_holding">Holding steady</string>
+    <string name="progress_headline_drifting">A new chance this week</string>
+    <string name="progress_headline_at_goal">You\'re at your goal</string>
+    <string name="progress_headline_fresh_start">Fresh start ahead</string>
+    <string name="progress_headline_start">Let\'s get started</string>
+    <plurals name="progress_win_protein_run">
+        <item quantity="one">Protein goal %1$d day running</item>
+        <item quantity="other">Protein goal %1$d days running</item>
+    </plurals>
+    <string name="progress_win_protein_run_detail">Keep it going</string>
+    <plurals name="progress_win_logged_days">
+        <item quantity="one">%1$d day logged</item>
+        <item quantity="other">%1$d days logged</item>
+    </plurals>
+    <string name="progress_win_logged_days_detail">Every one counts</string>
+    <plurals name="progress_win_weigh_ins">
+        <item quantity="one">%1$d weigh-in</item>
+        <item quantity="other">%1$d weigh-ins</item>
+    </plurals>
+    <string name="progress_win_weigh_ins_detail">Your trend keeps sharpening</string>
+
+    <!-- A day or an average against its goal; the amounts arrive formatted. -->
+    <string name="progress_no_log">No log</string>
+    <string name="progress_day_on_target">%1$s · on target</string>
+    <string name="progress_day_over">%1$s · %2$s over</string>
+    <string name="progress_day_under">%1$s · %2$s under</string>
+    <string name="progress_on_target">on target</string>
+    <!-- A calorie amount above or below the target. -->
+    <string name="progress_over">%1$s over</string>
+    <string name="progress_under">%1$s under</string>
+    <string name="progress_no_complete_days">No complete days</string>
+    <string name="progress_grams_a_day">%1$s g a day</string>
+    <string name="progress_macro_on_goal">%1$s · on goal</string>
+    <string name="progress_macro_over_goal">%1$s · %2$s g over goal</string>
+    <string name="progress_macro_under_goal">%1$s · %2$s g under goal</string>
+    <!-- Estimated calories burned a day. -->
+    <string name="progress_burn_a_day">~%1$s a day</string>
+    <string name="progress_needs_more_data">Needs more data</string>
+    <plurals name="progress_down_kg">
+        <item quantity="one">Down %1$s kg in %2$d day</item>
+        <item quantity="other">Down %1$s kg in %2$d days</item>
+    </plurals>
+    <plurals name="progress_up_kg">
+        <item quantity="one">Up %1$s kg in %2$d day</item>
+        <item quantity="other">Up %1$s kg in %2$d days</item>
+    </plurals>
+    <!-- Plural by all the days, %2$d. -->
+    <plurals name="progress_days_near">
+        <item quantity="one">%1$d of %2$d day near your target</item>
+        <item quantity="other">%1$d of %2$d days near your target</item>
+    </plurals>
+    <string name="progress_set_calorie_goal">Set a calorie goal to see how close you land</string>
+    <string name="progress_log_to_begin">Log a meal or weigh in to begin</string>
+
+    <!-- Date patterns (java.time letters): day of the month, one-letter weekday, short month. -->
+    <string name="progress_date_day">d</string>
+    <string name="progress_date_weekday_narrow">EEEEE</string>
+    <string name="progress_date_month">MMM</string>
+
+    <!-- Progress screen -->
+    <string name="progress_load_failed">Could not load progress. Your diary is preserved.</string>
+    <string name="progress_loading">Loading progress…</string>
+    <string name="progress_retry_loading">Retry loading progress</string>
+    <string name="progress_average_day">Average day</string>
+    <!-- Section title above the list of further Progress screens. -->
+    <string name="progress_more">More</string>
+    <string name="progress_calendar">Calendar</string>
+    <!-- Plural by all the days, %2$d. -->
+    <plurals name="progress_days_logged">
+        <item quantity="one">%1$d of %2$d day logged</item>
+        <item quantity="other">%1$d of %2$d days logged</item>
+    </plurals>
+    <!-- %1$s is a calorie amount with its unit. -->
+    <string name="progress_avg">avg %1$s</string>
+    <string name="progress_estimated_burn">Estimated burn</string>
+    <string name="progress_top_foods">Top foods</string>
+    <string name="progress_none_yet">None yet</string>
+    <!-- How many workouts are recorded. -->
+    <string name="progress_recorded">%1$d recorded</string>
+    <string name="progress_manage">Manage</string>
+
+    <!-- Progress cards -->
+    <string name="progress_open_diary">Open Diary</string>
+    <string name="progress_calories_by_day">Calories by day</string>
+    <string name="progress_calories_by_week">Calories by week</string>
+    <string name="progress_calories_by_month">Calories by month</string>
+    <string name="progress_empty_days">Empty days aren\'t counted as zero.</string>
+    <!-- After the big weight number: kilograms, smoothed trend. -->
+    <string name="progress_kg_trend">kg trend</string>
+    <!-- TalkBack: a chart\'s name, then what it shows. -->
+    <string name="progress_chart_spoken">%1$s. %2$s</string>
+    <string name="progress_weight_trend">Weight trend</string>
+    <plurals name="progress_average_logged_days">
+        <item quantity="one">%1$d logged day</item>
+        <item quantity="other">%1$d logged days</item>
+    </plurals>
+    <string name="progress_kcal_average_day">kcal on an average day</string>
+    <string name="progress_log_full_day">Log a full day to see your average day.</string>
+    <!-- %1$s is a calorie amount with its unit. -->
+    <string name="progress_energy_goal">%1$s goal</string>
+    <string name="progress_no_full_days">no full days yet</string>
+    <string name="progress_no_energy_target">No energy target set</string>
+    <string name="progress_calories_vs_target">Calories vs target</string>
+    <string name="progress_average_value">Average %1$s</string>
+    <string name="progress_log_meal_to_compare">Log a meal to see your calories against your target.</string>
+    <!-- %1$s is a date and its calories. -->
+    <string name="progress_selected_bar">Selected %1$s</string>
+    <string name="progress_burn_likely">Likely between %1$s and %2$s. From your intake and weight trend; it firms up as you log.</string>
+    <plurals name="progress_burn_days">
+        <item quantity="one">Log %1$d more complete day to see your burn.</item>
+        <item quantity="other">Log %1$d more complete days to see your burn.</item>
+    </plurals>
+    <plurals name="progress_burn_times">
+        <item quantity="one">Weigh in %1$d more time to see your burn.</item>
+        <item quantity="other">Weigh in %1$d more times to see your burn.</item>
+    </plurals>
+    <!-- %1$s is "3 more complete days", %2$s is "2 more times". -->
+    <string name="progress_burn_both">Log %1$s and weigh in %2$s to see your burn.</string>
+    <plurals name="progress_burn_more_days">
+        <item quantity="one">%1$d more complete day</item>
+        <item quantity="other">%1$d more complete days</item>
+    </plurals>
+    <plurals name="progress_burn_more_times">
+        <item quantity="one">%1$d more time</item>
+        <item quantity="other">%1$d more times</item>
+    </plurals>
+    <string name="progress_burn_keep_logging">Keep logging to see your burn.</string>
+    <!-- A week or month on the calendar: its name, then days logged out of all its days. -->
+    <string name="progress_row_logged">%1$d of %2$d logged</string>
+    <string name="progress_row_logged_spoken">%1$s, %2$d of %3$d logged</string>
+
+    <!-- Charts -->
+    <string name="progress_no_logged_days">No logged days in this range.</string>
+    <!-- A chart bar: a date, its calories, and how close to the target. -->
+    <string name="progress_bar_value">%1$s: %2$s</string>
+    <string name="progress_bar_value_band">%1$s: %2$s, %3$s</string>
+    <string name="progress_bar_no_log">%1$s: no log</string>
+    <string name="progress_no_complete_days_inline">no complete days</string>
+    <string name="progress_donut_spoken">Average day: %1$s. Protein %2$s, carbs %3$s, fat %4$s.</string>
+
+    <!-- Progress detail screens -->
+    <string name="progress_macros">Macros</string>
+    <string name="progress_range_load_failed">Could not load this range. Your diary is preserved.</string>
+    <!-- Buttons that page to an older or newer range. -->
+    <string name="progress_earlier">Earlier</string>
+    <string name="progress_later">Later</string>
+    <string name="progress_days">Days</string>
+    <string name="progress_averages_note">Averages use complete days only.</string>
+    <string name="progress_calendar_key">Teal: near your target. Orange: further off. Grey: logged, not judged yet. Empty: no log.</string>
+    <string name="progress_burn_how">How it\'s worked out</string>
+    <string name="progress_complete_days">Complete days</string>
+    <string name="progress_average_intake">Average intake</string>
+    <string name="progress_weigh_ins">Weigh-ins</string>
+    <string name="progress_burn_formula">Each kilogram of body weight stores about 7,700 kcal. Burn = average intake minus the energy your trend stored or released per day.</string>
+    <string name="progress_no_top_foods">No saved foods with known calories in this range.</string>
+    <!-- How often a food was logged, then its calories. -->
+    <string name="progress_food_once">once · %1$s</string>
+    <plurals name="progress_food_times">
+        <item quantity="one">%1$d time · %2$s</item>
+        <item quantity="other">%1$d times · %2$s</item>
+    </plurals>
+    <string name="progress_top_foods_note">Foods with unknown calories and meals still being analyzed are left out.</string>
+    <string name="progress_changed_elsewhere">This changed elsewhere, such as in Coach. %1$s</string>
+    <string name="progress_save_failed">Could not save on this phone. %1$s</string>
+
+    <!-- Weight -->
+    <string name="weight_goal_line">%1$s kg goal</string>
+    <string name="weight_at_goal">At goal</string>
+    <string name="weight_to_go">%1$s kg to go</string>
+    <string name="weight_add_goal">Add a goal weight to see how far is left.</string>
+    <plurals name="weight_weigh_in_more">
+        <item quantity="one">Weigh in on %1$d more day to see your trend.</item>
+        <item quantity="other">Weigh in on %1$d more days to see your trend.</item>
+    </plurals>
+    <string name="weight_no_weigh_ins">No weigh-ins in this range.</string>
+    <plurals name="weight_summary">
+        <item quantity="one">%1$d weigh-in. Trend %2$s kg on %3$s.</item>
+        <item quantity="other">%1$d weigh-ins. Trend %2$s kg on %3$s.</item>
+    </plurals>
+    <string name="weight_latest">Latest measurement</string>
+    <!-- %1$s is a range name: Week, Month, 3M or Year. -->
+    <string name="weight_measurements">Measurements · %1$s</string>
+    <string name="weight_insufficient">Insufficient measurements for a weight trend.</string>
+    <string name="weight_one_measurement">One measurement; a trend needs another date.</string>
+    <!-- A date, then its weight in kilograms. -->
+    <string name="weight_selected">Selected %1$s: %2$s kg</string>
+    <string name="weight_ledger">Measurement ledger</string>
+    <string name="weight_older">Older measurements</string>
+    <string name="weight_newest">Latest measurements</string>
+    <string name="weight_retry_measurements">Retry loading measurements</string>
+    <string name="weight_load_failed">Could not load measurements. Your diary is preserved.</string>
+    <string name="weight_delete_failed">Could not delete this weight. It may have changed elsewhere, such as in Coach.</string>
+    <!-- A weigh-in quoted to Coach: value, unit, date. -->
+    <string name="weight_excerpt">Weight · %1$s %2$s · %3$s</string>
+    <string name="weight_edit">Edit weight</string>
+    <string name="weight_delete">Delete weight</string>
+    <string name="weight_delete_title">Delete weight on %1$s?</string>
+    <string name="weight_delete_message">This removes only this measurement. Meals, workouts and other weights are preserved.</string>
+    <plurals name="weight_chart_dates">
+        <item quantity="one">Weight chart: %1$d measured date.</item>
+        <item quantity="other">Weight chart: %1$d measured dates.</item>
+    </plurals>
+    <string name="weight_chart_trend">Trend %1$s kg on %2$s.</string>
+    <string name="weight_chart_no_trend">Trend: insufficient data.</string>
+    <string name="weight_chart_change">Seven-day change %1$s kg.</string>
+    <string name="weight_chart_no_change">Seven-day change: insufficient data.</string>
+    <!-- One measured date and its weight. -->
+    <string name="weight_sample">%1$s: %2$s kg</string>
+    <string name="weight_discard_correction">Discard this weight correction?</string>
+    <string name="weight_discard_entry">Discard this weight entry?</string>
+    <string name="weight_morning_on">Morning weight · %1$s</string>
+    <string name="weight_waking_day">Waking day: %1$s</string>
+    <!-- %1$s is kg or lb. -->
+    <string name="weight_in_unit">Weight in %1$s</string>
+    <string name="weight_with_unit">Weight (%1$s)</string>
+    <string name="weight_invalid_correction">Enter a number greater than 0 and no more than 1,000 %1$s.</string>
+    <string name="weight_invalid">Enter a weight greater than 0 and no more than 1,000 %1$s.</string>
+    <string name="weight_note_correcting">This corrects the saved measurement for this waking day.</string>
+    <string name="weight_note_today">Optional. Saving starts or reuses today\'s waking day.</string>
+    <string name="weight_note_day">Saving updates only this selected waking day. Other day labels and your active day are preserved.</string>
+    <string name="weight_retry_load">Retry loading weight</string>
+    <string name="weight_save_failed">Could not save weight</string>
+    <string name="weight_day_load_failed">Could not load this day\'s saved weight. Your entry is preserved.</string>
+    <string name="weight_entry_preserved">Your entry is preserved.</string>
+
+    <string name="goal_discard">Discard changes to goals?</string>
+    <string name="goal_effective_date">Effective date</string>
+    <string name="goal_loading_saved">Loading saved goals…</string>
+    <string name="goal_note_settings">Goals are your settings. Earlier dates keep their own records.</string>
+    <string name="goal_retry_loading">Retry loading goals</string>
+    <string name="goal_daily_targets">Daily targets</string>
+    <string name="goal_positive_or_blank">Enter a positive number, or leave this blank.</string>
+    <string name="goal_blank_note">Leave a nutrient blank if you have no target for it.</string>
+    <string name="goal_weight_section">Optional weight goal</string>
+    <string name="goal_weight_field">Weight (kg)</string>
+    <!-- Section title: whether workouts count towards the day. -->
+    <string name="goal_exercise">Exercise</string>
+    <string name="goal_exercise_credit">Include estimated workout energy in an adjusted remaining figure</string>
+    <string name="goal_exercise_note">Recorded food, remaining from recorded food, and estimated burn are always shown separately.</string>
+    <string name="goal_change_date_title">Change the effective date?</string>
+    <string name="goal_change_date_message">Your entered targets have not been saved. Changing the date loads the saved settings for the selected date.</string>
+    <string name="goal_change_date_confirm">Discard draft and change date</string>
+    <string name="goal_save_failed">Could not save goals</string>
+    <string name="goal_starting_on">Starting on</string>
+    <string name="goal_starting_on_spoken">Starting on, %1$s</string>
+    <string name="goal_history">Goal history</string>
+    <string name="goal_retry_history">Retry loading history</string>
+    <string name="goal_loading">Loading goals…</string>
+    <string name="goal_none">No goals set</string>
+    <!-- The date a saved goal starts. -->
+    <string name="goal_effective">Effective %1$s</string>
+    <string name="goal_selected">Selected</string>
+    <string name="goal_older">Older goals</string>
+    <string name="goal_latest">Latest goals</string>
+    <string name="goal_history_energy">Energy %1$s kcal</string>
+    <string name="goal_history_weight">Weight goal %1$s kg</string>
+    <string name="goal_history_exercise">Exercise adjustment enabled</string>
+    <string name="goal_history_empty">No targets set</string>
+    <string name="goal_load_failed">Could not load saved goals. Your draft is preserved.</string>
+    <string name="goal_history_load_failed">Could not load goal history. Your draft is preserved.</string>
+    <string name="goal_entries_preserved">Your entries are preserved.</string>
+
+    <!-- Workouts -->
+    <plurals name="workout_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <!-- A date, then the duration. -->
+    <plurals name="workout_date_minutes">
+        <item quantity="one">%1$s · %2$d minute</item>
+        <item quantity="other">%1$s · %2$d minutes</item>
+    </plurals>
+    <!-- A workout quoted to Coach: kind, minutes, date. -->
+    <string name="workout_excerpt">%1$s · %2$d min · %3$s</string>
+    <string name="workout_edit">Edit workout</string>
+    <string name="workout_none">No workouts recorded yet.</string>
+    <string name="workout_older">Older workouts</string>
+    <string name="workout_latest">Latest workouts</string>
+    <string name="workout_retry_list">Retry loading workouts</string>
+    <string name="workout_list_load_failed">Could not load workouts. Your diary is preserved.</string>
+    <string name="workout_discard">Discard changes to this workout?</string>
+    <string name="workout_on_date">Workout · %1$s</string>
+    <string name="workout_duration_field">Duration in minutes</string>
+    <string name="workout_duration_invalid">Enter a duration from 1 to 1,440 minutes.</string>
+    <string name="workout_exercise_details">Exercise details</string>
+    <!-- Field for one exercise\'s name, such as squat. -->
+    <string name="workout_exercise">Exercise</string>
+    <string name="workout_repetitions">Repetitions</string>
+    <string name="workout_load_field">Load (kg, blank for bodyweight)</string>
+    <string name="workout_remove_set">Remove set %1$d</string>
+    <string name="workout_add_set">Add set</string>
+    <string name="workout_remove_exercise">Remove exercise</string>
+    <string name="workout_exercise_invalid">Enter an exercise name and 1–10,000 repetitions per set. Load can be blank for bodyweight, or 0–100,000 kg.</string>
+    <string name="workout_add_exercise">Add exercise</string>
+    <string name="workout_blank_note">Leave an unused exercise blank for a simple session. Leave load blank for bodyweight.</string>
+    <string name="workout_optional_estimate">Optional estimate</string>
+    <string name="workout_burn_field">Estimated burn (kcal)</string>
+    <string name="workout_burn_invalid">Enter 0–100,000 kcal, or leave this blank.</string>
+    <string name="workout_burn_note">An estimate, shown separately from recorded food.</string>
+    <string name="workout_reload">Reload workout</string>
+    <string name="workout_save_failed">Could not save workout</string>
+    <string name="workout_load_failed">Could not load this workout. It may have been removed.</string>
+    <string name="workout_exercises">Exercises</string>
+    <string name="workout_no_exercises">No exercise details recorded.</string>
+    <!-- Plural by the repetitions, %2$d. -->
+    <plurals name="workout_set_load">
+        <item quantity="one">Set %1$d: %2$d repetition · %3$s kg</item>
+        <item quantity="other">Set %1$d: %2$d repetitions · %3$s kg</item>
+    </plurals>
+    <plurals name="workout_set_bodyweight">
+        <item quantity="one">Set %1$d: %2$d repetition · bodyweight</item>
+        <item quantity="other">Set %1$d: %2$d repetitions · bodyweight</item>
+    </plurals>
+    <string name="workout_delete">Delete workout</string>
+    <string name="workout_unavailable">Workout unavailable</string>
+    <string name="workout_delete_strength_title">Delete strength workout on %1$s?</string>
+    <string name="workout_delete_cardio_title">Delete cardio workout on %1$s?</string>
+    <string name="workout_delete_other_title">Delete other workout on %1$s?</string>
+    <string name="workout_delete_message">This removes only this workout and its exercise details. Meals, weights and other workouts are preserved.</string>
+    <string name="workout_unchanged">The workout is unchanged.</string>
+    <string name="workout_no_health_calories">No calories from Health</string>
+    <string name="workout_burn_unknown">Estimated burn: unknown</string>
+    <string name="workout_active_calories">Active calories: %1$s kcal</string>
+    <string name="workout_estimated_burn">Estimated burn: %1$s kcal</string>
+
+    <!-- ==== Setup and Settings ==== -->
+    <!-- Setup with Pip -->
+    <!-- Button: closes setup for now -->
+    <string name="setup_later">Later</string>
+    <!-- Button: skips an optional setup question -->
+    <string name="setup_skip">Skip</string>
+    <string name="setup_progress">Setup progress</string>
+    <string name="setup_step">Step %1$d of %2$d</string>
+    <string name="setup_get_started">Get started</string>
+    <string name="setup_save_targets">Save my targets</string>
+    <!-- Button: next setup question -->
+    <string name="setup_continue">Continue</string>
+    <string name="setup_hello_title">Hi, I\'m Pip</string>
+    <string name="setup_hello_note">Answer a few quick questions and I\'ll set daily targets that fit you. It takes about a minute.</string>
+    <string name="setup_promise_body">Your body and goal</string>
+    <string name="setup_promise_body_note">Height, weight and where you want to be.</string>
+    <string name="setup_promise_eat_note">Diets, allergies or conditions Coach should know.</string>
+    <string name="setup_promise_targets">Targets that fit</string>
+    <string name="setup_promise_targets_note">Calories, protein, carbs and fat in seconds. ChatGPT can fine-tune them.</string>
+    <string name="setup_height_title">How tall are you?</string>
+    <!-- Accessibility name of the height ruler -->
+    <string name="setup_height">Height</string>
+    <!-- Accessibility name of the cm or feet and inches switch -->
+    <string name="setup_height_unit">Height unit</string>
+    <!-- Centimetres, a height unit -->
+    <string name="setup_cm">cm</string>
+    <!-- Feet and inches, a height unit -->
+    <string name="setup_feet_inches">ft, in</string>
+    <string name="setup_weight_title">What do you weigh?</string>
+    <!-- Accessibility name of the kg or lb switch -->
+    <string name="setup_weight_unit">Weight unit</string>
+    <string name="setup_birth_title">When were you born?</string>
+    <string name="setup_birth_note">Your age changes how much energy you burn.</string>
+    <string name="setup_birth_year">Birth year</string>
+    <string name="setup_adults_only">Mivu is for ages 18 and up</string>
+    <string name="setup_check_value">Check this value</string>
+    <!-- Onboarding question title -->
+    <string name="setup_sex_title">Your sex</string>
+    <string name="setup_sex_note">Optional. Helps estimate the energy you burn.</string>
+    <string name="setup_female">Female</string>
+    <string name="setup_male">Male</string>
+    <string name="setup_prefer_not">Prefer not to say</string>
+    <string name="setup_sex_footnote">Prefer not to say uses the midpoint of both formulas.</string>
+    <string name="setup_goal_title">What\'s your goal weight?</string>
+    <!-- Accessibility name of the goal weight ruler -->
+    <string name="setup_goal_weight">Goal weight</string>
+    <string name="setup_unhealthy_target">That target is below a healthy weight for your height, so Mivu can\'t set it. Choose a higher target, or talk to a doctor or registered dietitian.</string>
+    <string name="setup_keep_weight">Keep my weight</string>
+    <!-- Goal weight caption: %1$s is the weight left to lose, with its unit -->
+    <string name="setup_to_lose">%1$s to lose</string>
+    <!-- Goal weight caption: %1$s is the weight left to gain, with its unit -->
+    <string name="setup_to_gain">%1$s to gain</string>
+    <string name="setup_amount_lb">%1$s lb</string>
+    <string name="setup_pace_title">How active, and how fast?</string>
+    <string name="setup_day_to_day">Day to day, you\'re…</string>
+    <!-- Onboarding activity level option -->
+    <string name="setup_sitting">Mostly sitting</string>
+    <!-- Onboarding activity level option -->
+    <string name="setup_some">On my feet some</string>
+    <!-- Onboarding activity level option -->
+    <string name="setup_active">Very active</string>
+    <string name="setup_lose_speed">How quickly would you like to lose it?</string>
+    <string name="setup_gain_speed">How quickly would you like to gain it?</string>
+    <string name="setup_floor">Mivu won\'t go below %1$s kcal a day.</string>
+    <string name="setup_steady_note">We\'ll aim to keep your weight steady.</string>
+    <!-- Onboarding goal pace option: slow weight change -->
+    <string name="setup_gentle">Gentle</string>
+    <!-- Onboarding goal pace option: medium weight change -->
+    <string name="setup_steady">Steady</string>
+    <!-- Onboarding goal pace option: quicker weight change -->
+    <string name="setup_faster">Faster</string>
+    <string name="setup_lb_week">%1$s lb a week</string>
+    <string name="setup_kcal_day_amount">%1$s kcal a day</string>
+    <!-- %2$s is a month and year -->
+    <string name="setup_kcal_day_by">%1$s kcal a day · by %2$s</string>
+    <string name="setup_eat_title">How do you eat?</string>
+    <!-- Onboarding heading above the pregnancy or breastfeeding choice -->
+    <string name="setup_right_now">Right now</string>
+    <string name="setup_pregnancy_note">Mivu will aim to keep your weight steady. Your doctor or midwife is the best guide for how much to eat right now.</string>
+    <string name="setup_diet_health">Diet and health</string>
+    <string name="setup_notes_label">Other allergies, intolerances or dislikes</string>
+
+    <!-- Diet and health chips. Shown from a stored value; the value itself stays English. -->
+    <string name="setup_diet_celiac">Celiac</string>
+    <string name="setup_diet_gluten_free">Gluten-free</string>
+    <string name="setup_diet_lactose_free">Lactose-free</string>
+    <string name="setup_diet_vegetarian">Vegetarian</string>
+    <string name="setup_diet_vegan">Vegan</string>
+    <string name="setup_diet_type1">Type 1 diabetes</string>
+    <string name="setup_diet_type2">Type 2 diabetes</string>
+    <string name="setup_diet_crohns">Crohn\'s</string>
+    <string name="setup_diet_ibs">IBS</string>
+    <string name="setup_diet_nut">Nut allergy</string>
+    <string name="setup_diet_pregnant">Pregnant or breastfeeding</string>
+
+    <!-- Setup: the targets screen -->
+    <string name="setup_targets_title">Your daily targets</string>
+    <string name="setup_tuning">ChatGPT is tuning your targets…</string>
+    <string name="setup_tuned">Tuned by ChatGPT</string>
+    <!-- Chip: the targets are a formula estimate -->
+    <string name="setup_estimate">Estimate</string>
+    <string name="setup_calories_per_day">Calories per day</string>
+    <!-- Accessibility name of a number field; %1$s is Protein, Carbs or Fat -->
+    <string name="setup_grams_field">%1$s grams</string>
+    <!-- Placeholder of an empty number field -->
+    <string name="setup_add">Add</string>
+    <!-- %1$s is one of the three activity phrases below -->
+    <string name="setup_basis_hold">Based on your body and being %1$s, to keep your weight steady. Tap a number to change it.</string>
+    <string name="setup_basis">Based on your body and being %1$s. Tap a number to change it.</string>
+    <string name="setup_basis_date">Based on your body and being %1$s. At this pace you\'d reach your goal around %2$s. Tap a number to change it.</string>
+    <!-- Activity level inside a sentence: Based on your body and being … -->
+    <string name="setup_basis_sitting">mostly sitting</string>
+    <!-- Activity level inside a sentence: Based on your body and being … -->
+    <string name="setup_basis_some">on your feet some</string>
+    <!-- Activity level inside a sentence: Based on your body and being … -->
+    <string name="setup_basis_active">very active</string>
+    <string name="setup_ask_failed">ChatGPT couldn\'t answer just now. You can keep the estimate or try again.</string>
+    <string name="setup_disclaimer">These are estimates, not medical advice. Check with a doctor or registered dietitian before big changes to how you eat, especially if you have a health condition. You can change targets any time in Settings › Goals.</string>
+    <string name="setup_waiting">Waiting for ChatGPT…</string>
+    <string name="setup_tune">Tune with ChatGPT</string>
+    <string name="setup_share_note">Shares your answers with ChatGPT after you agree.</string>
+    <string name="setup_nano_chosen">Coach will use Gemini Nano on this phone.</string>
+    <string name="setup_nano_use">Use Gemini Nano instead</string>
+    <string name="setup_nano_download">Download Gemini Nano instead</string>
+    <string name="setup_nano_note">No account, but much less accurate. It only logs meals and changes amounts.</string>
+    <!-- Second sentence after a save error -->
+    <string name="setup_answers_kept">Your answers are kept.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <!-- Settings group header: goals, setup with Pip, backup -->
+    <string name="settings_setup">Setup</string>
+    <string name="settings_redo_setup">Redo setup with Pip</string>
+    <string name="settings_backup_export">Backup &amp; export</string>
+    <!-- Settings row and screen: which AI answers Coach -->
+    <string name="settings_coach_ai">Coach AI</string>
+    <!-- Settings value: the ChatGPT plan can't be used in Mivu -->
+    <string name="settings_plan_unavailable">Plan unavailable</string>
+    <string name="settings_connect_chatgpt">Connect ChatGPT</string>
+    <!-- Settings group header -->
+    <string name="settings_support">Support</string>
+    <string name="settings_privacy">Privacy Policy</string>
+    <string name="settings_rate">Rate Mivu</string>
+    <string name="settings_share">Share Mivu</string>
+    <string name="settings_disclaimer">Calorie and nutrition figures are estimates, not medical advice. Check with a doctor or registered dietitian before big changes to how you eat.</string>
+    <!-- Shared to a friend; the store link follows -->
+    <string name="settings_invite">I\'ve been logging my meals with Mivu: just snap a photo and it does the counting. Try it:</string>
+    <!-- Settings group header -->
+    <string name="settings_your_day">Your day</string>
+    <string name="settings_day_starts">Day starts at</string>
+    <string name="settings_reminder_time">Reminder time</string>
+    <string name="settings_notifications_off">Notifications are off for Mivu. You can allow them in Android Settings.</string>
+    <!-- %1$s is an hour of the day -->
+    <string name="settings_day_footer">Food before %1$s still counts for the day before. A new day starts the first time you open Mivu after that.</string>
+
+    <!-- Coach AI screen and ChatGPT connection -->
+    <string name="connection_cancelled">Connection cancelled</string>
+    <string name="connection_denied">Connection permission declined</string>
+    <string name="connection_unavailable">Connection unavailable. Try again.</string>
+    <string name="connection_offline">Can\'t reach ChatGPT. Check your internet connection, then try again.</string>
+    <string name="connection_quota">ChatGPT usage limit reached. Open Manage usage in Settings, then retry when usage is available.</string>
+    <string name="connection_permission">You’re signed in. Allow Mivu to use your ChatGPT plan for analysis.</string>
+    <string name="connection_revoked">Reconnect to authorize plan usage.</string>
+    <string name="connection_disconnected">Local credentials removed</string>
+    <string name="connection_unconfirmed">Local credentials removed. Remote revocation unconfirmed.</string>
+    <string name="connection_storage_failed">Local credentials could not be updated. Try again.</string>
+    <string name="connection_continue">Continue with ChatGPT</string>
+    <string name="connection_reauthorize">Reauthorize ChatGPT</string>
+    <string name="connection_plan_requirement">Requires ChatGPT Go or higher.</string>
+    <string name="connection_plan_title">Your ChatGPT plan can’t be used in Mivu</string>
+    <string name="connection_plan_body">You’re signed in, but your ChatGPT plan can’t be used in other apps. You can keep logging meals by hand.</string>
+    <string name="connection_plan_short">Your ChatGPT plan can’t be used in other apps.</string>
+    <string name="connection_plan_on_device">Using on-device AI. Your ChatGPT plan can’t be used in other apps.</string>
+    <string name="connection_plan_meal">Your ChatGPT plan can’t be used in other apps. Add nutrition by hand.</string>
+    <string name="connection_learn_more_label">Learn more about ChatGPT plans in other apps</string>
+    <string name="connection_consent_title">Share with OpenAI?</string>
+    <string name="connection_consent_body">To estimate nutrition and answer Coach, Mivu sends OpenAI, through your ChatGPT account, what you record: meals, photos, messages, weights, workouts, goals and profile details, including the diet and health conditions you choose. Your diary stays on this phone, and you can disconnect any time in Settings.</string>
+    <string name="connection_agree">Agree and Continue</string>
+    <string name="connection_not_now">Not Now</string>
+    <string name="connection_chatgpt_footer">Uses your ChatGPT plan. Coach messages and photos you send are shared with OpenAI.</string>
+    <string name="connection_on_device_footer">Runs on this phone with no account, but estimates are much less accurate. It only logs meals and changes amounts; connect ChatGPT for accurate estimates, questions and other edits.</string>
+    <string name="connection_row_unavailable">ChatGPT plan unavailable</string>
+    <string name="connection_row_no_permission">Signed in without plan permission</string>
+    <string name="connection_row_connected">ChatGPT connected</string>
+    <string name="connection_row_connect">Connect for meal analysis</string>
+    <string name="connection_allowance">Coach analysis uses your selected ChatGPT account\'s plan allowance when eligible and is subject to its usage limits. Captures save locally without a connection.</string>
+    <string name="connection_connecting">Connecting</string>
+    <string name="connection_cancel">Cancel connection</string>
+    <string name="connection_checking">Checking</string>
+    <string name="connection_check_again">Check again</string>
+    <string name="connection_disconnect">Disconnect ChatGPT</string>
+    <string name="connection_option_chatgpt">ChatGPT (recommended)</string>
+    <string name="connection_option_nano">On this phone (Gemini Nano)</string>
+    <string name="connection_option_nano_note">No account, but much lower accuracy</string>
+    <string name="connection_nano_downloading">Downloading Gemini Nano</string>
+    <string name="connection_nano_download">Download Gemini Nano</string>
+    <string name="connection_nano_failed">Could not download Gemini Nano. Try again.</string>
+    <string name="connection_nano_preparing">Getting ready…</string>
+    <!-- Label of the menu that picks the ChatGPT model -->
+    <string name="connection_model">Account model</string>
+
+    <!-- Send feedback -->
+    <string name="feedback_title">Send feedback</string>
+    <!-- Feedback type: something is broken -->
+    <string name="feedback_bug">Bug</string>
+    <!-- Feedback type: a suggestion -->
+    <string name="feedback_idea">Idea</string>
+    <!-- Feedback type: the person asks something -->
+    <string name="feedback_question">Question</string>
+    <string name="feedback_bug_prompt">What happened, and what did you expect?</string>
+    <string name="feedback_idea_prompt">What would make Mivu better?</string>
+    <string name="feedback_question_prompt">What would you like to know?</string>
+    <!-- Feedback details line; %1$s is the device model code -->
+    <string name="feedback_device">Device: %1$s</string>
+    <!-- Feedback details line; %1$s is the app language code -->
+    <string name="feedback_language">Language: %1$s</string>
+    <!-- Feedback details line; %1$s is a short error code -->
+    <string name="feedback_coach_error">Coach error: %1$s</string>
+    <string name="feedback_sent">Thanks! Your report is on its way.</string>
+    <string name="feedback_failed">Couldn\'t send. Check your connection and try again.</string>
+    <string name="feedback_no_mail">No email app was found.</string>
+    <string name="feedback_email_us">Email us at %1$s</string>
+    <string name="feedback_by_email">Send by email instead</string>
+    <!-- Label of the feedback text field -->
+    <string name="feedback_message">Message</string>
+    <!-- %1$d typed, %2$d the limit; the noun follows the limit -->
+    <plurals name="feedback_count">
+        <item quantity="one">%1$d of %2$d character</item>
+        <item quantity="other">%1$d of %2$d characters</item>
+    </plurals>
+    <string name="feedback_email">Email (optional)</string>
+    <string name="feedback_email_invalid">Enter a valid email address, or leave it empty.</string>
+    <string name="feedback_email_hint">Add it if you\'d like a reply.</string>
+    <string name="feedback_included">Included with your report</string>
+    <string name="feedback_no_diary">Your diary is never included.</string>
+
+    <!-- Pip stickers -->
+    <string name="stickers_title">Pip stickers</string>
+    <string name="stickers_tap">Tap a sticker to share it.</string>
+    <string name="stickers_add">Add “Pip” to WhatsApp</string>
+    <string name="stickers_add_moves">Add “Pip moves” to WhatsApp</string>
+    <string name="stickers_no_whatsapp">WhatsApp isn\'t installed</string>
+    <string name="stickers_install">Install WhatsApp to add Pip stickers.</string>
+    <string name="stickers_get_whatsapp">Get WhatsApp</string>
+    <!-- VoiceOver value: this sticker moves -->
+    <string name="stickers_animated">animated</string>
+
+    <!-- TalkBack descriptions of the stickers. -->
+    <string name="stickers_hi">Pip waving hello</string>
+    <string name="stickers_thanks">Pip saying thank you</string>
+    <string name="stickers_love_it">Pip hugging a fluffy tail, with hearts</string>
+    <string name="stickers_lol">Pip laughing</string>
+    <string name="stickers_ok">Pip winking with a paw raised</string>
+    <string name="stickers_oops">Pip blushing, oops</string>
+    <string name="stickers_good_night">Pip curled up asleep</string>
+    <string name="stickers_yum">Pip enjoying a salad bowl</string>
+    <string name="stickers_hungry">Pip holding an empty bowl</string>
+    <string name="stickers_hydrate">Pip sipping water</string>
+    <string name="stickers_snack">Pip holding up an apple</string>
+    <string name="stickers_you_got_it">Pip cheering and hopping</string>
+
+    <!-- Backup & export: the report and the diary archive -->
+    <string name="export_week">Last 7 days</string>
+    <string name="export_month">Last 30 days</string>
+    <string name="export_all">All time</string>
+    <!-- Report range: dates the person picks -->
+    <string name="export_custom">Custom</string>
+    <!-- Report range: first and last date -->
+    <string name="export_dates">%1$s to %2$s</string>
+    <!-- Label of the report date range menu -->
+    <string name="export_range">Range</string>
+    <!-- Group header: the one-file copy of the diary -->
+    <string name="export_archive">Diary archive</string>
+    <string name="export_archive_note">One file with this diary and its photos. It can be restored in Mivu on iPhone or Android.</string>
+    <string name="export_share">Share a report</string>
+    <string name="export_format">Report format</string>
+    <string name="export_pdf_note">A summary page with daily totals and weight, then every saved meal. Made for a doctor or dietitian.</string>
+    <string name="export_csv_note">Three spreadsheet files: meals, daily totals against targets, and weigh-ins.</string>
+    <string name="export_preparing">Preparing report</string>
+    <string name="export_share_report">Share report</string>
+    <string name="export_failed">Could not prepare this report. Your local diary is preserved.</string>
+    <string name="export_diary">Export diary and photos</string>
+    <string name="export_restore">Restore from diary archive</string>
+    <string name="export_saved">Export saved</string>
+    <string name="export_saving">Saving export</string>
+    <string name="export_working">Preparing…</string>
+    <string name="export_reading">Reading archive</string>
+    <string name="export_restoring">Restoring diary</string>
+    <string name="export_not_saved">Export was not saved. Your local diary is preserved.</string>
+    <string name="export_not_prepared">Could not prepare an export. Your local diary is preserved.</string>
+    <string name="export_unreadable">Could not read this diary archive. Your local diary is preserved.</string>
+    <string name="export_stale">This backup conflicts with the diary or contains deleted meals. Keep both copies and choose how to recover.</string>
+    <string name="export_other_profile">This archive belongs to another local profile. Select that profile before restoring.</string>
+    <!-- %1$s is a diary name -->
+    <string name="export_restore_title">Restore %1$s?</string>
+    <!-- %1$s the open diary, %2$s the archive's diary -->
+    <plurals name="export_replace">
+        <item quantity="one">Replace %1$s with %2$s (%3$d meal). Older or deleted records cannot overwrite newer changes.</item>
+        <item quantity="other">Replace %1$s with %2$s (%3$d meals). Older or deleted records cannot overwrite newer changes.</item>
+    </plurals>
+    <plurals name="export_import">
+        <item quantity="one">Import %1$s (%2$d meal) as a separate private local diary. The selected profile is preserved.</item>
+        <item quantity="other">Import %1$s (%2$d meals) as a separate private local diary. The selected profile is preserved.</item>
+    </plurals>
+    <!-- Button: confirms restoring the diary -->
+    <string name="export_restore_confirm">Restore diary</string>
+
+    <!-- ==== Reports and widgets ==== -->
+    <!-- The name the first diary gets when the app creates it. -->
+    <string name="report_default_diary_name">My diary</string>
+    <!-- Column titles in the exported CSV files. -->
+    <string name="report_col_date">Date</string>
+    <string name="report_col_time">Time</string>
+    <string name="report_col_calories">Calories (kcal)</string>
+    <string name="report_col_calorie_target">Calorie target (kcal)</string>
+    <string name="report_col_protein_target">Protein target (g)</string>
+    <!-- Names of the exported files; %1$s is the date range. Keep the extension. -->
+    <string name="report_file_pdf">Mivu report %1$s.pdf</string>
+    <string name="report_file_meals">Mivu meals %1$s.csv</string>
+    <string name="report_file_days">Mivu days %1$s.csv</string>
+    <string name="report_file_weights">Mivu weights %1$s.csv</string>
+    <!-- The PDF report for a clinician. -->
+    <string name="report_footer">Made with Mivu · values are logged estimates</string>
+    <string name="report_page">Page %1$d of %2$d</string>
+    <string name="report_title">Food log</string>
+    <!-- Under the title: profile name, then the date range. -->
+    <string name="report_subtitle">%1$s · %2$s · prepared for your clinician</string>
+    <!-- %1$s is kg or lb. -->
+    <string name="report_weight_trend">Weight trend (%1$s)</string>
+    <string name="report_daily_totals">Daily totals</string>
+    <!-- Narrow table column titles; g is grams. -->
+    <string name="report_day">Day</string>
+    <string name="report_target">Target</string>
+    <string name="report_protein_g">Protein g</string>
+    <string name="report_carbs_g">Carbs g</string>
+    <string name="report_fat_g">Fat g</string>
+    <string name="report_red_note">Red calories are above that day’s target. “—” means unknown.</string>
+    <string name="report_no_meals">No saved meals in this range.</string>
+    <!-- Summary tiles: a title, a big value, and a short line under it. -->
+    <string name="report_avg_calories">Avg calories</string>
+    <string name="report_avg_protein">Avg protein</string>
+    <string name="report_target_grams">target %1$s g</string>
+    <string name="report_no_target">no target</string>
+    <string name="report_days_logged">Days logged</string>
+    <!-- Days with meals out of all days in the range. -->
+    <string name="report_days_logged_value">%1$d / %2$d</string>
+    <string name="report_days_logged_detail">days with saved meals</string>
+    <string name="report_no_weigh_ins">no weigh-ins</string>
+    <string name="report_no_days">No days in range</string>
+    <!-- First and last date of the range. -->
+    <string name="report_date_range">%1$s – %2$s</string>
+    <!-- Under the eaten figure when there is no target. -->
+    <string name="widget_kcal_recorded">kcal recorded</string>
+    <string name="widget_set_target">Set a target</string>
+    <string name="widget_setup_title">Set up Mivu</string>
+    <string name="widget_setup_body">Pip will track your day here.</string>
+    <!-- Sample figures in the widget picker's preview only. -->
+    <string name="widget_preview_eaten" translatable="false">1,360</string>
+    <string name="widget_preview_goal">of 2,000 kcal</string>
+    <string name="widget_preview_spoken">1,360 of 2,000 calories eaten</string>
+    <!-- Shown when a food's unit is changed to one its nutrition cannot be converted to. -->
+    <string name="error_amount_unit_change">Enter or clear each known nutrient when changing to an unrelated unit.</string>
+
+    <!-- ==== Health Connect ==== -->
     <!-- Workouts from Health Connect. "Health Connect" is Android's own name for it and is never translated or shortened. -->
     <string name="health_connect" translatable="false">Health Connect</string>
     <string name="health_read">Read workouts from Health Connect</string>
@@ -431,15 +1921,12 @@
     <string name="health_what">Mivu reads your workouts and their active calories from the last 7 days, to show them in your diary. It never changes anything in Health Connect.</string>
     <string name="health_add_to_budget">Add workout calories to my budget</string>
     <string name="health_credit_note">Only each workout\'s active calories count, once per session. You can change this later in Goals.</string>
-    <string name="health_continue">Continue</string>
-    <string name="health_cancel">Cancel</string>
     <string name="health_refused">Mivu can\'t read your workouts yet. In Health Connect, allow Mivu to read both exercise and active calories burned, then turn this on again.</string>
     <string name="health_failed">Couldn\'t turn this on. Try again.</string>
     <string name="health_open">Open Health Connect</string>
     <string name="health_rationale_title">How Mivu uses Health Connect</string>
     <string name="health_rationale_use">If you choose, a workout\'s active calories are added to that day\'s food budget.</string>
     <string name="health_rationale_privacy">Your workouts stay on this phone and are not shared with Coach or used for ads. They leave it only in an export you make yourself. You can turn this off at any time in Mivu\'s Settings.</string>
-    <string name="health_privacy_policy">Privacy Policy</string>
     <!-- Today, under the exercise-adjusted remaining calories. -->
     <string name="health_credit_included">Includes %1$s kcal from Health Connect</string>
     <plurals name="health_without_calories">
@@ -448,7 +1935,6 @@
     </plurals>
     <!-- The placeholder is the app that recorded the workout, such as Garmin Connect. -->
     <string name="health_overlap">%1$s may have this workout already. Remove yours?</string>
-    <string name="health_overlap_remove">Remove</string>
     <string name="health_overlap_remove_strength">Remove your strength workout</string>
     <string name="health_overlap_remove_cardio">Remove your cardio workout</string>
     <string name="health_overlap_remove_other">Remove your other workout</string>

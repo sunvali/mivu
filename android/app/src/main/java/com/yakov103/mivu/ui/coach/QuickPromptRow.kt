@@ -1,5 +1,7 @@
 package com.yakov103.mivu.ui.coach
 
+import com.yakov103.mivu.locale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -102,7 +104,8 @@ internal fun PipOfferChip(title: String, onSend: () -> Unit) {
 private fun PromptChip(prompt: QuickPrompt, onUse: () -> Unit, onHide: () -> Unit, mealPhoto: suspend (UUID, UUID) -> ByteArray?) {
     val colors = MaterialTheme.colorScheme
     val title = stringResource(prompt.title)
-    val kcal = prompt.kcal?.let { NumberFormat.getIntegerInstance().format(it) }
+    val resources = LocalResources.current
+    val kcal = prompt.kcal?.let { NumberFormat.getIntegerInstance(resources.locale).format(it) }
     val spoken = if (kcal == null) title else stringResource(R.string.prompt_spoken_calories, title, kcal)
     val touches = remember { MutableInteractionSource() }
     var menu by remember { mutableStateOf(false) }

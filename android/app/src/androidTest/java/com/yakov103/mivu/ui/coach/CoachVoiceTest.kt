@@ -95,21 +95,21 @@ class CoachVoiceTest {
         words("Synthetic soup")
         compose.runOnUiThread { voice.listener.onError(SpeechRecognizer.ERROR_NETWORK) }
         compose.onNodeWithTag("coachVoiceNote").assertIsDisplayed()
-        assertEquals("Voice input stopped. Your text is kept.", voice.note.value)
+        assertEquals("Voice input stopped. Your text is kept.", context.getString(voice.note.value!!))
         assertEquals("Synthetic soup", model.draft.value.text)
         assertEquals(1, released)
         // A busy recognizer cannot start again until released; the same note, nothing lost.
         compose.runOnUiThread { voice.start("Synthetic soup") {}; voice.listener.onError(SpeechRecognizer.ERROR_RECOGNIZER_BUSY) }
         assertEquals(Phase.Idle, voice.phase.value)
         compose.runOnUiThread { voice.start("") {}; voice.listener.onError(SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) }
-        assertEquals("Allow microphone access in Settings to log by voice.", voice.note.value)
+        assertEquals("Allow microphone access in Settings to log by voice.", context.getString(voice.note.value!!))
     }
 
     @Test fun unavailableShowsMessage() {
         launch(available = false)
         compose.onNodeWithContentDescription("Speak your meal").assertIsNotEnabled()
         compose.onNodeWithTag("coachVoiceNote").assertIsDisplayed()
-        assertEquals("Voice input isn't available on this phone. Type, or use the keyboard microphone.", voice.note.value)
+        assertEquals("Voice input isn't available on this phone. Type, or use the keyboard microphone.", context.getString(voice.note.value!!))
         assertEquals(0, released)
     }
 

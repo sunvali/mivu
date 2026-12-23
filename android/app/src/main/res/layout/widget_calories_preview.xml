@@ -29,7 +29,7 @@
             android:id="@+id/widget_figure"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:contentDescription="1,360 of 2,000 calories eaten"
+            android:contentDescription="@string/widget_preview_spoken"
             android:importantForAccessibility="yes"
             android:orientation="vertical">
 
@@ -38,12 +38,12 @@
                 style="@style/Widget.Mivu.Figure"
                 android:layout_height="38dp"
                 android:autoSizeMaxTextSize="32dp"
-                android:text="1,360" />
+                android:text="@string/widget_preview_eaten" />
 
             <TextView
                 android:id="@+id/widget_goal"
                 style="@style/Widget.Mivu.Goal"
-                android:text="of 2,000 kcal" />
+                android:text="@string/widget_preview_goal" />
         </LinearLayout>
 
         <include layout="@layout/widget_calories_setup" />

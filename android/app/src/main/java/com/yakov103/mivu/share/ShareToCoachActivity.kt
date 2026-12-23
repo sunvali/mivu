@@ -10,7 +10,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.IntentCompat
 import androidx.activity.viewModels
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.Image
@@ -42,11 +41,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
@@ -55,9 +57,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.yakov103.mivu.MivuApplication
 import com.yakov103.mivu.R
+import com.yakov103.mivu.coach.CoachReplyNotification
 import com.yakov103.mivu.coach.TellCoach
 import com.yakov103.mivu.coach.TellCoachOutcome
-import com.yakov103.mivu.coach.CoachReplyNotification
 import com.yakov103.mivu.quick.QuickAction
 import com.yakov103.mivu.quick.quickIntent
 import com.yakov103.mivu.ui.coach.DraftPhotos
@@ -155,7 +157,7 @@ class ShareViewModel(private val app: MivuApplication, private val content: Shar
         if (!saved.contains(PHOTOS)) prepare() // otherwise restored: the prepared files are already in the folder
         viewModelScope.launch {
             _logging.value = withContext(Dispatchers.IO) {
-                runCatching { app.existingProfile()?.let { app.repository.database(it).loggingLine() } }.getOrNull()
+                runCatching { app.existingProfile()?.let { app.repository.database(it).loggingLine(app.resources) } }.getOrNull()
             }
         }
     }
@@ -175,7 +177,7 @@ class ShareViewModel(private val app: MivuApplication, private val content: Shar
             }
             _preparing.update { it - 1 }
         }
-        _photoLine.value = photoImportLine(failed, (MAX_PHOTOS + 1..MAX_PHOTOS + content.dropped).toList())
+        _photoLine.value = photoImportLine(app.resources, failed, (MAX_PHOTOS + 1..MAX_PHOTOS + content.dropped).toList())
         saved[PHOTO_LINE] = _photoLine.value
         saved[PHOTOS] = ArrayList(_photos.value)
     }
@@ -210,7 +212,7 @@ class ShareViewModel(private val app: MivuApplication, private val content: Shar
 
     /** The saved line once per submission, so a rotation while the notification prompt is up neither toasts nor finishes again. */
     fun takeSavedLine(): String? {
-        val line = _outcome.value?.takeIf { it.saved }?.line
+        val line = _outcome.value?.takeIf { it.saved }?.let { app.getString(it.line) }
         if (line == null || saved.get<Boolean>(ANNOUNCED) == true) return null
         saved[ANNOUNCED] = true
         return line
@@ -297,30 +299,30 @@ internal fun ShareSheet(model: ShareViewModel, onClose: () -> Unit, onOpenMivu: 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(painterResource(R.drawable.pip_wave), contentDescription = null, Modifier.size(40.dp)) // decorative
                 Column(Modifier.padding(start = 12.dp)) {
-                    Text("Tell Coach", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.share_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                     logging?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
             if (photos.isNotEmpty() || preparing > 0) DraftPhotos(photos, enabled = !sending, onRemove = model::remove, onRetake = null,
                 preparing = preparing)
-            if (photos.isNotEmpty()) Text("${photos.size} of $MAX_PHOTOS photos", style = MaterialTheme.typography.bodySmall,
+            if (photos.isNotEmpty()) Text(pluralStringResource(R.plurals.composer_photo_count, MAX_PHOTOS, photos.size, MAX_PHOTOS), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             photoLine?.let {
                 Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             OutlinedTextField(text, model::setText, Modifier.fillMaxWidth().testTag("shareText"), enabled = !sending, minLines = 3, maxLines = 8,
-                placeholder = { Text("Message") })
+                placeholder = { Text(stringResource(R.string.share_message)) })
             outcome?.takeIf { it == TellCoachOutcome.Failed || it == TellCoachOutcome.NeedsSetup }?.let {
-                Text(it.line, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
+                Text(stringResource(it.line), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
             }
             // Wraps at large font scales instead of clipping.
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 itemVerticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClose, Modifier.heightIn(min = 48.dp), enabled = !sending) { Text("Cancel") }
-                if (outcome == TellCoachOutcome.NeedsSetup) Button(onOpenMivu, Modifier.heightIn(min = 48.dp)) { Text("Open Mivu") }
+                TextButton(onClose, Modifier.heightIn(min = 48.dp), enabled = !sending) { Text(stringResource(R.string.cancel)) }
+                if (outcome == TellCoachOutcome.NeedsSetup) Button(onOpenMivu, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.share_open_mivu)) }
                 else Button(model::send, Modifier.heightIn(min = 48.dp),
-                    enabled = !sending && preparing == 0 && (text.isNotBlank() || photos.isNotEmpty())) { Text("Send to Coach") }
+                    enabled = !sending && preparing == 0 && (text.isNotBlank() || photos.isNotEmpty())) { Text(stringResource(R.string.share_send)) }
             }
         }
     }

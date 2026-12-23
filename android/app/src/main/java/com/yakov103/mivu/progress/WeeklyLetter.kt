@@ -7,14 +7,15 @@ import com.yakov103.mivu.R
 import com.yakov103.mivu.coach.CoachDailyProgress
 import com.yakov103.mivu.diary.DayStatus
 import com.yakov103.mivu.diary.RecentMeal
+import com.yakov103.mivu.locale
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 import java.util.UUID
 import kotlin.math.abs
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 // Port of ios/Mivu/Progress/WeeklyLetter.swift.
 
@@ -50,7 +51,7 @@ data class WeeklyLetter(
     }
 
     /** "Nov 30 – Dec 6", as Progress › Calendar titles the same week. */
-    val dates: String get() = ProgressInsights.weekTitle(LocalDate.parse(start), LocalDate.parse(end))
+    fun dates(resources: Resources): String = ProgressInsights.weekTitle(resources, LocalDate.parse(start), LocalDate.parse(end))
 
     companion object {
         /** The last full Monday-to-Sunday week before [today]: the weeks Progress › Calendar draws. */
@@ -118,11 +119,11 @@ fun WeeklyLetter.Line.text(resources: Resources, unit: String): String = when (t
     is WeeklyLetter.Line.Logged -> resources.getString(R.string.pip_letter_logged, days)
     is WeeklyLetter.Line.LoggedNear -> resources.getString(R.string.pip_letter_logged_near, days, near)
     // The person's own words: kept short, and isolated so a Hebrew name inside an English sentence keeps its order.
-    is WeeklyLetter.Line.Favourite -> resources.getString(R.string.pip_letter_favourite, "\u2068${shortName(name)}\u2069", meals)
+    is WeeklyLetter.Line.Favourite -> resources.getQuantityString(R.plurals.pip_letter_favourite, meals, "\u2068${shortName(name)}\u2069", meals)
     WeeklyLetter.Line.ProteinUp -> resources.getString(R.string.pip_letter_protein_up)
     WeeklyLetter.Line.ProteinSteady -> resources.getString(R.string.pip_letter_protein_steady)
     is WeeklyLetter.Line.Weight -> {
-        val amount = NumberFormat.getNumberInstance().apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }
+        val amount = NumberFormat.getNumberInstance(resources.locale).apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }
             .format(abs(kg) / if (unit == "lb") 0.45359237 else 1.0)
         resources.getString(if (kg < 0) R.string.pip_letter_weight_down else R.string.pip_letter_weight_up, amount,
             resources.getString(if (unit == "lb") R.string.unit_lb else R.string.unit_kg))

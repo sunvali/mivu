@@ -32,7 +32,7 @@ val ProfileAbout.Pace.kgPerWeek: Double get() = when (this) {
 data class OnboardingAnswers(val about: ProfileAbout, val weightKg: Double, val targetKg: Double) {
     companion object {
         /** Stored as a diet tag, so Coach sees it too; it turns every goal into keeping weight. */
-        const val PREGNANCY_TAG = "Pregnant or breastfeeding"
+        const val PREGNANCY_TAG = "Pregnant or breastfeeding" // not shown: a stored value
     }
 
     /** Keeping weight when the target is within half a kilo, so pace does not apply. */

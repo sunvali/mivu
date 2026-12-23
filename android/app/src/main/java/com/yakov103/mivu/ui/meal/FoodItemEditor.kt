@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -53,13 +54,14 @@ import androidx.compose.ui.window.DialogProperties
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.FoodGroup
 import com.yakov103.mivu.diary.FoodItem
-import com.yakov103.mivu.diary.Portions
-import com.yakov103.mivu.diary.TrackingPlan
 import com.yakov103.mivu.diary.NutritionProvenance
 import com.yakov103.mivu.diary.NutritionValues
+import com.yakov103.mivu.diary.Portions
 import com.yakov103.mivu.diary.SwiftJson
+import com.yakov103.mivu.diary.TrackingPlan
 import com.yakov103.mivu.diary.diaryCorrectedItem
 import com.yakov103.mivu.diary.validateItems
+import com.yakov103.mivu.locale
 import com.yakov103.mivu.ui.CaptureDialog
 import com.yakov103.mivu.ui.diary.fixed
 import com.yakov103.mivu.ui.manual.ManualNutritionDraft
@@ -173,9 +175,9 @@ internal fun FoodItemEditor(
     // The screen owns back (and Escape), so an edited draft always asks before it is discarded.
     Dialog(onClose, DialogProperties(dismissOnBackPress = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         CaptureDialog(
-            title = "Edit food", closeTag = "cancelEditItem", saveTag = "saveItem",
+            title = stringResource(R.string.food_edit_title), closeTag = "cancelEditItem", saveTag = "saveItem",
             canSave = edit.preview() != null, saving = saving, dirty = edit.dirty,
-            discardMessage = "The saved ingredient will keep its original values.",
+            discardMessage = stringResource(R.string.food_discard_message),
             onClose = onClose, onSave = { edit.edited()?.let(onSave) }, snackbar = snackbar,
         ) {
             val enabled = !saving
@@ -183,34 +185,35 @@ internal fun FoodItemEditor(
                 style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             SectionTitle(stringResource(R.string.amount_eaten), Modifier.padding(top = 8.dp))
             FieldPair(
-                { Field(edit.quantity, { onChange(edit.copy(quantity = it)) }, "Amount", "itemQuantity", it, enabled, Decimal) },
-                { Field(edit.unit, { onChange(edit.copy(unit = it)) }, "Unit", "itemUnit", it, enabled, KeyboardOptions(imeAction = ImeAction.Next)) },
+                { Field(edit.quantity, { onChange(edit.copy(quantity = it)) }, stringResource(R.string.manual_amount), "itemQuantity", it, enabled, Decimal) },
+                { Field(edit.unit, { onChange(edit.copy(unit = it)) }, stringResource(R.string.manual_unit), "itemUnit", it, enabled, KeyboardOptions(imeAction = ImeAction.Next)) },
             )
             PortionChips(item.quantity, number(edit.quantity)) { onChange(edit.copy(quantity = it.plain())) }
             if (plan != null) CountsAs(edit, plan, enabled) { onChange(edit.copy(groups = it)) }
-            SectionTitle("This food", Modifier.padding(top = 16.dp))
+            SectionTitle(stringResource(R.string.food_this_food), Modifier.padding(top = 16.dp))
             Preview(edit.preview())
             MoreDetailsToggle(showDetails) { showDetails = !showDetails }
             AnimatedVisibility(showDetails) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Field(edit.name, { onChange(edit.copy(name = it)) }, "Name", "itemName", Modifier.fillMaxWidth(), enabled,
+                    Field(edit.name, { onChange(edit.copy(name = it)) }, stringResource(R.string.food_name_label), "itemName", Modifier.fillMaxWidth(), enabled,
                         KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Next))
-                    Field(edit.kcal, { onChange(edit.nutrient("kcal", it)) }, "Energy (kcal)", "itemCalories", Modifier.fillMaxWidth(), enabled, Decimal,
-                        hint = "Unknown".takeIf { edit.kcal.isEmpty() })
+                    Field(edit.kcal, { onChange(edit.nutrient("kcal", it)) }, stringResource(R.string.energy_kcal), "itemCalories", Modifier.fillMaxWidth(), enabled, Decimal,
+                        hint = stringResource(R.string.value_unknown).takeIf { edit.kcal.isEmpty() })
                     FieldPair(
-                        { Field(edit.protein, { v -> onChange(edit.nutrient("protein", v)) }, "Protein (g)", "itemProtein", it, enabled, Decimal,
-                            hint = "Unknown".takeIf { edit.protein.isEmpty() }) },
-                        { Field(edit.carbs, { v -> onChange(edit.nutrient("carbs", v)) }, "Carbs (g)", "itemCarbs", it, enabled, Decimal,
-                            hint = "Unknown".takeIf { edit.carbs.isEmpty() }) },
+                        { Field(edit.protein, { v -> onChange(edit.nutrient("protein", v)) }, stringResource(R.string.protein_g), "itemProtein", it, enabled, Decimal,
+                            hint = stringResource(R.string.value_unknown).takeIf { edit.protein.isEmpty() }) },
+                        { Field(edit.carbs, { v -> onChange(edit.nutrient("carbs", v)) }, stringResource(R.string.carbs_g), "itemCarbs", it, enabled, Decimal,
+                            hint = stringResource(R.string.value_unknown).takeIf { edit.carbs.isEmpty() }) },
                     )
-                    Field(edit.fat, { onChange(edit.nutrient("fat", it)) }, "Fat (g)", "itemFat", Modifier.fillMaxWidth(), enabled,
-                        Decimal.copy(imeAction = ImeAction.Done), hint = "Unknown".takeIf { edit.fat.isEmpty() })
+                    Field(edit.fat, { onChange(edit.nutrient("fat", it)) }, stringResource(R.string.fat_g), "itemFat", Modifier.fillMaxWidth(), enabled,
+                        Decimal.copy(imeAction = ImeAction.Done), hint = stringResource(R.string.value_unknown).takeIf { edit.fat.isEmpty() })
                     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
                     Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(item.sourceCaption, style = MaterialTheme.typography.bodyMedium, color = secondary)
-                        if (item.reference.isNotEmpty()) Text(item.reference, style = MaterialTheme.typography.bodyMedium, color = secondary)
-                        if (item.uncertain) Text("Portion or nutrients are uncertain", style = MaterialTheme.typography.bodyMedium, color = secondary)
-                        Text("Leave unknown values blank. Changing only the amount scales the recorded nutrients. Changes update this meal only.",
+                        val resources = LocalResources.current
+                        Text(item.sourceCaption(resources), style = MaterialTheme.typography.bodyMedium, color = secondary)
+                        if (item.reference.isNotEmpty()) Text(shownReference(resources, item.reference), style = MaterialTheme.typography.bodyMedium, color = secondary)
+                        if (item.uncertain) Text(stringResource(R.string.food_uncertain), style = MaterialTheme.typography.bodyMedium, color = secondary)
+                        Text(stringResource(R.string.food_edit_note),
                             style = MaterialTheme.typography.bodySmall, color = secondary)
                     }
                 }
@@ -219,7 +222,7 @@ internal fun FoodItemEditor(
                 FilledTonalButton(onAskPip, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("askPipAboutFood"), enabled = enabled) {
                     Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = null, Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
-                    Text("Ask Pip to fix this")
+                    Text(stringResource(R.string.food_ask_pip_fix))
                 }
                 if (canDeleteFood || canDeleteMeal) {
                     val error = MaterialTheme.colorScheme.error
@@ -228,18 +231,18 @@ internal fun FoodItemEditor(
                         colors = ButtonDefaults.textButtonColors(contentColor = error)) {
                         Icon(painterResource(R.drawable.ic_delete), contentDescription = null, Modifier.size(18.dp))
                         Spacer(Modifier.size(8.dp))
-                        Text(if (canDeleteFood) "Delete food" else "Delete meal")
+                        Text(stringResource(if (canDeleteFood) R.string.food_delete else R.string.delete_meal))
                     }
-                    if (!canDeleteFood) Text("This is the meal’s only food, so deleting it deletes the meal.", Modifier.padding(horizontal = 4.dp),
+                    if (!canDeleteFood) Text(stringResource(R.string.food_only_food_note), Modifier.padding(horizontal = 4.dp),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         if (confirmDelete) {
-            if (canDeleteFood) ConfirmDelete("Delete ${item.name}?", "Only this food is removed. The meal keeps its other foods.",
-                "Delete food", "confirmDeleteFood", { confirmDelete = false; onDelete() }, { confirmDelete = false })
-            else ConfirmDelete("Delete this meal?", "This removes the meal and its attached photos from this diary.",
-                "Delete meal", "confirmDeleteMeal", { confirmDelete = false; onDelete() }, { confirmDelete = false })
+            if (canDeleteFood) ConfirmDelete(stringResource(R.string.profiles_delete_title, item.name), stringResource(R.string.food_delete_message),
+                stringResource(R.string.food_delete), "confirmDeleteFood", { confirmDelete = false; onDelete() }, { confirmDelete = false })
+            else ConfirmDelete(stringResource(R.string.delete_meal_title), stringResource(R.string.delete_meal_message),
+                stringResource(R.string.delete_meal), "confirmDeleteMeal", { confirmDelete = false; onDelete() }, { confirmDelete = false })
         }
     }
 }
@@ -299,15 +302,17 @@ private fun CountsAs(edit: FoodEdit, plan: TrackingPlan, enabled: Boolean, onPic
 /** iOS portion chips: half, the original, one and a half and double the saved amount. */
 @Composable
 private fun PortionChips(original: Double, current: Double?, onPick: (Double) -> Unit) {
-    val chips = listOf(Triple(0.5, "½×", "Half"), Triple(1.0, "1×", "Original"), Triple(1.5, "1½×", "One and a half"), Triple(2.0, "2×", "Double"))
+    val chips = listOf(Triple(0.5, "½×", R.string.food_scale_half), Triple(1.0, "1×", R.string.food_scale_original),
+        Triple(1.5, "1½×", R.string.food_scale_one_and_half), Triple(2.0, "2×", R.string.food_scale_double))
     Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        chips.forEach { (factor, title, spoken) ->
+        chips.forEach { (factor, title, name) ->
+            val spoken = stringResource(R.string.food_scale_spoken, stringResource(name))
             val value = original * factor
             val selected = current == value
             Surface(
                 { onPick(value) },
                 Modifier.weight(1f).heightIn(min = 48.dp).testTag("foodScale" + if (factor == 0.5 || factor == 1.5) factor.toString() else factor.toInt().toString())
-                    .semantics { contentDescription = "$spoken portion"; this.selected = selected },
+                    .semantics { contentDescription = spoken; this.selected = selected },
                 shape = CircleShape,
                 color = if (selected) MaterialTheme.colorScheme.primary else MivuTheme.colors.summarySurface,
                 contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
@@ -327,13 +332,14 @@ private fun Preview(result: FoodItem?) {
             KcalFigure(result?.nutrition?.kcal, "foodPreviewCalories")
             if (result != null) {
                 val n = result.nutrition
-                val chips = listOf(Triple("Protein", n.protein, MivuTheme.colors.protein), Triple("Carbs", n.carbs, MivuTheme.colors.carbs),
-                    Triple("Fat", n.fat, MivuTheme.colors.fat))
+                val resources = LocalResources.current
+                val chips = listOf(Triple(stringResource(R.string.protein), n.protein, MivuTheme.colors.protein),
+                    Triple(stringResource(R.string.carbs), n.carbs, MivuTheme.colors.carbs), Triple(stringResource(R.string.fat), n.fat, MivuTheme.colors.fat))
                 val large = isLargeText()
                 if (large) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    chips.forEach { (t, v, c) -> MacroChip(t, v?.let { "${it.fixed(1)} g" }, c, Modifier.fillMaxWidth(), inline = true) }
+                    chips.forEach { (t, v, c) -> MacroChip(t, v?.let { resources.getString(R.string.amount_grams, it.fixed(1, resources.locale)) }, c, Modifier.fillMaxWidth(), inline = true) }
                 } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    chips.forEach { (t, v, c) -> MacroChip(t, v?.let { "${it.fixed(1)} g" }, c, Modifier.weight(1f)) }
+                    chips.forEach { (t, v, c) -> MacroChip(t, v?.let { resources.getString(R.string.amount_grams, it.fixed(1, resources.locale)) }, c, Modifier.weight(1f)) }
                 }
             }
         }
@@ -343,28 +349,30 @@ private fun Preview(result: FoodItem?) {
 /** A large kcal figure read as one phrase ("380 kcal"); "—" while there is no valid value. */
 @Composable
 internal fun KcalFigure(kcal: Double?, tag: String, missing: String? = null) {
-    val text = kcal?.fixed(0) ?: "—"
+    val text = kcal?.fixed(0, LocalResources.current.locale) ?: "—"
+    val spoken = if (kcal == null && missing != null) missing else stringResource(R.string.amount_kcal, text)
     Row(
-        Modifier.testTag(tag).clearAndSetSemantics { contentDescription = if (kcal == null && missing != null) missing else "$text kcal" },
+        Modifier.testTag(tag).clearAndSetSemantics { contentDescription = spoken },
         verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(text, style = MaterialTheme.typography.displayMedium.tabular().copy(fontSize = 44.sp, lineHeight = 50.sp),
             fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        Text("kcal", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.kcal_unit), Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 internal fun MoreDetailsToggle(
-    expanded: Boolean, title: String = "More details", tag: String = "foodMoreDetails",
+    expanded: Boolean, title: String = stringResource(R.string.meal_more_details), tag: String = "foodMoreDetails",
     /** Inside a card: that card's side padding, so the title lines up with the rest of it. */
     inset: Dp? = null, onToggle: () -> Unit,
 ) {
     val angle by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
+    val state = stringResource(if (expanded) R.string.expanded else R.string.collapsed)
     Surface(
         onToggle,
         Modifier.fillMaxWidth().padding(top = if (inset == null) 8.dp else 0.dp).heightIn(min = 48.dp).testTag(tag)
-            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed"; role = Role.Button },
+            .semantics { stateDescription = state; role = Role.Button },
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
     ) {

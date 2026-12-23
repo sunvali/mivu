@@ -1,5 +1,7 @@
 package com.yakov103.mivu.ui.coach
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -87,13 +89,7 @@ import java.io.File
 import java.util.UUID
 
 // Port of iOS ios/Mivu/Coach/CoachCameraView.swift (status :156, controls :75) and CoachCameraSession.swift (phases :12),
-// in the mockup's "Camera capture" frame. iOS words verbatim.
-
-private const val DENIED = "Allow camera access in Settings, or choose photos."
-private const val UNAVAILABLE = "Camera is unavailable. Choose photos instead."
-private const val INTERRUPTED = "Camera was interrupted. Your input is kept."
-private const val PREPARING = "Preparing camera…"
-internal const val PHOTO_NOT_TAKEN = "Could not take photo. Your note and other photos are kept."
+// in the mockup's "Camera capture" frame. iOS words.
 
 enum class CameraPermission { Granted, Denied, PermanentlyDenied, Unknown }
 
@@ -187,10 +183,10 @@ fun CoachCameraScreen(
     }
 
     val status = when {
-        permission == CameraPermission.Denied || permission == CameraPermission.PermanentlyDenied -> DENIED
-        unavailable -> UNAVAILABLE
-        interrupted -> INTERRUPTED
-        request == null -> PREPARING
+        permission == CameraPermission.Denied || permission == CameraPermission.PermanentlyDenied -> R.string.camera_denied
+        unavailable -> R.string.camera_unavailable
+        interrupted -> R.string.camera_interrupted
+        request == null -> R.string.camera_preparing
         else -> null
     }
     val shutter = {
@@ -234,23 +230,23 @@ fun CoachCameraScreen(
             Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Icon(painterResource(R.drawable.ic_photo_camera), contentDescription = null, Modifier.size(40.dp), tint = Color.White)
-                Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Color.White,
+                Text(stringResource(text), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Color.White,
                     style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                if (text == DENIED) TextButton({
+                if (text == R.string.camera_denied) TextButton({
                     context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-                }, Modifier.heightIn(min = 48.dp)) { Text("Open Settings", color = Color.White) }
+                }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.coach_open_settings), color = Color.White) }
             }
         }
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClose, Modifier.size(48.dp).background(Scrim, CircleShape)) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = "Close", tint = Color.White)
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = Color.White)
                 }
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
                     Row(Modifier.background(Scrim, RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(painterResource(R.drawable.ic_photo_library), contentDescription = null, Modifier.size(18.dp), tint = Color.White)
-                        Text("${draft.photos.size} of $MAX_PHOTOS photos", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                        Text(pluralStringResource(R.plurals.camera_photo_count, MAX_PHOTOS, draft.photos.size, MAX_PHOTOS), color = Color.White, style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 if (status == null && camera?.cameraInfo?.hasFlashUnit() == true) {
@@ -260,7 +256,7 @@ fun CoachCameraScreen(
                 }
             }
             Box(Modifier.weight(1f))
-            val notice = if (failed) PHOTO_NOT_TAKEN else message.takeIf { it != earlier }
+            val notice = if (failed) stringResource(R.string.camera_photo_not_taken) else message.takeIf { it != earlier }
             notice?.let {
                 Text(it, Modifier.align(Alignment.CenterHorizontally).background(Scrim, RoundedCornerShape(12.dp)).padding(12.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite }, color = Color.White, textAlign = TextAlign.Center)
@@ -275,12 +271,13 @@ fun CoachCameraScreen(
                     Column(Modifier.alpha(if (choose) 1f else 0.4f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(painterResource(R.drawable.ic_photo_library), contentDescription = null,
                             Modifier.size(44.dp).background(Scrim, RoundedCornerShape(12.dp)).padding(10.dp), tint = Color.White)
-                        Text("Choose photos", color = Color.White, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                        Text(stringResource(R.string.camera_choose_photos), color = Color.White, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     }
                 }
                 if (status == null) {
                     val ready = !capturing && !importing && !full
-                    IconButton(shutter, Modifier.size(72.dp).semantics { contentDescription = if (retaking == null) "Take photo" else "Retake photo" }, enabled = ready) {
+                    val take = stringResource(if (retaking == null) R.string.camera_take_photo else R.string.camera_retake_photo)
+                    IconButton(shutter, Modifier.size(72.dp).semantics { contentDescription = take }, enabled = ready) {
                         Box(Modifier.size(72.dp).alpha(if (ready) 1f else 0.4f).border(4.dp, Color.White, CircleShape).padding(8.dp)
                             .background(Color.White, CircleShape))
                     }

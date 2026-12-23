@@ -254,10 +254,10 @@ class CoachWorkerTest {
         val log = CoachToolCall("fc_log", "call_log", "log_food", "mivu",
             """{"target_local_date":"2026-10-24","items":[{"name":"Synthetic toast","quantity":1,"unit":"piece","kcal":530,"carbs":null,"protein":null,"fat":null}]}""")
         val rounds = mutableListOf(CoachInferenceResult("fixture-model", "", listOf(log), emptyList()), answer())
-        CoachEngine(db, { _, _ -> rounds.removeAt(0) }).run(t.id)
+        CoachEngine(db, context.resources, { _, _ -> rounds.removeAt(0) }).run(t.id)
         // The engine's failure write was lost: the turn still reads as running.
         db.transaction(null) { it.failCoachTurn(t.id, CoachTurnState.analyzing) }
-        db.settleCoachTurn(t.id, IOException())
+        db.settleCoachTurn(t.id, IOException(), context.resources)
         val settled = turnRow(t.id)
         assertEquals(CoachTurnState.completed, settled.state)
         assertEquals(true, settled.incomplete)
@@ -268,7 +268,7 @@ class CoachWorkerTest {
     @Test fun unrecordedFailureWithoutSavedFoodOffersTryAgain() {
         val t = turn("Synthetic first")
         db.transaction(null) { it.failCoachTurn(t.id, CoachTurnState.analyzing) }
-        db.settleCoachTurn(t.id, IOException())
+        db.settleCoachTurn(t.id, IOException(), context.resources)
         assertEquals(CoachTurnState.needsRetry, state(t.id))
         assertEquals("IOException", turnRow(t.id).failureReason)
     }
@@ -279,8 +279,8 @@ class CoachWorkerTest {
         val waiting = turn("Synthetic second")
         db.transaction(null) { it.failCoachTurn(waiting.id, CoachTurnState.waitingForNetwork) }
         val before = listOf(turnRow(finished.id), turnRow(waiting.id))
-        db.settleCoachTurn(finished.id, IOException())
-        db.settleCoachTurn(waiting.id, IOException())
+        db.settleCoachTurn(finished.id, IOException(), context.resources)
+        db.settleCoachTurn(waiting.id, IOException(), context.resources)
         assertEquals(before, listOf(turnRow(finished.id), turnRow(waiting.id)))
     }
 

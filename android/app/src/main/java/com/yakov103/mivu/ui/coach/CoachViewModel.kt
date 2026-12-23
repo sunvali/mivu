@@ -2,6 +2,8 @@
 
 package com.yakov103.mivu.ui.coach
 
+import com.yakov103.mivu.locale
+import android.content.res.Resources
 import kotlinx.coroutines.flow.update
 import com.yakov103.mivu.diary.DayReview
 import com.yakov103.mivu.diary.skipReviewedDays
@@ -146,34 +148,34 @@ private data class CoachAttempt(val draft: CoachDraft, val context: CoachCapture
 }
 
 /** The meal composer's words (MealComposerScreen's limit alert) for 1-based photo positions; null when every photo was added. */
-internal fun photoImportLine(failed: List<Int>, skipped: List<Int>): String? {
-    fun photos(positions: List<Int>) = positions.joinToString { "Photo $it" }
+internal fun photoImportLine(resources: Resources, failed: List<Int>, skipped: List<Int>): String? {
+    fun photos(positions: List<Int>) = positions.joinToString { resources.getString(R.string.photo_number, it) }
     return listOfNotNull(
-        failed.takeIf { it.isNotEmpty() }?.let { "${photos(it)} from this selection could not be imported." },
-        skipped.takeIf { it.isNotEmpty() }?.let { "${photos(it)} ${if (it.size == 1) "was" else "were"} not added: a meal holds up to 8 photos." },
+        failed.takeIf { it.isNotEmpty() }?.let { resources.getString(R.string.photos_not_imported, photos(it)) },
+        skipped.takeIf { it.isNotEmpty() }?.let { resources.getQuantityString(R.plurals.coach_photos_not_added, it.size, photos(it)) },
     ).joinToString(" ").ifEmpty { null }
 }
 
 /** "Logging to today · 2,100 kcal goal": the active day and its kcal goal, whichever exist. */
-internal fun DiaryDatabase.loggingLine(): String? = read { tx ->
+internal fun DiaryDatabase.loggingLine(resources: Resources): String? = read { tx ->
     val head = tx.head
     val today = LocalDate.now(ZoneId.of(head.profile.timeZoneID)).toString()
     val day = head.activeDayID?.let(tx::day)
     val kcal = goalOn(day?.localDate ?: today, tx.goals())?.targets?.kcal
-    listOfNotNull(day?.let { "Logging to " + CoachReplyLines.dayLabel(it.localDate, today) },
-        kcal?.let { "${NumberFormat.getIntegerInstance().format(it)} kcal goal" }).joinToString(" · ").ifEmpty { null }
+    listOfNotNull(day?.let { resources.getString(R.string.coach_logging_to, CoachReplyLines.dayLabel(resources, it.localDate, today)) },
+        kcal?.let { resources.getString(R.string.kcal_goal, NumberFormat.getIntegerInstance(resources.locale).format(it)) }).joinToString(" · ").ifEmpty { null }
 }
 
 /** iOS `CoachViewModel.message(for:)`, each string verbatim ("iPhone" becomes "phone" where it appears). */
-fun coachMessage(error: Throwable): String = when {
-    error == DiaryError.UndoExpired -> "Undo is no longer available."
-    error == DiaryError.StaleRevision -> "Something changed while I was working. Check it, then try again."
-    error == DiaryError.InvalidAmountUnitChange -> error.message.orEmpty()
-    error == DiaryError.AmbiguousDay -> "Which day is this for?"
-    error == CoachError.UngroundedConfirmation -> "I need a little more detail to log that."
-    error is SQLException -> "Couldn't save that. Your message is kept; tap Try again." // iOS DiaryError.persistenceFailed
-    else -> "Something went wrong. Your message is saved."
-}
+fun coachMessage(resources: Resources, error: Throwable): String = resources.getString(when {
+    error == DiaryError.InvalidAmountUnitChange -> R.string.error_amount_unit_change
+    error == DiaryError.UndoExpired -> R.string.coach_error_undo_expired
+    error == DiaryError.StaleRevision -> R.string.coach_error_stale
+    error == DiaryError.AmbiguousDay -> R.string.coach_error_day
+    error == CoachError.UngroundedConfirmation -> R.string.coach_error_detail
+    error is SQLException -> R.string.coach_error_save // iOS DiaryError.persistenceFailed
+    else -> R.string.coach_failure_other
+})
 
 /**
  * Why the turn's last run failed, from its stored failure code, for the line under Pip's "That one didn’t go through." It reads
@@ -214,6 +216,7 @@ class CoachViewModel(
     /** A meal was saved by the person (composer, manual entry, Coach send): the moment a rating may be asked for. */
     val saves: SharedFlow<Unit> = _saves.asSharedFlow()
 
+    private val resources get() = repository.context.resources
     private val window = CoachHistoryWindow()
     private val _timeline = MutableStateFlow(CoachTimelineState())
     private val _message = MutableStateFlow<String?>(null)
@@ -319,7 +322,7 @@ class CoachViewModel(
         // A quote changed mid-send would keep the sent text in the composer for a second send.
         if (_sending.value) return
         val text = (if (fromPip) coachReplyText(turn.assistantText.orEmpty()).text else turn.text).trim()
-        store(_draft.value.copy(reply = CoachReply(CoachReply.Target.Message(turn.id, fromPip), text.ifEmpty { "Photo" }.take(280))))
+        store(_draft.value.copy(reply = CoachReply(CoachReply.Target.Message(turn.id, fromPip), text.ifEmpty { resources.getString(R.string.photo) }.take(280))))
     }
 
     fun removePhoto(path: String) {
@@ -353,7 +356,7 @@ class CoachViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _message.value = PHOTO_NOT_TAKEN
+                _message.value = resources.getString(R.string.camera_photo_not_taken)
             } finally {
                 done()
                 _importing.value = false
@@ -381,7 +384,7 @@ class CoachViewModel(
                 }
             } finally {
                 _importing.value = false
-                photoImportLine(failed, skipped)?.let { _message.value = it }
+                photoImportLine(resources, failed, skipped)?.let { _message.value = it }
             }
         }
     }
@@ -399,7 +402,7 @@ class CoachViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _message.value = PHOTO_NOT_TAKEN
+                _message.value = resources.getString(R.string.camera_photo_not_taken)
             } finally {
                 file.delete()
                 _importing.value = false
@@ -567,9 +570,9 @@ class CoachViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _message.value = coachMessage(e); return@launch
+            _message.value = coachMessage(resources, e); return@launch
         }
-        if (turnID == null) _message.value = "This meal changed. Review it before retrying its earlier input." else retry(turnID).join()
+        if (turnID == null) _message.value = resources.getString(R.string.coach_meal_changed) else retry(turnID).join()
     }
 
     fun chooseDay(turnID: UUID, usePrevious: Boolean) = viewModelScope.launch { if (act { chooseCoachDay(turnID, usePrevious) }) drain(false) }
@@ -580,8 +583,8 @@ class CoachViewModel(
     /** Asks Coach to finish what an incomplete exchange could not, quoting what already saved. */
     fun finishRest(turnID: UUID) {
         val turn = window.exchanges.firstOrNull { it.turn.id == turnID }?.turn ?: return
-        val quoted = turn.assistantText.orEmpty().trim().ifEmpty { "Photo" }.take(280)
-        sendTap(turn.text.trim().ifEmpty { "Finish the rest" }, CoachReply(CoachReply.Target.Message(turnID, fromPip = true), quoted))
+        val quoted = turn.assistantText.orEmpty().trim().ifEmpty { resources.getString(R.string.photo) }.take(280)
+        sendTap(turn.text.trim().ifEmpty { resources.getString(R.string.coach_finish_rest) }, CoachReply(CoachReply.Target.Message(turnID, fromPip = true), quoted))
     }
 
     /** A Coach photo's bytes, read by ID when its thumbnail is shown; null when it is gone. */
@@ -622,7 +625,7 @@ class CoachViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _message.value = failureMessage(e) // iOS performSend: the input is still here, and nothing claims it saved
+                _message.value = failureMessage(resources, e) // iOS performSend: the input is still here, and nothing claims it saved
             } finally {
                 _sending.value = false
                 resolveCompanion()
@@ -711,7 +714,7 @@ class CoachViewModel(
         // A failed read only costs the chips.
         _promptDiary.value = try { read { quickPromptDiary() } } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
         _coachDay.value = try {
-            read { coachDay() }
+            read { coachDay(resources) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -727,7 +730,7 @@ class CoachViewModel(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        _message.value = coachMessage(e)
+        _message.value = coachMessage(resources, e)
         false
     }
 
@@ -743,7 +746,7 @@ class CoachViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                window.fail(reservation, "Could not load messages. Try again.")
+                window.fail(reservation, "Could not load messages. Try again.") // not shown: only that it failed shows
             } finally {
                 window.exited(reservation.id) // the read has returned, so a retired reservation frees its slot
                 publish()
@@ -769,17 +772,17 @@ class CoachViewModel(
             window.releaseReplacement() // the read has exited
             if (e is CancellationException) throw e
             if (request == CoachPageRequest.Latest) {
-                error = "Could not load this conversation. Try again."
+                error = resources.getString(R.string.coach_load_failed)
                 loaded = true
                 publish()
             } else {
-                _message.value = "This conversation is unavailable for the current diary."
+                _message.value = resources.getString(R.string.coach_conversation_unavailable)
             }
             return false
         }
         if (!CoachHistoryWindow.valid(page, request)) { // iOS window.reset(page, request:)
             window.releaseReplacement()
-            val invalid = "The conversation page was invalid. Try again."
+            val invalid = resources.getString(R.string.coach_page_invalid)
             if (request == CoachPageRequest.Latest) { error = invalid; loaded = true; publish() } else _message.value = invalid
             return false
         }

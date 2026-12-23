@@ -86,7 +86,7 @@ internal fun WeeklyLetterRow(letter: WeeklyLetter, modifier: Modifier = Modifier
         if (LocalDensity.current.fontScale < 1.5f) PipBesideText()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(R.string.pip_letter_wrote), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            Text(letter.dates, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(letter.dates(LocalResources.current), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -115,7 +115,7 @@ internal fun WeeklyLetterSheet(letter: WeeklyLetter, onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             // A letter, not a banner: on a tablet it keeps a page's width.
             val page = Modifier.widthIn(max = 520.dp)
-            WeeklyLetterPaper(letter.dates, letter.lines, unit, page)
+            WeeklyLetterPaper(letter.dates(LocalResources.current), letter.lines, unit, page)
             Button({
                 sharing = true
                 failed = false
@@ -158,7 +158,7 @@ private fun WeeklyLetterPaper(dates: String, lines: List<WeeklyLetter.Line>, uni
                 HorizontalDivider()
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Mivu", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-                    Text("mivuapp.com", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("mivuapp.com", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) // not shown: a web address
                 }
             }
         }
@@ -180,7 +180,7 @@ private fun WeeklyLetterPicture(letter: WeeklyLetter, into: GraphicsLayer) {
                 }
                 .drawWithContent { into.record { this@drawWithContent.drawContent() } }
                 .background(MaterialTheme.colorScheme.background).padding(24.dp)) {
-                WeeklyLetterPaper(letter.dates, letter.sharedLines, unit = "kg", branded = true)
+                WeeklyLetterPaper(letter.dates(LocalResources.current), letter.sharedLines, unit = "kg", branded = true)
             }
         }
     }

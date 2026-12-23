@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.platform.app.InstrumentationRegistry
 import com.yakov103.mivu.connection.ConnectionState
 import com.yakov103.mivu.stickers.PipStickers
 import com.yakov103.mivu.ui.theme.MivuTheme
@@ -32,7 +33,7 @@ class PipStickerSheetTest {
         compose.onNodeWithTag("pipStickers").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(12, stickerNodes().fetchSemanticsNodes().size)
-        PipStickers.all.forEach { compose.onNodeWithTag("pipSticker-" + it.id).assertContentDescriptionEquals(it.accessibilityText) }
+        PipStickers.all.forEach { compose.onNodeWithTag("pipSticker-" + it.id).assertContentDescriptionEquals(InstrumentationRegistry.getInstrumentation().targetContext.getString(it.accessibilityText)) }
         compose.onNodeWithTag("addPipMovesToWhatsApp").assertIsDisplayed()
         compose.onNodeWithTag("addPipToWhatsApp").assertIsDisplayed().performClick()
         compose.onNodeWithTag("whatsAppMissing").assertIsDisplayed()

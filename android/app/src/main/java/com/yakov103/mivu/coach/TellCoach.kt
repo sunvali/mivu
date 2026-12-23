@@ -1,5 +1,7 @@
 package com.yakov103.mivu.coach
 
+import com.yakov103.mivu.R
+import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import com.yakov103.mivu.MivuApplication
 import com.yakov103.mivu.diary.CoachCaptureContext
@@ -20,12 +22,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** iOS `TellCoachOutcome.dialog`, verbatim; `savedLocked` is not ported (the share sheet runs only on an unlocked phone). */
-enum class TellCoachOutcome(val line: String) {
-    Sent("Sent to the Coach."),
-    SavedNeedsConnection("Saved. Open Mivu to connect the Coach."),
-    SavedOpenToFinish("Saved. Pip will finish when you open Mivu."),
-    NeedsSetup("Open Mivu to finish setup first."),
-    Failed("I couldn't save that. Please try again."),
+enum class TellCoachOutcome(@StringRes val line: Int) {
+    Sent(R.string.coach_told_sent),
+    SavedNeedsConnection(R.string.coach_told_connect),
+    SavedOpenToFinish(R.string.coach_told_finish),
+    NeedsSetup(R.string.coach_told_setup),
+    Failed(R.string.coach_told_failed),
     ;
 
     val saved get() = this != Failed && this != NeedsSetup

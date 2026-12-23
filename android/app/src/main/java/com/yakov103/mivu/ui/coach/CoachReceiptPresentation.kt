@@ -1,5 +1,11 @@
 package com.yakov103.mivu.ui.coach
 
+import java.text.NumberFormat
+import com.yakov103.mivu.diary.shownUnit
+import androidx.annotation.StringRes
+import com.yakov103.mivu.R
+import com.yakov103.mivu.locale
+import android.content.res.Resources
 import com.yakov103.mivu.coach.CoachCommittedReceipt
 import com.yakov103.mivu.coach.CoachReplyLines
 import com.yakov103.mivu.diary.CoachReceiptTarget
@@ -17,7 +23,7 @@ import java.util.Locale
 // Pure port of the iOS CoachReceiptPresentation struct (ios/Mivu/Coach/CoachReceiptView.swift:13-152): what the committed
 // receipt recorded, and how the record it points at stands now.
 
-data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val target: CoachReceiptTarget) {
+data class CoachReceiptPresentation(val resources: Resources, val receipt: CoachCommittedReceipt, val target: CoachReceiptTarget) {
     /** [removed]: the meal is still there without this food, so its row says why it has no mark. */
     data class ItemRow(val name: String, val amount: String, val kcal: String, val checks: List<FoodCheck> = emptyList(),
         val groups: List<String>? = null, val nutrition: NutritionValues = NutritionValues(), val removed: Boolean = false)
@@ -26,45 +32,51 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
     val isRemoval: Boolean get() = REMOVALS.keys.any { write(receipt).startsWith(it) }
 
     /** What a removal card names, since a deleted record has no foods to list. */
-    val removedRecord: String? get() = REMOVALS.entries.firstOrNull { write(receipt).startsWith(it.key) }?.value
+    val removedRecord: String? get() = REMOVALS.entries.firstOrNull { write(receipt).startsWith(it.key) }?.let { text(it.value) }
 
-    val committedStatus: String get() = when {
-        isRemoval -> "Removed"
-        write(receipt).startsWith("delete_photo/") -> "Photo removed"
+    private fun text(@StringRes id: Int, vararg args: Any) = resources.getString(id, *args)
+
+    val committedStatus: String get() = text(when {
+        isRemoval -> R.string.card_removed
+        write(receipt).startsWith("delete_photo/") -> R.string.card_photo_removed
         else -> when (receipt.submissionState) {
-            SubmissionState.saved -> "Saved food"
-            SubmissionState.awaitingReview -> "Estimate awaiting review"
-            else -> "Recorded operation"
+            SubmissionState.saved -> R.string.card_saved_food
+            SubmissionState.awaitingReview -> R.string.card_awaiting_review
+            else -> R.string.card_recorded
         }
-    }
+    })
 
-    val committedNutrition: String? get() = if (receipt.items.isEmpty()) null else committedTotal { it.kcal }?.let(::energy) ?: "Energy unknown"
+    /** The committed calories as a bare number; null when unknown or there are no foods. */
+    val committedKcal: String? get() = committedTotal { it.kcal }?.let(::kcal)
 
-    val committedMacros: String? get() =
-        if (receipt.items.isEmpty()) null else macros(committedTotal { it.carbs }, committedTotal { it.protein }, committedTotal { it.fat })
+    val committedNutrition: String? get() = if (receipt.items.isEmpty()) null else
+        committedKcal?.let { text(R.string.amount_kcal, it) } ?: text(R.string.picks_energy_unknown)
+
+    val committedMacros: String? get() = if (receipt.items.isEmpty()) null else
+        macros(resources, committedTotal { it.carbs }, committedTotal { it.protein }, committedTotal { it.fat })
 
     val nutritionCompleteness: String? get() = if (receipt.items.isEmpty()) null else
-        "Some nutrients unknown".takeIf { receipt.items.any { i -> i.nutrition.let { it == null || listOf(it.kcal, it.carbs, it.protein, it.fat).contains(null) } } }
+        text(R.string.card_some_unknown).takeIf { receipt.items.any { i -> i.nutrition.let { it == null || listOf(it.kcal, it.carbs, it.protein, it.fat).contains(null) } } }
 
     val estimateLabel: String? get() = when {
         receipt.items.isEmpty() -> null
-        receipt.items.all { it.provenance == NutritionProvenance.confirmedLabel } -> "From package label"
-        receipt.items.any { it.uncertain == true || it.provenance == NutritionProvenance.estimate } -> "Estimated nutrition"
-        receipt.items.any { it.provenance == null } -> "Nutrition provenance unknown"
+        receipt.items.all { it.provenance == NutritionProvenance.confirmedLabel } -> text(R.string.from_package_label)
+        receipt.items.any { it.uncertain == true || it.provenance == NutritionProvenance.estimate } -> text(R.string.estimated_nutrition)
+        receipt.items.any { it.provenance == null } -> text(R.string.card_provenance_unknown)
         else -> null
     }
 
-    private val currentStatus: String get() = when (target) {
-        CoachReceiptTarget.Loading -> "Loading current record"
-        CoachReceiptTarget.Unavailable -> "Record unavailable"
-        CoachReceiptTarget.Failed -> "Could not load current record"
+    private val currentStatus: String get() = text(when (target) {
+        CoachReceiptTarget.Loading -> R.string.card_loading
+        CoachReceiptTarget.Unavailable -> R.string.card_unavailable
+        CoachReceiptTarget.Failed -> R.string.card_load_failed
         is CoachReceiptTarget.Meal -> when (target.meal.state) {
-            SubmissionState.awaitingReview -> "Needs review"
-            SubmissionState.needsRetry -> "Analysis needs retry"
-            else -> if (target.meal.revision > 0) "Current saved meal" else "Captured on this device"
+            SubmissionState.awaitingReview -> R.string.needs_review
+            SubmissionState.needsRetry -> R.string.card_needs_retry
+            else -> if (target.meal.revision > 0) R.string.card_saved_meal else R.string.card_captured
         }
-        is CoachReceiptTarget.Workout -> "Current workout"
-    }
+        is CoachReceiptTarget.Workout -> R.string.card_current_workout
+    })
 
     private val currentDate: String? get() = when (target) {
         is CoachReceiptTarget.Meal -> target.localDate
@@ -105,9 +117,9 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
                 }
             }
         }
-        if (moved) return (if (edited) "Edited · moved to " else "Moved to ") + CoachReplyLines.shortDate(currentDate!!)
-        if (edited) return "Edited later"
-        return if (stateChanged) "Status changed later" else null
+        if (moved) return text(if (edited) R.string.card_edited_moved else R.string.moved_to, CoachReplyLines.shortDate(resources, currentDate!!))
+        if (edited) return text(R.string.card_edited)
+        return if (stateChanged) text(R.string.card_status_changed) else null
     }
 
     val itemRows: List<ItemRow> get() {
@@ -122,7 +134,7 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
         }?.associateBy { it.id }
         return receipt.items.map {
             val now = live?.get(it.itemID)
-            ItemRow(it.name, "${plain(it.quantity)} ${it.unit}", it.nutrition?.kcal?.let(::whole) ?: "—",
+            ItemRow(it.name, text(R.string.amount_unit, plain(it.quantity), resources.shownUnit(it.unit)), it.nutrition?.kcal?.let(::kcal) ?: "—",
                 (if (live == null) it.checks else now?.checks).orEmpty().filter { c -> c.label != null },
                 if (live == null) it.groups else now?.groups, (if (live == null) it.nutrition else now?.nutrition) ?: NutritionValues(),
                 removed = target is CoachReceiptTarget.Meal && live != null && now == null)
@@ -135,16 +147,22 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
 
     val weightLabel: String? get() {
         if (receipt.weightID == null || "/delete_weight/" in receipt.operationKey) return null
-        val value = receipt.weightValue ?: return "Weight saved"
-        val unit = receipt.weightUnit ?: return "Weight saved"
-        return "Weight saved · ${plain(value)} $unit"
+        val value = receipt.weightValue ?: return text(R.string.card_weight_saved)
+        val unit = receipt.weightUnit ?: return text(R.string.card_weight_saved)
+        return text(R.string.card_weight_saved_value, plain(value), resources.shownUnit(unit))
     }
+
+    private fun kcal(value: Double) = whole(value, resources.locale)
+
+    /** Swift `.number.grouping(.never)`: every significant digit, no grouping. */
+    private fun plain(value: Double): String = NumberFormat.getNumberInstance(resources.locale)
+        .apply { isGroupingUsed = false; maximumFractionDigits = 340 }.format(BigDecimal(value.toString()))
 
     private fun committedTotal(nutrient: (NutritionValues) -> Double?): Double? =
         receipt.items.mapNotNull { it.nutrition?.let(nutrient) }.takeIf { it.isNotEmpty() }?.sum()
 
     companion object {
-        private val REMOVALS = mapOf("delete_meal/" to "Meal", "delete_weight/" to "Weight", "delete_workout/" to "Workout")
+        private val REMOVALS = mapOf("delete_meal/" to R.string.meal, "delete_weight/" to R.string.weight, "delete_workout/" to R.string.workout)
 
         /** The write after the turn ID, so an undo of a delete never reads as the delete itself. */
         private fun write(receipt: CoachCommittedReceipt) = receipt.operationKey.substringAfter('/', "")
@@ -157,14 +175,12 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
             return receipt.mealID != null || receipt.workoutID != null || write.startsWith("delete_weight/") || write.startsWith("undo/")
         }
 
-        private val us = DecimalFormatSymbols(Locale.US)
-        internal fun whole(value: Double): String = DecimalFormat("#,##0", us).apply { roundingMode = RoundingMode.HALF_EVEN }.format(value)
-        private fun energy(value: Double) = whole(value) + " kcal"
-        /** Swift `.number.grouping(.never)`: every significant digit, no grouping. */
-        private fun plain(value: Double): String = BigDecimal(value.toString()).stripTrailingZeros().toPlainString()
-        internal fun macros(carbs: Double?, protein: Double?, fat: Double?): String {
-            fun grams(value: Double?) = value?.let { CoachReplyLines.number(it) + " g" } ?: "unknown"
-            return "Carbs ${grams(carbs)} · Protein ${grams(protein)} · Fat ${grams(fat)}"
+        internal fun whole(value: Double, locale: Locale): String =
+            DecimalFormat("#,##0", DecimalFormatSymbols(locale)).apply { roundingMode = RoundingMode.HALF_EVEN }.format(value)
+        internal fun macros(resources: Resources, carbs: Double?, protein: Double?, fat: Double?): String {
+            fun grams(value: Double?) = value?.let { resources.getString(R.string.amount_grams, CoachReplyLines.number(it, locale = resources.locale)) }
+                ?: resources.getString(R.string.unknown)
+            return resources.getString(R.string.card_macros, grams(carbs), grams(protein), grams(fat))
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.coach
 
+import com.yakov103.mivu.R
 import kotlinx.coroutines.runBlocking
 import android.content.Context
 import android.graphics.Bitmap
@@ -275,7 +276,7 @@ class CoachComposerTest {
         val photos = importTwo()
         val broken = File(context.cacheDir, "synthetic-broken.jpg").apply { writeText("not an image") }
         compose.runOnUiThread { model.retakePhoto(photos[0], broken) }
-        compose.waitUntil(10_000) { model.message.value == PHOTO_NOT_TAKEN && !broken.exists() }
+        compose.waitUntil(10_000) { model.message.value == context.getString(R.string.camera_photo_not_taken) && !broken.exists() }
         assertEquals(photos, model.draft.value.photos)
         assertTrue(File(photos[0]).exists())
     }
@@ -426,7 +427,7 @@ class CoachComposerTest {
         val mealID = UUID.randomUUID()
         val itemID = UUID.randomUUID()
         compose.runOnUiThread {
-            val (reply, draft) = AskPip.Food(mealID, itemID, "Synthetic honey", "2026-10-24").handoff()
+            val (reply, draft) = AskPip.Food(mealID, itemID, "Synthetic honey", "2026-10-24").handoff(context.resources)
             assertTrue(model.startReply(reply, draft))
         }
         waitForText("From Diary")
@@ -440,7 +441,7 @@ class CoachComposerTest {
         launch()
         type("Synthetic lunch")
         compose.runOnUiThread {
-            val (reply, draft) = AskPip.Meal(UUID.randomUUID(), "Synthetic meal").handoff()
+            val (reply, draft) = AskPip.Meal(UUID.randomUUID(), "Synthetic meal").handoff(context.resources)
             assertFalse(model.startReply(reply, draft))
         }
         assertEquals("Synthetic lunch", model.draft.value.text)
@@ -450,7 +451,7 @@ class CoachComposerTest {
 
     @Test fun cancelReplyRemovesQuote() {
         launch()
-        compose.runOnUiThread { model.startReply(AskPip.Day(UUID.randomUUID(), "2026-10-24").handoff().first) }
+        compose.runOnUiThread { model.startReply(AskPip.Day(UUID.randomUUID(), "2026-10-24").handoff(context.resources).first) }
         waitForText("Saturday, 24 Oct")
         compose.onNodeWithContentDescription("Cancel reply").performClick()
         compose.waitUntil(5_000) { model.draft.value.reply == null }
@@ -461,7 +462,7 @@ class CoachComposerTest {
         val saved = SavedStateHandle()
         launch(saved = saved)
         type("Synthetic dinner")
-        compose.runOnUiThread { model.startReply(AskPip.Meal(UUID.randomUUID(), "Synthetic meal").handoff().first) }
+        compose.runOnUiThread { model.startReply(AskPip.Meal(UUID.randomUUID(), "Synthetic meal").handoff(context.resources).first) }
         val before = model.draft.value
         // A new model over the same saved state, as after process death.
         val restored = model(saved)

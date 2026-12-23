@@ -1,7 +1,9 @@
 package com.yakov103.mivu.connection
 
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
+import com.yakov103.mivu.R
 import com.yakov103.mivu.analysis.AvailableModel
 import com.yakov103.mivu.analysis.EligibilityCheck
 import com.yakov103.mivu.coach.CoachTools
@@ -34,17 +36,17 @@ import kotlinx.serialization.json.JsonObject
 enum class AccountState { disconnected, connected, planPermissionMissing, planNotEligible }
 
 @Suppress("EnumEntryName")
-enum class ConnectionNotice(val text: String) {
-    cancelled("Connection cancelled"),
-    denied("Connection permission declined"),
-    unavailable("Connection unavailable. Try again."),
-    offline("Can't reach ChatGPT. Check your internet connection, then try again."),
-    quota("ChatGPT usage limit reached. Open Manage usage in Settings, then retry when usage is available."),
-    permission("You\u2019re signed in. Allow Mivu to use your ChatGPT plan for analysis."),
-    revoked("Reconnect to authorize plan usage."),
-    disconnected("Local credentials removed"),
-    unconfirmed("Local credentials removed. Remote revocation unconfirmed."),
-    storageFailed("Local credentials could not be updated. Try again."),
+enum class ConnectionNotice(@StringRes val text: Int) {
+    cancelled(R.string.connection_cancelled),
+    denied(R.string.connection_denied),
+    unavailable(R.string.connection_unavailable),
+    offline(R.string.connection_offline),
+    quota(R.string.connection_quota),
+    permission(R.string.connection_permission),
+    revoked(R.string.connection_revoked),
+    disconnected(R.string.connection_disconnected),
+    unconfirmed(R.string.connection_unconfirmed),
+    storageFailed(R.string.connection_storage_failed),
 }
 
 @Suppress("EnumEntryName") // ML Kit `FeatureStatus`, plus AICore still fetching its configuration
@@ -108,10 +110,10 @@ data class ConnectionState(
     val showsPlanWelcome get() = account == AccountState.connected && !planWelcomeSeen && !isConnecting && !isCheckingEligibility
 
     /** iOS `ChatGPTConnectButton.defaultTitle`. */
-    val buttonTitle get() = when {
-        account == AccountState.planPermissionMissing -> "Enable ChatGPT plan usage"
-        registrationID == null -> "Continue with ChatGPT"
-        else -> "Reauthorize ChatGPT"
+    @get:StringRes val buttonTitle get() = when {
+        account == AccountState.planPermissionMissing -> R.string.enable_chatgpt_plan_usage
+        registrationID == null -> R.string.connection_continue
+        else -> R.string.connection_reauthorize
     }
 }
 
@@ -340,10 +342,10 @@ class ChatGPTConnection(
         val s = _state.value
         fun json(vararg fields: Pair<String, Any>) = JsonObject(fields.associate { (key, value) -> key to CoachTools.json(value) }).toString()
         val available = s.coachModels
-        if (available.isEmpty()) return json("changed" to false, "reason" to "Coach AI is switched in Settings")
+        if (available.isEmpty()) return json("changed" to false, "reason" to "Coach AI is switched in Settings") // not shown: the model reads it
         val model = ModelFamily.match(name, available) ?: return json("available" to available.map { it.displayName }, "changed" to false)
         synchronized(lock) { queuedModel = model.slug to s.registrationID }
-        return json("applies" to "next message", "changed" to true, "model" to model.displayName)
+        return json("applies" to "next message", "changed" to true, "model" to model.displayName) // not shown: the model reads it
     }
 
     /** Applies the queued switch when the turn completed, and always forgets it. A switch asked under one account never lands on another. */

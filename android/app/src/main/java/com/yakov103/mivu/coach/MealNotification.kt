@@ -38,7 +38,8 @@ object MealNotification {
         }
         val totals = nutritionTotals(items)
         fun grams(total: Double?, value: (NutritionValues) -> Double?): String =
-            if (total == null) "—" else (if (partial(items, value)) "≥" else "") + "${total.roundToInt()}g"
+            if (total == null) "—" else context.getString(if (partial(items, value)) R.string.coach_meal_grams_floor else R.string.coach_meal_grams,
+                total.roundToInt().toString())
         val macros = context.getString(R.string.meal_notification_macros, grams(totals.protein) { it.protein },
             grams(totals.carbs) { it.carbs }, grams(totals.fat) { it.fat })
         val kcal = totals.kcal?.roundToInt()?.toString()

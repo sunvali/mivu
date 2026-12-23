@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.coach
 
+import java.util.Locale
 import androidx.camera.core.ImageCapture
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -28,9 +29,9 @@ class CameraControlsTest {
     }
 
     @Test fun zoomLabels() {
-        assertEquals("0.5", zoomText(0.5f))
-        assertEquals("3", zoomText(3.02f))
-        assertEquals("1.4", zoomText(1.36f))
+        assertEquals("0.5", zoomText(0.5f, Locale.US))
+        assertEquals("3", zoomText(3.02f, Locale.US))
+        assertEquals("1.4", zoomText(1.36f, Locale.US))
     }
 
     @Test fun slideZoomIsRatio() {

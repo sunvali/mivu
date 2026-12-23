@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,7 +74,9 @@ import kotlinx.coroutines.withContext
 // Port of ios/Mivu/Diary/DiaryReportSettings.swift (mockup frame 12) and the archive part of DiaryBackupSettings.swift
 // (milestone 8 mockup, "Backup & export: diary archive"). Folder backup is not ported yet.
 
-private enum class ReportRange(val label: String) { Week("Last 7 days"), Month("Last 30 days"), All("All time"), Custom("Custom") }
+private enum class ReportRange(@StringRes val label: Int) {
+    Week(R.string.export_week), Month(R.string.export_month), All(R.string.export_all), Custom(R.string.export_custom)
+}
 
 /** Where the last prepared report waits for the target app; cleared when the next report is made. */
 internal fun reportsDirectory(context: Context) = File(context.cacheDir, "reports")
@@ -125,7 +128,7 @@ fun BackupExportScreen(
                     }
                     // The target app reads the last report after Mivu resumes (iOS deletes on share completion), so it goes only now.
                     folder.deleteRecursively()
-                    DiaryReport(diary, from, through).write(chosenFormat, File(folder, UUID.randomUUID().toString()))
+                    DiaryReport(context.resources, diary, from, through).write(chosenFormat, File(folder, UUID.randomUUID().toString()))
                 }
                 val directory = files.first().parentFile!!
                 if (currentProfile() != profileID) {
@@ -145,9 +148,9 @@ fun BackupExportScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Backup & export", Modifier.semantics { heading() }) },
+                title = { Text(stringResource(R.string.settings_backup_export), Modifier.semantics { heading() }) },
                 navigationIcon = {
-                    IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Navigate up") }
+                    IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.navigate_up)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -162,30 +165,30 @@ fun BackupExportScreen(
                 GroupHeader(stringResource(R.string.backup_folder))
                 FolderBackupSection(profileID, backup, workScope)
             }
-            GroupHeader("Diary archive")
+            GroupHeader(stringResource(R.string.export_archive))
             DiaryArchiveSection(profileID, repository, currentProfile, onImported, workScope)
-            Footnote("One file with this diary and its photos. It can be restored in Mivu on iPhone or Android.")
-            GroupHeader("Share a report")
+            Footnote(stringResource(R.string.export_archive_note))
+            GroupHeader(stringResource(R.string.export_share))
             RangeMenu(range, custom) { if (it == ReportRange.Custom) pickingDates = true else range = it }
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = "Report format" }) {
+            val formatLabel = stringResource(R.string.export_format)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = formatLabel }) {
                 DiaryReport.Format.entries.forEachIndexed { index, option ->
                     SegmentedButton(format == option, { format = option }, SegmentedButtonDefaults.itemShape(index, 2),
                         Modifier.heightIn(min = 48.dp)) { Text(option.name) }
                 }
             }
-            Footnote(if (format == DiaryReport.Format.PDF) "A summary page with daily totals and weight, then every saved meal. Made for a doctor or dietitian."
-                else "Three spreadsheet files: meals, daily totals against targets, and weigh-ins.")
+            Footnote(stringResource(if (format == DiaryReport.Format.PDF) R.string.export_pdf_note else R.string.export_csv_note))
             FilledTonalButton(::share, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !preparing) {
                 if (preparing) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text("Preparing report", Modifier.padding(start = 8.dp))
+                    Text(stringResource(R.string.export_preparing), Modifier.padding(start = 8.dp))
                 } else {
                     Icon(painterResource(R.drawable.ic_ios_share), contentDescription = null, Modifier.size(18.dp))
-                    Text("Share report", Modifier.padding(start = 8.dp))
+                    Text(stringResource(R.string.export_share_report), Modifier.padding(start = 8.dp))
                 }
             }
             if (failed) {
-                Text("Could not prepare this report. Your local diary is preserved.", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                Text(stringResource(R.string.export_failed), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
         }
@@ -200,9 +203,9 @@ fun BackupExportScreen(
                     pickingDates = false
                     custom = state.selectedStartDateMillis!! to (state.selectedEndDateMillis ?: state.selectedStartDateMillis!!)
                     range = ReportRange.Custom
-                }, Modifier.heightIn(min = 48.dp), enabled = state.selectedStartDateMillis != null) { Text("OK") }
+                }, Modifier.heightIn(min = 48.dp), enabled = state.selectedStartDateMillis != null) { Text(stringResource(R.string.ok)) }
             },
-            dismissButton = { TextButton({ pickingDates = false }, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
+            dismissButton = { TextButton({ pickingDates = false }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) } },
         ) { DateRangePicker(state, Modifier.weight(1f)) }
     }
 }
@@ -213,17 +216,18 @@ private fun RangeMenu(range: ReportRange, custom: Pair<Long, Long>?, onSelect: (
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = if (range == ReportRange.Custom && custom != null) "${utcDate(custom.first)} to ${utcDate(custom.second)}" else range.label,
+            value = if (range == ReportRange.Custom && custom != null) stringResource(R.string.export_dates, utcDate(custom.first), utcDate(custom.second))
+                else stringResource(range.label),
             onValueChange = {},
             readOnly = true,
             singleLine = true,
-            label = { Text("Range") },
+            label = { Text(stringResource(R.string.export_range)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
         )
         ExposedDropdownMenu(expanded, onDismissRequest = { expanded = false }) {
             ReportRange.entries.forEach { option ->
-                DropdownMenuItem(text = { Text(option.label) }, onClick = { expanded = false; onSelect(option) },
+                DropdownMenuItem(text = { Text(stringResource(option.label)) }, onClick = { expanded = false; onSelect(option) },
                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding)
             }
         }

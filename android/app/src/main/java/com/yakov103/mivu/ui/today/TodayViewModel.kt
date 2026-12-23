@@ -51,7 +51,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -78,6 +77,11 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import android.content.res.Resources
+import androidx.annotation.StringRes
+import com.yakov103.mivu.R
+import com.yakov103.mivu.locale
+import com.yakov103.mivu.diary.shownUnit
 
 /** iOS `todayGoal`: the kcal target, what is left, and the progress bar's fraction and spoken value. */
 data class GoalSummary(
@@ -134,7 +138,7 @@ data class LateReceipt(val added: String, val moveTo: String?)
  */
 data class MorningState(
     val dayID: UUID,
-    val greeting: String,
+    @StringRes val greeting: Int,
     val recap: MorningRecap?,
     val todayWeight: WeightEntry?,
     val asking: Boolean,
@@ -162,6 +166,7 @@ class TodayViewModel(
     private val repository: DiaryRepository, val profileID: UUID, sampleMode: Boolean,
     private val pip: PipObservations = PipObservations(repository, profileID),
 ) : ViewModel() {
+    private val resources get() = repository.context.resources
     private val _saves = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** A meal was saved by the person (composer, manual entry, Coach send): the moment a rating may be asked for. */
@@ -197,8 +202,8 @@ class TodayViewModel(
         receipt,
     ) { data, saved ->
         // Coach and Diary own other days' receipts; Today shows one only while its meal is on this day.
-        todayUiState(data.day, data.meals, data.goals, data.workouts, sampleMode, saved?.takeIf { id -> data.meals.any { it.id == id } },
-            Locale.getDefault(), DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEMMMMd"), Instant.now(), data.weight, data.zone)
+        todayUiState(resources, data.day, data.meals, data.goals, data.workouts, sampleMode, saved?.takeIf { id -> data.meals.any { it.id == id } },
+            DateFormat.getBestDateTimePattern(resources.locale, "EEEEMMMMd"), Instant.now(), data.weight, data.zone)
             .copy(morning = data.morning, notice = data.notice, letter = data.letter)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -276,6 +281,8 @@ class TodayViewModel(
     /** One-shot failure messages for the snackbar, as iOS's "Could not complete action" alert. */
     val messages: Flow<String> = _messages.receiveAsFlow()
 
+    private fun actionFailed(e: Exception) = resources.getString(R.string.could_not_complete_action, failureMessage(resources, e))
+
     /** No confirmation, as iOS: a repeated start reuses the open day. A write that raced this one is retried once. */
     fun startNewDay() {
         viewModelScope.launch(Dispatchers.IO) {
@@ -284,7 +291,7 @@ class TodayViewModel(
             try {
                 try { start() } catch (_: DiaryError.StaleRevision) { start() }
             } catch (e: Exception) {
-                _messages.send("Could not complete action. ${failureMessage(e)}")
+                _messages.send(actionFailed(e))
             }
         }
     }
@@ -295,7 +302,7 @@ class TodayViewModel(
             try {
                 repository.database(profileID).deleteMeal(meal)
             } catch (e: Exception) {
-                _messages.send("Could not complete action. ${failureMessage(e)}")
+                _messages.send(actionFailed(e))
             }
         }
     }
@@ -306,7 +313,7 @@ class TodayViewModel(
             try {
                 repository.database(profileID).deleteWorkout(workout.id, workout.revision)
             } catch (e: Exception) {
-                _messages.send("Could not complete action. ${failureMessage(e)}")
+                _messages.send(actionFailed(e))
             }
         }
     }
@@ -323,7 +330,7 @@ class TodayViewModel(
                     tx.moveMeal(mealID, day.id, null, expectedRevision = meal.revision, expectedDayID = meal.dayID)
                 }
             } catch (e: Exception) {
-                _messages.send("Could not complete action. ${failureMessage(e)}")
+                _messages.send(actionFailed(e))
             }
         }
     }
@@ -338,7 +345,7 @@ class TodayViewModel(
             try {
                 repository.database(profileID).recordWeight((kg * 10).roundToLong() / 10.0, startNewDay = false)
             } catch (e: Exception) {
-                _messages.send("Could not complete action. ${failureMessage(e)}")
+                _messages.send(actionFailed(e))
                 null
             }
         } ?: return false
@@ -401,31 +408,32 @@ class TodayViewModel(
 }
 
 /** iOS `DiaryError.errorDescription` for the errors a Today action can meet, else iOS's fallback. */
-internal fun failureMessage(e: Throwable): String = when (e) {
-    is DiaryError.InvalidData -> "This diary contains invalid or unsupported data."
-    DiaryError.WrongOwner -> "The profile changed. Please try again."
-    DiaryError.NotFound -> "This diary entry no longer exists."
-    else -> "Could not save on this phone. Your input is still here."
-}
+internal fun failureMessage(resources: Resources, e: Throwable): String = resources.getString(when (e) {
+    is DiaryError.InvalidData -> R.string.today_error_invalid_data
+    DiaryError.WrongOwner -> R.string.today_error_wrong_owner
+    DiaryError.NotFound -> R.string.today_error_not_found
+    else -> R.string.today_error_save
+})
 
 internal fun todayUiState(
+    resources: Resources,
     day: TrackingDay?,
     meals: List<DiaryMeal>,
     goals: List<GoalRecord>,
     workouts: List<WorkoutSession>,
     sampleMode: Boolean,
     savedReceipt: UUID?,
-    locale: Locale,
     datePattern: String,
     now: Instant = Instant.now(),
     weight: WeightEntry? = null,
     /** The diary's zone now, which a travel day was not opened in. */
     profileZone: String? = day?.timeZoneID,
 ): TodayUiState {
+    val locale = resources.locale
     // Swift `.number.precision(.fractionLength(0))`: grouped, rounded half-even.
     val number = NumberFormat.getIntegerInstance(locale)
     fun Double.text(): String = number.format(this)
-    fun grams(value: Double?) = value?.let { "${it.text()} g" }
+    fun grams(value: Double?) = value?.let { resources.getString(R.string.amount_grams, it.text()) }
 
     val progress = day?.let { dailyProgress(listOf(it), meals, goals, workouts, it.localDate) }
     // 0 only when nothing is logged or waiting; a pending meal keeps the total unknown.
@@ -434,12 +442,12 @@ internal fun todayUiState(
         val recorded = progress.foodTotals?.kcal
         val left = progress.remainingFromRecorded.kcal
         GoalSummary(
-            target = "${target.text()} kcal goal",
-            remaining = left?.let { "${abs(it).text()} ${if (it < 0) "above goal" else "to goal"}" },
+            target = resources.getString(R.string.kcal_goal, target.text()),
+            remaining = left?.let { resources.getString(if (it < 0) R.string.today_above_goal else R.string.today_to_goal, abs(it).text()) },
             progress = recorded?.takeIf { target > 0 }?.let { minOf(it / target, 1.0).toFloat() },
-            progressValue = recorded?.takeIf { target > 0 }?.let { "${it.text()} of ${target.text()} kilocalories" },
+            progressValue = recorded?.takeIf { target > 0 }?.let { resources.getString(R.string.today_kilocalories_of, it.text(), target.text()) },
             exerciseAdjusted = progress.exerciseAdjustedKcalRemaining?.takeIf { progress.goal.exerciseCreditEnabled }
-                ?.let { "Exercise-adjusted remaining: ${it.text()} kcal" },
+                ?.let { resources.getString(R.string.today_exercise_adjusted, it.text()) },
             healthKcal = progress.credit.healthKcal.takeIf { it > 0 }?.text(),
             withoutCalories = progress.credit.uncountedCount,
             overlaps = workouts.mapNotNull { own -> progress.credit.coveredBy[own.id]?.let { own to it } },
@@ -449,7 +457,7 @@ internal fun todayUiState(
     return TodayUiState(
         displayDate = day?.let {
             runCatching { LocalDate.parse(it.localDate).format(DateTimeFormatter.ofPattern(datePattern, locale)) }.getOrDefault(it.localDate)
-        } ?: "Your waking day",
+        } ?: resources.getString(R.string.today_waking_day),
         activeDayID = day?.id,
         kcal = totals.kcal?.text(),
         protein = grams(totals.protein),
@@ -461,7 +469,10 @@ internal fun todayUiState(
         sampleMode = sampleMode,
         savedReceipt = savedReceipt,
         // iOS `.number.precision(.fractionLength(1))`.
-        weight = weight?.let { w -> "${NumberFormat.getNumberInstance(locale).apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }.format(w.value)} ${w.unit}" },
+        weight = weight?.let { w ->
+            val value = NumberFormat.getNumberInstance(locale).apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }.format(w.value)
+            resources.getString(R.string.amount_unit, value, resources.shownUnit(w.unit))
+        },
         hasGoal = progress?.goal != null,
         plan = plan,
         portions = plan?.let { Portions.used(meals.filter { m -> m.revision > 0 }.flatMap { m -> m.items }, it.sizes) },
@@ -470,8 +481,8 @@ internal fun todayUiState(
             if (day!!.localDate >= date) null
             // "Added to" names the day's date, never "Yesterday", as iOS TodayView.swift:606. Moving opens today's calendar
             // date, so it is offered only while that is still the meal's date.
-            else LateReceipt("Added to ${wakingDayTitle(day.localDate)}",
-                wakingDayTitle(date).takeIf { date == diaryDateLabel(now, profileZone) }?.let { "Move to $it" })
+            else LateReceipt(resources.getString(R.string.today_added_to, wakingDayTitle(resources, day.localDate)),
+                wakingDayTitle(resources, date).takeIf { date == diaryDateLabel(now, profileZone) }?.let { resources.getString(R.string.today_move_to, it) })
         },
     )
 }

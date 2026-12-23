@@ -68,6 +68,9 @@ import com.yakov103.mivu.ui.theme.MivuTheme
 import java.text.NumberFormat
 import kotlin.math.abs
 import kotlinx.coroutines.launch
+import com.yakov103.mivu.locale
+import com.yakov103.mivu.diary.shownUnit
+import java.util.Locale
 
 // Port of ios/Mivu/Diary/MorningCheckInCard.swift (mockup frames 3 and 4).
 
@@ -99,6 +102,8 @@ fun MorningCheckInCard(
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val focus = LocalFocusManager.current
+    val resources = LocalResources.current
+    val greeting = stringResource(state.greeting)
     val entered = progressNumber(weight)?.takeIf { it > 0 }?.let { if (unit == "lb") it * KG_PER_LB else it }?.takeIf { it in 20.0..400.0 }
     val save = {
         if (entered != null && !saving) scope.launch {
@@ -109,11 +114,11 @@ fun MorningCheckInCard(
         }
     }
     val field = @Composable { m: Modifier ->
-        WeightField(weight, { weight = it }, unit, onUnit, state.lastKg?.let { display(it, unit) }, labelled = !compact, onDone = { save() }, m)
+        WeightField(weight, { weight = it }, unit, onUnit, state.lastKg?.let { display(it, unit, resources.locale) }, labelled = !compact, onDone = { save() }, m)
     }
     val saveButton = @Composable { m: Modifier ->
         Button({ save() }, m.heightIn(min = 48.dp).testTag("morningWeightSave"), enabled = entered != null && !saving) {
-            if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Save")
+            if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.save))
         }
     }
     val skip = { focus.clearFocus(); onSkip() }
@@ -124,7 +129,7 @@ fun MorningCheckInCard(
             shadowElevation = 2.dp) {
             Column(Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${state.greeting}. Weighed in yet?", Modifier.weight(1f).testTag("morningCheckIn"),
+                    Text(stringResource(R.string.checkin_weighed_in, greeting), Modifier.weight(1f).testTag("morningCheckIn"),
                         style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     DismissButton(onDismiss)
                 }
@@ -133,9 +138,9 @@ fun MorningCheckInCard(
                     saveButton(Modifier)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    onTellCoach?.let { TextButton(it, Modifier.heightIn(min = 48.dp).testTag("morningTellCoach")) { Text("Tell Coach instead") } }
+                    onTellCoach?.let { TextButton(it, Modifier.heightIn(min = 48.dp).testTag("morningTellCoach")) { Text(stringResource(R.string.checkin_tell_coach)) } }
                     Spacer(Modifier.weight(1f))
-                    TextButton(skip, Modifier.heightIn(min = 48.dp).testTag("morningWeightSkip")) { Text("Skip") }
+                    TextButton(skip, Modifier.heightIn(min = 48.dp).testTag("morningWeightSkip")) { Text(stringResource(R.string.checkin_skip)) }
                 }
             }
         }
@@ -145,26 +150,27 @@ fun MorningCheckInCard(
     WhiteCard(modifier) {
         Column(Modifier.padding(20.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(state.greeting, Modifier.weight(1f).semantics { heading() }.testTag("morningCheckIn"),
+                Text(greeting, Modifier.weight(1f).semantics { heading() }.testTag("morningCheckIn"),
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 DismissButton(onDismiss)
             }
             state.recap?.let { recap ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(wakingDayTitle(recap.previous.localDate, relativeTo = state.localDate),
+                    Text(wakingDayTitle(resources, recap.previous.localDate, relativeTo = state.localDate),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // Unknown while a meal waits for its estimate: a dash, not a false 0.
                     val kcal = recap.previous.totals.kcal
-                    val whole = NumberFormat.getIntegerInstance()
+                    val whole = NumberFormat.getIntegerInstance(resources.locale)
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(kcal?.let(whole::format) ?: "—", Modifier.speaksUnknown(kcal == null), style = MaterialTheme.typography.headlineSmall.tabular(), fontWeight = FontWeight.Bold)
-                        Text(recap.targetKcal?.let { "of ${whole.format(it)} kcal" } ?: "kcal", Modifier.padding(bottom = 3.dp),
+                        Text(recap.targetKcal?.let { stringResource(R.string.of_kcal, whole.format(it)) } ?: stringResource(R.string.kcal_unit), Modifier.padding(bottom = 3.dp),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (kcal != null) recap.targetKcal?.takeIf { it > 0 }?.let { target ->
+                        val progressLabel = stringResource(R.string.checkin_intake_toward_goal)
                         LinearProgressIndicator(
                             progress = { minOf(kcal / target, 1.0).toFloat() },
-                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Intake toward that day's goal" },
+                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = progressLabel },
                         )
                     }
                 }
@@ -173,10 +179,10 @@ fun MorningCheckInCard(
             else if (notice != null) NoticeRow(notice, onOffer)
             if (state.asking) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WeightLabel("Morning weight")
+                    WeightLabel(stringResource(R.string.morning_weight))
                     field(Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(skip, Modifier.weight(1f).heightIn(min = 48.dp).testTag("morningWeightSkip")) { Text("Skip") }
+                        OutlinedButton(skip, Modifier.weight(1f).heightIn(min = 48.dp).testTag("morningWeightSkip")) { Text(stringResource(R.string.checkin_skip)) }
                         saveButton(Modifier.weight(1f))
                     }
                 }
@@ -184,10 +190,11 @@ fun MorningCheckInCard(
                 state.todayWeight?.let { entry ->
                     val kg = if (entry.unit == "lb") entry.value * KG_PER_LB else entry.value
                     Row(Modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-                        WeightLabel("${display(kg, unit)} $unit", Modifier.weight(1f))
+                        WeightLabel(stringResource(R.string.amount_unit, display(kg, unit, resources.locale), resources.shownUnit(unit)), Modifier.weight(1f))
                         // The weekly trend, not the day-to-day change: daily swings are mostly water.
                         state.trendKg?.let { trend ->
-                            Text("${if (trend > 0) "+" else if (trend < 0) "−" else ""}${display(abs(trend), unit)} $unit this week",
+                            val sign = if (trend > 0) "+" else if (trend < 0) "−" else ""
+                            Text(stringResource(R.string.checkin_trend_week, sign, display(abs(trend), unit, resources.locale), resources.shownUnit(unit)),
                                 style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -195,7 +202,7 @@ fun MorningCheckInCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.ic_check_circle), contentDescription = null, tint = MivuTheme.colors.success)
                     Spacer(Modifier.width(8.dp))
-                    Text("You're set for today", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+                    Text(stringResource(R.string.checkin_set_for_today), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
                         color = MivuTheme.colors.success)
                 }
             }
@@ -230,7 +237,7 @@ private fun NoticeRow(notice: PipNotice, onOffer: ((String) -> Unit)?) {
 @Composable
 private fun DismissButton(onDismiss: () -> Unit) {
     IconButton(onDismiss, Modifier.testTag("morningDismiss")) {
-        Icon(painterResource(R.drawable.ic_close), contentDescription = "Hide check-in", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.checkin_hide), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -249,13 +256,15 @@ private fun WeightField(
     value: String, onValue: (String) -> Unit, unit: String, onUnit: (String) -> Unit, placeholder: String?, labelled: Boolean,
     onDone: () -> Unit, modifier: Modifier,
 ) {
-    val label = "Weight in ${if (unit == "lb") "pounds" else "kilograms"}"
+    val label = stringResource(if (unit == "lb") R.string.checkin_weight_pounds else R.string.checkin_weight_kilograms)
+    val resources = LocalResources.current
+    val unitLabel = stringResource(R.string.checkin_unit_spoken, resources.shownUnit(unit))
     var menu by remember { mutableStateOf(false) }
     OutlinedTextField(
         value, onValue,
         modifier.testTag("morningWeight").then(if (labelled) Modifier else Modifier.semantics { contentDescription = label }),
         label = if (labelled) ({ Text(label) }) else null,
-        placeholder = { Text(placeholder ?: "Weight") },
+        placeholder = { Text(placeholder ?: stringResource(R.string.weight)) },
         singleLine = true,
         textStyle = MaterialTheme.typography.titleLarge.tabular(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
@@ -263,15 +272,15 @@ private fun WeightField(
         trailingIcon = {
             Box {
                 // Its own button inside the field's merged node, spoken as "Unit, kg".
-                TextButton({ menu = true }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Unit, $unit" }) {
+                TextButton({ menu = true }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = unitLabel }) {
                     Row(Modifier.clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
-                        Text(unit)
+                        Text(resources.shownUnit(unit))
                         Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null)
                     }
                 }
                 DropdownMenu(menu, { menu = false }) {
                     listOf("kg", "lb").forEach { option ->
-                        DropdownMenuItem({ Text(option) }, { menu = false; onUnit(option) })
+                        DropdownMenuItem({ Text(resources.shownUnit(option)) }, { menu = false; onUnit(option) })
                     }
                 }
             }
@@ -280,5 +289,5 @@ private fun WeightField(
 }
 
 /** Kilograms shown in [unit], one decimal. */
-private fun display(kg: Double, unit: String): String =
-    NumberFormat.getNumberInstance().apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }.format(if (unit == "lb") kg / KG_PER_LB else kg)
+private fun display(kg: Double, unit: String, locale: Locale): String =
+    NumberFormat.getNumberInstance(locale).apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }.format(if (unit == "lb") kg / KG_PER_LB else kg)

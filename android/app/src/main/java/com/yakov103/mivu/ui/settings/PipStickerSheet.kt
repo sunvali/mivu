@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
+import com.yakov103.mivu.R
 import com.yakov103.mivu.stickers.PipStickerItem
 import com.yakov103.mivu.stickers.PipStickers
 import java.io.File
@@ -71,17 +73,17 @@ fun PipStickerSheet(onDismiss: () -> Unit, animate: Boolean = animatorsEnabled(L
     }
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Pip stickers", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Tap a sticker to share it.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.stickers_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.stickers_tap), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyVerticalGrid(
                 GridCells.Adaptive(72.dp), Modifier.weight(1f, fill = false),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
             ) { items(PipStickers.all, key = { it.id }) { StickerCell(it, animate) } }
             Button({ add(false) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("addPipToWhatsApp")) {
-                Text("Add “Pip” to WhatsApp", textAlign = TextAlign.Center)
+                Text(stringResource(R.string.stickers_add), textAlign = TextAlign.Center)
             }
             FilledTonalButton({ add(true) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("addPipMovesToWhatsApp")) {
-                Text("Add “Pip moves” to WhatsApp", textAlign = TextAlign.Center)
+                Text(stringResource(R.string.stickers_add_moves), textAlign = TextAlign.Center)
             }
             Box(Modifier.padding(bottom = 16.dp))
         }
@@ -89,10 +91,10 @@ fun PipStickerSheet(onDismiss: () -> Unit, animate: Boolean = animatorsEnabled(L
     if (missing) AlertDialog(
         onDismissRequest = { missing = false },
         modifier = Modifier.testTag("whatsAppMissing"),
-        title = { Text("WhatsApp isn't installed") },
-        text = { Text("Install WhatsApp to add Pip stickers.") },
-        confirmButton = { TextButton({ missing = false; getWhatsApp(context) }) { Text("Get WhatsApp") } },
-        dismissButton = { TextButton({ missing = false }) { Text("Cancel") } },
+        title = { Text(stringResource(R.string.stickers_no_whatsapp)) },
+        text = { Text(stringResource(R.string.stickers_install)) },
+        confirmButton = { TextButton({ missing = false; getWhatsApp(context) }) { Text(stringResource(R.string.stickers_get_whatsapp)) } },
+        dismissButton = { TextButton({ missing = false }) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -100,14 +102,16 @@ fun PipStickerSheet(onDismiss: () -> Unit, animate: Boolean = animatorsEnabled(L
 private fun StickerCell(sticker: PipStickerItem, animate: Boolean) {
     val context = LocalContext.current
     val playing = sticker.animated && animate
+    val description = stringResource(sticker.accessibilityText)
+    val moving = stringResource(R.string.stickers_animated)
     Box(
         Modifier.aspectRatio(1f).heightIn(min = 72.dp).clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .testTag("pipSticker-" + sticker.id)
             .semantics(mergeDescendants = true) {
-                contentDescription = sticker.accessibilityText
+                contentDescription = description
                 role = Role.Button
-                if (playing) stateDescription = "animated"
+                if (playing) stateDescription = moving
             }
             .clickable { share(context, sticker) },
         contentAlignment = Alignment.Center,

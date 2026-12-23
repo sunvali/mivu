@@ -45,7 +45,7 @@ class LoopbackCallbackTest {
             assertTrue(response.contains("Location: mivu://connected\r\n"))
             assertTrue(response.contains("Content-Type: text/html; charset=utf-8"))
             assertTrue(response.contains("Connection: close"))
-            assertTrue(response.endsWith("\r\n\r\n<a href=\"mivu://connected\">Return to Mivu</a>"))
+            assertTrue(response.endsWith("\r\n\r\n<a href=\"mivu://connected\">Mivu</a>"))
         }
     }
 

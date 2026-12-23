@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,10 +44,11 @@ import com.yakov103.mivu.R
 import com.yakov103.mivu.day.MorningReminder
 import com.yakov103.mivu.diary.DayCutoff
 import com.yakov103.mivu.diary.DiaryRepository
+import com.yakov103.mivu.locale
 import com.yakov103.mivu.progress.PipNoticeStore
 import com.yakov103.mivu.ui.today.WhiteCard
+import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Locale
 
 // Port of ios/Mivu/Diary/DaySettingsSection.swift without the Live Activity rows (mockup frame 11).
 
@@ -64,10 +66,12 @@ internal fun DaySettings() {
     var picking by rememberSaveable { mutableStateOf(false) }
     var choosingHour by remember { mutableStateOf(false) }
     val is24Hour = DateFormat.is24HourFormat(context)
-    val hourLabel = { hour: Int ->
-        val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), if (is24Hour) "HH" else "ha")
-        DateFormat.format(pattern, Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, 0) }).toString()
+    val locale = LocalResources.current.locale
+    val clock = { hour: Int, minute: Int, skeleton: String ->
+        val time = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute) }
+        SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(time.time)
     }
+    val hourLabel = { hour: Int -> clock(hour, 0, if (is24Hour) "HH" else "ha") }
 
     fun setReminder(on: Boolean) {
         if (on) denied = !NotificationManagerCompat.from(context).areNotificationsEnabled()
@@ -88,11 +92,11 @@ internal fun DaySettings() {
         else setReminder(true)
     }
 
-    GroupHeader("Your day")
+    GroupHeader(stringResource(R.string.settings_your_day))
     WhiteCard {
         Column {
             ExposedDropdownMenuBox(choosingHour, onExpandedChange = { choosingHour = it }) {
-                SettingsRow("Day starts at", R.drawable.ic_wb_twilight,
+                SettingsRow(stringResource(R.string.settings_day_starts), R.drawable.ic_wb_twilight,
                     modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).testTag("dayStartHour")) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(hourLabel(cutoff), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -110,15 +114,14 @@ internal fun DaySettings() {
                     }
                 }
             }
-            SettingsRow("Morning check-in", R.drawable.ic_notifications,
+            SettingsRow(stringResource(R.string.morning_check_in), R.drawable.ic_notifications,
                 modifier = Modifier.toggleable(reminder, role = Role.Switch) { if (it) turnOn() else setReminder(false) }
                     .testTag("morningReminder")) {
                 Switch(reminder, onCheckedChange = null)
             }
             if (reminder) {
-                SettingsRow("Reminder time", R.drawable.ic_schedule, onClick = { picking = true }) {
-                    val time = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, minutes / 60); set(Calendar.MINUTE, minutes % 60) }
-                    Text(DateFormat.getTimeFormat(context).format(time.time), style = MaterialTheme.typography.bodyMedium,
+                SettingsRow(stringResource(R.string.settings_reminder_time), R.drawable.ic_schedule, onClick = { picking = true }) {
+                    Text(clock(minutes / 60, minutes % 60, if (is24Hour) "Hm" else "hm"), style = MaterialTheme.typography.bodyMedium, // not shown: a time pattern
                         color = MaterialTheme.colorScheme.primary)
                 }
             }
@@ -129,14 +132,13 @@ internal fun DaySettings() {
             }
         }
     }
-    Footnote(if (denied) "Notifications are off for Mivu. You can allow them in Android Settings."
-        else "Food before ${hourLabel(cutoff)} still counts for the day before. A new day starts the first time you open Mivu after that.")
+    Footnote(if (denied) stringResource(R.string.settings_notifications_off) else stringResource(R.string.settings_day_footer, hourLabel(cutoff)))
 
     if (picking) {
         val time = rememberTimePickerState(minutes / 60, minutes % 60, is24Hour)
         AlertDialog(
             onDismissRequest = { picking = false },
-            title = { Text("Reminder time") },
+            title = { Text(stringResource(R.string.settings_reminder_time)) },
             text = { TimePicker(time) },
             confirmButton = {
                 TextButton({
@@ -144,9 +146,9 @@ internal fun DaySettings() {
                     minutes = time.hour * 60 + time.minute
                     prefs.edit { putInt(MorningReminder.MINUTES, minutes) }
                     MorningReminder.schedule(context)
-                }, Modifier.heightIn(min = 48.dp)) { Text("OK") }
+                }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ok)) }
             },
-            dismissButton = { TextButton({ picking = false }, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
+            dismissButton = { TextButton({ picking = false }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

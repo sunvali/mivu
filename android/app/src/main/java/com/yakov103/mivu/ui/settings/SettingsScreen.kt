@@ -1,7 +1,6 @@
 package com.yakov103.mivu.ui.settings
 
 import com.yakov103.mivu.ui.coach.rememberCoachPreferences
-import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.Switch
 import androidx.compose.foundation.selection.toggleable
 import androidx.annotation.DrawableRes
@@ -109,7 +108,7 @@ fun SettingsScreen(
         Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             LargeTopAppBar(
-                title = { Text("Settings", Modifier.semantics { heading() }, fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.settings_title), Modifier.semantics { heading() }, fontWeight = FontWeight.Bold) },
                 navigationIcon = { BackButton(onBack) },
                 scrollBehavior = scroll,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -132,45 +131,45 @@ fun SettingsScreen(
                 )
             }
             DaySettings()
-            GroupHeader("Setup")
+            GroupHeader(stringResource(R.string.settings_setup))
             WhiteCard {
                 Column {
-                    SettingsRow("Goals", R.drawable.ic_target, onClick = onOpenGoals)
+                    SettingsRow(stringResource(R.string.goals), R.drawable.ic_target, onClick = onOpenGoals)
                     SettingsRow(stringResource(R.string.preferences_title), R.drawable.ic_eco, modifier = Modifier.testTag("diaryPreferences"), onClick = onOpenPreferences)
-                    SettingsRow("Redo setup with Pip", R.drawable.ic_pets, onClick = onRedoSetup)
-                    SettingsRow("Pip stickers", R.drawable.ic_sticker, modifier = Modifier.testTag("pipStickers"), onClick = { stickers = true })
+                    SettingsRow(stringResource(R.string.settings_redo_setup), R.drawable.ic_pets, onClick = onRedoSetup)
+                    SettingsRow(stringResource(R.string.stickers_title), R.drawable.ic_sticker, modifier = Modifier.testTag("pipStickers"), onClick = { stickers = true })
                     SettingsRow(stringResource(R.string.suggestions_show), R.drawable.ic_lightbulb,
                         modifier = Modifier.toggleable(coach.suggestionsEnabled, role = Role.Switch, onValueChange = coach::enableSuggestions)
                             .testTag("coachSuggestionsSetting"), detail = stringResource(R.string.suggestions_setting_detail)) {
                         Switch(coach.suggestionsEnabled, onCheckedChange = null)
                     }
-                    SettingsRow("Backup & export", R.drawable.ic_ios_share, onClick = onOpenBackup)
+                    SettingsRow(stringResource(R.string.settings_backup_export), R.drawable.ic_ios_share, onClick = onOpenBackup)
                 }
             }
             WhiteCard(onClick = onOpenConnection) {
-                SettingsRow("Coach AI", R.drawable.ic_auto_awesome) {
+                SettingsRow(stringResource(R.string.settings_coach_ai), R.drawable.ic_auto_awesome) {
                     Text(if (state.provider == CoachProvider.onDevice) "Gemini Nano" else if (state.account == AccountState.connected) "ChatGPT"
-                        else if (state.account == AccountState.planNotEligible) "Plan unavailable" else "Connect ChatGPT",
+                        else stringResource(if (state.account == AccountState.planNotEligible) R.string.settings_plan_unavailable else R.string.settings_connect_chatgpt),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             health()
-            GroupHeader("Support")
+            GroupHeader(stringResource(R.string.settings_support))
             WhiteCard {
                 Column {
                     if (onUpdate != null) SettingsRow(stringResource(R.string.update_available), R.drawable.ic_arrow_upward,
                         modifier = Modifier.testTag("updateAvailable"), onClick = onUpdate)
-                    SettingsRow("Send feedback", R.drawable.ic_feedback, modifier = Modifier.testTag("sendFeedback"), onClick = onOpenFeedback)
-                    SettingsRow("Privacy Policy", R.drawable.ic_shield, onClick = { uri.openUri(MivuLinks.PRIVACY) }) {
+                    SettingsRow(stringResource(R.string.feedback_title), R.drawable.ic_feedback, modifier = Modifier.testTag("sendFeedback"), onClick = onOpenFeedback)
+                    SettingsRow(stringResource(R.string.settings_privacy), R.drawable.ic_shield, onClick = { uri.openUri(MivuLinks.PRIVACY) }) {
                         Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, Modifier.size(20.dp))
                     }
-                    SettingsRow("Rate Mivu", R.drawable.ic_star, modifier = Modifier.testTag("rateMivu"), onClick = { rateMivu(context::tryStart) })
+                    SettingsRow(stringResource(R.string.settings_rate), R.drawable.ic_star, modifier = Modifier.testTag("rateMivu"), onClick = { rateMivu(context::tryStart) })
                     // The system share sheet; nothing is prompted elsewhere.
-                    SettingsRow("Share Mivu", R.drawable.ic_share, modifier = Modifier.testTag("shareMivu"), onClick = { context.tryStart(MivuInvite.intent()) })
+                    SettingsRow(stringResource(R.string.settings_share), R.drawable.ic_share, modifier = Modifier.testTag("shareMivu"),
+                        onClick = { context.tryStart(MivuInvite.intent(context.resources)) })
                 }
             }
-            Footnote("Calorie and nutrition figures are estimates, not medical advice. Check with a doctor or registered dietitian " +
-                "before big changes to how you eat.")
+            Footnote(stringResource(R.string.settings_disclaimer))
             Footnote(stringResource(R.string.profiles_keep_backup))
             TextButton(onDeleteProfile, Modifier.heightIn(min = 48.dp).testTag("deleteProfile"),
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
@@ -204,7 +203,7 @@ fun ConnectionScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Coach AI", Modifier.semantics { heading() }) },
+                title = { Text(stringResource(R.string.settings_coach_ai), Modifier.semantics { heading() }) },
                 navigationIcon = { BackButton(onBack) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -218,19 +217,18 @@ fun ConnectionScreen(
             // A chosen Gemini Nano that went missing keeps the picker, so ChatGPT stays one tap away.
             if (state.nano != NanoStatus.unavailable || onDevice) {
                 WhiteCard { ProviderPicker(state, onChoose, onDownloadNano) }
-                Footnote(if (onDevice && notEligible) PlanCopy.ON_DEVICE else if (onDevice) ON_DEVICE_FOOTER else CHATGPT_FOOTER)
+                Footnote(stringResource(if (onDevice && notEligible) PlanCopy.ON_DEVICE else if (onDevice) R.string.connection_on_device_footer else R.string.connection_chatgpt_footer))
             }
             if (!onDevice || state.registrationID != null) {
                 WhiteCard {
-                    SettingsRow(if (notEligible) "ChatGPT plan unavailable" else if (permissionMissing) "Signed in without plan permission"
-                        else if (connected) "ChatGPT connected" else "Connect for meal analysis",
+                    SettingsRow(stringResource(if (notEligible) R.string.connection_row_unavailable else if (permissionMissing) R.string.connection_row_no_permission
+                        else if (connected) R.string.connection_row_connected else R.string.connection_row_connect),
                         if (connected) R.drawable.ic_check else R.drawable.ic_person, bold = true)
                 }
-                if (state.nano == NanoStatus.unavailable && !onDevice && !notEligible) Footnote(CHATGPT_FOOTER)
+                if (state.nano == NanoStatus.unavailable && !onDevice && !notEligible) Footnote(stringResource(R.string.connection_chatgpt_footer))
                 // With on-device AI answering, the footnote under the picker already says so.
-                if (notEligible) { if (!onDevice) Footnote(PlanCopy.BODY) }
-                else Footnote("Coach analysis uses your selected ChatGPT account's plan allowance when eligible and is subject to its usage " +
-                    "limits. Captures save locally without a connection.")
+                if (notEligible) { if (!onDevice) Footnote(stringResource(PlanCopy.BODY)) }
+                else Footnote(stringResource(R.string.connection_allowance))
                 ChatGPTPlanHint(state, Modifier.padding(horizontal = 4.dp))
             }
             // The missing-permission notice is part of the plan hint above.
@@ -239,7 +237,7 @@ fun ConnectionScreen(
                 val neutral = notice == ConnectionNotice.disconnected
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
                     color = if (neutral) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.errorContainer) {
-                    Text(notice.text, Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    Text(stringResource(notice.text), Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite },
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (neutral) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onErrorContainer)
                 }
@@ -247,17 +245,17 @@ fun ConnectionScreen(
             if (state.isConnecting) {
                 Row(Modifier.heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-                    Text("Connecting", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.connection_connecting), style = MaterialTheme.typography.bodyLarge)
                 }
-                OutlinedButton(onCancel, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Cancel connection") }
+                OutlinedButton(onCancel, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.connection_cancel)) }
             } else if (state.isCheckingEligibility) {
                 Row(Modifier.heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-                    Text("Checking", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.connection_checking), style = MaterialTheme.typography.bodyLarge)
                 }
             } else if (notEligible) {
                 FilledTonalButton({ if (state.planScopeGranted) onCheckAgain() else onConnect() },
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("checkEligibility"), enabled = !state.isDisconnecting) { Text("Check again") }
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("checkEligibility"), enabled = !state.isDisconnecting) { Text(stringResource(R.string.connection_check_again)) }
                 PlanLearnMore()
             } else if (!onDevice || state.registrationID != null) {
                 ChatGPTConnectButton(state, onAgree, onConnect, style = if (connected) ConnectStyle.Outlined else ConnectStyle.Filled)
@@ -268,42 +266,39 @@ fun ConnectionScreen(
                     onDisconnect, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !state.isDisconnecting,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
-                ) { Text("Disconnect ChatGPT") }
+                ) { Text(stringResource(R.string.connection_disconnect)) }
             }
             if (!notEligible) TextButton({ uri.openUri(MivuLinks.USAGE) }, Modifier.heightIn(min = 48.dp)) {
                 Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, Modifier.size(18.dp))
-                Text("Manage usage", Modifier.padding(start = 8.dp))
+                Text(stringResource(R.string.manage_usage), Modifier.padding(start = 8.dp))
             }
         }
     }
 }
-
-private const val CHATGPT_FOOTER = "Uses your ChatGPT plan. Coach messages and photos you send are shared with OpenAI."
-private const val ON_DEVICE_FOOTER = "Runs on this phone with no account, but estimates are much less accurate. It only logs meals and " +
-    "changes amounts; connect ChatGPT for accurate estimates, questions and other edits."
 
 /** iOS inline provider picker: on-device is selectable only once Gemini Nano is ready; the rows below get it there. */
 @Composable
 private fun ProviderPicker(state: ConnectionState, onChoose: (CoachProvider) -> Unit, onDownload: () -> Unit) {
     val ready = state.nano == NanoStatus.available
     Column(Modifier.selectableGroup()) {
-        ProviderOption("ChatGPT (recommended)", null, state.provider == CoachProvider.chatGPT, true) { onChoose(CoachProvider.chatGPT) }
-        ProviderOption("On this phone (Gemini Nano)", "No account, but much lower accuracy", state.provider == CoachProvider.onDevice, ready) {
+        ProviderOption(stringResource(R.string.connection_option_chatgpt), null, state.provider == CoachProvider.chatGPT, true) { onChoose(CoachProvider.chatGPT) }
+        ProviderOption(stringResource(R.string.connection_option_nano), stringResource(R.string.connection_option_nano_note), state.provider == CoachProvider.onDevice, ready) {
             onChoose(CoachProvider.onDevice)
         }
     }
     val progress = state.nanoProgress
     when {
-        progress != null -> LinearProgressIndicator({ progress }, Modifier.fillMaxWidth().padding(16.dp).semantics {
-            contentDescription = "Downloading Gemini Nano"
-        })
+        progress != null -> {
+            val label = stringResource(R.string.connection_nano_downloading)
+            LinearProgressIndicator({ progress }, Modifier.fillMaxWidth().padding(16.dp).semantics { contentDescription = label })
+        }
         state.nano == NanoStatus.downloadable -> {
-            TextButton(onDownload, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) { Text("Download Gemini Nano") }
-            if (state.nanoFailed) Text("Could not download Gemini Nano. Try again.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            TextButton(onDownload, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) { Text(stringResource(R.string.connection_nano_download)) }
+            if (state.nanoFailed) Text(stringResource(R.string.connection_nano_failed), Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
         state.nano == NanoStatus.preparing || state.nano == NanoStatus.downloading ->
-            Text("Getting ready…", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.connection_nano_preparing), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -332,7 +327,7 @@ private fun ModelPicker(state: ConnectionState, onSelect: (String) -> Unit) {
             onValueChange = {},
             readOnly = true,
             singleLine = true,
-            label = { Text("Account model") },
+            label = { Text(stringResource(R.string.connection_model)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
         )
@@ -347,7 +342,7 @@ private fun ModelPicker(state: ConnectionState, onSelect: (String) -> Unit) {
 
 @Composable
 internal fun BackButton(onBack: () -> Unit) {
-    IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Navigate up") }
+    IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.navigate_up)) }
 }
 
 @Composable

@@ -1,5 +1,8 @@
 package com.yakov103.mivu.progress
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
+import com.yakov103.mivu.R
 import com.yakov103.mivu.coach.CoachDailyProgress
 import com.yakov103.mivu.coach.CoachProgress
 import com.yakov103.mivu.coach.CoachWeightReference
@@ -7,13 +10,13 @@ import com.yakov103.mivu.diary.DayStatus
 import com.yakov103.mivu.diary.GoalRecord
 import com.yakov103.mivu.diary.NutritionTotals
 import com.yakov103.mivu.diary.NutritionValues
+import com.yakov103.mivu.locale
 import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.pow
 
@@ -21,8 +24,9 @@ import kotlin.math.pow
 // symbols stay with the UI. Dates are local-date labels, so buckets and rows need no zone; weeks start on Monday.
 
 /** How far a day's energy landed from that day's own target; over and under share a band. */
-enum class ProgressBand(val title: String) {
-    Near("Near"), BitOff("A bit off"), Off("Off"), FarOff("Far off");
+enum class ProgressBand(@get:StringRes val title: Int, /** The band inside a sentence. */ @get:StringRes val spoken: Int) {
+    Near(R.string.progress_band_near, R.string.progress_band_near_inline), BitOff(R.string.progress_band_bit_off, R.string.progress_band_bit_off_inline),
+    Off(R.string.progress_band_off, R.string.progress_band_off_inline), FarOff(R.string.progress_band_far_off, R.string.progress_band_far_off_inline);
 
     companion object {
         fun of(kcal: Double?, target: Double?): ProgressBand? {
@@ -34,7 +38,10 @@ enum class ProgressBand(val title: String) {
     }
 }
 
-enum class ProgressRange(val days: Int, val title: String) { Week(7, "Week"), Month(30, "Month"), Quarter(91, "3M"), Year(365, "Year") }
+enum class ProgressRange(val days: Int, @get:StringRes val title: Int) {
+    Week(7, R.string.progress_range_week), Month(30, R.string.progress_range_month), Quarter(91, R.string.progress_range_quarter),
+    Year(365, R.string.progress_range_year)
+}
 
 /** One bar of a range chart: a day for Week and Month, a Monday week for 3M, a month for Year. */
 data class ProgressBucket(
@@ -74,14 +81,14 @@ object WeightTrend {
     }
 }
 
-sealed class ProgressHeadline(val title: String, val celebrates: Boolean = false) {
-    object OnTrack : ProgressHeadline("You're on track", true)
-    object HoldingSteady : ProgressHeadline("Holding steady")
-    object Drifting : ProgressHeadline("A new chance this week")
-    object AtGoal : ProgressHeadline("You're at your goal", true)
-    data class CaloriesOnTrack(val near: Int, val logged: Int) : ProgressHeadline("You're on track", true)
-    data class CaloriesOff(val near: Int, val logged: Int) : ProgressHeadline("Fresh start ahead")
-    object NotEnoughData : ProgressHeadline("Let's get started")
+sealed class ProgressHeadline(@get:StringRes val title: Int, val celebrates: Boolean = false) {
+    object OnTrack : ProgressHeadline(R.string.progress_headline_on_track, true)
+    object HoldingSteady : ProgressHeadline(R.string.progress_headline_holding)
+    object Drifting : ProgressHeadline(R.string.progress_headline_drifting)
+    object AtGoal : ProgressHeadline(R.string.progress_headline_at_goal, true)
+    data class CaloriesOnTrack(val near: Int, val logged: Int) : ProgressHeadline(R.string.progress_headline_on_track, true)
+    data class CaloriesOff(val near: Int, val logged: Int) : ProgressHeadline(R.string.progress_headline_fresh_start)
+    object NotEnoughData : ProgressHeadline(R.string.progress_headline_start)
 }
 
 /** [band] is the half-width of the uncertainty band in kcal. */
@@ -113,7 +120,7 @@ object ProgressInsights {
     }
 
     /** At most three, most notable first; never a lost streak. */
-    fun wins(days: List<CoachDailyProgress>, weighIns: Int, today: String? = null): List<ProgressWin> {
+    fun wins(resources: Resources, days: List<CoachDailyProgress>, weighIns: Int, today: String? = null): List<ProgressWin> {
         var run = 0
         for (day in days.sortedByDescending { it.localDate }) {
             // Today is still in progress: it can extend a streak but never break one.
@@ -124,9 +131,11 @@ object ProgressInsights {
         }
         val logged = days.count { it.status != null && it.foodTotals?.kcal != null }
         return buildList {
-            if (run >= 3) add(ProgressWin("protein-run", "Protein goal $run days running", "Keep it going", "bolt.fill"))
-            if (logged >= 5) add(ProgressWin("logged-days", "$logged days logged", "Every one counts", "checkmark"))
-            if (weighIns >= 3) add(ProgressWin("weigh-ins", "$weighIns weigh-ins", "Your trend keeps sharpening", "scalemass.fill"))
+            fun win(id: String, title: Int, count: Int, detail: Int, symbol: String) =
+                add(ProgressWin(id, resources.getQuantityString(title, count, count), resources.getString(detail), symbol))
+            if (run >= 3) win("protein-run", R.plurals.progress_win_protein_run, run, R.string.progress_win_protein_run_detail, "bolt.fill")
+            if (logged >= 5) win("logged-days", R.plurals.progress_win_logged_days, logged, R.string.progress_win_logged_days_detail, "checkmark")
+            if (weighIns >= 3) win("weigh-ins", R.plurals.progress_win_weigh_ins, weighIns, R.string.progress_win_weigh_ins_detail, "scalemass.fill")
         }
     }
 
@@ -156,52 +165,56 @@ object ProgressInsights {
         }
     }
 
-    private fun whole(value: Double): String = NumberFormat.getNumberInstance(Locale.US).apply { maximumFractionDigits = 0 }.format(value)
+    private fun whole(resources: Resources, value: Double): String =
+        NumberFormat.getNumberInstance(resources.locale).apply { maximumFractionDigits = 0 }.format(value)
 
     /** "2,420 kcal · 320 over": the day's energy against its own target, in words. */
-    fun plainResult(day: CoachDailyProgress): String {
+    fun plainResult(resources: Resources, day: CoachDailyProgress): String {
         val kcal = day.foodTotals?.kcal
-        if (day.status == null || kcal == null) return "No log"
-        val energy = whole(kcal) + " kcal"
+        if (day.status == null || kcal == null) return resources.getString(R.string.progress_no_log)
+        val energy = kcal(resources, kcal)
         val target = day.goal?.targets?.kcal
         val band = band(day)
         if (target == null || band == null) return energy
-        if (band == ProgressBand.Near) return "$energy · on target"
-        return "$energy · ${whole(abs(kcal - target))} ${if (kcal > target) "over" else "under"}"
+        if (band == ProgressBand.Near) return resources.getString(R.string.progress_day_on_target, energy)
+        return resources.getString(if (kcal > target) R.string.progress_day_over else R.string.progress_day_under, energy,
+            whole(resources, abs(kcal - target)))
     }
 
     /** "400 over", or "on target" within 10%. */
-    fun plainGap(value: Double, goal: Double): String {
-        if (abs(value - goal) <= goal * 0.1) return "on target"
-        return "${whole(abs(value - goal))} ${if (value > goal) "over" else "under"}"
+    fun plainGap(resources: Resources, value: Double, goal: Double): String {
+        if (abs(value - goal) <= goal * 0.1) return resources.getString(R.string.progress_on_target)
+        return resources.getString(if (value > goal) R.string.progress_over else R.string.progress_under, whole(resources, abs(value - goal)))
     }
 
-    fun plainMacro(grams: Double?, goal: Double?): String {
-        if (grams == null) return "No complete days"
-        val amount = "${whole(grams)} g a day"
+    fun plainMacro(resources: Resources, grams: Double?, goal: Double?): String {
+        if (grams == null) return resources.getString(R.string.progress_no_complete_days)
+        val amount = resources.getString(R.string.progress_grams_a_day, whole(resources, grams))
         if (goal == null || goal <= 0) return amount
-        if (abs(grams - goal) <= goal * 0.1) return "$amount · on goal"
-        return "$amount · ${whole(abs(grams - goal))} g ${if (grams > goal) "over" else "under"} goal"
+        if (abs(grams - goal) <= goal * 0.1) return resources.getString(R.string.progress_macro_on_goal, amount)
+        return resources.getString(if (grams > goal) R.string.progress_macro_over_goal else R.string.progress_macro_under_goal, amount,
+            whole(resources, abs(grams - goal)))
     }
 
-    private fun format(date: LocalDate, pattern: String) = date.format(DateTimeFormatter.ofPattern(pattern, Locale.US))
+    private fun format(resources: Resources, date: LocalDate, pattern: Int) =
+        date.format(DateTimeFormatter.ofPattern(resources.getString(pattern), resources.locale))
 
     /** "Nov 30 – Dec 6": a week's first and last day, with the month named once when they share it. */
-    fun weekTitle(first: LocalDate, last: LocalDate): String =
-        format(first, "MMM d") + " – " + format(last, if (first.month == last.month && first.year == last.year) "d" else "MMM d")
+    fun weekTitle(resources: Resources, first: LocalDate, last: LocalDate): String = format(resources, first, R.string.date_month_day) + " – " +
+        format(resources, last, if (first.month == last.month && first.year == last.year) R.string.progress_date_day else R.string.date_month_day)
 
     /** Newest first. Week and Month show Monday weeks as dots; 3M and Year show months as counts. */
-    fun calendarRows(days: List<CoachDailyProgress>, range: ProgressRange): List<ProgressCalendarRow> {
+    fun calendarRows(resources: Resources, days: List<CoachDailyProgress>, range: ProgressRange): List<ProgressCalendarRow> {
         val byWeek = range == ProgressRange.Week || range == ProgressRange.Month
         fun dot(day: CoachDailyProgress) =
             if (day.status == null || day.foodTotals?.kcal == null) ProgressCalendarDot.NoLog else ProgressCalendarDot.Logged(band(day))
         return group(days, if (byWeek) ::weekStart else { d -> d.withDayOfMonth(1) }).entries.reversed().map { (start, members) ->
             val logged = members.count { dot(it.second) is ProgressCalendarDot.Logged }
-            if (!byWeek) return@map ProgressCalendarRow(format(start, "MMMM yyyy"), null, logged, members.size)
+            if (!byWeek) return@map ProgressCalendarRow(format(resources, start, R.string.date_month_year), null, logged, members.size)
             val dots = (0L until 7L).map { offset ->
                 members.firstOrNull { it.first == start.plusDays(offset) }?.let { dot(it.second) } ?: ProgressCalendarDot.Outside
             }
-            ProgressCalendarRow(weekTitle(start, start.plusDays(6)), dots, logged, members.size)
+            ProgressCalendarRow(weekTitle(resources, start, start.plusDays(6)), dots, logged, members.size)
         }
     }
 
@@ -235,7 +248,8 @@ object ProgressInsights {
     }
 }
 
-fun kcal(value: Double): String = NumberFormat.getNumberInstance(Locale.US).apply { maximumFractionDigits = 0 }.format(value) + " kcal"
+fun kcal(resources: Resources, value: Double): String = resources.getString(R.string.amount_kcal,
+    NumberFormat.getNumberInstance(resources.locale).apply { maximumFractionDigits = 0 }.format(value))
 
 /** Everything the Progress cards draw, derived once per load from [CoachProgress]. */
 class ProgressSnapshot(progress: CoachProgress, val range: ProgressRange, val zone: String, today: String) {
@@ -250,7 +264,6 @@ class ProgressSnapshot(progress: CoachProgress, val range: ProgressRange, val zo
     val startKg: Double? = (loadedTrend.firstOrNull { it.localDate >= (goal?.effectiveLocalDate ?: "") } ?: loadedTrend.firstOrNull())?.trend
     val headline: ProgressHeadline = ProgressInsights.headline(loadedTrend, goal?.goalWeightKg, startKg, days)
     val burn: BurnProgress = ProgressInsights.burn(loadedDays, loadedTrend)
-    val wins: List<ProgressWin> = ProgressInsights.wins(days, trend.size, today)
     // Averages use complete days with nothing pending, the same days the bands judge.
     private val judged: List<NutritionTotals> = days.filter { it.status == DayStatus.Closed }.mapNotNull { it.foodTotals }
     val averages: NutritionValues = NutritionValues(mean { it.kcal }, mean { it.carbs }, mean { it.protein }, mean { it.fat })
@@ -260,23 +273,29 @@ class ProgressSnapshot(progress: CoachProgress, val range: ProgressRange, val zo
     private fun mean(field: (NutritionTotals) -> Double?): Double? = judged.mapNotNull(field).let { if (it.isEmpty()) null else it.average() }
 
     val bands: List<ProgressBand> get() = days.mapNotNull(ProgressInsights::band)
-    val burnSummary: String get() = (burn as? BurnProgress.Estimate)?.let { "~" + kcal(it.estimate.kcalPerDay) + " a day" } ?: "Needs more data"
+    fun burnSummary(resources: Resources): String = (burn as? BurnProgress.Estimate)
+        ?.let { resources.getString(R.string.progress_burn_a_day, kcal(resources, it.estimate.kcalPerDay)) }
+        ?: resources.getString(R.string.progress_needs_more_data)
     val loggedDays: Int get() = days.count { it.status != null && it.foodTotals?.kcal != null }
     val averageKcal: Double? get() = averages.kcal
     val target: Double? get() = goal?.targets?.kcal
 
     /** The hero's one line under the verdict, as short as Today's "Complete day". */
-    val shortEvidence: String get() = when (val h = headline) {
+    fun shortEvidence(resources: Resources): String = when (val h = headline) {
         ProgressHeadline.OnTrack, ProgressHeadline.HoldingSteady, ProgressHeadline.Drifting, ProgressHeadline.AtGoal -> {
             val span = if (loadedTrend.size >= 2) ProgressInsights.days(loadedTrend.first().localDate, loadedTrend.last().localDate) else 0
             val change = (ProgressInsights.slopePerDay(loadedTrend) ?: 0.0) * span
-            val amount = NumberFormat.getNumberInstance(Locale.US).apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }.format(abs(change))
-            "${if (change <= 0) "Down" else "Up"} $amount kg in ${loadedDays.size} days"
+            val amount = NumberFormat.getNumberInstance(resources.locale).apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }.format(abs(change))
+            resources.getQuantityString(if (change <= 0) R.plurals.progress_down_kg else R.plurals.progress_up_kg, loadedDays.size, amount, loadedDays.size)
         }
-        is ProgressHeadline.CaloriesOnTrack -> "${h.near} of ${h.logged} days near your target"
-        is ProgressHeadline.CaloriesOff -> "${h.near} of ${h.logged} days near your target"
-        ProgressHeadline.NotEnoughData -> if (loggedDays > 0) "Set a calorie goal to see how close you land" else "Log a meal or weigh in to begin"
+        is ProgressHeadline.CaloriesOnTrack -> daysNear(resources, h.near, h.logged)
+        is ProgressHeadline.CaloriesOff -> daysNear(resources, h.near, h.logged)
+        ProgressHeadline.NotEnoughData ->
+            resources.getString(if (loggedDays > 0) R.string.progress_set_calorie_goal else R.string.progress_log_to_begin)
     }
+
+    private fun daysNear(resources: Resources, near: Int, logged: Int) =
+        resources.getQuantityString(R.plurals.progress_days_near, logged, near, logged)
 
     companion object {
         /** Loads hold at least 30 days so burn and the weight verdict have data on Week; the cards show only the range. */

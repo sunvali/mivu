@@ -372,9 +372,9 @@ class CoachScreenTest {
         val t = turn()
         db().transaction(null) { it.failCoachTurn(t.id, CoachTurnState.needsClarification, needsDayChoice = true) }
         launch()
-        val previous = "Log to " + CoachReplyLines.shortDate(LocalDate.now(ZoneId.systemDefault()).minusDays(1).toString())
+        val previous = "Log to " + CoachReplyLines.shortDate(context.resources, LocalDate.now(ZoneId.systemDefault()).minusDays(1).toString())
         waitForText(previous)
-        compose.onNodeWithText("Log to " + CoachReplyLines.shortDate(today)).assertExists()
+        compose.onNodeWithText("Log to " + CoachReplyLines.shortDate(context.resources, today)).assertExists()
         compose.onNodeWithText(previous).performClick()
         compose.waitUntil(10_000) { latest().state == CoachTurnState.captured && drains > 0 }
         assertEquals(t.activeDayID, latest().resolvedDayID)

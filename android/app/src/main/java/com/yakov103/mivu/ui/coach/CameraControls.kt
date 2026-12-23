@@ -1,5 +1,10 @@
 package com.yakov103.mivu.ui.coach
 
+import java.util.Locale
+import java.text.NumberFormat
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalResources
+import com.yakov103.mivu.locale
 import androidx.camera.core.ImageCapture
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -75,7 +80,8 @@ fun clampedZoom(zoom: Float, lenses: List<Float>, min: Float, max: Float): Float
 /** The lens in use: the longest one the zoom has reached. */
 fun currentLens(zoom: Float, lenses: List<Float>): Float? = lenses.lastOrNull { it <= zoom + 0.01f } ?: lenses.firstOrNull()
 
-fun zoomText(zoom: Float): String = tenths(zoom).let { if (it % 1f == 0f) it.toInt().toString() else it.toString() }
+fun zoomText(zoom: Float, locale: Locale): String =
+    NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 1 }.format(tenths(zoom))
 
 /** Sliding right zooms out; sent as a ratio of the current zoom, like a pinch. */
 fun slideZoom(zoom: Float, slidDp: Float): Float = zoom * 2f.pow(-slidDp / DIAL_DP_PER_DOUBLING)
@@ -90,13 +96,15 @@ fun nextFlash(mode: Int): Int = when (mode) {
 /** Cycles Auto, On, Off; [mode] is an `ImageCapture.FLASH_MODE_*` value. */
 @Composable
 fun CameraFlashButton(mode: Int, onChange: (Int) -> Unit) {
-    val (icon, name) = when (mode) {
-        ImageCapture.FLASH_MODE_ON -> R.drawable.ic_flash_on to "On"
-        ImageCapture.FLASH_MODE_OFF -> R.drawable.ic_flash_off to "Off"
-        else -> R.drawable.ic_flash_auto to "Auto"
+    val (icon, label) = when (mode) {
+        ImageCapture.FLASH_MODE_ON -> R.drawable.ic_flash_on to R.string.camera_flash_on
+        ImageCapture.FLASH_MODE_OFF -> R.drawable.ic_flash_off to R.string.camera_flash_off
+        else -> R.drawable.ic_flash_auto to R.string.camera_flash_auto
     }
+    val name = stringResource(label)
+    val flash = stringResource(R.string.camera_flash)
     IconButton({ onChange(nextFlash(mode)) }, Modifier.size(48.dp).background(Scrim, CircleShape)
-        .semantics { contentDescription = "Flash"; stateDescription = name }) {
+        .semantics { contentDescription = flash; stateDescription = name }) {
         Icon(painterResource(icon), contentDescription = null, tint = if (mode == ImageCapture.FLASH_MODE_ON) Color.Yellow else Color.White)
     }
 }
@@ -118,8 +126,9 @@ fun CameraLensBar(zoom: Float, lenses: List<Float>, onZoom: (Float) -> Unit, onZ
     // System animator scale 0 (Remove animations) makes this instant.
     val dial by animateFloatAsState(if (sliding) 1f else 0f, tween(if (sliding) 150 else 300), label = "dial")
     val measurer = rememberTextMeasurer()
+    val resources = LocalResources.current
     Row(Modifier.testTag(LENS_BAR_TAG)
-        .drawBehind { if (dial > 0f) drawZoomDial(zoom, lenses, measurer, dial) }
+        .drawBehind { if (dial > 0f) drawZoomDial(zoom, lenses, measurer, dial, resources.locale) }
         .pointerInput(Unit) {
             detectHorizontalDragGestures(onDragStart = { sliding = true }, onDragEnd = { sliding = false }, onDragCancel = { sliding = false }) { change, amount ->
                 change.consume()
@@ -129,11 +138,12 @@ fun CameraLensBar(zoom: Float, lenses: List<Float>, onZoom: (Float) -> Unit, onZ
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (lens in lenses) {
             val active = lens == current
+            val spoken = stringResource(R.string.camera_zoom, zoomText(lens, resources.locale))
             Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(50)).background(Scrim)
                 .clickable { onZoom(lens) }.padding(horizontal = 6.dp)
-                .semantics { contentDescription = "${zoomText(lens)} times zoom"; selected = active },
+                .semantics { contentDescription = spoken; selected = active },
                 contentAlignment = Alignment.Center) {
-                Text(if (active) "${zoomText(zoom)}×" else zoomText(lens), color = if (active) Color.Yellow else Color.White,
+                Text(if (active) "${zoomText(zoom, resources.locale)}×" else zoomText(lens, resources.locale), color = if (active) Color.Yellow else Color.White,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
             }
         }
@@ -141,7 +151,7 @@ fun CameraLensBar(zoom: Float, lenses: List<Float>, onZoom: (Float) -> Unit, onZ
 }
 
 /** The iOS arc of ticks, centred above the lens buttons. Each doubling of zoom is the same distance along it. */
-private fun DrawScope.drawZoomDial(zoom: Float, lenses: List<Float>, measurer: TextMeasurer, alpha: Float) {
+private fun DrawScope.drawZoomDial(zoom: Float, lenses: List<Float>, measurer: TextMeasurer, alpha: Float, locale: Locale) {
     val width = 280.dp.toPx(); val height = 76.dp.toPx()
     val left = (size.width - width) / 2; val top = -(height + 8.dp.toPx())
     val radius = 300.dp.toPx(); val arcTop = top + 26.dp.toPx()
@@ -157,11 +167,11 @@ private fun DrawScope.drawZoomDial(zoom: Float, lenses: List<Float>, measurer: T
         fun point(distance: Float) = Offset(cx + sin(angle) * distance, cy - cos(angle) * distance)
         drawLine(Color.White.copy(alpha = (if (lens) 1f else 0.5f) * alpha), point(radius), point(radius - (if (lens) 12 else 6).dp.toPx()),
             (if (lens) 2 else 1).dp.toPx())
-        if (lens) label(zoomText(value), Color.White, TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), point(radius - 24.dp.toPx()))
+        if (lens) label(zoomText(value, locale), Color.White, TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), point(radius - 24.dp.toPx()))
     }
     val widest = lenses.first(); val longest = lenses.last()
     for (step in 0..(log2(longest * 2 / widest) * 10).toInt()) mark(widest * 2f.pow(step / 10f), lens = false)
     lenses.forEach { mark(it, lens = true) }
     drawLine(Color.Yellow.copy(alpha = alpha), Offset(cx, arcTop - 6.dp.toPx()), Offset(cx, arcTop + 16.dp.toPx()), 2.dp.toPx())
-    label("${zoomText(zoom)}×", Color.Yellow, TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), Offset(cx, top + 9.dp.toPx()))
+    label("${zoomText(zoom, locale)}×", Color.Yellow, TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), Offset(cx, top + 9.dp.toPx()))
 }

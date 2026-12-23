@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.progress
 
+import android.content.res.Resources
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +12,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -33,15 +36,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.LocalTextStyle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -54,6 +57,7 @@ import com.yakov103.mivu.diary.TopFood
 import com.yakov103.mivu.diary.progressRange
 import com.yakov103.mivu.diary.topFoods
 import com.yakov103.mivu.diary.wakingDateLabel
+import com.yakov103.mivu.locale
 import com.yakov103.mivu.pip.CompanionOutput
 import com.yakov103.mivu.pip.CompanionPose
 import com.yakov103.mivu.pip.CompanionRuntime
@@ -70,12 +74,7 @@ import com.yakov103.mivu.progress.ProgressRange
 import com.yakov103.mivu.progress.ProgressSnapshot
 import com.yakov103.mivu.progress.WeeklyLetter
 import com.yakov103.mivu.progress.WeeklyLetterMark
-import java.time.Instant
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import java.util.UUID
-import kotlin.random.Random
+import com.yakov103.mivu.progress.kcal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -90,6 +89,11 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import java.time.Instant
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+import kotlin.random.Random
 
 sealed interface ProgressUiState {
     data object Loading : ProgressUiState
@@ -151,7 +155,7 @@ class ProgressViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            ProgressUiState.Failed("Could not load progress. Your diary is preserved.", last?.takeIf { it.progress.endLocalDate == today })
+            ProgressUiState.Failed(repository.context.resources.getString(R.string.progress_load_failed), last?.takeIf { it.progress.endLocalDate == today })
         }
     }
 }
@@ -160,8 +164,9 @@ class ProgressViewModel(
 internal fun CoachProgress.exposuresIn(range: ProgressRange) = exposures.orEmpty().filter { it.localDate >= ProgressSnapshot.rangeStart(this, range) }
 
 /** iOS `dates(_:)`: "Oct 18 – Oct 24", with years beyond a month. */
-internal fun rangeDates(progress: CoachProgress, range: ProgressRange): String {
-    val pattern = DateTimeFormatter.ofPattern(if (range.days > 30) "MMM d, yyyy" else "MMM d", Locale.US)
+internal fun rangeDates(resources: Resources, progress: CoachProgress, range: ProgressRange): String {
+    val pattern = DateTimeFormatter.ofPattern(resources.getString(if (range.days > 30) R.string.date_month_day_year else R.string.date_month_day),
+        resources.locale)
     fun f(date: String) = runCatching { LocalDate.parse(date).format(pattern) }.getOrDefault(date)
     return "${f(ProgressSnapshot.rangeStart(progress, range))} – ${f(progress.endLocalDate)}"
 }
@@ -187,12 +192,13 @@ fun ProgressScreen(
     val failure = (state as? ProgressUiState.Failed)?.message
     val pip = rememberProgressPip(loaded?.snapshot?.headline?.celebrates)
     val large = LocalDensity.current.fontScale >= 1.5f
+    val resources = LocalResources.current
     if (loaded == null) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally) {
             if (failure != null) Failure(failure, model::retry) else {
                 CircularProgressIndicator()
-                Text("Loading progress…", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.progress_loading), style = MaterialTheme.typography.bodyLarge)
             }
         }
         return
@@ -216,7 +222,7 @@ fun ProgressScreen(
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         // Four labels share the row: at 200% text they shrink to fit instead of clipping ("Mont").
-                        Text(option.title, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = LocalTextStyle.current.fontSize))
+                        Text(stringResource(option.title), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = LocalTextStyle.current.fontSize))
                     }
                 }
             }
@@ -228,27 +234,30 @@ fun ProgressScreen(
             item(key = "letter") { ProgressCard(Modifier.animateItem(), onClick = { openPipLetter(letter) }) { WeeklyLetterRow(letter) } }
         }
         item(key = "headline") {
-            HeadlineCard(snapshot, rangeDates(loaded.progress, snapshot.range), large, onOpenDiary) { ProgressPip(pip, if (large) 120.dp else 150.dp) }
+            HeadlineCard(snapshot, rangeDates(resources, loaded.progress, snapshot.range), large, onOpenDiary) { ProgressPip(pip, if (large) 120.dp else 150.dp) }
         }
-        item(key = "weightTitle") { SectionTitle("Weight") }
+        item(key = "weightTitle") { SectionTitle(stringResource(R.string.weight)) }
         item(key = "weight") { WeightCard(snapshot) { onOpenDetail(ProgressDetailKind.Weight) } }
-        item(key = "macrosTitle") { SectionTitle("Average day") }
+        item(key = "macrosTitle") { SectionTitle(stringResource(R.string.progress_average_day)) }
         item(key = "macros") { MacrosCard(snapshot, { onOpenDetail(ProgressDetailKind.Macros) }, large) }
-        item(key = "moreTitle") { SectionTitle("More") }
+        item(key = "moreTitle") { SectionTitle(stringResource(R.string.progress_more)) }
         item(key = "more") {
             ProgressCard {
                 Column(Modifier.padding(horizontal = 0.dp)) {
-                    MoreRow("progressCalendar", R.drawable.ic_calendar, "Calendar", "${snapshot.loggedDays} of ${snapshot.days.size} days logged") {
+                    MoreRow("progressCalendar", R.drawable.ic_calendar, stringResource(R.string.progress_calendar),
+                        pluralStringResource(R.plurals.progress_days_logged, snapshot.days.size, snapshot.loggedDays, snapshot.days.size)) {
                         onOpenDetail(ProgressDetailKind.Calendar)
                     }
                     MoreDivider()
-                    MoreRow("progressCalories", R.drawable.ic_whatshot, "Calories", snapshot.averageKcal?.let { "avg ${com.yakov103.mivu.progress.kcal(it)}" } ?: "No complete days") {
+                    MoreRow("progressCalories", R.drawable.ic_whatshot, stringResource(R.string.calories),
+                        snapshot.averageKcal?.let { stringResource(R.string.progress_avg, kcal(resources, it)) } ?: stringResource(R.string.progress_no_complete_days)) {
                         onOpenDetail(ProgressDetailKind.Calories)
                     }
                     MoreDivider()
-                    MoreRow("progressBurn", R.drawable.ic_favorite, "Estimated burn", snapshot.burnSummary) { onOpenDetail(ProgressDetailKind.Burn) }
+                    MoreRow("progressBurn", R.drawable.ic_favorite, stringResource(R.string.progress_estimated_burn), snapshot.burnSummary(resources)) { onOpenDetail(ProgressDetailKind.Burn) }
                     MoreDivider()
-                    MoreRow("progressTopFoods", R.drawable.ic_restaurant, "Top foods", loaded.foods.firstOrNull()?.name ?: "None yet") {
+                    MoreRow("progressTopFoods", R.drawable.ic_restaurant, stringResource(R.string.progress_top_foods),
+                        loaded.foods.firstOrNull()?.name ?: stringResource(R.string.progress_none_yet)) {
                         onOpenDetail(ProgressDetailKind.TopFoods)
                     }
                     if (FoodWatch.exposureSubjects(loaded.dietTags, loaded.exposures).isNotEmpty()) {
@@ -261,15 +270,16 @@ fun ProgressScreen(
                         }
                     }
                     MoreDivider()
-                    MoreRow("openWorkouts", R.drawable.ic_fitness_center, "Workouts", "${loaded.progress.workoutTotal ?: 0} recorded") {
+                    MoreRow("openWorkouts", R.drawable.ic_fitness_center, stringResource(R.string.workouts),
+                        stringResource(R.string.progress_recorded, loaded.progress.workoutTotal ?: 0)) {
                         onOpenDetail(ProgressDetailKind.Workouts)
                     }
                     loaded.letter?.takeIf { (_, mark) -> mark.opened }?.let { (letter, _) ->
                         MoreDivider()
-                        MoreRow("progressPipLetter", R.drawable.ic_mail, stringResource(R.string.pip_letter_title), letter.dates) { openPipLetter(letter) }
+                        MoreRow("progressPipLetter", R.drawable.ic_mail, stringResource(R.string.pip_letter_title), letter.dates(resources)) { openPipLetter(letter) }
                     }
                     MoreDivider()
-                    MoreRow("progressGoals", R.drawable.ic_target, "Goals", "Manage", onOpenGoals)
+                    MoreRow("progressGoals", R.drawable.ic_target, stringResource(R.string.goals), stringResource(R.string.progress_manage), onOpenGoals)
                 }
             }
         }
@@ -280,7 +290,7 @@ fun ProgressScreen(
 private fun Failure(message: String, onRetry: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-        TextButton(onRetry, Modifier.heightIn(min = 48.dp)) { Text("Retry loading progress") }
+        TextButton(onRetry, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.progress_retry_loading)) }
     }
 }
 

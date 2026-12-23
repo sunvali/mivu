@@ -42,7 +42,7 @@ class HealthRationaleActivity : ComponentActivity() {
                             Text(stringResource(text), style = MaterialTheme.typography.bodyLarge)
                         }
                         TextButton({ runCatching { openCustomTab(MivuLinks.PRIVACY) } }, Modifier.heightIn(min = 48.dp)) {
-                            Text(stringResource(R.string.health_privacy_policy))
+                            Text(stringResource(R.string.settings_privacy))
                         }
                     }
                 }

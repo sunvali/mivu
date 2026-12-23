@@ -1,5 +1,7 @@
 package com.yakov103.mivu.ui.progress
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -39,8 +41,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -55,6 +59,7 @@ import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.MealTimePrecision
 import com.yakov103.mivu.diary.WorkoutKind
 import com.yakov103.mivu.diary.WorkoutSession
+import com.yakov103.mivu.locale
 import com.yakov103.mivu.ui.CaptureDialog
 import com.yakov103.mivu.ui.coach.AskPip
 import com.yakov103.mivu.ui.today.isLargeText
@@ -63,15 +68,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
 
-internal val WorkoutKind.title get() = when (this) {
-    WorkoutKind.strength -> "Strength"
-    WorkoutKind.cardio -> "Cardio"
-    WorkoutKind.other -> "Other"
+@get:StringRes internal val WorkoutKind.title get() = when (this) {
+    WorkoutKind.strength -> R.string.kind_strength
+    WorkoutKind.cardio -> R.string.kind_cardio
+    WorkoutKind.other -> R.string.kind_other
 }
 
-private val WorkoutKind.tag get() = "workout${title}"
+private val WorkoutKind.tag get() = "workout" + name.replaceFirstChar { it.uppercase() }
 
 /** iOS `setID`: the first exercise's first set has the plain tag; later ones add their indices. */
 private fun setTag(prefix: String, exercise: Int, set: Int) = if (exercise == 0) (if (set == 0) prefix else "$prefix$set") else "$prefix${exercise}_$set"
@@ -84,66 +88,66 @@ fun WorkoutEditorScreen(model: WorkoutEditorViewModel, onClose: () -> Unit) {
     val enabled = model.loaded && !model.saving
     fun edit(next: WorkoutForm) { model.form = next }
     CaptureDialog(
-        title = if (model.editing) "Edit workout" else "Add workout manually",
+        title = stringResource(if (model.editing) R.string.workout_edit else R.string.add_workout_manually),
         closeTag = "cancelWorkout", saveTag = "saveWorkout",
         canSave = form.valid && model.loaded, saving = model.saving, dirty = model.dirty,
-        discardTitle = "Discard changes to this workout?", discardMessage = null,
+        discardTitle = stringResource(R.string.workout_discard), discardMessage = null,
         onClose = onClose, onSave = model::save, textSave = true,
     ) {
-        EditorSection("Workout · ${model.localDate}")
+        EditorSection(stringResource(R.string.workout_on_date, model.localDate))
         KindChoice(form.kind, enabled) { edit(form.copy(kind = it)) }
-        EditorField(form.duration, { edit(form.copy(duration = it)) }, "Duration in minutes", "workoutDuration", enabled = enabled,
+        EditorField(form.duration, { edit(form.copy(duration = it)) }, stringResource(R.string.workout_duration_field), "workoutDuration", enabled = enabled,
             keyboard = KeyboardType.Number,
-            error = "Enter a duration from 1 to 1,440 minutes.".takeIf { form.duration.isNotEmpty() && !form.durationValid })
+            error = stringResource(R.string.workout_duration_invalid).takeIf { form.duration.isNotEmpty() && !form.durationValid })
 
-        EditorSection("Exercise details", Modifier.padding(top = 8.dp))
+        EditorSection(stringResource(R.string.workout_exercise_details), Modifier.padding(top = 8.dp))
         val large = isLargeText()
         form.exercises.forEachIndexed { e, exercise ->
             fun setExercise(next: WorkoutExerciseFields) = edit(form.copy(exercises = form.exercises.toMutableList().also { it[e] = next }))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                EditorField(exercise.name, { setExercise(exercise.copy(name = it)) }, "Exercise", if (e == 0) "workoutExercise" else "workoutExercise$e",
+                EditorField(exercise.name, { setExercise(exercise.copy(name = it)) }, stringResource(R.string.workout_exercise), if (e == 0) "workoutExercise" else "workoutExercise$e",
                     enabled = enabled, keyboard = KeyboardType.Text)
                 exercise.sets.forEachIndexed { s, set ->
                     fun setSet(next: WorkoutSetFields) = setExercise(exercise.copy(sets = exercise.sets.toMutableList().also { it[s] = next }))
                     val reps = @Composable { m: Modifier ->
-                        EditorField(set.repetitions, { setSet(set.copy(repetitions = it)) }, "Repetitions", setTag("workoutRepetitions", e, s), m,
+                        EditorField(set.repetitions, { setSet(set.copy(repetitions = it)) }, stringResource(R.string.workout_repetitions), setTag("workoutRepetitions", e, s), m,
                             enabled = enabled, keyboard = KeyboardType.Number)
                     }
                     val load = @Composable { m: Modifier ->
-                        EditorField(set.load, { setSet(set.copy(load = it)) }, "Load (kg, blank for bodyweight)", setTag("workoutLoad", e, s), m,
+                        EditorField(set.load, { setSet(set.copy(load = it)) }, stringResource(R.string.workout_load_field), setTag("workoutLoad", e, s), m,
                             enabled = enabled)
                     }
                     if (large) { reps(Modifier.fillMaxWidth()); load(Modifier.fillMaxWidth()) }
                     else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { reps(Modifier.weight(1f)); load(Modifier.weight(1.4f)) }
                     if (exercise.sets.size > 1) {
-                        EditorButton("Remove set ${s + 1}", setTag("removeWorkoutSet", e, s), enabled) {
+                        EditorButton(stringResource(R.string.workout_remove_set, s + 1), setTag("removeWorkoutSet", e, s), enabled) {
                             setExercise(exercise.copy(sets = exercise.sets.filterIndexed { i, _ -> i != s }))
                         }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EditorButton("Add set", if (e == 0) "addWorkoutSet" else "addWorkoutSet$e", enabled) {
+                    EditorButton(stringResource(R.string.workout_add_set), if (e == 0) "addWorkoutSet" else "addWorkoutSet$e", enabled) {
                         setExercise(exercise.copy(sets = exercise.sets + WorkoutSetFields()))
                     }
-                    EditorButton("Remove exercise", "removeWorkoutExercise$e", enabled) {
+                    EditorButton(stringResource(R.string.workout_remove_exercise), "removeWorkoutExercise$e", enabled) {
                         edit(form.copy(exercises = form.exercises.filterIndexed { i, _ -> i != e }))
                     }
                 }
                 if (!exercise.valid) {
-                    ErrorLine("Enter an exercise name and 1–10,000 repetitions per set. Load can be blank for bodyweight, or 0–100,000 kg.")
+                    ErrorLine(stringResource(R.string.workout_exercise_invalid))
                 }
             }
         }
-        EditorButton("Add exercise", "addWorkoutExercise", enabled) { edit(form.copy(exercises = form.exercises + WorkoutExerciseFields())) }
-        EditorNote("Leave an unused exercise blank for a simple session. Leave load blank for bodyweight.")
+        EditorButton(stringResource(R.string.workout_add_exercise), "addWorkoutExercise", enabled) { edit(form.copy(exercises = form.exercises + WorkoutExerciseFields())) }
+        EditorNote(stringResource(R.string.workout_blank_note))
 
-        EditorSection("Optional estimate", Modifier.padding(top = 8.dp))
-        EditorField(form.burn, { edit(form.copy(burn = it)) }, "Estimated burn (kcal)", "workoutBurn", enabled = enabled, last = true,
-            error = "Enter 0–100,000 kcal, or leave this blank.".takeIf { !validOptionalNonnegative(form.burn) })
-        EditorNote("An estimate, shown separately from recorded food.")
-        model.loadError?.let { LoadError(it, "Reload workout") { model.reload() } }
+        EditorSection(stringResource(R.string.workout_optional_estimate), Modifier.padding(top = 8.dp))
+        EditorField(form.burn, { edit(form.copy(burn = it)) }, stringResource(R.string.workout_burn_field), "workoutBurn", enabled = enabled, last = true,
+            error = stringResource(R.string.workout_burn_invalid).takeIf { !validOptionalNonnegative(form.burn) })
+        EditorNote(stringResource(R.string.workout_burn_note))
+        model.loadError?.let { LoadError(it, stringResource(R.string.workout_reload)) { model.reload() } }
     }
-    model.saveError?.let { SaveFailed("Could not save workout", it) { model.saveError = null } }
+    model.saveError?.let { SaveFailed(stringResource(R.string.workout_save_failed), it) { model.saveError = null } }
 }
 
 /** M3 segmented buttons; stacked radio rows from 150% text, where three labels no longer fit across. */
@@ -161,7 +165,7 @@ private fun KindChoice(kind: WorkoutKind, enabled: Boolean, onChoose: (WorkoutKi
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     RadioButton(option == kind, onClick = null, enabled = enabled)
-                    Text(option.title, style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(option.title), style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }
@@ -169,7 +173,7 @@ private fun KindChoice(kind: WorkoutKind, enabled: Boolean, onChoose: (WorkoutKi
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             kinds.forEachIndexed { i, option ->
                 SegmentedButton(option == kind, { onChoose(option) }, SegmentedButtonDefaults.itemShape(i, kinds.size),
-                    Modifier.heightIn(min = 48.dp).testTag(option.tag), enabled = enabled) { Text(option.title) }
+                    Modifier.heightIn(min = 48.dp).testTag(option.tag), enabled = enabled) { Text(stringResource(option.title)) }
             }
         }
     }
@@ -187,9 +191,10 @@ private fun ErrorLine(text: String) {
 }
 
 /** iOS Ask Pip excerpt: "Strength · 45 min · Fri 23 Oct". */
-internal fun workoutExcerpt(session: WorkoutSession, localDate: String): String =
-    "${session.kind.title} · ${session.durationMinutes} min · " +
-        runCatching { LocalDate.parse(localDate).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.US)) }.getOrDefault(localDate)
+internal fun workoutExcerpt(resources: Resources, session: WorkoutSession, localDate: String): String = resources.getString(R.string.workout_excerpt,
+    resources.getString(session.kind.title), session.durationMinutes, runCatching {
+        LocalDate.parse(localDate).format(DateTimeFormatter.ofPattern(resources.getString(R.string.date_weekday_day_month), resources.locale))
+    }.getOrDefault(localDate))
 
 /** iOS `WorkoutDetailView`: the session, its exercises, Edit, Delete (after the iOS confirmation) and Ask Pip. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -203,11 +208,12 @@ fun WorkoutDetailScreen(
     LaunchedEffect(model.deleted) { if (model.deleted) onBack() }
     var confirming by rememberSaveable { mutableStateOf(false) }
     val detail = model.detail
+    val resources = LocalResources.current
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Workout", Modifier.semantics { heading() }) },
-                navigationIcon = { IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back") } },
+                title = { Text(stringResource(R.string.workout), Modifier.semantics { heading() }) },
+                navigationIcon = { IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back)) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -220,36 +226,39 @@ fun WorkoutDetailScreen(
             when {
                 detail != null -> {
                     val (session, day) = detail
-                    val number = NumberFormat.getNumberInstance(Locale.US)
+                    val number = NumberFormat.getNumberInstance(resources.locale)
                     val body = MaterialTheme.typography.bodyLarge
-                    Text(session.kind.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                    Text("${session.durationMinutes} minutes", style = body)
-                    Text(if (session.timePrecision == MealTimePrecision.dateOnly) "Time unspecified"
-                        else session.performedAt.atZone(ZoneId.of(day.timeZoneID)).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)), style = body)
+                    Text(stringResource(session.kind.title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    Text(pluralStringResource(R.plurals.workout_minutes, session.durationMinutes, session.durationMinutes), style = body)
+                    Text(if (session.timePrecision == MealTimePrecision.dateOnly) stringResource(R.string.time_unspecified)
+                        else session.performedAt.atZone(ZoneId.of(day.timeZoneID))
+                            .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(resources.locale)), style = body)
                     session.healthSource?.let { Text(stringResource(R.string.health_source, it), style = body) }
-                    Text(session.burnLine(number), style = body)
+                    Text(session.burnLine(resources, number), style = body)
                     model.coveredBy?.let { WorkoutOverlapWarning(session, day.localDate, it, enabled = !model.deleting) { model.delete(session) } }
-                    EditorSection("Exercises", Modifier.padding(top = 8.dp))
-                    if (session.exercises.isEmpty()) Text("No exercise details recorded.", style = body)
+                    EditorSection(stringResource(R.string.workout_exercises), Modifier.padding(top = 8.dp))
+                    if (session.exercises.isEmpty()) Text(stringResource(R.string.workout_no_exercises), style = body)
                     session.exercises.forEach { exercise ->
                         Column(Modifier.semantics(mergeDescendants = true) {}) {
                             Text(exercise.name, style = MaterialTheme.typography.titleMedium)
                             exercise.sets.forEachIndexed { i, set ->
-                                Text("Set ${i + 1}: ${set.repetitions} repetitions · ${set.loadKg?.let { "${number.format(it)} kg" } ?: "bodyweight"}", style = body)
+                                val load = set.loadKg
+                                Text(if (load == null) pluralStringResource(R.plurals.workout_set_bodyweight, set.repetitions, i + 1, set.repetitions)
+                                    else pluralStringResource(R.plurals.workout_set_load, set.repetitions, i + 1, set.repetitions, number.format(load)), style = body)
                             }
                         }
                     }
                     if (!session.isFromHealth) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton({ onEdit(day.localDate, session.id) }, Modifier.heightIn(min = 48.dp).testTag("editWorkout"),
-                            enabled = !model.deleting) { Text("Edit") }
-                        OutlinedButton({ onAskPip(AskPip.Workout(session.id, workoutExcerpt(session, day.localDate))) },
+                            enabled = !model.deleting) { Text(stringResource(R.string.edit)) }
+                        OutlinedButton({ onAskPip(AskPip.Workout(session.id, workoutExcerpt(resources, session, day.localDate))) },
                             Modifier.heightIn(min = 48.dp).testTag("askPipWorkout")) {
                             Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = null)
-                            Text("Ask Pip", Modifier.padding(start = 8.dp))
+                            Text(stringResource(R.string.ask_pip), Modifier.padding(start = 8.dp))
                         }
                     }
                     TextButton({ confirming = true }, Modifier.heightIn(min = 48.dp).testTag("deleteWorkout"), enabled = !model.deleting) {
-                        Text("Delete workout", color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.workout_delete), color = MaterialTheme.colorScheme.error)
                     }
                     model.deleteError?.let { ErrorLine(it) }
                     if (confirming) DeleteConfirmation(session, day.localDate, onDismiss = { confirming = false }) {
@@ -258,8 +267,8 @@ fun WorkoutDetailScreen(
                 }
                 model.loading -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
                 else -> {
-                    Text(model.loadError ?: "Workout unavailable", style = MaterialTheme.typography.bodyLarge)
-                    TextButton(model::reload, Modifier.heightIn(min = 48.dp)) { Text("Reload workout") }
+                    Text(model.loadError ?: stringResource(R.string.workout_unavailable), style = MaterialTheme.typography.bodyLarge)
+                    TextButton(model::reload, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.workout_reload)) }
                 }
             }
         }
@@ -270,15 +279,20 @@ fun WorkoutDetailScreen(
 private fun DeleteConfirmation(session: WorkoutSession, date: String, onDismiss: () -> Unit, onDelete: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete ${session.kind.title.lowercase()} workout on $date?") },
-        text = { Text(if (session.isFromHealth) stringResource(R.string.health_delete_message)
-            else "This removes only this workout and its exercise details. Meals, weights and other workouts are preserved.") },
+        title = {
+            Text(stringResource(when (session.kind) {
+                WorkoutKind.strength -> R.string.workout_delete_strength_title
+                WorkoutKind.cardio -> R.string.workout_delete_cardio_title
+                WorkoutKind.other -> R.string.workout_delete_other_title
+            }, date))
+        },
+        text = { Text(stringResource(if (session.isFromHealth) R.string.health_delete_message else R.string.workout_delete_message)) },
         confirmButton = {
             TextButton(onDelete, Modifier.heightIn(min = 48.dp).testTag("confirmDeleteWorkout")) {
-                Text("Delete workout", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.workout_delete), color = MaterialTheme.colorScheme.error)
             }
         },
-        dismissButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
+        dismissButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -299,14 +313,14 @@ internal fun WorkoutOverlapWarning(workout: WorkoutSession, date: String, covere
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         TextButton({ confirming = true }, Modifier.heightIn(min = 48.dp).testTag("workoutOverlapRemove").semantics { contentDescription = spoken }, enabled = enabled) {
-            Text(stringResource(R.string.health_overlap_remove))
+            Text(stringResource(R.string.remove))
         }
     }
 }
 
 /** iOS `WorkoutDetailPresentation.burnLine`: an imported Health workout reports active calories, not an estimate. */
-internal fun WorkoutSession.burnLine(number: NumberFormat): String = when {
-    estimatedBurnKcal == null -> if (isFromHealth) "No calories from Health" else "Estimated burn: unknown"
-    isFromHealth -> "Active calories: ${number.format(estimatedBurnKcal)} kcal"
-    else -> "Estimated burn: ${number.format(estimatedBurnKcal)} kcal"
+internal fun WorkoutSession.burnLine(resources: Resources, number: NumberFormat): String = when {
+    estimatedBurnKcal == null -> resources.getString(if (isFromHealth) R.string.workout_no_health_calories else R.string.workout_burn_unknown)
+    isFromHealth -> resources.getString(R.string.workout_active_calories, number.format(estimatedBurnKcal))
+    else -> resources.getString(R.string.workout_estimated_burn, number.format(estimatedBurnKcal))
 }

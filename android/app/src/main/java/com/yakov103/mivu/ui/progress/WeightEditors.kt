@@ -12,7 +12,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -21,6 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.yakov103.mivu.R
+import com.yakov103.mivu.diary.shownUnit
 import com.yakov103.mivu.ui.CaptureDialog
 import com.yakov103.mivu.ui.MeasureRuler
 import com.yakov103.mivu.ui.manual.dayDate
@@ -30,37 +34,37 @@ import com.yakov103.mivu.ui.manual.dayDate
 fun WeightEditorScreen(model: WeightEditorViewModel, onClose: () -> Unit) {
     LaunchedEffect(model.saved) { if (model.saved) onClose() }
     val correcting = model.correcting
+    val unit = LocalResources.current.shownUnit(model.unit)
     CaptureDialog(
-        title = if (correcting) "Edit weight" else "Add weight manually",
+        title = stringResource(if (correcting) R.string.weight_edit else R.string.add_weight_manually),
         closeTag = "cancelWeight", saveTag = "saveWeight",
         canSave = model.valid && model.loaded, saving = model.saving, dirty = model.dirty,
-        discardTitle = if (correcting) "Discard this weight correction?" else "Discard this weight entry?", discardMessage = null,
+        discardTitle = stringResource(if (correcting) R.string.weight_discard_correction else R.string.weight_discard_entry), discardMessage = null,
         onClose = onClose, onSave = model::save, textSave = true,
     ) {
-        EditorSection(if (correcting) "Morning weight · ${model.localDate ?: ""}" else "Morning weight")
-        if (!correcting) model.localDate?.let { EditorNote("Waking day: ${dayDate(it)}") }
+        EditorSection(if (correcting) stringResource(R.string.weight_morning_on, model.localDate ?: "") else stringResource(R.string.morning_weight))
+        if (!correcting) model.localDate?.let { EditorNote(stringResource(R.string.weight_waking_day, dayDate(it))) }
         val showError = model.value.isNotBlank() && !model.valid
-        WeightRuler(if (correcting) "Weight in ${model.unit}" else "Weight (${model.unit})", model.value, { model.value = it }, model.unit, "weightInput",
+        WeightRuler(stringResource(if (correcting) R.string.weight_in_unit else R.string.weight_with_unit, unit), model.value, { model.value = it }, model.unit, "weightInput",
             placeholder = model.initial?.value ?: if (model.unit == "lb") 154.0 else 70.0, enabled = model.loaded && !model.saving)
-        if (showError) Text(if (correcting) "Enter a number greater than 0 and no more than 1,000 ${model.unit}."
-            else "Enter a weight greater than 0 and no more than 1,000 ${model.unit}.",
+        if (showError) Text(stringResource(if (correcting) R.string.weight_invalid_correction else R.string.weight_invalid, unit),
             Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error)
-        EditorNote(when {
-            correcting -> "This corrects the saved measurement for this waking day."
-            model.dayID == null -> "Optional. Saving starts or reuses today's waking day."
-            else -> "Saving updates only this selected waking day. Other day labels and your active day are preserved."
-        })
-        model.loadError?.let { LoadError(it, "Retry loading weight", model::load) }
+        EditorNote(stringResource(when {
+            correcting -> R.string.weight_note_correcting
+            model.dayID == null -> R.string.weight_note_today
+            else -> R.string.weight_note_day
+        }))
+        model.loadError?.let { LoadError(it, stringResource(R.string.weight_retry_load), model::load) }
     }
-    model.saveError?.let { SaveFailed("Could not save weight", it) { model.saveError = null } }
+    model.saveError?.let { SaveFailed(stringResource(R.string.weight_save_failed), it) { model.saveError = null } }
 }
 
 /** A weight typed or dragged on a ruler, under its visible name. */
 @Composable
 internal fun WeightRuler(title: String, text: String, onChange: (String) -> Unit, unit: String, tag: String, placeholder: Double, enabled: Boolean = true) {
     Text(title, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleSmall)
-    MeasureRuler(title, text, onChange, if (unit == "lb") 66.0..550.0 else 30.0..250.0, 0.1, unit, Math.round(placeholder * 10) / 10.0, tag, enabled = enabled)
+    MeasureRuler(title, text, onChange, if (unit == "lb") 66.0..550.0 else 30.0..250.0, 0.1, LocalResources.current.shownUnit(unit), Math.round(placeholder * 10) / 10.0, tag, enabled = enabled)
 }
 
 /** A section label, as the mockup's primary-coloured group titles. */
@@ -104,6 +108,6 @@ internal fun SaveFailed(title: String, message: String, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(message) },
-        confirmButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp).testTag("saveFailedOK")) { Text("OK") } },
+        confirmButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp).testTag("saveFailedOK")) { Text(stringResource(R.string.ok)) } },
     )
 }

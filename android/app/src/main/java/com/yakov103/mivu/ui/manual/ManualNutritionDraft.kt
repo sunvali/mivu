@@ -90,7 +90,7 @@ data class ManualNutritionDraft(
         }
         val source = origin?.takeUnless { sources.values.all { it == NutritionProvenance.user } }
         val item = FoodItem(id, name.trim(), amount, unit.trim(), NutritionValues(values[0], values[1], values[2], values[3]),
-            source?.provenance ?: NutritionProvenance.user, source?.reference ?: "Entered manually", source?.uncertain ?: false, sources)
+            source?.provenance ?: NutritionProvenance.user, source?.reference ?: "Entered manually", source?.uncertain ?: false, sources) // not shown: stored, mapped when shown
         validateItems(listOf(item))
         return item
     }

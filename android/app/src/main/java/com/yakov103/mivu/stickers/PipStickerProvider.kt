@@ -60,7 +60,9 @@ class PipStickerProvider : ContentProvider() {
             val s = list.getJSONObject(i)
             val file = s.getString("image_file")
             val emojis = s.getJSONArray("emojis").let { a -> (0 until a.length()).joinToString(",") { a.getString(it) } }
-            c.addRow(arrayOf(file, emojis, PipStickers.all.first { it.id == file.substringBeforeLast('.') }.accessibilityText))
+            // As iOS: the description WhatsApp reads out follows the app's language; pack names stay as in the JSON.
+            val description = context!!.getString(PipStickers.all.first { it.id == file.substringBeforeLast('.') }.accessibilityText)
+            c.addRow(arrayOf(file, emojis, description))
         }
         return c
     }

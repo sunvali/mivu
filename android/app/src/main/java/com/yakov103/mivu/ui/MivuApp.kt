@@ -162,6 +162,8 @@ import com.yakov103.mivu.connection.SessionError
 import com.yakov103.mivu.ui.onboarding.OnboardingScreen
 import com.yakov103.mivu.ui.onboarding.OnboardingViewModel
 import com.yakov103.mivu.quick.QuickAction
+import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalResources
 
 /** The app's Coach worker as the Coach tab uses it: run saved turns, whether ChatGPT is connected, and the running turn. */
 class CoachHooks(
@@ -213,11 +215,11 @@ sealed interface Route {
     @Serializable data object Onboarding : Route
 }
 
-private enum class Tab(val route: Route, val label: String, @DrawableRes val icon: Int, @DrawableRes val selectedIcon: Int) {
-    Today(Route.Today, "Today", R.drawable.ic_today, R.drawable.ic_today),
-    Diary(Route.Diary, "Diary", R.drawable.ic_diary, R.drawable.ic_diary_filled),
-    Progress(Route.Progress, "Progress", R.drawable.ic_progress, R.drawable.ic_progress),
-    Coach(Route.Coach, "Coach", R.drawable.ic_coach, R.drawable.ic_coach_filled),
+private enum class Tab(val route: Route, @StringRes val label: Int, @DrawableRes val icon: Int, @DrawableRes val selectedIcon: Int) {
+    Today(Route.Today, R.string.today_title, R.drawable.ic_today, R.drawable.ic_today),
+    Diary(Route.Diary, R.string.diary, R.drawable.ic_diary, R.drawable.ic_diary_filled),
+    Progress(Route.Progress, R.string.progress, R.drawable.ic_progress, R.drawable.ic_progress),
+    Coach(Route.Coach, R.string.shortcut_coach, R.drawable.ic_coach, R.drawable.ic_coach_filled),
 }
 
 /**
@@ -262,11 +264,11 @@ fun MivuApp(
                 Shell(repository, (state as Bootstrap.Ready).profileID, onMealCaptured, coach, connection, backup, update, whatsNew, appScope, setupNewDiary,
                     quickRequest, openedMeal, requestReview, health)
             }
-            Bootstrap.Failed -> SetupMessage("Couldn't open your diary") {
-                Button(onClick = { scope.launch { repository.bootstrap() } }) { Text("Try again") }
+            Bootstrap.Failed -> SetupMessage(stringResource(R.string.app_open_failed)) {
+                Button(onClick = { scope.launch { repository.bootstrap() } }) { Text(stringResource(R.string.try_again)) }
             }
             is Bootstrap.Choose -> ChooseDiaryScreen((state as Bootstrap.Choose).profiles, repository, appScope)
-            null -> SetupMessage("Setting up your diary") { CircularProgressIndicator() }
+            null -> SetupMessage(stringResource(R.string.app_setting_up)) { CircularProgressIndicator() }
         }
     }
 }
@@ -318,8 +320,9 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
     val timeZone by remember { derivedStateOf { zoneView?.takeIf { it.profileID == profileID } } }
     var focusCoach by rememberSaveable { mutableStateOf(false) }
     // Ask Pip: the quote goes first (it never replaces a started message), then the unsent draft, then Coach with the field focused.
+    val resources = LocalResources.current
     val askPip = { ask: AskPip ->
-        val (reply, draft) = ask.handoff()
+        val (reply, draft) = ask.handoff(resources)
         coach.startReply(reply, draft)
         focusCoach = true
     }
@@ -386,7 +389,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
             if (root != null && root != Tab.Diary) TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(current.label, Modifier.semantics { heading() },
+                        Text(stringResource(current.label), Modifier.semantics { heading() },
                             style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         if (root == Tab.Coach) CoachModelMenu(connectionState, Modifier.weight(1f, fill = false)) { pick ->
                             // A reply under way is answered again with the new model.
@@ -399,7 +402,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                 actions = {
                     if (root == Tab.Coach) CoachHistoryButton(coach) { navController.navigate(Route.CoachHistory) }
                     IconButton(onClick = { navController.navigate(Route.Settings) }, Modifier.testTag("profileSettings")) {
-                        Icon(painterResource(R.drawable.ic_profile), contentDescription = "Profile and settings")
+                        Icon(painterResource(R.drawable.ic_profile), contentDescription = stringResource(R.string.app_profile_and_settings))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -426,7 +429,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                                 // "Progress" no longer fits a quarter of a phone and breaks mid-word.
                                 val style = MaterialTheme.typography.labelMedium
                                 val size = with(LocalDensity.current) { minOf(style.fontSize.toDp(), 18.dp).toSp() }
-                                Text(tab.label, maxLines = 1, style = style.copy(fontSize = size, lineHeight = size * 1.34f))
+                                Text(stringResource(tab.label), maxLines = 1, style = style.copy(fontSize = size, lineHeight = size * 1.34f))
                             },
                         )
                     }
@@ -737,21 +740,22 @@ private fun portionDisplay(today: TodayViewModel): PortionDisplay {
 @Composable
 private fun CoachHistoryButton(coach: CoachViewModel, onOpen: () -> Unit) {
     val state by coach.timeline.collectAsStateWithLifecycle()
+    val resources = LocalResources.current
     fun action(direction: CoachHistoryWindow.Direction): CustomAccessibilityAction? {
         val earlier = direction == CoachHistoryWindow.Direction.earlier
         val label = when (if (earlier) state.earlier else state.later) {
-            CoachHistoryWindow.EdgeState.Available -> if (earlier) "Load earlier messages" else "Load later messages"
-            is CoachHistoryWindow.EdgeState.Failed -> if (earlier) "Retry earlier messages" else "Retry later messages"
+            CoachHistoryWindow.EdgeState.Available -> if (earlier) R.string.app_load_earlier else R.string.app_load_later
+            is CoachHistoryWindow.EdgeState.Failed -> if (earlier) R.string.retry_earlier_messages else R.string.retry_later_messages
             else -> return null
         }
-        return CustomAccessibilityAction(label) {
+        return CustomAccessibilityAction(resources.getString(label)) {
             if (earlier) coach.loadEarlier(coach.visible) else coach.loadLater(coach.visible)
             true
         }
     }
     val actions = listOfNotNull(action(CoachHistoryWindow.Direction.earlier), action(CoachHistoryWindow.Direction.later))
     IconButton(onOpen, Modifier.semantics { customActions = actions }) {
-        Icon(painterResource(R.drawable.ic_history), contentDescription = "Chat history")
+        Icon(painterResource(R.drawable.ic_history), contentDescription = stringResource(R.string.chat_history))
     }
 }
 

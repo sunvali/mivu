@@ -65,6 +65,19 @@ print nothing.
 Never compare a displayed string; compare the value behind it. Never check for a
 language by name in layout code.
 
+## Android
+
+Android keeps its own copy of the text in one file per language, `android/app/src/main/res/values*/strings.xml`
+(Hebrew's folder is `values-iw`). It reads nothing under `ios/`; approved iOS wording is copied across once.
+
+- **Every sentence a person reads is a resource**, including the lines Coach writes itself, errors, notifications and
+  reports. Composables use `stringResource`; other code takes a `Resources` parameter.
+- **Numbers and dates** use `Resources.locale`: the app's language with the phone's region. `app_language` names the
+  file's language. Date patterns are strings, so each language orders its own.
+- **Stored values stay English.** Show them through a mapping, as `Resources.shownUnit` does for food units.
+- **`python3 scripts/ci/android_strings.py`** runs in CI. It fails on English text left in Kotlin and on a language that
+  misses a string, a plural form or a placeholder. Mark text nobody sees `// not shown: why`.
+
 ## Direction
 
 - Layouts mirror automatically. Use leading/trailing, and `chevron.forward` /

@@ -1,5 +1,7 @@
 package com.yakov103.mivu.ui.coach
 
+import com.yakov103.mivu.locale
+import androidx.compose.ui.platform.LocalResources
 import android.icu.text.DateIntervalFormat
 import android.icu.util.DateInterval
 import android.icu.util.TimeZone
@@ -34,7 +36,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -98,7 +99,7 @@ internal fun CoachDayReviewCard(
 @Composable
 private fun DayList(review: DayReview, kept: Set<String>, enabled: Boolean, onKeep: (List<String>, Boolean) -> Unit, onSkip: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val locale = LocalLocale.current.platformLocale
+    val locale = LocalResources.current.locale
     val (logged, empty) = review.days.partition { it.mealCount > 0 }
     val count = review.days.count { it.localDate !in kept }
     var showsAll by rememberSaveable { mutableStateOf(false) }
@@ -154,7 +155,7 @@ private fun doneTitle(outcome: DayReview.Outcome) = when {
 @Composable
 private fun Done(review: DayReview, outcome: DayReview.Outcome, enabled: Boolean, onUndo: () -> Unit) {
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
-    val locale = LocalLocale.current.platformLocale
+    val locale = LocalResources.current.locale
     val dates = outcome.skipped.ifEmpty { outcome.kept }
     val spokenUndo = stringResource(R.string.days_undo_spoken)
     val undo = @Composable {

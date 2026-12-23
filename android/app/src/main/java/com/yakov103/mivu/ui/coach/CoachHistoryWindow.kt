@@ -88,7 +88,7 @@ class CoachHistoryWindow {
         if (pages.isEmpty() || !valid(page, reservation.request) ||
             page.exchanges.any { row -> resident.any { it.turn.id == row.turn.id || it.ordinal == row.ordinal } }
         ) {
-            failures[direction] = "The conversation page was invalid. Try again."
+            failures[direction] = "The conversation page was invalid. Try again." // not shown: only that it failed shows
             return false
         }
         failures -= direction

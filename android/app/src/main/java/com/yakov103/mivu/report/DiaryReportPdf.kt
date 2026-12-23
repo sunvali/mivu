@@ -1,5 +1,6 @@
 package com.yakov103.mivu.report
 
+import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -9,10 +10,12 @@ import android.graphics.pdf.PdfDocument
 import android.text.TextPaint
 import android.text.TextUtils
 import android.text.format.DateFormat
+import com.yakov103.mivu.R
+import com.yakov103.mivu.diary.shownUnit
+import com.yakov103.mivu.locale
 import java.io.ByteArrayOutputStream
 import java.text.NumberFormat
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -65,8 +68,8 @@ private fun DiaryReport.render(total: Int): Pair<ByteArray, Int> {
         page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH.toInt(), PAGE_HEIGHT.toInt(), pages).create())
         y = MARGIN
         rect(RULE, MARGIN, PAGE_HEIGHT - 28, WIDTH, 0.5f)
-        draw("Made with Mivu · values are logged estimates", 8f, 400, SECONDARY, MARGIN, PAGE_HEIGHT - 24, WIDTH / 2)
-        draw("Page $pages of $total", 8f, 400, SECONDARY, MARGIN + WIDTH / 2, PAGE_HEIGHT - 24, WIDTH / 2, alignRight = true)
+        draw(resources.getString(R.string.report_footer), 8f, 400, SECONDARY, MARGIN, PAGE_HEIGHT - 24, WIDTH / 2)
+        draw(resources.getString(R.string.report_page, pages, total), 8f, 400, SECONDARY, MARGIN + WIDTH / 2, PAGE_HEIGHT - 24, WIDTH / 2, alignRight = true)
     }
     fun ensure(height: Float) { if (y + height > PAGE_HEIGHT - MARGIN) newPage() }
     /** Columns after the first are right-aligned numbers of equal width. */
@@ -85,8 +88,8 @@ private fun DiaryReport.render(total: Int): Pair<ByteArray, Int> {
     // Summary page
     newPage()
     draw("MIVU", 9f, 900, ACCENT, MARGIN, 44f, WIDTH - 90)
-    draw("Food log", 22f, 700, INK, MARGIN, 58f, WIDTH - 90)
-    draw("$profileName · $rangeTitle · prepared for your clinician", 10f, 400, SECONDARY, MARGIN, 90f, WIDTH - 90)
+    draw(resources.getString(R.string.report_title), 22f, 700, INK, MARGIN, 58f, WIDTH - 90)
+    draw(resources.getString(R.string.report_subtitle, profileName, rangeTitle), 10f, 400, SECONDARY, MARGIN, 90f, WIDTH - 90)
     rect(RULE, MARGIN, 116f, WIDTH, 0.75f)
     y = 136f
 
@@ -104,7 +107,7 @@ private fun DiaryReport.render(total: Int): Pair<ByteArray, Int> {
     if (trend.size > 1) {
         val low = trend.minOf { it.entry.value }
         val high = trend.maxOf { it.entry.value }
-        draw("Weight trend (${trend[0].entry.unit})", 8.5f, 600, SECONDARY, MARGIN, y, WIDTH); y += 14
+        draw(resources.getString(R.string.report_weight_trend, resources.shownUnit(trend[0].entry.unit)), 8.5f, 600, SECONDARY, MARGIN, y, WIDTH); y += 14
         rect(TILE, MARGIN, y, WIDTH, 56f, 8f)
         val plot = RectF(MARGIN + 10, y + 8, MARGIN + WIDTH - 10, y + 48)
         val start = trend[0].entry.measuredAt.toEpochMilli()
@@ -120,30 +123,34 @@ private fun DiaryReport.render(total: Int): Pair<ByteArray, Int> {
         y += 68
     }
 
-    draw("Daily totals", 12f, 600, INK, MARGIN, y, WIDTH); y += 20
-    row(listOf("Day", "kcal", "Target", "Protein g", "Carbs g", "Fat g", "Weight"), 120f, header = true)
+    draw(resources.getString(R.string.report_daily_totals), 12f, 600, INK, MARGIN, y, WIDTH); y += 20
+    row(listOf(R.string.report_day, R.string.kcal_unit, R.string.report_target, R.string.report_protein_g, R.string.report_carbs_g,
+        R.string.report_fat_g, R.string.weight).map(resources::getString), 120f, header = true)
     for (day in days) {
-        row(listOf(dayTitle(day.localDate), whole(day.totals.kcal), whole(day.target?.kcal), whole(day.totals.protein), whole(day.totals.carbs),
-            whole(day.totals.fat), day.weight?.let { "${number(it.value)} ${it.unit}" } ?: "—"), 120f, if (day.isOver) mapOf(1 to OVER) else emptyMap())
+        row(listOf(dayTitle(resources, day.localDate), whole(resources, day.totals.kcal), whole(resources, day.target?.kcal),
+            whole(resources, day.totals.protein), whole(resources, day.totals.carbs), whole(resources, day.totals.fat),
+            day.weight?.let { resources.getString(R.string.amount_unit, number(it.value), resources.shownUnit(it.unit)) } ?: "—"), 120f,
+            if (day.isOver) mapOf(1 to OVER) else emptyMap())
     }
     y += 8
-    draw("Red calories are above that day’s target. “—” means unknown.", 8f, 400, SECONDARY, MARGIN, y, WIDTH)
+    draw(resources.getString(R.string.report_red_note), 8f, 400, SECONDARY, MARGIN, y, WIDTH)
 
     // Meal pages
     newPage()
-    draw("Meals", 16f, 700, INK, MARGIN, y, WIDTH); y += 28
+    draw(resources.getString(R.string.meals), 16f, 700, INK, MARGIN, y, WIDTH); y += 28
     for (day in days.filter { it.meals.isNotEmpty() }) {
         ensure(40f); y += 6
-        draw(dayTitle(day.localDate), 11f, 600, INK, MARGIN, y, WIDTH / 2)
-        draw("${whole(day.totals.kcal)} kcal", 10f, 600, if (day.isOver) OVER else ACCENT, MARGIN + WIDTH / 2, y, WIDTH / 2, alignRight = true)
+        draw(dayTitle(resources, day.localDate), 11f, 600, INK, MARGIN, y, WIDTH / 2)
+        draw(resources.getString(R.string.amount_kcal, whole(resources, day.totals.kcal)), 10f, 600, if (day.isOver) OVER else ACCENT, MARGIN + WIDTH / 2, y, WIDTH / 2, alignRight = true)
         y += 20
-        row(listOf("Meal", "kcal", "Protein g", "Carbs g", "Fat g"), 275f, header = true)
+        row(listOf(R.string.meal, R.string.kcal_unit, R.string.report_protein_g, R.string.report_carbs_g, R.string.report_fat_g)
+            .map(resources::getString), 275f, header = true)
         for (meal in day.meals) {
-            row(listOf(listOf(meal.time, meal.name).filter { it.isNotEmpty() }.joinToString("  "), whole(meal.totals.kcal),
-                whole(meal.totals.protein), whole(meal.totals.carbs), whole(meal.totals.fat)), 275f)
+            row(listOf(listOf(meal.time, meal.name).filter { it.isNotEmpty() }.joinToString("  "), whole(resources, meal.totals.kcal),
+                whole(resources, meal.totals.protein), whole(resources, meal.totals.carbs), whole(resources, meal.totals.fat)), 275f)
         }
     }
-    if (days.all { it.meals.isEmpty() }) draw("No saved meals in this range.", 10f, 400, SECONDARY, MARGIN, y, WIDTH)
+    if (days.all { it.meals.isEmpty() }) draw(resources.getString(R.string.report_no_meals), 10f, 400, SECONDARY, MARGIN, y, WIDTH)
 
     page?.let(document::finishPage)
     val out = ByteArrayOutputStream()
@@ -162,26 +169,37 @@ private val DiaryReport.summaryTiles: List<Triple<String, String, String>>
         val first = weights.firstOrNull()?.entry
         val last = weights.lastOrNull()?.entry
         val change = if (first != null && last != null && weights.size > 1 && first.unit == last.unit)
-            "${if (last.value < first.value) "−" else "+"}${number(abs(last.value - first.value))} ${last.unit}" else "—"
+            resources.getString(R.string.amount_unit, "${if (last.value < first.value) "−" else "+"}${number(abs(last.value - first.value))}",
+                resources.shownUnit(last.unit)) else "—"
+        val noTarget = resources.getString(R.string.report_no_target)
         return listOf(
-            Triple("Avg calories", whole(average(logged.mapNotNull { it.totals.kcal })), target?.kcal?.let { "target ${whole(it)}" } ?: "no target"),
-            Triple("Avg protein", average(logged.mapNotNull { it.totals.protein })?.let { "${whole(it)} g" } ?: "—",
-                target?.protein?.let { "target ${whole(it)} g" } ?: "no target"),
-            Triple("Days logged", "${logged.size} / $calendarDayCount", "days with saved meals"),
-            Triple("Weight change", change, if (first != null && last != null) "${number(first.value)} → ${number(last.value)}" else "no weigh-ins"),
+            Triple(resources.getString(R.string.report_avg_calories), whole(resources, average(logged.mapNotNull { it.totals.kcal })),
+                target?.kcal?.let { resources.getString(R.string.target, whole(resources, it)) } ?: noTarget),
+            Triple(resources.getString(R.string.report_avg_protein),
+                average(logged.mapNotNull { it.totals.protein })?.let { resources.getString(R.string.amount_grams, whole(resources, it)) } ?: "—",
+                target?.protein?.let { resources.getString(R.string.report_target_grams, whole(resources, it)) } ?: noTarget),
+            Triple(resources.getString(R.string.report_days_logged),
+                resources.getString(R.string.report_days_logged_value, logged.size, calendarDayCount),
+                resources.getString(R.string.report_days_logged_detail)),
+            Triple(resources.getString(R.string.weight_change_title), change,
+                if (first != null && last != null) "${number(first.value)} → ${number(last.value)}"
+                else resources.getString(R.string.report_no_weigh_ins)),
         )
     }
 
 private val DiaryReport.rangeTitle: String
     get() {
-        val first = from ?: return "No days in range"
-        val last = through ?: return "No days in range"
-        return if (first == last) dayTitle(first) else "${dayTitle(first)} – ${dayTitle(last)}"
+        val none = resources.getString(R.string.report_no_days)
+        val first = from ?: return none
+        val last = through ?: return none
+        return if (first == last) dayTitle(resources, first)
+        else resources.getString(R.string.report_date_range, dayTitle(resources, first), dayTitle(resources, last))
     }
 
-private fun whole(value: Double?) = value?.let { NumberFormat.getIntegerInstance().format(it.roundToLong()) } ?: "—"
+private fun whole(resources: Resources, value: Double?) =
+    value?.let { NumberFormat.getIntegerInstance(resources.locale).format(it.roundToLong()) } ?: "—"
 
-private fun dayTitle(localDate: String): String {
+private fun dayTitle(resources: Resources, localDate: String): String {
     val date = DiaryReport.date(localDate) ?: return localDate
-    return DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEMMMdyyyy")).format(date)
+    return DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(resources.locale, "EEEMMMdyyyy"), resources.locale).format(date)
 }

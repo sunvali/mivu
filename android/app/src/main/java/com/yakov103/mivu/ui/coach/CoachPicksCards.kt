@@ -1,5 +1,7 @@
 package com.yakov103.mivu.ui.coach
 
+import com.yakov103.mivu.locale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -71,11 +73,12 @@ internal fun CoachPicksCards(picks: List<CoachPick>, dayID: UUID?, watching: Boo
 private fun PickCard(pick: CoachPick, plan: TrackingPlan?, onHad: ((String) -> Unit)?) {
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     val values = pick.nutrition
-    val kcal = values.kcal?.let(CoachReceiptPresentation::whole)
+    val resources = LocalResources.current
+    val kcal = values.kcal?.let { CoachReceiptPresentation.whole(it, resources.locale) }
     // Hedged on the card itself, so no calorie number stands alone as a fact.
     val energy = kcal?.let { stringResource(R.string.picks_about_kcal, it) } ?: stringResource(R.string.picks_energy_unknown)
     val macros = if (values.carbs == null && values.protein == null && values.fat == null) null
-        else CoachReceiptPresentation.macros(values.carbs, values.protein, values.fat)
+        else CoachReceiptPresentation.macros(resources, values.carbs, values.protein, values.fat)
     val counts = plan?.let { Portions.counts(pick.groups, values, it.sizes) }
     val portions = portionTexts(counts)
     val marks = pick.checks.orEmpty().filter { it.label != null }

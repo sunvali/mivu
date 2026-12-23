@@ -65,10 +65,14 @@ import com.yakov103.mivu.ui.today.isLargeText
 import com.yakov103.mivu.ui.today.tabular
 import java.text.NumberFormat
 import java.util.UUID
+import androidx.compose.ui.platform.LocalResources
+import com.yakov103.mivu.locale
+import com.yakov103.mivu.diary.shownUnit
+import java.util.Locale
 
 // Swift `.number.precision(.fractionLength(n))`: grouped, fixed decimals.
-internal fun Double.fixed(digits: Int): String =
-    NumberFormat.getNumberInstance().apply { minimumFractionDigits = digits; maximumFractionDigits = digits }.format(this)
+internal fun Double.fixed(digits: Int, locale: Locale): String =
+    NumberFormat.getNumberInstance(locale).apply { minimumFractionDigits = digits; maximumFractionDigits = digits }.format(this)
 
 /** iOS DaySections summary: the date and status chip, recorded intake, the kcal target and the morning weight. */
 @Composable
@@ -97,8 +101,13 @@ internal fun DaySummaryCard(title: String, detail: DayDetail, activeDayID: UUID?
                 used = plan?.let { Portions.used(detail.meals.filter { m -> m.revision > 0 }.flatMap { m -> m.items }, it.sizes) }, budget = plan?.budget)
             val target = detail.goal?.targets?.kcal?.takeIf { it > 0 }
             val kcal = totals.kcal
-            val targetLine = if (target != null && kcal != null) "${kcal.fixed(0)} of ${target.fixed(0)} kcal target" else null
-            val weightLine = detail.weight?.let { "Morning weight ${NumberFormat.getNumberInstance().format(it.value)} ${it.unit}" }
+            val resources = LocalResources.current
+            val targetLine = if (target != null && kcal != null) {
+                stringResource(R.string.diary_kcal_of_target, kcal.fixed(0, resources.locale), target.fixed(0, resources.locale))
+            } else null
+            val weightLine = detail.weight?.let {
+                stringResource(R.string.diary_morning_weight, NumberFormat.getNumberInstance(resources.locale).format(it.value), resources.shownUnit(it.unit))
+            }
             if (target != null && kcal != null) {
                 LinearProgressIndicator(
                     progress = { (minOf(kcal, target) / target).toFloat() },
@@ -125,15 +134,16 @@ internal fun TravelDayIcon() = Icon(painterResource(R.drawable.ic_flight), conte
  */
 @Composable
 internal fun NutritionSummary(kcal: Double?, protein: Double?, carbs: Double?, fat: Double?, unknownNote: Boolean,
-                              title: String? = "Recorded intake", used: PortionValues? = null, budget: PortionValues? = null,
+                              title: String? = stringResource(R.string.diary_recorded_intake), used: PortionValues? = null, budget: PortionValues? = null,
                               trailing: (@Composable () -> Unit)? = null) {
     val large = isLargeText()
+    val locale = LocalResources.current.locale
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (title != null) Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             AnimatedContent(
-                kcal?.fixed(0) ?: "—",
+                kcal?.fixed(0, locale) ?: "—",
                 transitionSpec = {
                     (slideInVertically { it / 2 } + fadeIn()) togetherWith (slideOutVertically { -it / 2 } + fadeOut()) using
                         SizeTransform(clip = false)
@@ -144,13 +154,13 @@ internal fun NutritionSummary(kcal: Double?, protein: Double?, carbs: Double?, f
                     style = MaterialTheme.typography.displayMedium.tabular().copy(fontSize = 48.sp, lineHeight = 54.sp, letterSpacing = (-1).sp),
                     fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
-            Text("kcal", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium,
+            Text(stringResource(R.string.kcal_unit), Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (trailing != null && !large) { Spacer(Modifier.weight(1f)); Box(Modifier.padding(bottom = 4.dp)) { trailing() } }
         }
         if (trailing != null && large) trailing()
-        val metrics = listOf(Triple("Protein", protein, MivuTheme.colors.protein), Triple("Carbs", carbs, MivuTheme.colors.carbs),
-            Triple("Fat", fat, MivuTheme.colors.fat))
+        val metrics = listOf(Triple(stringResource(R.string.protein), protein, MivuTheme.colors.protein), Triple(stringResource(R.string.carbs), carbs, MivuTheme.colors.carbs),
+            Triple(stringResource(R.string.fat), fat, MivuTheme.colors.fat))
         if (used != null) PortionTiles(used, budget)
         else if (large) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { metrics.forEach { (t, v, c) -> Metric(t, v, c, inline = true) } }
@@ -160,7 +170,7 @@ internal fun NutritionSummary(kcal: Double?, protein: Double?, carbs: Double?, f
             }
         }
         if (unknownNote) {
-            Text("Some nutrients are unknown. Recorded totals may be incomplete.", style = MaterialTheme.typography.bodySmall,
+            Text(stringResource(R.string.today_some_unknown), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -170,8 +180,9 @@ internal fun NutritionSummary(kcal: Double?, protein: Double?, carbs: Double?, f
 private fun Metric(title: String, grams: Double?, color: Color, modifier: Modifier = Modifier, inline: Boolean = false) {
     val bar = @Composable { Box(Modifier.size(24.dp, 3.dp).background(color, CircleShape)) }
     val name = @Composable { Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
+    val locale = LocalResources.current.locale
     val value = @Composable {
-        Text(grams?.let { "${it.fixed(1)} g" } ?: "—", style = MaterialTheme.typography.titleMedium.tabular(),
+        Text(grams?.let { stringResource(R.string.amount_grams, it.fixed(1, locale)) } ?: "—", style = MaterialTheme.typography.titleMedium.tabular(),
             fontWeight = FontWeight.SemiBold, color = color)
     }
     val merged = modifier.semantics(mergeDescendants = true) {}
@@ -189,12 +200,13 @@ private fun Metric(title: String, grams: Double?, color: Color, modifier: Modifi
 @Composable
 private fun DayStatusChip(status: DayStatus, isMarkedSkipped: Boolean, onSetSkipped: (Boolean) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val title = status.name
+    val title = stringResource(status.title)
+    val description = stringResource(R.string.diary_day_status)
     Box {
         Surface(
             onClick = { open = true },
             modifier = Modifier.testTag("diaryDayStatusChip").clearAndSetSemantics {
-                contentDescription = "Day status"
+                contentDescription = description
                 stateDescription = title
                 role = Role.DropdownList
                 onClick { open = true; true }
@@ -211,10 +223,10 @@ private fun DayStatusChip(status: DayStatus, isMarkedSkipped: Boolean, onSetSkip
             }
         }
         DropdownMenu(open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp)) {
-            Text("Skipped days stay out of your statistics.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp).width(220.dp),
+            Text(stringResource(R.string.diary_skipped_note), Modifier.padding(horizontal = 16.dp, vertical = 8.dp).width(220.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             DropdownMenuItem(
-                text = { Text(if (isMarkedSkipped) "Count This Day" else "Skip This Day") },
+                text = { Text(stringResource(if (isMarkedSkipped) R.string.diary_count_day else R.string.diary_skip_day)) },
                 onClick = { open = false; onSetSkipped(!isMarkedSkipped) },
                 leadingIcon = { Icon(painterResource(if (isMarkedSkipped) R.drawable.ic_undo else R.drawable.ic_skip_next), contentDescription = null) },
             )

@@ -2,11 +2,14 @@ package com.yakov103.mivu.ui.settings
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Resources
 import android.net.Uri
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.ui.coach.postJson
 import java.util.Locale
@@ -16,10 +19,11 @@ import org.json.JSONObject
 
 // Port of iOS Feedback.swift and FeedbackForm.
 
-enum class FeedbackKind(val title: String, val prompt: String) {
-    Bug("Bug", "What happened, and what did you expect?"),
-    Idea("Idea", "What would make Mivu better?"),
-    Question("Question", "What would you like to know?"),
+/** The name is also the English tag in the email subject and the test tags. */
+enum class FeedbackKind(@StringRes val title: Int, @StringRes val prompt: Int) {
+    Bug(R.string.feedback_bug, R.string.feedback_bug_prompt),
+    Idea(R.string.feedback_idea, R.string.feedback_idea_prompt),
+    Question(R.string.feedback_question, R.string.feedback_question_prompt),
 }
 
 /** A closed set of codes, so a report never carries raw error text or diary content. */
@@ -37,8 +41,9 @@ enum class FeedbackContext(val code: String) {
 }
 
 data class FeedbackDiagnostics(val appVersion: String, val build: String, val os: String, val device: String, val language: String) {
-    fun lines(context: FeedbackContext?) = listOf("Mivu $appVersion ($build)", os, "Device: $device", "Language: $language") +
-        listOfNotNull(context?.let { "Coach error: ${it.code}" })
+    fun lines(resources: Resources, context: FeedbackContext?) = listOf("Mivu $appVersion ($build)", os,
+        resources.getString(R.string.feedback_device, device), resources.getString(R.string.feedback_language, language)) +
+        listOfNotNull(context?.let { resources.getString(R.string.feedback_coach_error, it.code) })
 
     companion object {
         // The os value names the platform: the shared JSON has no platform field and the inbox is shared with iPhone reports.
@@ -58,7 +63,7 @@ class FeedbackReport private constructor(
     val language get() = diagnostics.language
 
     /** Everything sent besides what the person typed; shown on screen and appended to the email. */
-    val includedLines get() = diagnostics.lines(context)
+    fun includedLines(resources: Resources) = diagnostics.lines(resources, context)
 
     /** The same field names as iOS `FeedbackReport`; email and context are left out when empty. */
     fun json(): JSONObject = JSONObject().put("kind", kind.name.lowercase()).put("message", message).apply {
@@ -69,9 +74,10 @@ class FeedbackReport private constructor(
     }
 
     /** The fallback draft; the reply address stays out because a draft replies to its own sender. */
-    fun mail() = MailDraft(MivuLinks.REPORT_EMAIL,
-        "[${kind.title}] Mivu ${diagnostics.appVersion} (${diagnostics.build}), ${diagnostics.os}",
-        "$message\n\n---\n${includedLines.joinToString("\n")}")
+    fun mail(resources: Resources) = MailDraft(MivuLinks.REPORT_EMAIL,
+        // English on purpose: the inbox sorts on these.
+        "[${kind.name}] Mivu ${diagnostics.appVersion} (${diagnostics.build}), ${diagnostics.os}",
+        "$message\n\n---\n${includedLines(resources).joinToString("\n")}")
 
     companion object {
         /** UTF-16 units, and the email rule below, match the server's checks (mivu-infra `reports/worker.js`). */
@@ -95,7 +101,8 @@ data class MailDraft(val to: String, val subject: String, val body: String) {
         .putExtra(Intent.EXTRA_SUBJECT, subject).putExtra(Intent.EXTRA_TEXT, body)
 
     /** The same draft through any app that can send text, for phones without an email app. */
-    fun shareIntent(): Intent = Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtras(intent()), "Send feedback")
+    fun shareIntent(resources: Resources): Intent =
+        Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtras(intent()), resources.getString(R.string.feedback_title))
 }
 
 object Feedback {
@@ -133,7 +140,7 @@ class FeedbackForm(kind: FeedbackKind, val context: FeedbackContext?, val diagno
     val overLimit get() = count > FeedbackReport.MESSAGE_LIMIT
     val emailInvalid get() = !FeedbackReport.validEmail(email.trim())
     /** Shown before anything is typed too, so the list never hides something that will be sent. */
-    val includedLines get() = diagnostics.lines(context)
+    fun includedLines(resources: Resources) = diagnostics.lines(resources, context)
 
     suspend fun submit() {
         val report = report ?: return

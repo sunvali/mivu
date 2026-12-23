@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.coach
 
+import androidx.compose.ui.res.stringResource
 import com.yakov103.mivu.connection.ConnectionState
 import com.yakov103.mivu.diary.CoachDestination
 import android.animation.ValueAnimator
@@ -194,6 +195,7 @@ fun CoachScreen(
     // The composer floats over the timeline's foot, so the chat scrolls behind its faded band (iOS #46).
     var composerHeight by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
+    val weightFill = stringResource(R.string.prompt_weight_fill)
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
             LazyColumn(
@@ -213,7 +215,7 @@ fun CoachScreen(
                 !state.loaded -> Loading(above)
                 state.error != null -> Column(above.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(state.error!!, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-                    TextButton({ model.jumpToLatest() }, Modifier.heightIn(min = 48.dp)) { Text("Try again") }
+                    TextButton({ model.jumpToLatest() }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.try_again)) }
                 }
                 rows.isEmpty() -> EmptyState(above)
             }
@@ -233,7 +235,7 @@ fun CoachScreen(
             connection = connection, onAgree = onAgree, onConnect = onConnect, onSeeToday = onSeeToday, onReportProblem = onReportProblem,
             notice = today?.notice, onOfferTapped = { checkIn?.markPipOfferTapped() },
             onUndoModel = onUndoModel, onDismissModelNotice = onDismissModelNotice, tip = tip,
-            bubble = checkIn?.takeIf { morning != null }?.let { checkIn -> { WeighInBubble(checkIn) { model.updateText("My weight this morning is "); focusRequester.requestFocus() } } })
+            bubble = checkIn?.takeIf { morning != null }?.let { checkIn -> { WeighInBubble(checkIn) { model.updateText(weightFill); focusRequester.requestFocus() } } })
     }
 }
 
@@ -274,7 +276,7 @@ private fun BoxScope.JumpToLatest(listState: LazyListState, composerHeight: Dp, 
             .semantics { traversalIndex = 1f },
         shape = CircleShape,
     ) {
-        Icon(painterResource(R.drawable.ic_arrow_downward), contentDescription = "Jump to latest")
+        Icon(painterResource(R.drawable.ic_arrow_downward), contentDescription = stringResource(R.string.coach_jump_latest))
     }
 }
 
@@ -286,11 +288,11 @@ private fun Edge(direction: Direction, edge: EdgeState, modifier: Modifier, retr
             Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Text(if (earlier) "Loading earlier messages" else "Loading later messages", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(if (earlier) R.string.coach_loading_earlier else R.string.coach_loading_later), style = MaterialTheme.typography.bodyMedium)
             }
         }
         is EdgeState.Failed -> FilledTonalButton(retry, modifier.padding(8.dp).heightIn(min = 48.dp)) {
-            Text(if (earlier) "Retry earlier messages" else "Retry later messages")
+            Text(stringResource(if (earlier) R.string.retry_earlier_messages else R.string.retry_later_messages))
         }
         EdgeState.Available, EdgeState.Exhausted -> Unit
     }
@@ -304,10 +306,9 @@ private fun Loading(modifier: Modifier) = CircularProgressIndicator(modifier)
 private fun EmptyState(modifier: Modifier) {
     Column(modifier.padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(painterResource(R.drawable.ic_coach), null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("What would you like to record?", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall,
+        Text(stringResource(R.string.coach_empty_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Text("Describe a meal, add a photo, or record a weigh-in or workout. You can review and correct every estimate. Coach gives " +
-            "estimates, not medical advice.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Text(stringResource(R.string.coach_empty_detail), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center)
     }
 }

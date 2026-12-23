@@ -6,8 +6,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.util.UUID
+import android.content.res.Resources
+import com.yakov103.mivu.R
+import com.yakov103.mivu.locale
 
 // Ports of ios/Mivu/Diary/DiaryDatabaseMealMutations.swift (startDay, resolveDay, activateDay, newDayLabel,
 // resolveDayChoices, diaryDateLabel, wakingDateLabel, DayCutoff) and dayAssignment (DiaryDatabaseManualNutrition.swift).
@@ -62,10 +64,10 @@ fun DiaryDatabase.rollOverDay(at: Instant): TrackingDay? {
 }
 
 /** iOS `wakingDayTitle`: "Yesterday" for the day before [relativeTo], otherwise e.g. "Tue, Oct 20". */
-fun wakingDayTitle(localDate: String, relativeTo: String? = null): String {
+fun wakingDayTitle(resources: Resources, localDate: String, relativeTo: String? = null): String {
     val date = runCatching { LocalDate.parse(localDate) }.getOrElse { return localDate }
-    if (relativeTo != null && runCatching { LocalDate.parse(relativeTo) }.getOrNull() == date.plusDays(1)) return "Yesterday"
-    return date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US))
+    if (relativeTo != null && runCatching { LocalDate.parse(relativeTo) }.getOrNull() == date.plusDays(1)) return resources.getString(R.string.yesterday_title)
+    return date.format(DateTimeFormatter.ofPattern(resources.getString(R.string.diary_date_waking), resources.locale))
 }
 
 internal fun DiaryDatabase.Tx.startDay(at: Instant): TrackingDay {

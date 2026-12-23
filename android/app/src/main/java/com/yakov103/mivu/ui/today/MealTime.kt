@@ -6,6 +6,7 @@ import androidx.compose.runtime.compositionLocalOf
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.TimeZoneSync
+import com.yakov103.mivu.locale
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Date
@@ -27,6 +28,6 @@ internal fun mealTime(context: Context, meal: DiaryMeal, deviceZone: String): Me
 internal fun mealTime(context: Context, at: Instant, mealZone: String, deviceZone: String): MealTime {
     val time = DateFormat.getTimeFormat(context).apply { timeZone = TimeZone.getTimeZone(mealZone) }.format(Date.from(at))
     if (!TimeZoneSync.clockDiffers(mealZone, deviceZone, at)) return MealTime(time, time)
-    val city = TimeZoneSync.city(mealZone)
+    val city = TimeZoneSync.city(mealZone, context.resources.locale)
     return MealTime("$time · $city", context.getString(R.string.meal_time_spoken, time, city))
 }

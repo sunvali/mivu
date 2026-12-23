@@ -50,8 +50,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -73,6 +73,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.FoodItem
+import com.yakov103.mivu.diary.shownUnit
+import com.yakov103.mivu.locale
 import com.yakov103.mivu.ui.CaptureDialog
 import com.yakov103.mivu.ui.MeasureRuler
 import com.yakov103.mivu.ui.theme.MivuTheme
@@ -81,6 +83,7 @@ import com.yakov103.mivu.ui.today.tabular
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
 import kotlin.math.ceil
 import kotlinx.coroutines.launch
@@ -106,17 +109,17 @@ fun ManualNutritionScreen(
     LaunchedEffect(model.savedMealID) { model.savedMealID?.let(onSaved) }
     if (snapAfterDiscard) AlertDialog(
         onDismissRequest = { snapAfterDiscard = false },
-        title = { Text("Discard changes?") },
-        text = { Text("Your unsaved food and nutrition will be discarded.") },
-        confirmButton = { TextButton({ snapAfterDiscard = false; onSnapIt?.invoke() }) { Text("Discard changes", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton({ snapAfterDiscard = false }) { Text("Keep editing") } },
+        title = { Text(stringResource(R.string.composer_discard_title)) },
+        text = { Text(stringResource(R.string.manual_discard_message)) },
+        confirmButton = { TextButton({ snapAfterDiscard = false; onSnapIt?.invoke() }) { Text(stringResource(R.string.composer_discard), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton({ snapAfterDiscard = false }) { Text(stringResource(R.string.keep_editing)) } },
     )
     CaptureDialog(
-        title = if (model.appending) "Add food manually" else "Enter nutrition",
+        title = stringResource(if (model.appending) R.string.meal_add_food_manually else R.string.manual_title),
         closeTag = "cancelManualNutrition", saveTag = "saveManualNutrition",
         canSave = runCatching { draft.item(UUID.randomUUID()) }.isSuccess && !asking, saving = model.saving || asking,
         dirty = draft.isDirty || description.isNotEmpty(),
-        discardMessage = "Your unsaved food and nutrition will be discarded.",
+        discardMessage = stringResource(R.string.manual_discard_message),
         onClose = onClose, onSave = model::save,
     ) {
         val fieldsEnabled = !model.saving && !asking
@@ -135,19 +138,19 @@ fun ManualNutritionScreen(
             },
             onPhoto = onSnapIt?.let { snap -> { if (draft.isDirty || description.isNotEmpty()) snapAfterDiscard = true else snap() } },
         )
-        SectionTitle("Food")
-        Field(draft.name, { model.update(draft.copy(name = it)) }, "Food name", "manualFoodName", Modifier.fillMaxWidth(),
-            fieldsEnabled, error = "Enter a food name.".takeIf { nameLeft && draft.name.isBlank() },
+        SectionTitle(stringResource(R.string.manual_food))
+        Field(draft.name, { model.update(draft.copy(name = it)) }, stringResource(R.string.manual_food_name), "manualFoodName", Modifier.fillMaxWidth(),
+            fieldsEnabled, error = stringResource(R.string.manual_food_name_missing).takeIf { nameLeft && draft.name.isBlank() },
             keyboard = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Next), onLeave = { nameLeft = true })
         if (model.recentFoods.isNotEmpty()) RecentFoods(model.recentFoods, draft.name, fieldsEnabled) { focus.clearFocus(); model.update(draft.using(it)) }
         AmountCard(draft, fieldsEnabled, model::update)
         SectionTitle(stringResource(R.string.manual_nutrition_for_amount), Modifier.padding(top = 16.dp))
-        NutrientField(draft.kcal, { model.update(draft.copy(kcal = it)) }, "Energy (kcal)", "manualCalories", Modifier.fillMaxWidth(), draft, fieldsEnabled)
+        NutrientField(draft.kcal, { model.update(draft.copy(kcal = it)) }, stringResource(R.string.energy_kcal), "manualCalories", Modifier.fillMaxWidth(), draft, fieldsEnabled)
         pair(
-            { NutrientField(draft.protein, { v -> model.update(draft.copy(protein = v)) }, "Protein (g)", "manualProtein", it, draft, fieldsEnabled) },
-            { NutrientField(draft.carbs, { v -> model.update(draft.copy(carbs = v)) }, "Carbs (g)", "manualCarbs", it, draft, fieldsEnabled) },
+            { NutrientField(draft.protein, { v -> model.update(draft.copy(protein = v)) }, stringResource(R.string.protein_g), "manualProtein", it, draft, fieldsEnabled) },
+            { NutrientField(draft.carbs, { v -> model.update(draft.copy(carbs = v)) }, stringResource(R.string.carbs_g), "manualCarbs", it, draft, fieldsEnabled) },
         )
-        NutrientField(draft.fat, { model.update(draft.copy(fat = it)) }, "Fat (g)", "manualFat", Modifier.fillMaxWidth(), draft, fieldsEnabled,
+        NutrientField(draft.fat, { model.update(draft.copy(fat = it)) }, stringResource(R.string.fat_g), "manualFat", Modifier.fillMaxWidth(), draft, fieldsEnabled,
             keyboard = Decimal.copy(imeAction = ImeAction.Done), onDone = { focus.clearFocus() })
         Text(stringResource(if (draft.usesRecentFood) R.string.manual_footer_recent else R.string.manual_footer),
             Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall,
@@ -164,7 +167,7 @@ fun ManualNutritionScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(painterResource(R.drawable.ic_check_circle), contentDescription = null, tint = MivuTheme.colors.success)
-                Text("View previously saved food", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.manual_view_saved), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
             }
         }
     }
@@ -175,10 +178,10 @@ fun ManualNutritionScreen(
 private fun DescribeSection(
     text: String, onText: (String) -> Unit, asking: Boolean, failed: Boolean, onAsk: () -> Unit, onPhoto: (() -> Unit)?,
 ) {
-    SectionTitle("Easier: just describe it")
+    SectionTitle(stringResource(R.string.manual_describe_title))
     OutlinedTextField(
         text, onText, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("manualDescribe"), enabled = !asking, minLines = 1, maxLines = 4,
-        label = { Text("Describe what you ate") }, placeholder = { Text("2 eggs and toast") },
+        label = { Text(stringResource(R.string.manual_describe_label)) }, placeholder = { Text(stringResource(R.string.manual_describe_example)) },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     )
     // Stacked at large text so the labels never break mid-word.
@@ -187,21 +190,21 @@ private fun DescribeSection(
         if (onPhoto != null) TextButton(onPhoto, fill.heightIn(min = 48.dp).testTag("manualSnapIt"), enabled = !asking) {
             Icon(painterResource(R.drawable.ic_photo_camera), contentDescription = null, Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Photo")
+            Text(stringResource(R.string.photo))
         }
         Button(onAsk, fill.heightIn(min = 48.dp).testTag("manualAskPip"), enabled = text.isNotBlank() && !asking) {
             Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = null, Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Ask Pip")
+            Text(stringResource(R.string.ask_pip))
         }
     }
     if (large) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
     else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         buttons(Modifier) // Photo at the start, Ask Pip at the end
     }
-    if (failed) Text("Could not send to Pip. Your text is still here.", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    if (failed) Text(stringResource(R.string.manual_ask_failed), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-    Text("Pip works out the nutrition. Know the exact numbers? Type them below.", Modifier.padding(horizontal = 4.dp),
+    Text(stringResource(R.string.manual_ask_note), Modifier.padding(horizontal = 4.dp),
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     HorizontalDivider(Modifier.padding(vertical = 8.dp))
 }
@@ -223,6 +226,7 @@ private fun RecentFoods(foods: List<FoodItem>, name: String, enabled: Boolean, o
 @Composable
 private fun AmountCard(draft: ManualNutritionDraft, enabled: Boolean, onChange: (ManualNutritionDraft) -> Unit) {
     val focus = LocalFocusManager.current
+    val resources = LocalResources.current
     val mass = ManualNutritionDraft.isMass(draft.unit)
     // Grows to fit a typed amount, up to five times its usual end; larger typed amounts still save. Zero keeps labelled
     // marks on round numbers.
@@ -233,7 +237,7 @@ private fun AmountCard(draft: ManualNutritionDraft, enabled: Boolean, onChange: 
             // A fresh ruler per unit, so its marks start clean.
             key(draft.unit) {
                 MeasureRuler(stringResource(R.string.manual_amount), draft.quantity, { onChange(draft.withAmount(it.removeSuffix(".0"))) }, 0.0..end, if (mass) 5.0 else 0.5,
-                    shownUnit(draft.unit), if (mass) 100.0 else 1.0, "manualAmount", feedbackEvery = if (mass) 10 else 2, enabled = enabled, decimal = true)
+                    resources.shownUnit(draft.unit), if (mass) 100.0 else 1.0, "manualAmount", feedbackEvery = if (mass) 10 else 2, enabled = enabled, decimal = true)
             }
             if (draft.amount == null) Text(stringResource(R.string.manual_amount_invalid), Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
@@ -244,20 +248,20 @@ private fun AmountCard(draft: ManualNutritionDraft, enabled: Boolean, onChange: 
             if (isLargeText()) FlowRow(Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = unitLabel },
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 units.forEach { unit ->
-                    FilterChip(unit == draft.unit, { choose(unit) }, { Text(shownUnit(unit)) }, Modifier.heightIn(min = 48.dp).testTag("manualUnit-$unit"), enabled)
+                    FilterChip(unit == draft.unit, { choose(unit) }, { Text(resources.shownUnit(unit)) }, Modifier.heightIn(min = 48.dp).testTag("manualUnit-$unit"), enabled)
                 }
             } else SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = unitLabel }) {
                 units.forEachIndexed { i, unit ->
                     SegmentedButton(unit == draft.unit, { choose(unit) },
                         SegmentedButtonDefaults.itemShape(i, units.size), Modifier.heightIn(min = 48.dp).testTag("manualUnit-$unit"), enabled, icon = {}) {
-                        Text(shownUnit(unit), maxLines = 1)
+                        Text(resources.shownUnit(unit), maxLines = 1)
                     }
                 }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (if (mass) listOf(50.0, 100.0, 150.0, 200.0, 300.0) else listOf(0.5, 1.0, 1.5, 2.0)).forEach { value ->
                     val text = ManualNutritionDraft.text(value, 2)
-                    val spoken = "$text ${shownUnit(draft.unit)}"
+                    val spoken = stringResource(R.string.amount_unit, text, resources.shownUnit(draft.unit))
                     FilterChip(draft.amount == value, { focus.clearFocus(); onChange(draft.withAmount(text)) },
                         { Text(when (value) { 0.5 -> "½"; 1.5 -> "1½"; else -> text }) },
                         Modifier.heightIn(min = 48.dp).testTag("manualPreset-$text").semantics { contentDescription = spoken }, enabled)
@@ -272,17 +276,18 @@ private fun AmountCard(draft: ManualNutritionDraft, enabled: Boolean, onChange: 
 @Composable
 private fun LiveSummary(draft: ManualNutritionDraft) {
     val colors = MivuTheme.colors
+    val locale = LocalResources.current.locale
     val grams = listOf(draft.protein, draft.carbs, draft.fat).map(ManualNutritionDraft::number)
     val macros = listOf(Triple(R.string.manual_protein_grams, colors.protein, 4), Triple(R.string.manual_carbs_grams, colors.carbs, 4), Triple(R.string.manual_fat_grams, colors.fat, 9))
-    val legend = macros.zip(grams).mapNotNull { (macro, g) -> g?.let { stringResource(macro.first, it.amount()) to macro.second } }
+    val legend = macros.zip(grams).mapNotNull { (macro, g) -> g?.let { stringResource(macro.first, it.amount(locale)) to macro.second } }
     val energy = draft.kcal.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.manual_kcal, it) }
-    val spoken = (listOfNotNull(energy) + legend.map { it.first }).joinToString().ifEmpty { "Unknown" }
+    val spoken = (listOfNotNull(energy) + legend.map { it.first }).joinToString().ifEmpty { stringResource(R.string.value_unknown) }
     Column(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("manualLiveSummary").clearAndSetSemantics { contentDescription = spoken },
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (draft.kcal.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(draft.kcal, Modifier.alignByBaseline(), style = MaterialTheme.typography.displaySmall.tabular(), fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary)
-            Text("kcal", Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.kcal_unit), Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // The split only adds up when every macro is known; unknown is not zero.
         val parts = macros.zip(grams).map { (macro, g) -> g?.takeIf { it.isFinite() && it >= 0 }?.let { (it * macro.third).toFloat() to macro.second } }
@@ -300,17 +305,7 @@ private fun LiveSummary(draft: ManualNutritionDraft) {
     }
 }
 
-private fun Double.amount() = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(this)
-
-/** The unit as people read it; the stored value stays canonical. */
-@Composable
-private fun shownUnit(unit: String): String = when (unit.lowercase()) {
-    "g" -> stringResource(R.string.unit_g)
-    "ml" -> stringResource(R.string.unit_ml)
-    "serving" -> stringResource(R.string.unit_serving)
-    "piece" -> stringResource(R.string.unit_piece)
-    else -> unit
-}
+private fun Double.amount(locale: Locale) = NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 1 }.format(this)
 
 private val Decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next)
 
@@ -326,7 +321,7 @@ private fun NutrientField(
     keyboard: KeyboardOptions = Decimal, onDone: () -> Unit = {},
 ) = Field(value, onChange, label, tag, modifier, enabled, stringResource(R.string.manual_nutrient_invalid).takeIf { draft.nutrientInvalid(value) }, keyboard, onDone,
     // iOS shows "Unknown" in a blank row; an outlined field hides its placeholder under the label until focused.
-    hint = "Unknown".takeIf { value.isEmpty() })
+    hint = stringResource(R.string.value_unknown).takeIf { value.isEmpty() })
 
 @Composable
 private fun Field(
@@ -351,10 +346,10 @@ private fun RecordedDay(localDate: String, appending: Boolean) {
     Surface(Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Recorded day", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.manual_recorded_day), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Text(date, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(if (appending) "The meal’s original day and time are kept." else "Time will be unspecified.",
+            Text(stringResource(if (appending) R.string.manual_time_kept else R.string.manual_time_unspecified),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -363,7 +358,7 @@ private fun RecordedDay(localDate: String, appending: Boolean) {
 /** A diary day's local date as a short weekday date ("Sat, Oct 24"), or the stored label if it does not parse. */
 @Composable
 internal fun dayDate(localDate: String): String {
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = LocalResources.current.locale
     return runCatching {
         LocalDate.parse(localDate).format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEMMMd"), locale))
     }.getOrDefault(localDate)

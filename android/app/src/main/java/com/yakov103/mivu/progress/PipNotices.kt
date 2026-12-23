@@ -216,15 +216,15 @@ class PipNoticeStore(private val preferences: SharedPreferences) {
 /** One short sentence for Pip's bubble. Whole sentences per case, so translations keep their grammar. */
 fun PipNotice.text(resources: Resources): String = when (this) {
     PipNotice.WelcomeBack -> resources.getString(R.string.pip_notice_welcome_back)
-    is PipNotice.BestWeek -> resources.getString(R.string.pip_notice_best_week, near, days)
-    is PipNotice.BetterWeek -> resources.getString(R.string.pip_notice_better_week, near, before)
+    is PipNotice.BestWeek -> resources.getQuantityString(R.plurals.pip_notice_best_week, days, near, days)
+    is PipNotice.BetterWeek -> resources.getQuantityString(R.plurals.pip_notice_better_week, near, near, before)
     is PipNotice.WeekendDrift -> resources.getString(if (over) R.string.pip_notice_weekend_over else R.string.pip_notice_weekend_under)
     is PipNotice.WeekdayDrift ->
         resources.getStringArray(if (over) R.array.pip_notice_weekday_over else R.array.pip_notice_weekday_under)[weekday.value - 1]
-    is PipNotice.LateDinners -> resources.getString(R.string.pip_notice_late_dinners, count)
-    is PipNotice.LateFirstMeal -> resources.getString(R.string.pip_notice_late_first_meal, count)
+    is PipNotice.LateDinners -> resources.getQuantityString(R.plurals.pip_notice_late_dinners, count, count)
+    is PipNotice.LateFirstMeal -> resources.getQuantityString(R.plurals.pip_notice_late_first_meal, count, count)
     is PipNotice.HalfLogged -> resources.getQuantityString(R.plurals.pip_notice_half_logged, count, count)
-    is PipNotice.ProteinShort -> resources.getString(R.string.pip_notice_protein_short, short, days)
+    is PipNotice.ProteinShort -> resources.getQuantityString(R.plurals.pip_notice_protein_short, days, short, days)
 }
 
 /** The one next step Pip offers: a chip title and the message it sends to Coach, in the person's voice. */

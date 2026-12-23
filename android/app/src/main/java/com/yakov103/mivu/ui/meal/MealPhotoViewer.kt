@@ -3,14 +3,11 @@ package com.yakov103.mivu.ui.meal
 import android.app.Activity
 import android.content.ContextWrapper
 import android.util.LruCache
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,9 +47,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -60,10 +60,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.center
-import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.MealPhoto
 import com.yakov103.mivu.diary.PhotoRole
@@ -112,9 +114,9 @@ internal fun photoZoom(zoom: Float, offset: Offset, focus: Offset, next: Float, 
 }
 
 /** Shown only when the owner chose before or after; most photos come from Coach or a shortcut with no timing. */
-internal val PhotoRole.timing get() = when (this) {
-    PhotoRole.before -> "Before eating"
-    PhotoRole.after -> "After eating"
+@get:StringRes internal val PhotoRole.timing: Int? get() = when (this) {
+    PhotoRole.before -> R.string.photo_before_eating
+    PhotoRole.after -> R.string.photo_after_eating
     PhotoRole.unspecified -> null
 }
 
@@ -128,8 +130,10 @@ internal fun MealPhotoViewer(photo: MealPhoto, busy: Boolean, load: suspend (UUI
     val (image, failed) = rememberPhoto(photo, load)
 
     fun zoomTo(next: Float, focus: Offset = Offset.Zero) = photoZoom(zoom, offset, focus, next, size).let { zoom = it.first; offset = it.second }
-    val percent = "${(zoom * 100).toInt()}%"
-    val timing = photo.role.timing
+    val percent = stringResource(R.string.photo_zoom_percent, (zoom * 100).toInt())
+    val timing = photo.role.timing?.let { stringResource(it) }
+    val spoken = stringResource(R.string.photo_meal_photo)
+    val zoomState = stringResource(R.string.photo_zoom_state, (zoom * 100).toInt())
     val onPhoto = Color.White
     val buttonColors = IconButtonDefaults.iconButtonColors(contentColor = onPhoto, disabledContentColor = onPhoto.copy(alpha = 0.38f))
 
@@ -139,11 +143,11 @@ internal fun MealPhotoViewer(photo: MealPhoto, busy: Boolean, load: suspend (UUI
             Column(Modifier.safeDrawingPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClose, Modifier.testTag("closeMealPhoto"), colors = buttonColors) {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = "Close")
+                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close))
                     }
-                    Text("Meal photo", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.photo_meal_photo), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                     IconButton({ confirmDelete = true }, Modifier.testTag("deleteViewedPhoto"), enabled = !busy, colors = buttonColors) {
-                        Icon(painterResource(R.drawable.ic_delete), contentDescription = "Delete photo")
+                        Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.photo_delete))
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().onSizeChanged { size = it }, contentAlignment = Alignment.Center) {
@@ -152,7 +156,7 @@ internal fun MealPhotoViewer(photo: MealPhoto, busy: Boolean, load: suspend (UUI
                             image, contentDescription = null, contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxSize()
                                 .testTag("mealPhotoZoom")
-                                .semantics { contentDescription = "Meal photo"; stateDescription = "Zoom ${(zoom * 100).toInt()} percent" }
+                                .semantics { contentDescription = spoken; stateDescription = zoomState }
                                 // Taps and pinches arrive in the viewer's own space; the zoom is measured from its centre.
                                 .pointerInput(Unit) {
                                     detectTapGestures(onDoubleTap = { tap -> zoomTo(if (zoom > 1f) 1f else 2f, tap - size.center.toOffset()) })
@@ -167,8 +171,8 @@ internal fun MealPhotoViewer(photo: MealPhoto, busy: Boolean, load: suspend (UUI
                         )
                         failed -> Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Photo unavailable", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text("The saved attachment could not be displayed.", style = MaterialTheme.typography.bodyMedium,
+                            Text(stringResource(R.string.photo_unavailable), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.photo_unavailable_detail), style = MaterialTheme.typography.bodyMedium,
                                 color = onPhoto.copy(alpha = 0.72f))
                         }
                         else -> CircularProgressIndicator(color = onPhoto)
@@ -176,24 +180,24 @@ internal fun MealPhotoViewer(photo: MealPhoto, busy: Boolean, load: suspend (UUI
                 }
                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (timing != null) Text("Photo timing: $timing", style = MaterialTheme.typography.bodyMedium, color = onPhoto.copy(alpha = 0.72f))
+                    if (timing != null) Text(stringResource(R.string.photo_timing, timing), style = MaterialTheme.typography.bodyMedium, color = onPhoto.copy(alpha = 0.72f))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         IconButton({ zoomTo(zoom - 1) }, Modifier.testTag("zoomOutPhoto"), enabled = zoom > 1f, colors = buttonColors) {
-                            Icon(painterResource(R.drawable.ic_zoom_out), contentDescription = "Zoom out")
+                            Icon(painterResource(R.drawable.ic_zoom_out), contentDescription = stringResource(R.string.photo_zoom_out))
                         }
                         Text(percent, Modifier.widthIn(min = 56.dp).testTag("photoZoomLevel"), style = MaterialTheme.typography.titleMedium.tabular(),
                             textAlign = TextAlign.Center)
                         IconButton({ zoomTo(zoom + 1) }, Modifier.testTag("zoomInPhoto"), enabled = zoom < MAX_ZOOM, colors = buttonColors) {
-                            Icon(painterResource(R.drawable.ic_zoom_in), contentDescription = "Zoom in")
+                            Icon(painterResource(R.drawable.ic_zoom_in), contentDescription = stringResource(R.string.photo_zoom_in))
                         }
                     }
                 }
             }
         }
         if (confirmDelete) ConfirmDelete(
-            title = "Delete this photo?",
-            message = "Only this photo will be removed. The meal and its notes are kept.",
-            action = "Delete photo",
+            title = stringResource(R.string.photo_delete_title),
+            message = stringResource(R.string.photo_delete_message),
+            action = stringResource(R.string.photo_delete),
             tag = "confirmDeletePhoto",
             onConfirm = { confirmDelete = false; onDelete() },
             onDismiss = { confirmDelete = false },
@@ -227,6 +231,6 @@ internal fun ConfirmDelete(title: String, message: String, action: String, tag: 
                 Text(action)
             }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

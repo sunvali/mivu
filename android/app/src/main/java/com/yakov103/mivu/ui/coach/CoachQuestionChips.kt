@@ -1,5 +1,7 @@
 package com.yakov103.mivu.ui.coach
 
+import androidx.compose.ui.res.stringResource
+import com.yakov103.mivu.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,24 +51,28 @@ fun CoachQuestionChips(
     onPick: (CoachReply.Target, String, String) -> Unit,
 ) {
     val first = question.candidates.firstOrNull() ?: return
+    val unnamed = stringResource(R.string.meal)
     if (question.kind == CoachClarification.confirm) {
-        val meal = mealID(first)?.let { id -> meals.firstOrNull { it.id == id } }?.let { name(it, CoachReply.Target.Meal(it.id)) } ?: "Meal"
+        val meal = mealID(first)?.let { id -> meals.firstOrNull { it.id == id } }?.let { name(it, CoachReply.Target.Meal(it.id), unnamed) } ?: unnamed
+        val removeIt = stringResource(R.string.coach_remove_it)
+        val keepIt = stringResource(R.string.coach_keep_it)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton({ onPick(first, "Remove it", meal) }, Modifier.weight(1f).heightIn(min = 48.dp), enabled,
+            OutlinedButton({ onPick(first, removeIt, meal) }, Modifier.weight(1f).heightIn(min = 48.dp), enabled,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)) { Text("Remove") }
-            OutlinedButton({ onPick(first, "Keep it", meal) }, Modifier.weight(1f).heightIn(min = 48.dp), enabled) { Text("Keep") }
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.remove)) }
+            OutlinedButton({ onPick(first, keepIt, meal) }, Modifier.weight(1f).heightIn(min = 48.dp), enabled) { Text(stringResource(R.string.coach_keep)) }
         }
         return
     }
     val context = LocalContext.current
     val deviceZone = LocalDeviceZone.current
-    fun time(meal: DiaryMeal) = if (meal.timePrecision == MealTimePrecision.dateOnly) MealTime("Time unspecified", "Time unspecified")
+    val unspecified = stringResource(R.string.time_unspecified)
+    fun time(meal: DiaryMeal) = if (meal.timePrecision == MealTimePrecision.dateOnly) MealTime(unspecified, unspecified)
         else mealTime(context, meal, deviceZone)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         question.candidates.forEach { target ->
             val meal = mealID(target)?.let { id -> meals.firstOrNull { it.id == id } } ?: return@forEach
-            val title = name(meal, target)
+            val title = name(meal, target, unnamed)
             Surface(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("coachQuestionChip")
                     .clickable(enabled, role = Role.Button) { onPick(target, title, title) }
@@ -93,7 +99,7 @@ private fun mealID(target: CoachReply.Target) = when (target) {
     else -> null
 }
 
-private fun name(meal: DiaryMeal, target: CoachReply.Target): String {
+private fun name(meal: DiaryMeal, target: CoachReply.Target, unnamed: String): String {
     if (target is CoachReply.Target.Item) meal.items.firstOrNull { it.id == target.itemID }?.let { return it.name }
-    return meal.items.take(3).joinToString(", ") { it.name }.ifEmpty { "Meal" }
+    return meal.items.take(3).joinToString(", ") { it.name }.ifEmpty { unnamed }
 }

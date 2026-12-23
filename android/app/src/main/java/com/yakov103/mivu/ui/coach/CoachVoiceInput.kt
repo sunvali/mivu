@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.coach
 
+import com.yakov103.mivu.R
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -32,7 +33,8 @@ class CoachVoiceInput(
     private val _levels = MutableStateFlow(SILENT)
     val levels: StateFlow<List<Float>> = _levels.asStateFlow()
     private val _note = MutableStateFlow(if (available) null else UNAVAILABLE)
-    val note: StateFlow<String?> = _note.asStateFlow()
+    /** A string resource. */
+    val note: StateFlow<Int?> = _note.asStateFlow()
 
     private var release: (() -> Unit)? = null
     private var draft = ""
@@ -102,9 +104,9 @@ class CoachVoiceInput(
     }
 
     companion object {
-        const val PERMISSION = "Allow microphone access in Settings to log by voice."
-        const val UNAVAILABLE = "Voice input isn't available on this phone. Type, or use the keyboard microphone."
-        const val STOPPED = "Voice input stopped. Your text is kept."
+        val PERMISSION = R.string.voice_permission
+        val UNAVAILABLE = R.string.voice_unavailable
+        val STOPPED = R.string.voice_stopped
         const val WAVE_BARS = 3
         private val SILENT = List(WAVE_BARS) { 0f }
 
