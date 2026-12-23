@@ -93,17 +93,25 @@ import UIKit
     }
 
     /// Keeps the Coach worker running after the app leaves the screen; onExpire runs if iOS ends the time first.
-    func continueCoachInBackground(onExpire: @escaping @MainActor () -> Void = {}) {
+    func continueCoachInBackground(onExpire: @escaping @MainActor () -> Void = {},
+                                   beginTask: (@escaping @MainActor () -> Void) -> UIBackgroundTaskIdentifier = { expiration in
+                                       UIApplication.shared.beginBackgroundTask(withName: "Finish saved meal") { expiration() }
+                                   },
+                                   endTask: @escaping @MainActor (UIBackgroundTaskIdentifier) -> Void = { UIApplication.shared.endBackgroundTask($0) }) {
         coach.continueInBackground(begin: { expire in
-            backgroundLease = UIApplication.shared.beginBackgroundTask(withName: "Finish saved meal") {
+            var expired = false
+            let lease = beginTask {
+                expired = true
                 onExpire()
                 expire() // handler runs on the main actor and must end the task before returning
             }
-            return backgroundLease != .invalid
+            // iOS may expire the task before beginBackgroundTask returns, when `end` had no lease to end yet.
+            if expired { if lease != .invalid { endTask(lease) } } else { backgroundLease = lease }
+            return lease != .invalid
         }, end: { [weak self] in
             guard let self, backgroundLease != .invalid else { return }
             let lease = backgroundLease; backgroundLease = .invalid
-            UIApplication.shared.endBackgroundTask(lease)
+            endTask(lease)
         })
     }
     func endCoachBackground() { coach.endBackgroundLease() }

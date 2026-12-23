@@ -77,7 +77,7 @@ enum CoachReplyLines {
         date(localDate)?.formatted(Date.FormatStyle(locale: locale, calendar: .gregorianUTC, timeZone: .gmt).month(.abbreviated).day()) ?? localDate
     }
 
-    private static func date(_ localDate: String) -> Date? {
+    static func date(_ localDate: String) -> Date? {
         try? Date(localDate, strategy: Date.ParseStrategy(format: "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)", timeZone: .gmt))
     }
 

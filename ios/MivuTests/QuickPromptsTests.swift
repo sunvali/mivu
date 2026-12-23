@@ -22,11 +22,34 @@ struct QuickPromptsTests {
     private func input(hour: Int = 12, todaysMeals: [MealReadModel] = [], recent: [RecentMeal] = [], kcalTarget: Double? = 1600,
                        proteinEaten: Double? = nil, proteinTarget: Double? = nil, weighedToday: Bool = false,
                        morningCardShowing: Bool = false, latest: QuickPromptLatest? = nil, limit: Int = 4, wide: Bool = false,
-                       hidden: Set<String> = [], notice: PipNotice? = nil, canSuggest: Bool = true) -> QuickPromptInput {
+                       hidden: Set<String> = [], notice: PipNotice? = nil, canSuggest: Bool = true,
+                       kitchenPromptsShowing: Bool = false) -> QuickPromptInput {
         QuickPromptInput(hour: hour, today: "2026-11-17", yesterday: "2026-11-16", calendar: calendar, todaysMeals: todaysMeals,
                          recent: recent, kcalEaten: nil, kcalTarget: kcalTarget, proteinEaten: proteinEaten, proteinTarget: proteinTarget,
                          weighedToday: weighedToday, morningCardShowing: morningCardShowing, latest: latest, limit: limit, wide: wide, hidden: hidden,
-                         notice: notice, canSuggest: canSuggest)
+                         notice: notice, canSuggest: canSuggest, kitchenPromptsShowing: kitchenPromptsShowing)
+    }
+
+    @Test func kitchenOffersIngredientAndPortionForTheMeal() {
+        let chips = QuickPrompts.kitchen(for: meal(hour: 13), calendar: calendar)
+        #expect(chips.map(\.id) == ["kitchen.ingredient", "kitchen.portion"])
+        #expect(chips.map(\.action) == [.fill("Add an ingredient to lunch: "), .fill("Change the lunch portion: ")])
+    }
+
+    @Test func kitchenOffersNothingWithoutAMeal() {
+        #expect(QuickPrompts.kitchen(for: nil, calendar: calendar).isEmpty)
+    }
+
+    @Test func kitchenPromptsSuppressDuplicatePortionFollowUpWhileKeepingOthers() {
+        let lunch = meal(hour: 13, minute: 10)
+        let followUps = QuickPrompts.choose(input(hour: 13, todaysMeals: [lunch],
+            latest: .meal(id: lunch.id, items: committed(lunch), localDate: "2026-11-17"), kitchenPromptsShowing: true))
+        #expect(followUps.map(\.id) == ["ask.calories", "add.drink"])
+        let noGoal = QuickPrompts.choose(input(hour: 13, todaysMeals: [lunch], kcalTarget: nil,
+            latest: .meal(id: lunch.id, items: committed(lunch), localDate: "2026-11-17"), kitchenPromptsShowing: true))
+        #expect(noGoal.map(\.id) == ["ask.balanced", "add.drink"])
+        let slot = QuickPrompts.choose(input(hour: 13, todaysMeals: [lunch], kitchenPromptsShowing: true))
+        #expect(slot.map(\.id) == ["ask.calories", "log.snack", "log.weight", "ask.better"])
     }
 
     @Test func offerChipLeadsTheRow() throws {

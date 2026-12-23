@@ -33,6 +33,7 @@ final class MemoryCredentialStore: CredentialStoring, @unchecked Sendable {
         try lock.withLock {
             if shouldFailDeletes { throw CredentialStoreError.invalidRecord }
             records[registrationID] = nil
+            mappings[registrationID] = nil
         }
     }
     var writes: Int { lock.withLock { writeCount } }
@@ -226,6 +227,23 @@ extension SessionTests {
         let fetched = log.requests.filter { $0.url?.path == "/.well-known/jwks.json" }
         #expect(fetched.count == 2)
         #expect(fetched.allSatisfy { $0.url?.absoluteString == "https://auth.openai.com/.well-known/jwks.json" })
+        #expect(fetched.allSatisfy { $0.cachePolicy == .reloadIgnoringLocalCacheData })
+    }
+
+    @Test func corruptJWKSIsRefetchedAndNeverTrusted() async throws {
+        let fixture = try SyntheticIdentityToken()
+        let keys = fixture.jwks
+        let reply = try tokenReply(idToken: fixture.token())
+        let log = SessionRequestLog()
+        let session = AuthSession(session: syntheticSession { request in
+            log.add(request)
+            guard request.url?.path == "/.well-known/jwks.json" else { return reply }
+            let count = log.requests.filter { $0.url?.path == "/.well-known/jwks.json" }.count
+            return SessionReply(status: 200, data: count == 1 ? Data("<html>synthetic portal</html>".utf8) : keys)
+        }, store: MemoryCredentialStore())
+        _ = try await session.establish(code: syntheticCode(), verifier: "synthetic-verifier", nonce: fixture.nonce, now: fixture.now)
+        _ = try await session.establish(code: syntheticCode(), verifier: "synthetic-verifier", nonce: fixture.nonce, now: fixture.now)
+        #expect(log.requests.filter { $0.url?.path == "/.well-known/jwks.json" }.count == 2)
     }
 
     @Test func returningAccountSubjectMismatchPreservesOldRegistration() async throws {
@@ -378,7 +396,7 @@ extension SessionTests {
         #expect(await session.snapshot() == nil)
         #expect(try store.load(registrationID: old.registrationID) == nil)
         #expect(try store.load(registrationID: other.registrationID) == other)
-        #expect(try store.registrations().count == 2)
+        #expect(try store.registrations().map(\.id) == [other.registrationID])
     }
 
     @Test(arguments: [true, false])
@@ -398,7 +416,7 @@ extension SessionTests {
         #expect(result == .unconfirmed)
         #expect(await session.snapshot() == nil)
         #expect(try store.load(registrationID: old.registrationID) == nil)
-        #expect(try store.registrations().count == 1)
+        #expect(try store.registrations().isEmpty)
         #expect(log.requests.first?.url?.absoluteString == "https://auth.openai.com/api/accounts/oauth/revoke")
         #expect(formFields(try #require(log.requests.first))["token_type_hint"] == "refresh_token")
     }
@@ -635,7 +653,11 @@ extension SessionTests {
         #expect(try store.load(registrationID: first.registrationID) == nil)
         #expect(try store.load(registrationID: second.registrationID) == second)
         #expect(try store.load(registrationID: third.registrationID) == third)
-        #expect(try store.registrations().count == 3)
+        #expect(try store.registrations().map(\.id).sorted() == [second.registrationID, third.registrationID].sorted())
+        #expect(SecItemAdd([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+            kSecAttrAccount as String: "registration:synthetic-corrupt", kSecAttrSynchronizable as String: false,
+            kSecValueData as String: Data("synthetic corrupt".utf8)] as CFDictionary, nil) == errSecSuccess)
+        #expect(try store.registrations().count == 2)
         #expect(try store.hostID() == host)
     }
 }
@@ -690,8 +712,9 @@ extension SessionTests {
         try await log.waitForRequest()
         #expect(try store.load(registrationID: old.registrationID) == nil)
         let renewed = try await session.establish(code: syntheticCode(), verifier: "synthetic-verifier",
-            nonce: fixture.nonce, returningRegistrationID: old.registrationID, now: fixture.now)
+            nonce: fixture.nonce, now: fixture.now)
         gate.signal()
+        #expect(renewed.registrationID == old.registrationID)
         #expect(try await logout.value == .unconfirmed)
         #expect(await session.snapshot()?.registrationID == renewed.registrationID)
         #expect(try store.load(registrationID: renewed.registrationID) != nil)
@@ -723,6 +746,6 @@ extension SessionTests {
         #expect(log.requests.count == 1)
         let restarted = AuthSession(session: transport, store: store)
         #expect(try await restarted.restore(registrationID: old.registrationID) == nil)
-        #expect(try store.registrations().count == 1)
+        #expect(try store.registrations().isEmpty)
     }
 }

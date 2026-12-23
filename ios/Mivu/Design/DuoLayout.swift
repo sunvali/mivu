@@ -9,6 +9,12 @@ enum DuoLayout {
         horizontal == .regular && size.width > size.height && !typeSize.isAccessibilitySize
     }
 
+    /// The closed Duo's outer screen and other short windows (keyboard excluded); zero is not measured yet.
+    static func isShort(height: CGFloat) -> Bool { height > 0 && height < 700 }
+
+    /// The anchor to scroll back to after a layout change: the first one on screen, in screen order.
+    static func firstVisible(_ order: [String], visible: Set<String>) -> String? { order.first(where: visible.contains) }
+
     enum Posture { case flat, book, table }
 
     /// Folded part-way, the crease's direction says how the Duo stands: an upright crease is a book,
@@ -31,6 +37,8 @@ extension EnvironmentValues {
     @Entry var duoPosture = DuoLayout.Posture.flat
     /// The window's real width class, kept before the root forces compact while upright.
     @Entry var windowSizeClass: UserInterfaceSizeClass? = nil
+    /// True while `DuoBeside` is actively presenting its secondary column beside primary.
+    @Entry var duoSidePaneActive = false
 }
 
 /// Measures the window and publishes the Duo layout. While not wide it forces the compact
@@ -152,6 +160,7 @@ struct DuoBeside<Primary: View, Secondary: View>: View {
             secondary
                 .environment(\.isWideLayout, false)
                 .environment(\.horizontalSizeClass, .compact)
+                .environment(\.duoSidePaneActive, isWide && !fills)
         }
         .background(Color.diaryCanvas)
         // Turning upright or folding ends it, so the control never claims a state the screen cannot show.
@@ -173,4 +182,37 @@ private struct DuoReadableWidth: ViewModifier {
 extension View {
     /// Caps upright inner-display content at a readable width; a no-op everywhere else.
     func duoReadableWidth() -> some View { modifier(DuoReadableWidth()) }
+}
+
+/// Keeps the reader's place when the Duo turns or folds and a screen swaps its one column for two (or back):
+/// anchors report whether they are on screen, and the new scroll views move to the first one that was.
+/// A plain class on purpose: visibility changes on every scroll and must not redraw the screen.
+@MainActor final class DuoScrollMemory {
+    fileprivate var visible: Set<String> = []
+    fileprivate var pending: String?
+    /// Call when the layout changes, with the anchors in screen order.
+    func layoutChanged(order: [String]) {
+        pending = DuoLayout.firstVisible(order, visible: visible)
+        visible = []
+        // Every new scroll view gets its chance; then the place is spent, so coming back from a pushed screen never jumps.
+        Task { try? await Task.sleep(for: .milliseconds(400)); pending = nil }
+    }
+}
+
+extension View {
+    /// Marks a row or card the screen can scroll back to.
+    func duoScrollAnchor(_ id: String, in memory: DuoScrollMemory) -> some View {
+        self.id(id).onScrollVisibilityChange(threshold: 0.3) { shown in
+            if shown { memory.visible.insert(id) } else { memory.visible.remove(id) }
+        }
+    }
+    /// On a scroll view that replaces another after a layout change: moves to the remembered anchor if it holds it.
+    func duoRestoresScroll(_ memory: DuoScrollMemory) -> some View {
+        ScrollViewReader { proxy in
+            self.task {
+                try? await Task.sleep(for: .milliseconds(50))
+                if let anchor = memory.pending { proxy.scrollTo(anchor, anchor: .top) }
+            }
+        }
+    }
 }

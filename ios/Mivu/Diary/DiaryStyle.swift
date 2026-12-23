@@ -24,9 +24,9 @@ struct DiarySummaryCardStyle: ViewModifier {
 }
 
 extension View {
-    func diarySummaryCard(padding: CGFloat = 20, fill: Color = .diarySurface) -> some View {
+    func diarySummaryCard(padding: CGFloat = 20, fill: Color = .diarySurface, verticalInset: CGFloat = 8) -> some View {
         modifier(DiarySummaryCardStyle(padding: padding, fill: fill))
-            .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
+            .listRowInsets(EdgeInsets(top: verticalInset, leading: 20, bottom: verticalInset, trailing: 20))
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
     }

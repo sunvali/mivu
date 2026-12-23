@@ -236,6 +236,21 @@ mark Health and fitness › Health info as collected, not shared, optional, for
 this feature. The email fallback is sent by the person, from their own email
 app.
 
+**Send feedback**: when the person sends feedback from Settings › Support, the
+type (bug, idea or question), their message, an optional reply email, the app
+version and build, the Android version, the device model, the language and,
+after a failed Coach turn, a short error code (`coach_network`,
+`coach_session` or `coach_other`) go to Mivu's own inbox through the reports
+worker (Cloudflare, a service provider). The form shows everything except the
+message and email before sending, and never adds diary data. Declare Personal
+info › Email address (only when typed), App activity › Other user-generated
+content and App info and performance › Diagnostics as collected, not shared,
+optional, for App functionality (**owner to confirm** against the live form).
+The message can mention the person's meals, so also mark Health and fitness ›
+Health info as collected, not shared, optional, for this feature. The email
+fallback is sent by the person, from their own email app. **Owner task:**
+`https://mivuapp.com/privacy/android` must mention Send feedback before release.
+
 ## Health apps declaration (draft)
 
 - Features: nutrition and calorie tracking; weight management; activity
@@ -243,8 +258,10 @@ app.
 - Not a medical device; no diagnosis, treatment or medical claims.
 - Disclaimers in the app: "estimates, not medical advice" in Settings, on the
   onboarding targets step and in the empty Coach. Onboarding keeps weight-loss
-  targets to a healthy BMI (not below 18.5), at most 0.75 kg a week, and never
-  below 1200 kcal; minimum age 18. Those limits apply to the targets setup
+  targets to a healthy BMI (not below 18.5), at most 0.75 kg a week and never
+  more than 1% of body weight a week, and never below 1,200 kcal (female),
+  1,500 (male) or 1,350 (sex not given); a "Pregnant or breastfeeding" choice
+  keeps weight steady instead of setting a deficit; minimum age 18. Those limits apply to the targets setup
   proposes; a person can later edit their own goal to any value, by hand or
   by asking Coach.
 - No Health Connect access and no sensor, activity or location permissions. The camera (meal photos) and

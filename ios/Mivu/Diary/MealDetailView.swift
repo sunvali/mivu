@@ -1,24 +1,180 @@
+import Observation
 import SwiftUI
+
+/// Editable state for one food item, kept outside `MealDetailView` when the meal can move between Coach and its side pane.
+@MainActor @Observable final class FoodItemEditDraft: Identifiable {
+    let id = UUID()
+    /// The diary this editor was opened in: a later restore or profile selection makes it stale, even with identical IDs.
+    let ownership: DiarySelectionOwnership
+    let restoreGeneration: Int
+    let mealID: UUID
+    let item: FoodItem
+    let revision: Int?
+    let submissionID: UUID?
+    let plan: TrackingPlan?
+    var showDetails = false
+    var name: String
+    var quantity: String
+    var unit: String
+    var kcal: String
+    var carbs: String
+    var protein: String
+    var fat: String
+    var explicitNutrients: Set<String> = []
+    /// The portion groups as chosen here; nil until a chip is touched on a food that was never grouped.
+    var groups: [String]?
+
+    convenience init?(model: DiaryViewModel, mealID: UUID, item: FoodItem, revision: Int?, submissionID: UUID?, plan: TrackingPlan?) {
+        guard let selection = model.selection, !model.isChangingProfile else { return nil }
+        self.init(ownership: selection, restoreGeneration: model.restoreGeneration, mealID: mealID, item: item, revision: revision, submissionID: submissionID, plan: plan)
+    }
+
+    init(ownership: DiarySelectionOwnership, restoreGeneration: Int, mealID: UUID, item: FoodItem, revision: Int?, submissionID: UUID?, plan: TrackingPlan?) {
+        self.ownership = ownership; self.restoreGeneration = restoreGeneration
+        self.mealID = mealID; self.item = item; self.revision = revision; self.submissionID = submissionID; self.plan = plan
+        name = item.name; quantity = String(item.quantity); unit = item.unit
+        kcal = item.nutrition.kcal.map { String($0) } ?? ""
+        carbs = item.nutrition.carbs.map { String($0) } ?? ""
+        protein = item.nutrition.protein.map { String($0) } ?? ""
+        fat = item.nutrition.fat.map { String($0) } ?? ""
+        groups = item.groups
+    }
+
+    func setNutrient(_ key: String, to value: String) {
+        switch key {
+        case "kcal": kcal = value
+        case "carbs": carbs = value
+        case "protein": protein = value
+        case "fat": fat = value
+        default: return
+        }
+        explicitNutrients.insert(key)
+    }
+
+    var hasChanges: Bool {
+        !explicitNutrients.isEmpty || groups != item.groups || name != item.name || quantity != String(item.quantity) || unit != item.unit
+            || kcal != (item.nutrition.kcal.map { String($0) } ?? "")
+            || carbs != (item.nutrition.carbs.map { String($0) } ?? "")
+            || protein != (item.nutrition.protein.map { String($0) } ?? "")
+            || fat != (item.nutrition.fat.map { String($0) } ?? "")
+    }
+
+    func isCurrent(in model: DiaryViewModel) -> Bool {
+        model.selection == ownership && model.restoreGeneration == restoreGeneration && !model.isChangingProfile
+    }
+
+    /// Writes for the diary the editor was opened in; `change` then refuses if the selection moves while it runs.
+    private func write(in model: DiaryViewModel, _ operation: (UUID) async throws -> Void) async -> Bool {
+        guard isCurrent(in: model) else { return false }
+        let owner = ownership.identity.profileID
+        return await model.change { try await operation(owner) } && isCurrent(in: model)
+    }
+
+    func save(_ updated: FoodItem, explicitNutrients: Set<String>, in model: DiaryViewModel) async -> Bool {
+        await write(in: model) { owner in
+            try await model.store.editItem(mealID: mealID, item: updated.droppingChecks(ifRenamedFrom: item), explicitNutrients: explicitNutrients,
+                                           reviewSubmissionID: submissionID, expectedRevision: revision, expectedProfileID: owner)
+        }
+    }
+
+    func deleteFood(in model: DiaryViewModel) async -> Bool {
+        guard let revision else { return false }
+        return await write(in: model) { owner in try await model.store.deleteItem(mealID: mealID, itemID: item.id, expectedRevision: revision, expectedProfileID: owner) }
+    }
+
+    func deleteMeal(in model: DiaryViewModel) async -> Bool {
+        await write(in: model) { owner in try await model.store.deleteMeal(mealID, expectedProfileID: owner) }
+    }
+
+    func number(_ text: String) -> Double? { Double(text.replacingOccurrences(of: ",", with: ".")) }
+
+    var edited: FoodItem? {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !unit.isEmpty, let amount = number(quantity), amount >= 0, amount <= 100_000, amount.isFinite else { return nil }
+        let inputs = [kcal, carbs, protein, fat]
+        guard inputs.allSatisfy({ $0.isEmpty || number($0).map { $0 >= 0 && $0.isFinite && $0 <= 10_000_000 } == true }) else { return nil }
+        var updated = item
+        updated.name = name; updated.quantity = amount; updated.unit = unit; updated.groups = groups
+        let values = inputs.map(number)
+        updated.nutrition = NutritionValues(kcal: values[0], carbs: values[1], protein: values[2], fat: values[3])
+        guard (try? validateItems([updated])) != nil else { return nil }
+        return updated
+    }
+}
+
+/// Owns an active food-item editor above the Coach/side-pane split so rotating or folding keeps the sheet and unsaved edits.
+@MainActor @Observable final class FoodItemEditHost {
+    var active: FoodItemEditDraft?
+
+    func clear() { active = nil }
+
+    func reconcile(pane: CoachPane?) {
+        guard let active else { return }
+        if pane != .meal(active.mealID) { self.active = nil }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var foodItemEditHost: FoodItemEditHost? = nil
+}
+
+struct FoodItemEditorSheet: View {
+    @Bindable var model: DiaryViewModel
+    @Bindable var draft: FoodItemEditDraft
+    let openChat: OpenDiaryCoachAction
+    let onDismissMeal: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        let meal = model.meal(draft.mealID)
+        let saved = draft.submissionID == nil && meal?.state == .saved
+        let several = (meal?.items.count ?? 0) > 1
+        FoodItemEditor(draft: draft, errorMessage: { model.errorMessage },
+                       deleteFood: saved && several ? { await draft.deleteFood(in: model) } : nil,
+                       deleteMeal: saved && !several ? { await deleteMeal() } : nil,
+                       askPip: meal.map { meal in { askPip(about: draft.item, in: meal) } }) { updated, explicitNutrients in
+            await draft.save(updated, explicitNutrients: explicitNutrients, in: model)
+        }
+    }
+
+    private func deleteMeal() async -> Bool {
+        let deleted = await draft.deleteMeal(in: model)
+        if deleted { onDismissMeal() }
+        return deleted
+    }
+
+    private func askPip(about item: FoodItem, in meal: MealReadModel) {
+        guard draft.isCurrent(in: model) else { onClose(); return }
+        let selection = draft.ownership
+        let day = model.day(meal.dayID).map { DiaryWeek.format($0.localDate, "EEE d MMM") }
+        let text = day.map { String(localized: "About the \(item.name) from \($0): ") } ?? String(localized: "About the \(item.name): ")
+        let target: CoachSeekTarget = meal.sourceTurnID.map { .turn($0) } ?? .day(meal.dayID)
+        onClose()
+        let reply = CoachReply(target: .item(mealID: meal.id, itemID: item.id), excerpt: String(item.name.prefix(280)))
+        if openChat(target, draft: text, reply: reply, expectedSelection: selection) { onDismissMeal() }
+    }
+}
 
 struct MealDetailView: View {
     @Bindable var model: DiaryViewModel
     let mealID: UUID
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openDiaryCoach) private var openChat
+    @Environment(\.foodItemEditHost) private var foodItemEditHost
     @Environment(ChatGPTConnection.self) private var connection: ChatGPTConnection?
     @State private var showCorrection = false
     @State private var showManualNutrition = false
-    @State private var editedItem: FoodItem?
+    @State private var localFoodEdit: FoodItemEditDraft?
     @State private var checkedItem: FoodItem?
-    @State private var editingRevision: Int?
-    @State private var editingSubmissionID: UUID?
     private enum Deletion { case meal, photo(UUID), food(FoodItem, revision: Int) }
     @State private var deletion: Deletion?
     @State private var showMove = false
     @State private var showScale = false
     @State private var movedDayID: UUID?
     @State private var viewingPhoto: DiaryPhotoReference?
+    /// The photo shown beside the meal when sideways; nil means the first.
+    @State private var stagedPhotoID: UUID?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isWideLayout) private var isWide
     @AppStorage("portionsShowGrams", store: DiaryLaunch.defaults) private var showGrams = false
     /// This meal's own day decides, wherever the meal was opened from.
     private var dayPlan: TrackingPlan? { model.meal(mealID).flatMap { model.portionPlan(forDay: $0.dayID) } }
@@ -26,8 +182,12 @@ struct MealDetailView: View {
     var body: some View {
         Group {
             if let meal = model.meal(mealID), let snapshot = model.readModel {
+                // Sideways with photos, the photo stays in view on the left while the details scroll on the right.
+                // The list is `primary`, so it keeps its scroll and edits as the phone turns.
+                let photosBeside = isWide && !meal.photos.isEmpty
+                DuoSplit(showsSecondary: photosBeside, secondaryLeading: true) {
                 List {
-                    if let photo = meal.photos.first {
+                    if let photo = meal.photos.first, !photosBeside {
                         Section {
                             Button { viewingPhoto = photo } label: {
                                 DiaryPhotoPreview(model: model, reference: photo, height: 240)
@@ -48,7 +208,7 @@ struct MealDetailView: View {
                             ForEach(proposal.items, id: \.id) { item in itemRow(item, editable: true, reviewSubmissionID: review.id) }
                         }.listRowBackground(Color.diarySurface)
                     }
-                    if meal.photos.count > 1 {
+                    if meal.photos.count > 1, !photosBeside {
                         Section("Attached photos") {
                             ForEach(meal.photos, id: \.id) { photo in
                                 VStack(alignment: .leading, spacing: 8) {
@@ -142,6 +302,10 @@ struct MealDetailView: View {
                         } label: { Label("Meal actions", systemImage: "ellipsis") }
                     }
                 }
+                } secondary: {
+                    MealPhotoPane(model: model, photos: meal.photos, selectedID: $stagedPhotoID,
+                                  openFullScreen: { viewingPhoto = $0 }, delete: { deletion = .photo($0.photoID) })
+                }
             } else { ContentUnavailableView("Meal unavailable", systemImage: "fork.knife", description: Text("It may have been deleted or belong to another profile.")) }
         }
         .scrollContentBackground(.hidden).background(Color.diaryCanvas)
@@ -190,7 +354,10 @@ struct MealDetailView: View {
                 return await model.change { try await model.store.deletePhoto(mealID: mealID, photoID: photo.photoID, expectedProfileID: owner) }
             }
         }
-        .onChange(of: model.readModel?.profile.id) { _, _ in viewingPhoto = nil; movedDayID = nil }
+        .onChange(of: model.readModel?.profile.id) { _, _ in viewingPhoto = nil; movedDayID = nil; localFoodEdit = nil }
+        // A restore or a new selection makes an open editor stale even when the IDs match.
+        .onChange(of: model.selection) { _, _ in localFoodEdit = nil }
+        .onChange(of: model.restoreGeneration) { _, _ in localFoodEdit = nil }
         .sheet(isPresented: $showManualNutrition) {
             if let meal = model.meal(mealID), let day = model.day(meal.dayID) {
                 ManualNutritionView(model: model, target: .recorded(dayID: day.id, localDate: day.localDate, timeZoneID: day.timeZoneID), appendingTo: meal) { _ in }
@@ -204,17 +371,9 @@ struct MealDetailView: View {
                 if let meal = model.meal(mealID) { askPip(about: item, in: meal) }
             })
         }
-        .sheet(item: $editedItem) { item in
-            let meal = model.meal(mealID)
-            let saved = editingSubmissionID == nil && meal?.state == .saved
-            let several = (meal?.items.count ?? 0) > 1
-            FoodItemEditor(item: item, plan: dayPlan, errorMessage: { model.errorMessage },
-                           deleteFood: saved && several ? { await deleteFood(item, revision: editingRevision) } : nil,
-                           deleteMeal: saved && !several ? { await deleteMeal() } : nil,
-                           askPip: meal.map { meal in { askPip(about: item, in: meal) } }) { updated, explicitNutrients in
-            guard let owner = model.readModel?.profile.id else { return false }
-            return await model.change { try await model.store.editItem(mealID: mealID, item: updated.droppingChecks(ifRenamedFrom: item), explicitNutrients: explicitNutrients, reviewSubmissionID: editingSubmissionID, expectedRevision: editingRevision, expectedProfileID: owner) }
-        } }
+        .sheet(item: $localFoodEdit) { draft in
+            FoodItemEditorSheet(model: model, draft: draft, openChat: openChat, onDismissMeal: { dismiss() }, onClose: { localFoodEdit = nil })
+        }
         .alert(deletionTitle, isPresented: Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } }), presenting: deletion) { target in
             switch target {
             case .meal:
@@ -267,9 +426,13 @@ struct MealDetailView: View {
         let day = model.day(meal.dayID).map { DiaryWeek.format($0.localDate, "EEE d MMM") }
         let draft = item.map { item in day.map { String(localized: "About the \(item.name) from \($0): ") } ?? String(localized: "About the \(item.name): ") }
         let target: CoachSeekTarget = meal.sourceTurnID.map { .turn($0) } ?? .day(meal.dayID)
-        editedItem = nil
+        localFoodEdit = nil; foodItemEditHost?.clear()
         let reply = CoachReply(target: item.map { .item(mealID: meal.id, itemID: $0.id) } ?? .meal(mealID: meal.id), excerpt: String((item?.name ?? meal.displayTitle).prefix(280)))
         if openChat(target, draft: draft, reply: reply, expectedSelection: selection) { dismiss() }
+    }
+    private func beginEditing(_ item: FoodItem, revision: Int?, submissionID: UUID?) {
+        guard let draft = FoodItemEditDraft(model: model, mealID: mealID, item: item, revision: revision, submissionID: submissionID, plan: dayPlan) else { return }
+        if let foodItemEditHost { foodItemEditHost.active = draft } else { localFoodEdit = draft }
     }
     /// The person's own level for one check; the food's nutrition and amount stay as they are.
     private func setCheck(_ check: FoodCheck, to level: FoodCheck.Level, on item: FoodItem) async {
@@ -288,7 +451,7 @@ struct MealDetailView: View {
     private func foodRowActions(_ item: FoodItem, meal: MealReadModel) -> some View {
         HStack(spacing: 12) {
             Button {
-                editingRevision = meal.revision; editingSubmissionID = nil; editedItem = item
+                beginEditing(item, revision: meal.revision, submissionID: nil)
             } label: {
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -375,7 +538,7 @@ struct MealDetailView: View {
     private func itemRow(_ item: FoodItem, editable: Bool, reviewSubmissionID: UUID? = nil) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Button {
-                editingRevision = model.meal(mealID)?.revision; editingSubmissionID = reviewSubmissionID; editedItem = item
+                beginEditing(item, revision: model.meal(mealID)?.revision, submissionID: reviewSubmissionID)
             } label: {
                 VStack(alignment: .leading, spacing: 8) {
                     if typeSize.isAccessibilitySize {
@@ -463,7 +626,9 @@ private struct MoveMealSheet: View {
         do {
             let page = try await model.store.diaryHistory(before: historyCursor, expectedProfileID: ownerID)
             guard model.readModel?.profile.id == ownerID else { return }
-            destinations = page.days.map(\.day); historyCursor = page.cursor
+            // Earlier pages add to the list, so the days already shown (and a chosen one) stay.
+            destinations += page.days.map(\.day).filter { day in !destinations.contains { $0.id == day.id } }
+            historyCursor = page.hasMore ? page.cursor : nil
             if let original = model.day(originalDayID), !destinations.contains(where: { $0.id == originalDayID }) { destinations.append(original) }
         } catch { model.errorMessage = error.localizedDescription }
     }
@@ -546,7 +711,7 @@ private struct ScaleMealSheet: View {
 }
 
 private struct FoodItemEditor: View {
-    let item: FoodItem
+    @Bindable var draft: FoodItemEditDraft
     let save: (FoodItem, Set<String>) async -> Bool
     let errorMessage: () -> String?
     /// Nil for estimate items under review; set exactly one of the two deletes for saved foods.
@@ -554,67 +719,48 @@ private struct FoodItemEditor: View {
     var deleteMeal: (() async -> Bool)? = nil
     var askPip: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
-    @State private var showDetails = false
     @State private var confirmDelete = false
-    @State private var name: String
-    @State private var quantity: String
-    @State private var unit: String
-    @State private var kcal: String
-    @State private var carbs: String
-    @State private var protein: String
-    @State private var fat: String
-    @State private var explicitNutrients: Set<String> = []
-    /// The portion groups as chosen here; nil until a chip is touched on a food that was never grouped.
-    @State private var groups: [String]?
-    /// The plan of the meal's day, whichever way Today is flipped: a count can be fixed while reading grams.
-    let plan: TrackingPlan?
     @State private var saving = false
     @State private var showDiscard = false
     @FocusState private var editingField: String?
     @Environment(\.dynamicTypeSize) private var typeSize
-    init(item: FoodItem, plan: TrackingPlan? = nil, errorMessage: @escaping () -> String?, deleteFood: (() async -> Bool)? = nil, deleteMeal: (() async -> Bool)? = nil,
+    init(draft: FoodItemEditDraft, errorMessage: @escaping () -> String?, deleteFood: (() async -> Bool)? = nil, deleteMeal: (() async -> Bool)? = nil,
          askPip: (() -> Void)? = nil, save: @escaping (FoodItem, Set<String>) async -> Bool) {
-        self.item = item; self.plan = plan; self.save = save; self.errorMessage = errorMessage
+        self.draft = draft; self.save = save; self.errorMessage = errorMessage
         self.deleteFood = deleteFood; self.deleteMeal = deleteMeal; self.askPip = askPip
-        _name = State(initialValue: item.name); _quantity = State(initialValue: String(item.quantity)); _unit = State(initialValue: item.unit)
-        _kcal = State(initialValue: item.nutrition.kcal.map { String($0) } ?? "")
-        _carbs = State(initialValue: item.nutrition.carbs.map { String($0) } ?? "")
-        _protein = State(initialValue: item.nutrition.protein.map { String($0) } ?? "")
-        _fat = State(initialValue: item.nutrition.fat.map { String($0) } ?? "")
-        _groups = State(initialValue: item.groups)
     }
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Text(name.isEmpty ? item.name : name).font(.title2.weight(.semibold)).padding(.vertical, 4)
-                    nutrientField(String(localized: "Amount"), text: $quantity, identifier: "itemQuantity")
-                    LabeledContent("Unit") { TextField("Unit", text: $unit).multilineTextAlignment(.trailing).focused($editingField, equals: "Unit") }
+                    Text(draft.name.isEmpty ? draft.item.name : draft.name).font(.title2.weight(.semibold)).padding(.vertical, 4)
+                    nutrientField(String(localized: "Amount"), text: $draft.quantity, identifier: "itemQuantity")
+                    LabeledContent("Unit") { TextField("Unit", text: $draft.unit).multilineTextAlignment(.trailing).focused($editingField, equals: "Unit") }
                     portionChips
                 } header: { Text("Amount eaten") }
-                if let plan { countsAs(plan) }
+                if let plan = draft.plan { countsAs(plan) }
                 Section { preview } header: { Text("This food") }
                 Section {
-                    Button { withAnimation(.snappy) { showDetails.toggle() } } label: {
+                    Button { withAnimation(.snappy) { draft.showDetails.toggle() } } label: {
                         HStack {
                             Text("More details")
                             Spacer()
-                            Image(systemName: "chevron.down").rotationEffect(.degrees(showDetails ? 180 : 0)).accessibilityHidden(true)
+                            Image(systemName: "chevron.down").rotationEffect(.degrees(draft.showDetails ? 180 : 0)).accessibilityHidden(true)
                         }.frame(minHeight: 44)
                     }
-                    .accessibilityValue(showDetails ? String(localized: "Expanded") : String(localized: "Collapsed")).accessibilityIdentifier("foodMoreDetails")
-                    if showDetails {
-                        TextField("Name", text: $name).focused($editingField, equals: "Name")
-                        nutrientField(String(localized: "Energy (kcal)"), text: nutrientBinding("kcal", $kcal), identifier: "itemCalories")
-                        nutrientField(String(localized: "Protein (g)"), text: nutrientBinding("protein", $protein))
-                        nutrientField(String(localized: "Carbs (g)"), text: nutrientBinding("carbs", $carbs))
-                        nutrientField(String(localized: "Fat (g)"), text: nutrientBinding("fat", $fat))
-                        Text(item.sourceCaption).foregroundStyle(Color.diarySecondary)
-                        if !item.reference.isEmpty { Text(item.reference).font(.subheadline).foregroundStyle(Color.diarySecondary) }
-                        if item.uncertain { Label("Portion or nutrients are uncertain", systemImage: "info.circle").font(.subheadline).foregroundStyle(Color.diarySecondary) }
+                    .accessibilityValue(draft.showDetails ? String(localized: "Expanded") : String(localized: "Collapsed")).accessibilityIdentifier("foodMoreDetails")
+                    if draft.showDetails {
+                        TextField("Name", text: $draft.name).focused($editingField, equals: "Name")
+                        nutrientField(String(localized: "Energy (kcal)"), text: nutrientBinding("kcal", $draft.kcal), identifier: "itemCalories")
+                        nutrientField(String(localized: "Protein (g)"), text: nutrientBinding("protein", $draft.protein))
+                        nutrientField(String(localized: "Carbs (g)"), text: nutrientBinding("carbs", $draft.carbs))
+                        nutrientField(String(localized: "Fat (g)"), text: nutrientBinding("fat", $draft.fat))
+                        Text(draft.item.sourceCaption).foregroundStyle(Color.diarySecondary)
+                        if !draft.item.reference.isEmpty { Text(draft.item.reference).font(.subheadline).foregroundStyle(Color.diarySecondary) }
+                        if draft.item.uncertain { Label("Portion or nutrients are uncertain", systemImage: "info.circle").font(.subheadline).foregroundStyle(Color.diarySecondary) }
                     }
                 } footer: {
-                    if showDetails { Text("Leave unknown values blank. Changing only the amount scales the recorded nutrients. Changes update this meal only.") }
+                    if draft.showDetails { Text("Leave unknown values blank. Changing only the amount scales the recorded nutrients. Changes update this meal only.") }
                 }
                 if askPip != nil || deleteFood != nil || deleteMeal != nil {
                     Section {
@@ -637,7 +783,7 @@ private struct FoodItemEditor: View {
                     Section { Label(LocalizedStringKey(message), systemImage: "exclamationmark.circle").foregroundStyle(Color.diaryError) }
                 }
             }
-            .confirmationDialog(deleteFood != nil ? String(localized: "Delete \(item.name)?") : String(localized: "Delete this meal?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+            .confirmationDialog(deleteFood != nil ? String(localized: "Delete \(draft.item.name)?") : String(localized: "Delete this meal?"), isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button(deleteFood != nil ? String(localized: "Delete food") : String(localized: "Delete meal"), role: .destructive) {
                     Task {
                         saving = true; defer { saving = false }
@@ -651,13 +797,13 @@ private struct FoodItemEditor: View {
             .scrollDismissesKeyboard(.interactively)
             .foregroundStyle(Color.diaryText).tint(.diaryAccent)
             .navigationTitle("Edit food").navigationBarTitleDisplayMode(.inline)
-            .interactiveDismissDisabled(hasChanges || saving)
+            .interactiveDismissDisabled(draft.hasChanges || saving)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { editingField = nil } }
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
                         editingField = nil
-                        if hasChanges { showDiscard = true } else { dismiss() }
+                        if draft.hasChanges { showDiscard = true } else { dismiss() }
                     }
                     .disabled(saving)
                     .alert("Discard changes?", isPresented: $showDiscard) {
@@ -666,17 +812,17 @@ private struct FoodItemEditor: View {
                     } message: { Text("The saved ingredient will keep its original values.") }
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") {
-                    guard var updated = edited else { return }
+                    guard var updated = draft.edited else { return }
                     updated.provenance = .user
-                    Task { saving = true; defer { saving = false }; if await save(updated, explicitNutrients) { dismiss() } }
-                }.disabled(edited == nil || saving).accessibilityIdentifier("saveItem") }
+                    Task { saving = true; defer { saving = false }; if await save(updated, draft.explicitNutrients) { dismiss() } }
+                }.disabled(draft.edited == nil || saving).accessibilityIdentifier("saveItem") }
             }
         }
     }
     /// Which portion groups this food counts in, for a person whose list differs from Pip's.
     private func countsAs(_ plan: TrackingPlan) -> some View {
-        let result = edited.flatMap { try? diaryCorrectedItem($0, previous: item, explicitNutrients: explicitNutrients) }
-        let pills = Portions.pills(groups: groups, nutrition: (result ?? item).nutrition, sizes: plan.sizes)
+        let result = draft.edited.flatMap { try? diaryCorrectedItem($0, previous: draft.item, explicitNutrients: draft.explicitNutrients) }
+        let pills = Portions.pills(groups: draft.groups, nutrition: (result ?? draft.item).nutrition, sizes: plan.sizes)
         let counted = pills.isEmpty ? "0" : pills.map(\.text).joined(separator: " · ")
         func chip(_ title: String, selected: Bool, id: String, action: @escaping () -> Void) -> some View {
             Button(action: action) {
@@ -688,9 +834,9 @@ private struct FoodItemEditor: View {
         }
         let chips = Group {
             ForEach(FoodGroup.allCases, id: \.self) { group in
-                chip(group.title, selected: groups?.contains(group.rawValue) == true, id: "countsAs-" + group.rawValue) { groups = Portions.toggling(group, in: groups) }
+                chip(group.title, selected: draft.groups?.contains(group.rawValue) == true, id: "countsAs-" + group.rawValue) { draft.groups = Portions.toggling(group, in: draft.groups) }
             }
-            chip(Portions.Pill.free.text, selected: groups == [], id: "countsAs-free") { groups = [] }
+            chip(Portions.Pill.free.text, selected: draft.groups == [], id: "countsAs-free") { draft.groups = [] }
         }
         return Section {
             // Four chips do not fit side by side at accessibility sizes.
@@ -704,10 +850,10 @@ private struct FoodItemEditor: View {
     private var portionChips: some View {
         HStack(spacing: 8) {
             ForEach([(0.5, "½×", String(localized: "Half")), (1, "1×", String(localized: "Original")), (1.5, "1½×", String(localized: "One and a half")), (2, "2×", String(localized: "Double"))], id: \.0) { factor, title, spoken in
-                let value = item.quantity * factor
-                let selected = number(quantity) == value
+                let value = draft.item.quantity * factor
+                let selected = draft.number(draft.quantity) == value
                 Button {
-                    quantity = String(value)
+                    draft.quantity = String(value)
                 } label: {
                     Text(title).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(selected ? Color.diaryActionText : Color.diaryText)
@@ -723,7 +869,7 @@ private struct FoodItemEditor: View {
     }
     /// What saving would record, using the same scaling rule as the store.
     private var preview: some View {
-        let result = edited.flatMap { try? diaryCorrectedItem($0, previous: item, explicitNutrients: explicitNutrients) }
+        let result = draft.edited.flatMap { try? diaryCorrectedItem($0, previous: draft.item, explicitNutrients: draft.explicitNutrients) }
         let kcalText = result?.nutrition.kcal.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—"
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -751,17 +897,9 @@ private struct FoodItemEditor: View {
         }
         .accessibilityElement(children: .combine)
     }
-    private var hasChanges: Bool {
-        !explicitNutrients.isEmpty || groups != item.groups || name != item.name || quantity != String(item.quantity) || unit != item.unit
-            || kcal != (item.nutrition.kcal.map { String($0) } ?? "")
-            || carbs != (item.nutrition.carbs.map { String($0) } ?? "")
-            || protein != (item.nutrition.protein.map { String($0) } ?? "")
-            || fat != (item.nutrition.fat.map { String($0) } ?? "")
-    }
     private func nutrientBinding(_ key: String, _ value: Binding<String>) -> Binding<String> {
         Binding(get: { value.wrappedValue }, set: { newValue in
-            value.wrappedValue = newValue
-            explicitNutrients.insert(key)
+            draft.setNutrient(key, to: newValue)
         })
     }
     private func nutrientField(_ title: String, text: Binding<String>, identifier: String = "") -> some View {
@@ -782,24 +920,140 @@ private struct FoodItemEditor: View {
             .monospacedDigit().focused($editingField, equals: title).accessibilityIdentifier(identifier)
             .accessibilityLabel(title)
     }
-    private func number(_ text: String) -> Double? { Double(text.replacingOccurrences(of: ",", with: ".")) }
-    private var edited: FoodItem? {
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !unit.isEmpty, let amount = number(quantity), amount >= 0, amount <= 100_000, amount.isFinite else { return nil }
-        let inputs = [kcal, carbs, protein, fat]
-        guard inputs.allSatisfy({ $0.isEmpty || number($0).map { $0 >= 0 && $0.isFinite && $0 <= 10_000_000 } == true }) else { return nil }
-        var updated = item
-        updated.name = name; updated.quantity = amount; updated.unit = unit; updated.groups = groups
-        let values = inputs.map(number)
-        updated.nutrition = NutritionValues(kcal: values[0], carbs: values[1], protein: values[2], fat: values[3])
-        guard (try? validateItems([updated])) != nil else { return nil }
-        return updated
+}
+
+/// Sideways: one large zoomable photo, with the meal's other photos (before and after eating, when marked) to switch between.
+private struct MealPhotoPane: View {
+    @Bindable var model: DiaryViewModel
+    let photos: [DiaryPhotoReference]
+    @Binding var selectedID: UUID?
+    let openFullScreen: (DiaryPhotoReference) -> Void
+    let delete: (DiaryPhotoReference) -> Void
+    @State private var zoom: CGFloat = 1
+    private var selected: DiaryPhotoReference? { photos.first { $0.photoID == selectedID } ?? photos.first }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let selected {
+                MealPhotoStage(model: model, photo: selected, zoom: $zoom)
+                    .clipShape(RoundedRectangle(cornerRadius: 24))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                HStack(spacing: 8) {
+                    Text(selected.role.timing ?? String(localized: "Pinch to zoom")).font(.subheadline).foregroundStyle(Color.diarySecondary)
+                    Spacer(minLength: 8)
+                    Button(String(localized: "Full screen", comment: "Opens the meal photo full screen"), systemImage: "arrow.up.left.and.arrow.down.right") { openFullScreen(selected) }
+                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44).accessibilityIdentifier("viewMealPhoto")
+                    Button("Delete photo", systemImage: "trash", role: .destructive) { delete(selected) }
+                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44).accessibilityIdentifier("deleteStagedPhoto")
+                }
+                if photos.count > 1 { thumbnails(selected) }
+            }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 12)
+        .onChange(of: selected?.photoID) { zoom = 1 }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("mealPhotoPane")
+    }
+    private func thumbnails(_ selected: DiaryPhotoReference) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(photos) { photo in
+                    let current = photo.photoID == selected.photoID
+                    Button { selectedID = photo.photoID } label: {
+                        VStack(spacing: 4) {
+                            DiaryPhotoPreview(model: model, reference: photo, height: 64).frame(width: 84)
+                                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(current ? Color.diaryAccent : .clear, lineWidth: 3) }
+                            if let timing = photo.role.timing { Text(timing).font(.caption2).foregroundStyle(Color.diarySecondary).lineLimit(1) }
+                        }.frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(photo.role.timing.map { String(localized: "Meal photo, \($0)", comment: "Spoken label of a meal photo thumbnail with its timing, e.g. 'Meal photo, Before eating'") } ?? String(localized: "Meal photo"))
+                    .accessibilityAddTraits(current ? .isSelected : [])
+                    .accessibilityIdentifier("mealPhotoThumbnail")
+                }
+            }
+        }.scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+enum MealPhotoStageState {
+    case loading
+    case loaded(UIImage)
+    case unavailable
+
+    var isLoading: Bool { if case .loading = self { true } else { false } }
+    var isUnavailable: Bool { if case .unavailable = self { true } else { false } }
+}
+
+/// Loads one full-resolution meal photo while guarding against stale or cancelled fetches overwriting a newer photo.
+@MainActor @Observable final class MealPhotoStageLoader {
+    private(set) var state: MealPhotoStageState = .loading
+    private var activeRequestID = UUID()
+
+    func load(photo: DiaryPhotoReference, selection: DiarySelectionOwnership?, isChangingProfile: Bool,
+              currentSelection: @MainActor () -> DiarySelectionOwnership?,
+              currentChangingProfile: @MainActor () -> Bool,
+              fetch: @Sendable (DiaryPhotoReference, DiarySelectionOwnership) async throws -> Data) async {
+        let requestID = UUID()
+        activeRequestID = requestID
+        state = .loading
+        guard !isChangingProfile else { return }
+        guard let token = selection else { state = .unavailable; return }
+        do {
+            let data = try await fetch(photo, token)
+            guard !Task.isCancelled, activeRequestID == requestID, !currentChangingProfile(), currentSelection() == token else { return }
+            if let image = UIImage(data: data) { state = .loaded(image) } else { state = .unavailable }
+        } catch {
+            guard !Task.isCancelled, activeRequestID == requestID, !currentChangingProfile(), currentSelection() == token else { return }
+            state = .unavailable
+        }
+    }
+}
+
+/// A saved photo at full resolution, zoomed around the pinch point.
+private struct MealPhotoStage: View {
+    @Bindable var model: DiaryViewModel
+    let photo: DiaryPhotoReference
+    @Binding var zoom: CGFloat
+    @State private var loader = MealPhotoStageLoader()
+
+    private struct Request: Equatable {
+        let photo: DiaryPhotoReference.Identity
+        let selection: DiarySelectionOwnership?
+        let changing: Bool
+    }
+
+    var body: some View {
+        Group {
+            switch loader.state {
+            case .loading:
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityLabel("Loading photo")
+                    .accessibilityIdentifier("mealPhotoLoading")
+            case .loaded(let image):
+                ZoomablePhoto(image: image, zoom: $zoom)
+            case .unavailable:
+                ContentUnavailableView("Photo unavailable", systemImage: "photo", description: Text("The saved attachment could not be displayed."))
+            }
+        }
+        .onChange(of: photo.id) { zoom = 1 }
+        .task(id: Request(photo: photo.id, selection: model.selection, changing: model.isChangingProfile)) {
+            zoom = 1
+            let store = model.store
+            await loader.load(photo: photo, selection: model.selection, isChangingProfile: model.isChangingProfile,
+                              currentSelection: { model.selection }, currentChangingProfile: { model.isChangingProfile }) { photo, token in
+                let data = try await store.photoContent(photo, expectedProfileID: token.identity.profileID)
+                try await store.validateSelection(epoch: token.selectionEpoch, expectedProfileID: token.identity.profileID)
+                return data
+            }
+        }
     }
 }
 
 private struct MealPhotoViewer: View {
     @Bindable var model: DiaryViewModel
     let photo: DiaryPhotoReference
-    @State private var original: UIImage?
     let delete: () async -> Bool
     @Environment(\.dismiss) private var dismiss
     @State private var zoom: CGFloat = 1
@@ -808,11 +1062,7 @@ private struct MealPhotoViewer: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
-                if let original {
-                    ZoomablePhoto(image: original, zoom: $zoom)
-                } else {
-                    ContentUnavailableView("Photo unavailable", systemImage: "photo", description: Text("The saved attachment could not be displayed."))
-                }
+                MealPhotoStage(model: model, photo: photo, zoom: $zoom)
                 VStack(spacing: 8) {
                     if let timing = photo.role.timing { Text("Photo timing: \(timing)").font(.subheadline).foregroundStyle(Color.diarySecondary) }
                     HStack(spacing: 20) {
@@ -825,14 +1075,6 @@ private struct MealPhotoViewer: View {
                 }.padding(.horizontal, 20).padding(.bottom, 12)
             }
             .background(Color.diaryCanvas).foregroundStyle(Color.diaryText).tint(.diaryAccent)
-            .task(id: photo.id) {
-                guard let token = model.selection else { return }
-                do {
-                    let data = try await model.store.photoContent(photo, expectedProfileID: token.identity.profileID)
-                    try await model.store.validateSelection(epoch: token.selectionEpoch, expectedProfileID: token.identity.profileID)
-                    guard !Task.isCancelled, !model.isChangingProfile, model.selection == token else { return }; original = UIImage(data: data)
-                } catch { original = nil }
-            }
             .navigationTitle("Meal photo").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.disabled(deleting).accessibilityIdentifier("closeMealPhoto") }
@@ -867,15 +1109,22 @@ private struct ZoomablePhoto: UIViewRepresentable {
     }
     func updateUIView(_ view: PhotoScrollView, context: Context) {
         context.coordinator.zoom = $zoom
-        if view.imageView.image !== image { view.imageView.image = image; view.setNeedsLayout() }
+        context.coordinator.isUpdating = true
+        defer { context.coordinator.isUpdating = false }
+        if view.imageView.image !== image { view.setImage(image) }
         if abs(view.zoomScale - zoom) > 0.01 { view.setZoomScale(zoom, animated: true) }
         view.imageView.accessibilityValue = String(localized: "Zoom \(Int((zoom * 100).rounded())) percent")
     }
     final class Coordinator: NSObject, UIScrollViewDelegate {
         var zoom: Binding<CGFloat>
+        var isUpdating = false
         init(zoom: Binding<CGFloat>) { self.zoom = zoom }
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { (scrollView as? PhotoScrollView)?.imageView }
-        func scrollViewDidZoom(_ scrollView: UIScrollView) { scrollView.setNeedsLayout(); zoom.wrappedValue = scrollView.zoomScale }
+        func scrollViewDidZoom(_ scrollView: UIScrollView) {
+            scrollView.setNeedsLayout()
+            guard !isUpdating, abs(zoom.wrappedValue - scrollView.zoomScale) > 0.001 else { return }
+            zoom.wrappedValue = scrollView.zoomScale
+        }
         @objc func doubleTap(_ tap: UITapGestureRecognizer) {
             guard let view = tap.view as? PhotoScrollView else { return }
             if view.zoomScale > 1 { view.setZoomScale(1, animated: true); return }
@@ -888,6 +1137,7 @@ private struct ZoomablePhoto: UIViewRepresentable {
 final class PhotoScrollView: UIScrollView {
     let imageView: UIImageView
     private var fittedBounds = CGSize.zero
+    private weak var fittedImage: UIImage?
     init(image: UIImage) {
         imageView = UIImageView(image: image)
         super.init(frame: .zero)
@@ -895,18 +1145,33 @@ final class PhotoScrollView: UIScrollView {
         showsHorizontalScrollIndicator = false; showsVerticalScrollIndicator = false
         contentInsetAdjustmentBehavior = .never
         accessibilityIdentifier = "mealPhotoZoom"
+        imageView.contentMode = .scaleAspectFit
         imageView.isAccessibilityElement = true; imageView.accessibilityLabel = String(localized: "Meal photo")
         addSubview(imageView)
     }
     required init?(coder: NSCoder) { nil }
+    func setImage(_ image: UIImage) {
+        guard imageView.image !== image else { return }
+        imageView.image = image
+        fittedBounds = .zero
+        fittedImage = nil
+        if zoomScale != 1 { zoomScale = 1 }
+        setNeedsLayout()
+    }
     override func layoutSubviews() {
         super.layoutSubviews()
-        if bounds.size != fittedBounds, let image = imageView.image, image.size.width > 0, image.size.height > 0 {
-            // Size the photo to fit at 100%; zooming then scales this frame.
-            fittedBounds = bounds.size; zoomScale = 1
+        if let image = imageView.image, bounds.width > 0, bounds.height > 0, image.size.width > 0, image.size.height > 0,
+           bounds.size != fittedBounds || fittedImage !== image {
+            // Reset zoom before computing frame so the new aspect ratio fits cleanly at 100%.
+            fittedBounds = bounds.size; fittedImage = image
+            if zoomScale != 1 { zoomScale = 1 }
             let fit = min(bounds.width / image.size.width, bounds.height / image.size.height)
             imageView.frame = CGRect(origin: .zero, size: CGSize(width: image.size.width * fit, height: image.size.height * fit))
             contentSize = imageView.frame.size
+            let x = max(0, (bounds.width - contentSize.width) / 2), y = max(0, (bounds.height - contentSize.height) / 2)
+            contentInset = UIEdgeInsets(top: y, left: x, bottom: y, right: x)
+            contentOffset = CGPoint(x: -x, y: -y)
+            return
         }
         // Center the photo while it is smaller than the screen.
         let x = max(0, (bounds.width - contentSize.width) / 2), y = max(0, (bounds.height - contentSize.height) / 2)

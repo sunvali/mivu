@@ -156,6 +156,7 @@ extension DiaryDatabase {
              metadata.activeDayID.map { .text($0.uuidString) } ?? .null,
              metadata.previousDayConfirmedAt.map { .real($0.timeIntervalSinceReferenceDate) } ?? .null, .text(UUID().uuidString),
              metadata.activeConversationSegmentID.map { .text($0.uuidString) } ?? .null])
+        if let head = metadata.lineage?.last { try execute("INSERT OR REPLACE INTO lineage_anchor(id, token) VALUES (1, ?)", [.text(head.uuidString)]) }
         for (ordinal, goal) in metadata.goals.enumerated() {
             let payload = try JSONEncoder().encode(goal)
             try execute("INSERT INTO goal(id, ordinal, effectiveLocalDate, payload) VALUES (?, ?, ?, ?)", [.text(goal.id.uuidString), .integer(ordinal), .text(goal.effectiveLocalDate), .blob(payload)])

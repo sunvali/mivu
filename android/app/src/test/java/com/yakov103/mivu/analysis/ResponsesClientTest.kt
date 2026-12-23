@@ -96,6 +96,28 @@ class ResponsesClientTest {
         assertEquals(ResponsesClient.Failure.Http(302), failure { run() })
     }
 
+    private val notEligible = """{"error":{"code":"subscription_sharing_user_not_eligible","message":"x"}}"""
+
+    @Test fun notEligibleForbiddenIsClassified() {
+        status = 403
+        reply = notEligible
+        assertEquals(ResponsesClient.Failure.NotEligible, failure { run() })
+        assertEquals(ResponsesClient.Failure.NotEligible, failure { client.models("tok") })
+    }
+
+    @Test fun plainForbiddenStaysForbidden() {
+        status = 403
+        for (body in listOf("", """{"detail":"region"}""", "not json")) {
+            reply = body
+            assertEquals(ResponsesClient.Failure.Forbidden, failure { run() })
+        }
+    }
+
+    @Test fun notEligibleStreamErrorIsClassified() {
+        reply = sse("""{"type":"error","error":{"code":"subscription_sharing_user_not_eligible"}}""")
+        assertEquals(ResponsesClient.Failure.NotEligible, failure { run() })
+    }
+
     @Test fun invalidInputNeverSends() {
         assertEquals(ResponsesClient.Failure.InvalidInput, failure { client.run("m", "t", byteArrayOf(1), null, "tok") })
         assertEquals(ResponsesClient.Failure.InvalidInput, failure { client.run("m", "t", null, null, "bad token") })

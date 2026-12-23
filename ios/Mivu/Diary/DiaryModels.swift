@@ -361,6 +361,19 @@ struct DiarySnapshot: Codable, Equatable, Sendable {
     func goal(on localDate: String) -> GoalRecord? {
         goals.filter { $0.effectiveLocalDate <= localDate }.max { $0.effectiveLocalDate < $1.effectiveLocalDate }
     }
+    /// The next revision's lineage. The first two tokens (the root, and after a restore the restored head) and an
+    /// imported head stay as anchors, so a device that exchanged them still proves descent after any later history.
+    static func successorLineage(_ lineage: [UUID]?, pinning pinned: UUID? = nil) -> [UUID] {
+        let lineage = lineage ?? []
+        let kept = Set(lineage.prefix(2) + (pinned.map { [$0] } ?? []))
+        let anchors = lineage.filter(kept.contains)
+        return anchors + lineage.filter { !kept.contains($0) }.suffix(255 - anchors.count) + [UUID()]
+    }
+    /// A restore keeps the root first and anchors the restored head second.
+    static func restoredLineage(_ lineage: [UUID]?) -> [UUID] {
+        guard let lineage, let root = lineage.first, let head = lineage.last, root != head else { return successorLineage(lineage) }
+        return successorLineage([root, head] + lineage.dropFirst().dropLast())
+    }
     func isVerifiedSuccessor(of prior: DiarySnapshot) -> Bool {
         guard let head = prior.lineage?.last, let lineage, lineage.last != head else { return false }
         return lineage.dropLast().contains(head)
@@ -560,7 +573,7 @@ func validateCoachTurnFields(_ turn: CoachTurn) throws -> TimeZone {
           turn.assistantText == nil || turn.assistantText!.utf8.count <= 65_536,
           turn.receipts.count <= 16, Set(turn.receipts.map(\.operationKey)).count == turn.receipts.count,
           turn.pendingMealRevision == nil || turn.pendingMealRevision! >= 0,
-          turn.submissionManifest?.reply?.isValid != false, turn.picks.map(CoachPicks.isValid) != false,
+          turn.submissionManifest?.reply?.isValid != false, turn.picks.map(CoachPicks.isValid) != false, turn.dayReview.map(DayReview.isValid) != false,
           turn.failureReason == nil || turn.failureReason!.utf8.count <= 200 else { throw DiaryError.invalidData }
     return zone
 }

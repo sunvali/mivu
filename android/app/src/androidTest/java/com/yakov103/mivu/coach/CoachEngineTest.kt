@@ -184,6 +184,13 @@ class CoachEngineTest {
         assertEquals(CoachTurnState.waitingForConnection, stored(t.id).state)
     }
 
+    @Test fun notEligibleTurnWaitsForConnection() {
+        val t = turn()
+        assertEquals(ResponsesClient.Failure.NotEligible, failure(Script(failing(ResponsesClient.Failure.NotEligible)), t.id))
+        assertEquals(CoachTurnState.waitingForConnection, stored(t.id).state)
+        assertEquals("ResponsesClient.Failure.NotEligible", stored(t.id).failureReason)
+    }
+
     @Test fun usageUnavailableNeedsRetry() {
         val t = turn()
         assertEquals(ResponsesClient.Failure.UsageUnavailable, failure(Script(failing(ResponsesClient.Failure.UsageUnavailable)), t.id))

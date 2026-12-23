@@ -149,6 +149,7 @@ struct GoalEditorView: View {
     @State private var pendingDate: Date?
     @State private var showDateChange = false
     @State private var saveError: String?
+    @State private var loadError: String?
     @State private var loading = true
     @State private var goalLoaded = false
     @State private var goalRequest = UUID()
@@ -224,10 +225,10 @@ struct GoalEditorView: View {
                         }
                     }
                 }
-                if let saveError {
+                if let message = loadError ?? saveError {
                     Section {
-                        Text(saveError).foregroundStyle(.red)
-                        if !goalLoaded { Button("Retry loading goals") { goalRequest = UUID() }.frame(minHeight: 44) }
+                        Text(message).foregroundStyle(.red)
+                        if loadError != nil, !goalLoaded { Button("Retry loading goals") { goalRequest = UUID() }.frame(minHeight: 44) }
                     }
                 }
                 Section("Daily targets") {
@@ -404,10 +405,10 @@ struct GoalEditorView: View {
             guard !Task.isCancelled, model.selection == ownership, model.changeGeneration == generation,
                   goalRequest == request, values == draft, ProgressDate.label(date, zone: zone) == label else { return }
             let loaded = GoalEditorValues(goal: goal, localDate: label, inEffect: inEffect)
-            values = loaded; originalValues = loaded; goalLoaded = true; loading = false; saveError = nil
+            values = loaded; originalValues = loaded; goalLoaded = true; loading = false; loadError = nil
         } catch {
             guard !Task.isCancelled, model.selection == ownership, model.changeGeneration == generation, goalRequest == request else { return }
-            loading = false; saveError = String(localized: "Could not load saved goals. Your draft is preserved.")
+            loading = false; loadError = String(localized: "Could not load saved goals. Your draft is preserved.")
         }
     }
 
@@ -641,36 +642,39 @@ struct WorkoutEditorView: View {
                     }
                 }
                 Section("Exercise details") {
-                    ForEach(exercises.indices, id: \.self) { exerciseIndex in
+                    // Rows follow their own fields, so removing one never re-binds a stale index or moves focus to a neighbour.
+                    ForEach($exercises) { $exercise in
+                        let exerciseIndex = exercises.firstIndex { $0.id == exercise.id } ?? 0
                         VStack(alignment: .leading, spacing: 8) {
-                            TextField("Exercise", text: $exercises[exerciseIndex].name)
+                            TextField("Exercise", text: $exercise.name)
                                 .accessibilityIdentifier(exerciseIndex == 0 ? "workoutExercise" : "workoutExercise\(exerciseIndex)")
-                            ForEach(exercises[exerciseIndex].sets.indices, id: \.self) { setIndex in
+                            ForEach($exercise.sets) { $fields in
+                                let setIndex = exercise.sets.firstIndex { $0.id == fields.id } ?? 0
                                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
                                 layout {
-                                    progressNumberField(String(localized: "Repetitions"), text: $exercises[exerciseIndex].sets[setIndex].repetitions,
+                                    progressNumberField(String(localized: "Repetitions"), text: $fields.repetitions,
                                                         id: setID("workoutRepetitions", exercise: exerciseIndex, set: setIndex), keyboard: .numberPad)
-                                    progressNumberField(String(localized: "Load (kg, blank for bodyweight)"), text: $exercises[exerciseIndex].sets[setIndex].load,
+                                    progressNumberField(String(localized: "Load (kg, blank for bodyweight)"), text: $fields.load,
                                                         id: setID("workoutLoad", exercise: exerciseIndex, set: setIndex))
                                 }
-                                if exercises[exerciseIndex].sets.count > 1 {
+                                if exercise.sets.count > 1 {
                                     Button("Remove set \(setIndex + 1)") {
-                                        exercises[exerciseIndex].sets.remove(at: setIndex)
+                                        exercise.sets.removeAll { $0.id == fields.id }
                                     }
                                     .buttonStyle(.bordered)
                                     .frame(minHeight: 44)
                                     .accessibilityIdentifier(setID("removeWorkoutSet", exercise: exerciseIndex, set: setIndex))
                                 }
                             }
-                            Button("Add set") { exercises[exerciseIndex].sets.append(SetFields()) }
+                            Button("Add set") { exercise.sets.append(SetFields()) }
                                 .buttonStyle(.bordered)
                                 .frame(minHeight: 44)
                                 .accessibilityIdentifier(exerciseIndex == 0 ? "addWorkoutSet" : "addWorkoutSet\(exerciseIndex)")
-                            Button("Remove exercise") { exercises.remove(at: exerciseIndex) }
+                            Button("Remove exercise") { exercises.removeAll { $0.id == exercise.id } }
                                 .buttonStyle(.bordered)
                                 .frame(minHeight: 44)
                                 .accessibilityIdentifier("removeWorkoutExercise\(exerciseIndex)")
-                            if !exercises[exerciseIndex].valid {
+                            if !exercise.valid {
                                 Text("Enter an exercise name and 1–10,000 repetitions per set. Load can be blank for bodyweight, or 0–100,000 kg.")
                                     .font(.subheadline).foregroundStyle(.red)
                             }

@@ -17,6 +17,7 @@ and record types.
 | Move or remove a meal | `move_meal`, `delete_meal` |
 | Attach or remove meal photos | `attach_photos`, `delete_photo` |
 | Skip a date or count it again (days close on their own) | `set_day_coverage` |
+| Untick and skip the missed or half-logged days on Coach's list card; undo the whole group | `review_days` shows the card; `skip_days` skips at once; `undo_change` with the skip's key restores all of them |
 | Read and change dated goals | `get_goals`, `set_goals` |
 | Read and change preferences or timezone | `get_preferences`, `update_preferences` |
 | Start the current waking day | `get_context`, `start_day` |

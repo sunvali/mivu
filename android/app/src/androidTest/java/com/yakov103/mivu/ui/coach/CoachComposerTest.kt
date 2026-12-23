@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.coach
 
+import kotlinx.coroutines.runBlocking
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -97,6 +98,7 @@ class CoachComposerTest {
     private var agreed = 0
     private var connects = 0
     private var seeToday = 0
+    private val reported = mutableListOf<CoachTurnState>()
     private val activity = MutableStateFlow<Pair<UUID, CoachActivity>?>(null)
     private lateinit var model: CoachViewModel
     private val folder get() = File(context.cacheDir, "coach-test")
@@ -132,7 +134,8 @@ class CoachComposerTest {
                 MivuTheme {
                     Box(if (width != null) Modifier.requiredWidth(width.dp) else Modifier) {
                         CoachScreen(model, onOpenMeal = {}, onSeeToday = { seeToday++ }, onSeeProgress = {}, onOpenCamera = { retaking = it },
-                            hasCamera = hasCamera, connection = connection, onAgree = { agreed++ }, onConnect = { connects++ })
+                            hasCamera = hasCamera, connection = connection, onAgree = { agreed++ }, onConnect = { connects++ },
+                            onReportProblem = { reported += it })
                     }
                 }
             }
@@ -155,6 +158,19 @@ class CoachComposerTest {
         assertEquals("Synthetic toast", turns().single().text)
         compose.waitUntil(10_000) { drains > 0 }
         compose.onNodeWithContentDescription("Speak your meal").assertIsDisplayed()
+    }
+
+    @Test fun tellSavesItsOwnMessageAndKeepsTheComposerDraft() {
+        launch()
+        type("Unsent draft")
+        val id = UUID.randomUUID()
+        assertTrue(runBlocking { model.tell("two eggs and toast", id) })
+        assertEquals("two eggs and toast", turns().single().text)
+        assertEquals("Unsent draft", model.draft.value.text)
+        // The same ID again is the same message, never a second one.
+        runBlocking { model.tell("two eggs and toast", id) }
+        assertEquals(1, turns().size)
+        assertEquals("Unsent draft", model.draft.value.text)
     }
 
     @Test fun uncertainSaveReconcilesWithoutDuplicate() {
@@ -479,6 +495,27 @@ class CoachComposerTest {
         activity.value = null
         inBubble("Try again").assertIsEnabled().assertHeightIsAtLeast(48.dp).performClick()
         compose.waitUntil(10_000) { db().coachTurn(turn.id)!!.state == CoachTurnState.captured && drains > 0 }
+    }
+
+    @Test fun needsRetryBubbleOffersReportThisProblemOnly() {
+        connected.value = true
+        failedTurn()
+        launch()
+        waitForText("That one didn’t go through.")
+        inBubble("Report this problem").assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf(CoachTurnState.needsRetry), reported)
+    }
+
+    @Test fun waitingForNetworkIsNotAProblemToReport() {
+        connected.value = true
+        val h = db().head()
+        val turn = db().captureCoachSubmission(CoachSubmissionPayload(UUID.randomUUID(), "Synthetic soup", emptyList(),
+            CoachCaptureContext(Instant.now().truncatedTo(ChronoUnit.SECONDS), h.profile.timeZoneID, h.activeDayID, h.previousDayConfirmedAt,
+                h.activeConversationSegmentID)), h.revision)
+        db().transaction(null) { it.failCoachTurn(turn.id, CoachTurnState.waitingForNetwork) }
+        launch()
+        waitForText("I’m offline. I’ll pick this up when you’re back.")
+        compose.onNodeWithText("Report this problem").assertDoesNotExist()
     }
 
     @Test fun largeFontHidesOnlyTheGreeting() {

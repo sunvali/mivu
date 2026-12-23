@@ -1,6 +1,7 @@
 package com.yakov103.mivu.connection
 
 import com.sun.net.httpserver.HttpServer
+import com.yakov103.mivu.analysis.EligibilityCheck
 import com.yakov103.mivu.analysis.ResponsesClient
 import com.yakov103.mivu.coach.CoachInferenceInput
 import com.yakov103.mivu.coach.CoachTools
@@ -37,6 +38,7 @@ class ChatGPTConnectionTest {
     private val prefs = MemoryPreferences()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val planScopes = "openid offline_access resource.invoke chatgpt.tokens.use.direct"
+    @Volatile private var grantedScopes = planScopes
     private val tokenPath = "/api/accounts/oauth/token"
     private val registration = AccountRegistration(VerifiedIdentity("https://auth.openai.com", "synthetic-account"), identity.clientID)
     @Volatile private var nonce = ""
@@ -47,15 +49,19 @@ class ChatGPTConnectionTest {
     @Volatile private var catalog = listOf("synthetic-model-a", "synthetic-model-b")
     @Volatile private var status = 200
     @Volatile private var release = CountDownLatch(0)
+    @Volatile private var errorBody = ""
+    @Volatile private var dropResponses = false
+    private val responseBodies = CopyOnWriteArrayList<String>()
     private val api = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         executor = java.util.concurrent.Executors.newCachedThreadPool()
         createContext("/") { ex ->
-            ex.requestBody.readBytes()
+            val sent = ex.requestBody.readBytes().decodeToString()
             apiPaths += ex.requestURI.path
             val models = ex.requestURI.path == "/v1/models"
-            if (!models) release.await(5, TimeUnit.SECONDS)
+            if (!models) { responseBodies += sent; release.await(5, TimeUnit.SECONDS) }
+            if (!models && dropResponses) { ex.close(); return@createContext }
             val code = if (models) 200 else status
-            val body = if (code != 200) "" else if (models) JSONObject().put("models", catalog.map {
+            val body = if (code != 200) errorBody else if (models) JSONObject().put("models", catalog.map {
                 mapOf("slug" to it, "display_name" to it, "visibility" to "list")
             }).toString() else "data: $COMPLETED\n\n"
             val bytes = body.toByteArray()
@@ -118,7 +124,7 @@ class ChatGPTConnectionTest {
 
     private fun tokenReply() = JSONObject(mapOf("access_token" to "synthetic-access", "refresh_token" to "synthetic-refresh",
         "id_token" to identity.token(mapOf("nonce" to nonce, "sub" to subject, "iat" to now() - 10, "exp" to now() + 300)),
-        "token_type" to "Bearer", "expires_in" to 3600, "scope" to planScopes)).toString()
+        "token_type" to "Bearer", "expires_in" to 3600, "scope" to grantedScopes)).toString()
 
     private fun consent() { prefs.edit().putBoolean("openAISharingConsent", true).commit() }
 
@@ -380,10 +386,7 @@ class ChatGPTConnectionTest {
     @Test fun disconnectLeavesNanoAsTheDefault() {
         consent(); saved()
         val c = restored()
-        c.onDeviceForTest = object : com.yakov103.mivu.analysis.OnDeviceModel {
-            override suspend fun turn(text: String, images: List<ByteArray>) = error("unused")
-            override suspend fun pick(phrase: String, options: List<com.yakov103.mivu.analysis.NutritionTable.Food>) = 0
-        }
+        c.onDeviceForTest = fakeNano
         assertEquals(CoachProvider.chatGPT, c.state.value.provider)
         runBlocking { c.disconnect() }
         assertFalse(c.state.value.savedRegistration)
@@ -400,7 +403,195 @@ class ChatGPTConnectionTest {
         assertFalse("/v1/responses" in apiPaths)
     }
 
+    private val fakeNano = object : com.yakov103.mivu.analysis.OnDeviceModel {
+        override suspend fun turn(text: String, images: List<ByteArray>) = error("unused")
+        override suspend fun pick(phrase: String, options: List<com.yakov103.mivu.analysis.NutritionTable.Food>) = 0
+    }
+
+    private fun eligibilityRequests() = responseBodies.count { EligibilityCheck.PROMPT in it }
+
+    /** A saved paid session whose first Coach request comes back as the not-eligible 403. */
+    private fun notEligible(): ChatGPTConnection {
+        consent(); saved()
+        val c = restored()
+        status = 403; errorBody = NOT_ELIGIBLE
+        assertEquals(ResponsesClient.Failure.NotEligible, respond(c).exceptionOrNull())
+        return c
+    }
+
+    @Test fun notEligibleMarksStateNotPermission() {
+        val c = notEligible()
+        assertEquals(AccountState.planNotEligible, c.state.value.account)
+        assertNull(c.state.value.notice)
+        assertNull(prefs.getString("pausedRegistrationID", null))
+        assertEquals(registration.id, prefs.getString("notEligibleRegistrationID", null))
+    }
+
+    @Test fun notEligibleSurvivesRestore() {
+        notEligible()
+        val relaunched = restored()
+        assertEquals(AccountState.planNotEligible, relaunched.state.value.account)
+        assertEquals(registration.id, relaunched.state.value.registrationID)
+        assertFalse(relaunched.state.value.canInfer)
+    }
+
+    @Test fun notEligibleFallsBackToNano() {
+        val c = notEligible()
+        c.choose(CoachProvider.chatGPT)
+        // Until the phone has said whether on-device AI can answer, the notice waits: it is shown once and kept for good.
+        assertFalse(c.state.value.showsNotEligibleNotice)
+        c.statusForTest = { NanoStatus.unavailable }
+        runBlocking { c.refreshNano()!!.join() }
+        assertTrue(c.state.value.showsNotEligibleNotice)
+        c.acknowledgeNotEligibleNotice()
+        assertFalse(c.state.value.showsNotEligibleNotice)
+        c.onDeviceForTest = fakeNano
+        assertEquals(CoachProvider.onDevice, c.state.value.provider)
+        assertTrue(c.state.value.canInfer)
+        assertFalse(c.state.value.showsNotEligibleNotice)
+        c.choose(CoachProvider.onDevice)
+        assertEquals(CoachProvider.onDevice, c.state.value.provider)
+    }
+
+    @Test fun noticeIsShownUntilAcknowledgedAndSurvivesRestore() {
+        notEligible().acknowledgeNotEligibleNotice()
+        assertFalse(restored().state.value.showsNotEligibleNotice)
+    }
+
+    @Test fun paidSignInSendsOneEligibilityCheck() {
+        consent()
+        val c = connection()
+        connect(c)
+        assertEquals(1, eligibilityRequests())
+        assertEquals(1, responseBodies.size)
+        assertEquals(AccountState.connected, c.state.value.account)
+        assertTrue(c.state.value.planAuthorized)
+    }
+
+    @Test fun freeSignInIsMarkedNotEligible() {
+        consent()
+        status = 403; errorBody = NOT_ELIGIBLE
+        val c = connection()
+        connect(c)
+        assertEquals(AccountState.planNotEligible, c.state.value.account)
+        assertEquals(c.state.value.registrationID, prefs.getString("notEligibleRegistrationID", null))
+        assertNull(prefs.getString("pausedRegistrationID", null))
+        assertTrue(c.state.value.models.isEmpty())
+    }
+
+    @Test fun transientEligibilityFailureLocksNothing() {
+        consent()
+        status = 503; errorBody = """{"error":{"code":"subscription_sharing_usage_unavailable"}}"""
+        val c = connection()
+        connect(c)
+        assertEquals(AccountState.connected, c.state.value.account)
+        assertNull(prefs.getString("notEligibleRegistrationID", null))
+        status = 200; dropResponses = true // the host hangs up
+        connect(c)
+        assertEquals(AccountState.connected, c.state.value.account)
+        assertNull(prefs.getString("notEligibleRegistrationID", null))
+        assertTrue(c.state.value.planAuthorized)
+    }
+
+    @Test fun recheckSuccessRestoresChatGPT() {
+        val c = notEligible()
+        status = 200
+        runBlocking { c.checkEligibility(force = true) }
+        assertEquals(AccountState.connected, c.state.value.account)
+        assertNull(prefs.getString("notEligibleRegistrationID", null))
+        assertTrue(c.state.value.planAuthorized)
+    }
+
+    @Test fun recheckDoesNotRefetchTheCatalog() {
+        val c = notEligible()
+        val before = apiPaths.count { it == "/v1/models" }
+        runBlocking { c.checkEligibility(force = true); c.checkEligibility(force = true) }
+        assertEquals(before, apiPaths.count { it == "/v1/models" })
+    }
+
+    @Test fun revokedTokenDuringRecheckIsRevoked() {
+        val c = notEligible()
+        status = 401
+        runBlocking { c.checkEligibility(force = true) }
+        assertEquals(AccountState.planPermissionMissing, c.state.value.account)
+        assertEquals(ConnectionNotice.revoked, c.state.value.notice)
+        assertEquals(AccountState.planPermissionMissing, restored().state.value.account)
+    }
+
+    @Test fun recheckFinishingAfterDisconnectChangesNothing() {
+        val c = notEligible()
+        status = 200
+        release = CountDownLatch(1)
+        runBlocking {
+            val pending = async(Dispatchers.IO) { c.checkEligibility(force = true) }
+            val seen = responseBodies.size
+            val deadline = System.currentTimeMillis() + 5_000
+            while (responseBodies.size == seen) { check(System.currentTimeMillis() < deadline); Thread.sleep(5) }
+            c.disconnect()
+            release.countDown()
+            pending.await()
+        }
+        assertEquals(AccountState.disconnected, c.state.value.account)
+        assertNull(c.state.value.registrationID)
+    }
+
+    @Test fun secondConsentWithoutScopeIsNotEligible() {
+        consent(); saved()
+        prefs.edit().putString("pausedRegistrationID", registration.id).commit()
+        val c = restored()
+        assertEquals(AccountState.planPermissionMissing, c.state.value.account)
+        grantedScopes = "openid offline_access"
+        connect(c)
+        assertEquals(AccountState.planNotEligible, c.state.value.account)
+        assertFalse(c.state.value.planScopeGranted)
+        assertTrue("Enable ChatGPT plan usage" != c.state.value.buttonTitle)
+    }
+
+    @Test fun signInWithoutPlanPermissionExplainsWhyAnalysisIsUnavailable() {
+        consent()
+        grantedScopes = "openid offline_access"
+        val c = connection()
+        connect(c)
+        assertTrue(c.state.value.registrationID != null)
+        assertEquals(AccountState.planPermissionMissing, c.state.value.account)
+        assertEquals(ConnectionNotice.permission, c.state.value.notice)
+        assertEquals(0, eligibilityRequests())
+        assertEquals(ConnectionNotice.permission, restored().state.value.notice)
+    }
+
+    @Test fun disconnectClearsNotEligibleKeys() {
+        val c = notEligible()
+        c.acknowledgeNotEligibleNotice()
+        assertEquals(registration.id, prefs.getString("notEligibleNoticeSeenRegistrationID", null))
+        runBlocking { c.disconnect() }
+        assertNull(prefs.getString("notEligibleRegistrationID", null))
+        assertNull(prefs.getString("notEligibleNoticeSeenRegistrationID", null))
+    }
+
+    @Test fun restoreRechecksNotEligibleAccount() {
+        notEligible()
+        val before = eligibilityRequests()
+        status = 200
+        val relaunched = restored()
+        assertEquals(before + 1, eligibilityRequests())
+        assertEquals(AccountState.connected, relaunched.state.value.account)
+    }
+
+    @Test fun startRecheckIsThrottled() {
+        val c = notEligible()
+        val before = eligibilityRequests()
+        runBlocking { c.checkEligibility(); c.checkEligibility() }
+        assertEquals(before + 1, eligibilityRequests())
+    }
+
+    @Test fun connectedAccountIsNotRecheckedOnOpen() {
+        consent(); saved()
+        restored()
+        assertTrue(responseBodies.isEmpty())
+    }
+
     private companion object {
+        const val NOT_ELIGIBLE = """{"error":{"code":"subscription_sharing_user_not_eligible"}}"""
         const val COMPLETED = """{"type":"response.completed","response":{"status":"completed","model":"synthetic-model-a","output":[""" +
             """{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":"Synthetic reply"}]}]}}"""
     }

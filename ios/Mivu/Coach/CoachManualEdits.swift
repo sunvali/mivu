@@ -35,6 +35,8 @@ enum CoachManualEdit: Sendable {
     case preferences(timezone: String?, text: String?, revision: Int, dietOn: [String] = [], dietOff: [String] = [])
     case startDay(revision: Int)
     case coverage(date: String, completeness: DayCompleteness)
+    /// Nil dates mean the last 30 days; without `onlyUnfinished` every day of the period is skipped.
+    case skipDays(from: String?, to: String?, onlyUnfinished: Bool, keep: [String])
     case undo(operationKey: String)
     case open(CoachDestination)
 
@@ -61,6 +63,7 @@ enum CoachManualEdit: Sendable {
         case .preferences: "update_preferences"
         case .startDay: "start_day"
         case .coverage(let date, _): "set_day_coverage/\(date)"
+        case .skipDays(let from, let to, let only, _): "skip_days/\(from ?? "recent")/\(to ?? "recent")/\(only ? "unfinished" : "all")"
         case .undo(let key): "undo/\(key)"
         case .open(let destination): "open_settings/\(destination.rawValue)"
         }
@@ -131,6 +134,16 @@ extension CoachTools {
             ("undo_change", "Undo one earlier Coach change by the operation key from its [saved key=…] line or a delete's undo_key: log_food, append_food, edit_item, correct_item, scale_meal, delete_item, delete_meal, delete_photo, delete_weight or delete_workout. A food change restores the meal exactly as it was before that change (an undone log_food removes the meal), refused if anything changed the meal since. A delete, including an undone log_food, comes back under a new ID, refused after the next message or ten minutes. Not for goals or settings.", object(["operation_key": string], required: ["operation_key"])),
             ("open_settings", "Offer a native Settings link for accounts, local profiles, secrets or Files backup. The user must tap and complete the native action; this tool never authorizes, deletes a profile, restores a backup or claims those actions succeeded.", object(["destination": ["type": "string", "enum": CoachDestination.allCases.map(\.rawValue)]], required: ["destination"]))
         ]
+    }
+    /// Optional inclusive local dates, in order.
+    static func dayPeriod(_ args: [String: Any]) throws -> (from: String?, to: String?) {
+        func date(_ key: String) throws -> String? {
+            guard let value = args[key], !(value is NSNull) else { return nil }
+            guard let text = value as? String, validLocalDate(text) else { throw CoachError.invalidArguments }; return text
+        }
+        let from = try date("from_date"), to = try date("to_date")
+        if let from, let to, from > to { throw CoachError.invalidArguments }
+        return (from, to)
     }
     static func parseManual(_ call: CoachToolCall, args: [String: Any], meals: [CoachContext.Meal], evidence: [Int: FoodEvidenceRecord], receipts: [CoachReceipt]) throws -> CoachCommand {
         func keys(_ allowed: Set<String>, _ required: Set<String>) throws {
@@ -260,11 +273,19 @@ extension CoachTools {
             try keys(["local_date", "skipped"], ["local_date", "skipped"])
             guard let skipped = try bool("skipped") else { throw CoachError.invalidArguments }
             write = .coverage(date: try date("local_date"), completeness: skipped ? .untracked : .unknown)
+        case "skip_days":
+            try keys(["only_unfinished", "from_date", "to_date", "keep_dates"], ["only_unfinished"])
+            guard let only = try bool("only_unfinished") else { throw CoachError.invalidArguments }
+            let period = try dayPeriod(args)
+            guard only || (period.from != nil && period.to != nil) else { throw CoachError.invalidArguments }
+            let keep = optional("keep_dates") ? args["keep_dates"] as? [String] : []
+            guard let keep, keep.count <= DayReview.maximumDays, keep.allSatisfy(validLocalDate) else { throw CoachError.invalidArguments }
+            write = .skipDays(from: period.from, to: period.to, onlyUnfinished: only, keep: Set(keep).sorted())
         case "undo_change":
             try keys(["operation_key"], ["operation_key"])
             let key = try string("operation_key"), parts = key.split(separator: "/", maxSplits: 1).map(String.init)
             let food = ["food/", "correct/", "edit_item/", "append_food/", "delete_item/", "scale_meal/",
-                        "delete_meal/", "delete_photo/", "delete_weight/", "delete_workout/", "undo/"]
+                        "delete_meal/", "delete_photo/", "delete_weight/", "delete_workout/", "undo/", "skip_days"]
             guard parts.count == 2, UUID(uuidString: parts[0]) != nil, food.contains(where: parts[1].hasPrefix) else { throw CoachError.invalidArguments }
             write = .undo(operationKey: key)
         case "open_settings":

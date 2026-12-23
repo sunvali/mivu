@@ -5,6 +5,34 @@ import XCTest
     private let phrase = "Please edit yesterday’s lunch because I ate one more chicken."
     private enum FixtureFailure: Error { case observationTimedOut }
 
+    func testDayReopensAfterReturningDirectlyFromMealToCoach() throws {
+        let app = try launch("success")
+        submit(app)
+        _ = try completed(app)
+        let window = app.windows.firstMatch.frame
+        try XCTSkipIf(window.width > window.height, "Requires a pushed day, not a side pane")
+        let day = app.buttons["coachFollowUp-day"].firstMatch
+        XCTAssertTrue(day.waitForExistence(timeout: 5))
+        day.tap()
+        let meal = app.buttons.matching(identifier: "historyMeal").firstMatch
+        XCTAssertTrue(meal.waitForExistence(timeout: 5))
+        meal.tap()
+        let bar = app.navigationBars["Meal"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        // On the outer display Back lives in the trailing toolbar. Slide inward
+        // to the second menu row without releasing the long press.
+        let button = app.buttons["BackButton"].firstMatch
+        let inward: CGFloat = button.frame.midX > window.midX ? -40 : 40
+        let back = button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        back.press(forDuration: 1, thenDragTo: back.withOffset(CGVector(dx: inward, dy: 52)),
+                   withVelocity: .slow, thenHoldForDuration: 0.25)
+        XCTAssertTrue(app.navigationBars["Coach"].waitForExistence(timeout: 5))
+        XCTAssertFalse(meal.exists)
+        XCTAssertTrue(day.waitForExistence(timeout: 5))
+        day.tap()
+        XCTAssertTrue(meal.waitForExistence(timeout: 5), "The same day must reopen after popping two levels")
+    }
+
     func testYesterdayLunchCorrectionUsesGroundedUnloadedMealExactlyOnce() throws {
         let app = try launch("success")
         let before = try facts(app)

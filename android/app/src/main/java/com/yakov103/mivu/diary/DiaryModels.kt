@@ -9,12 +9,14 @@ import kotlin.reflect.KClass
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -30,6 +32,8 @@ data class DiaryProfile(
     val timeZoneID: String,
     val preferences: String,
     val about: ProfileAbout? = null,
+    /** Diet chips of a profile without setup answers (iOS Settings); kept for iOS, not shown here yet. */
+    val looseDietTags: List<String>? = null,
 )
 
 @Serializable
@@ -40,9 +44,12 @@ data class ProfileAbout(
     val pace: Pace,
     val dietTags: List<String>,
     val healthNotes: String,
+    /** Optional so profiles saved before it existed still decode; null reads as [Activity.some]. */
+    val activity: Activity? = null,
 ) {
     enum class Sex { female, male, unspecified }
     enum class Pace { gentle, steady, faster }
+    enum class Activity(val factor: Double) { sitting(1.2), some(1.375), active(1.55) }
 }
 
 enum class DayCompleteness { unknown, complete, partial, untracked }
@@ -76,6 +83,11 @@ data class FoodItem(
     val nutrientSources: Map<String, NutritionProvenance>,
     val nutritionBasis: NutritionValues? = null,
     val estimatedBy: String? = null,
+    // shortcut: opaque until the milestone that ports the feature types it (M6 checks, M7 groups and plan, M8 picks).
+    /** Pip's checks for what the person watches, such as gluten; dropped when the food is renamed, as on iOS. */
+    val checks: JsonElement? = null,
+    /** The portion groups the food counts in: null when never grouped, empty when free. */
+    val groups: List<String>? = null,
 )
 
 @Serializable
@@ -174,6 +186,10 @@ data class DiaryMeal(
     val submissions: List<MealSubmission>,
     /** The Coach's name for a mixed meal; null when never titled. */
     val title: MealTitle? = null,
+    /** The zone where the meal was eaten (iOS time zone travel); null means the day's zone. */
+    val timeZoneID: String? = null,
+    /** The linked Coach turn while unfinished, set only by [dayMealsWithCoachState]; never stored. */
+    @Transient val coachState: CoachTurnState? = null,
 )
 
 /** A meal name plus the foods it described, so adding or removing a food anywhere drops a stale name. */
@@ -223,6 +239,8 @@ data class GoalRecord(
     val targets: NutritionValues,
     val goalWeightKg: Double? = null,
     val exerciseCreditEnabled: Boolean,
+    /** How the person tracks from this date (iOS portions); null is calories and grams. */
+    val plan: JsonElement? = null,
 )
 
 @Serializable

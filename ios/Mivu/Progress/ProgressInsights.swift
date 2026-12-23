@@ -151,6 +151,16 @@ struct ProgressWin: Equatable, Identifiable {
 }
 
 enum ProgressInsights {
+    /// The day a chart selection lands on, read in the diary's own time zone.
+    static func selectedDay(_ days: [DailyProgress], at date: Date, zone: String) -> DailyProgress? {
+        let label = ProgressDate.label(date, zone: zone)
+        return days.first { $0.localDate == label }
+    }
+    /// The foods that brought the most protein, biggest first; foods with none or unknown protein are left out.
+    static func proteinSources(_ items: [FoodItem], limit: Int = 3) -> [FoodItem] {
+        Array(items.filter { ($0.nutrition.protein ?? 0) > 0 }.sorted { $0.nutrition.protein! > $1.nutrition.protein! }.prefix(limit))
+    }
+
     /// Only a complete day with nothing still being analyzed is judged against its target.
     static func band(_ day: DailyProgress) -> ProgressBand? {
         guard day.status == .closed else { return nil }

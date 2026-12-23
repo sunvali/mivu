@@ -53,6 +53,7 @@ import java.util.UUID
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -166,6 +167,18 @@ class DiaryScreenTest {
         compose.onNodeWithTag("diaryAskPip").performClick()
         val day = asked as AskPip.Day
         assertNotNull(day.dayID)
+        assertEquals(seeded.today.toString(), day.localDate)
+    }
+
+    @Test fun dayAddMenuLogsWithPipQuotingTheDay() {
+        val seeded = launchDiary()
+        compose.onNodeWithTag("diaryAddMenu").performClick()
+        // First in the menu, ahead of the manual entries.
+        val top = { tag: String -> compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top }
+        assertTrue(top("logWithPipForDay") < top("enterNutritionForDay"))
+        compose.onNodeWithTag("logWithPipForDay").performClick()
+        val day = asked as AskPip.Day
+        assertNotNull(day.dayID) // the recorded day is quoted
         assertEquals(seeded.today.toString(), day.localDate)
     }
 

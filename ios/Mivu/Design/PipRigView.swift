@@ -22,6 +22,8 @@ final class PipRigView: UIView {
     private var morphs: [String: (from: CGPath, to: CGPath)] = [:]
     private var playback: Playback?
     private var lookFollow: DispatchWorkItem?
+    /// The head nod the last idle glance added, so looking back ahead can take it off again.
+    private var lookNod: CGFloat = 0
     private var playbackTick = 0
 
     /// Timers still waiting for the current gesture; bounded by one pass of its keys, even for a loop.
@@ -75,7 +77,10 @@ final class PipRigView: UIView {
         apply(pose, animated: false)
     }
 
-    deinit { MainActor.assumeIsolated { stopPlayback() } }
+    isolated deinit {
+        stopPlayback()
+        lookFollow?.cancel()
+    }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
@@ -90,11 +95,18 @@ final class PipRigView: UIView {
     }
 
     func apply(_ pose: PipPose, animated: Bool) {
+        let old = self.pose
         self.pose = pose
         CATransaction.begin()
         CATransaction.setDisableActions(!animated)
         if animated { CATransaction.setAnimationDuration(0.2) }
         let (view, local) = Self.view(for: pose.headTurn)
+        let turned = view != Self.view(for: old.headTurn).0
+        // A blink drives `hidden` over the model, so one left running across a face change shows two pairs of eyes.
+        let blinking = containers.values.contains { $0.animation(forKey: "blink") != nil || $0.animation(forKey: "blink2") != nil }
+        if blinking, turned || old.eyes != pose.eyes {
+            containers.values.forEach { $0.removeAnimation(forKey: "blink"); $0.removeAnimation(forKey: "blink2") }
+        }
         let wanted: Set<String> = ["eye-l.\(pose.eyes.rawValue)", "eye-r.\(pose.eyes.rawValue)", "mouth.\(pose.mouth.rawValue)"]
         var views: Set<String> = []
         for part in asset.parts {
@@ -631,10 +643,13 @@ extension PipRigView {
         guard playback == nil else { return }
         var follow = next
         follow.headTurn = 1 + 0.35 * point.x // 0.65...1.35 stays in the right view
-        // A pose that already bows the head (typing looks down at the text) keeps its nod.
-        if (follow.joints["head"]?.rotation ?? 0) == 0 { follow.joints["head", default: PipPose.Joint()].rotation = 3 * .pi / 180 * point.y }
+        // A pose that already bows the head (typing looks down at the text) keeps its nod; only a glance's own nod moves.
+        let nod = follow.joints["head"]?.rotation ?? 0
+        let glanceNod = nod == 0 || nod == lookNod ? 3 * .pi / 180 * point.y : nil
+        if let glanceNod { follow.joints["head", default: PipPose.Joint()].rotation = glanceNod }
         let item = DispatchWorkItem { [weak self] in
             guard let self, playback == nil, pose == next else { return }
+            if let glanceNod { lookNod = glanceNod }
             transition(to: follow, period: 0.45)
         }
         lookFollow = item
@@ -683,8 +698,12 @@ extension PipRigView {
             model[id] = Self.components.map { Float((container.value(forKeyPath: $0.path) as? NSNumber)?.floatValue ?? 0) } + [container.opacity]
         }
         let leftward = target.headTurn < pose.headTurn
+        let blinking = containers.values.contains { $0.animation(forKey: "blink") != nil || $0.animation(forKey: "blink2") != nil }
+        let sameEyes = pose.eyes == target.eyes
         apply(target, animated: false)
         if newView != oldView { morphHead(from: oldView, to: newView, leftward: leftward) }
+        // `apply` ended the old view's blink; an animated turn blinks again so it still lands while the eyes are shut.
+        if blinking, sameEyes, newView != oldView { blink() }
         for part in asset.parts {
             // A part of the new head view carries on from its twin in the old one, so nothing snaps across the turn.
             let source = part.view == newView && newView != oldView ? "\(part.name)@\(oldView)" : part.id

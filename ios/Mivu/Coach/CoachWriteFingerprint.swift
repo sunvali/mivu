@@ -53,6 +53,7 @@ extension CoachWrite {
                 if !dietOn.isEmpty { arguments["dietOn"] = dietOn.sorted() }
                 if !dietOff.isEmpty { arguments["dietOff"] = dietOff.sorted() }
             case .coverage(_, let completeness): arguments = ["coverage": completeness.rawValue]
+            case .skipDays(_, _, _, let keep): arguments = ["keep": keep]
             case .undo, .open: break
             }
             // Parser patch keys preserve explicit supplied fields even when current values later match.

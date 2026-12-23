@@ -71,6 +71,7 @@ struct CoachExchangeSummary: Equatable, Sendable, Identifiable {
     var question: CoachQuestion? = nil
     var incomplete: Bool? = nil
     var picks: [CoachPick]? = nil
+    var dayReview: DayReview? = nil
     /// Meals the receipts, a pending review or an unanswered question point at.
     var linkedMealIDs: Set<UUID> {
         Set(receipts.compactMap(\.mealID) + (pendingMealID.map { [$0] } ?? []) + (question?.candidates ?? []).compactMap {

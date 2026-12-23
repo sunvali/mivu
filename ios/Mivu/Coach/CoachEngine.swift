@@ -49,8 +49,8 @@ struct CoachEngine: Sendable {
             // They may not have opened the screen that shows it, so it is a note, never "as I told you".
             let pipSaid = noticed.map { "Pip's note for the person today: \"\($0)\" The app computed it from their diary; they may not have seen it. " } ?? ""
             // Food check rules follow the stable rules, so both stay a cacheable prefix for this person.
-            // The picks rules never vary, so they ride in the leading message and the request keeps its shape.
-            var input: [CoachInferenceInput] = [.message(role: .developer, text: Self.stableRules + CoachPicks.instruction)]
+            // The day and picks rules never vary, so they ride in the leading message and the request keeps its shape.
+            var input: [CoachInferenceInput] = [.message(role: .developer, text: Self.stableRules + DayReview.instruction + CoachPicks.instruction)]
                 + (FoodWatch.instruction(context.profile.dietTags).map { [.message(role: .developer, text: $0)] } ?? [])
                 + (TrackingPlan.instruction(context.goal).map { [.message(role: .developer, text: $0)] } ?? [])
                 + Self.historyMessages(context.recentTurns)
@@ -70,6 +70,8 @@ struct CoachEngine: Sendable {
             let tools = try CoachTools.declarations(checking: watches.map(\.subject), portions: context.goal?.plan?.isPortions == true, picks: true)
             // Options Pip suggested this turn; they are stored with the reply and never saved as food.
             var picks: [CoachPick]?
+            // Days Pip listed this turn; stored with the reply, and nothing is skipped until the person taps.
+            var dayReview: DayReview?
             var callCount = 0
             var rephrased = false
             for round in 0..<8 {
@@ -146,7 +148,7 @@ struct CoachEngine: Sendable {
                         }
                         text = CoachReplyLines.factLine(progress: progress, goals: goals, workouts: workouts, preferencesRead: requestedPreferences, today: today)
                     }
-                    try await store.finishCoachTurn(turnID: turnID, assistantText: text, picks: picks, epoch: epoch, expectedProfileID: expectedProfileID)
+                    try await store.finishCoachTurn(turnID: turnID, assistantText: text, picks: picks, dayReview: dayReview, epoch: epoch, expectedProfileID: expectedProfileID)
                     return try await store.coachResult(turnID: turnID, expectedProfileID: expectedProfileID)
                 }
                 guard Set(response.calls.map(\.callID)).count == response.calls.count,
@@ -192,7 +194,7 @@ struct CoachEngine: Sendable {
                 var outputs: [String?] = Array(repeating: nil, count: commands.count)
                 for (index, command) in commands.enumerated() {
                     if case .write = command {} else { await onActivity(.reading) }
-                    switch command {
+                    do { switch command {
                     case .clarification: throw CoachError.invalidArguments
                     case .context:
                         outputs[index] = try coachJSON(await store.coachContext(turnID: turnID, expectedProfileID: expectedProfileID))
@@ -232,13 +234,22 @@ struct CoachEngine: Sendable {
                         catch { outputs[index] = "{\"available\":false,\"reason\":\"Nutrition lookup unavailable. Use clearly uncertain estimates.\"}" }
                     case .setModel(let name): outputs[index] = await chooseModel(name)
                     case .suggest(let options): picks = options; outputs[index] = try CoachPicks.output(options)
+                    case .reviewDays(let from, let to):
+                        let found = try await store.dayReview(from: from, to: to, expectedProfileID: expectedProfileID)
+                        dayReview = found.days.isEmpty ? nil : found; outputs[index] = try found.output()
                     case .write: break
+                    } } catch let error where error as? DiaryError == .notFound || error as? CoachError == .limitExceeded {
+                        // A missing or oversized read is one call's answer; the model can read something else.
+                        outputs[index] = "{\"available\":false,\"error\":\"\(Self.failureReason(error))\"}"
                     }
                 }
                 try Task.checkCancellation()
                 if !writes.isEmpty { await onActivity(.saving) }
-                let receipts = try await store.applyCoachWrites(writes, turnID: turnID, epoch: epoch, expectedProfileID: expectedProfileID, mode: mode)
-                for id in Set(receipts.compactMap(\.mealID)) {
+                var receipts: [CoachReceipt]?
+                // Writes valid alone can be stale together on one meal; the batch rolled back, so the model can resend it.
+                do { receipts = try await store.applyCoachWrites(writes, turnID: turnID, epoch: epoch, expectedProfileID: expectedProfileID, mode: mode) }
+                catch DiaryError.staleRevision { receipts = nil }
+                for id in Set((receipts ?? []).compactMap(\.mealID)) {
                     // Receipt results can omit a review that changed without a food revision.
                     do {
                         let meal = try await store.coachMeal(id: id, expectedProfileID: expectedProfileID)
@@ -253,7 +264,10 @@ struct CoachEngine: Sendable {
                 }
                 var nextReceipt = 0
                 for (index, command) in commands.enumerated() {
-                    if case .write = command { outputs[index] = receipts[nextReceipt].resultJSON; nextReceipt += 1 }
+                    if case .write = command {
+                        outputs[index] = receipts.map { $0[nextReceipt].resultJSON } ?? "{\"saved\":false,\"error\":\"\(Self.failureReason(DiaryError.staleRevision))\",\"detail\":\"Nothing in this batch was saved. Read the meal again and send one write per meal with its current revision.\"}"
+                        nextReceipt += 1
+                    }
                 }
                 input += response.outputItems.map { .priorOutput($0) }
                 // Fixtures and transport use the same function-output boundary.

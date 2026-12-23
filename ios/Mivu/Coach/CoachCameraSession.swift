@@ -44,14 +44,17 @@ actor CoachCameraSession {
     private var observers: [NSObjectProtocol] = []
     private var subscribers: [UUID: AsyncStream<State>.Continuation] = [:]
     private struct CaptureRequest {
-        let delegate: PhotoDelegate
         let generation: UInt64
         var continuation: CheckedContinuation<Data, Error>?
         var data: Data?
         var failed = false
         var finished = false
     }
+    /// Captures someone is waiting on; a cancelled one leaves at once so the shutter never stays locked.
     private var requests: [UUID: CaptureRequest] = [:]
+    /// The photo output does not retain its delegates; each stays until its last callback or the session closes.
+    private var delegates: [UUID: PhotoDelegate] = [:]
+    private var rotation: AVCaptureDevice.RotationCoordinator?
     private(set) var state = State()
 
     init(dependencies: Dependencies? = nil) {
@@ -119,7 +122,7 @@ actor CoachCameraSession {
         state.lenses = Self.lensFactors(switchOvers: device.virtualDeviceSwitchOverVideoZoomFactors.map { CGFloat(truncating: $0) },
                                         multiplier: device.displayVideoZoomFactorMultiplier)
         setZoom(1)
-        if let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
+        rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
         configured = true
         observeSession()
     }
@@ -236,8 +239,9 @@ actor CoachCameraSession {
             session.beginConfiguration()
             for input in session.inputs { session.removeInput(input) }
             for output in session.outputs { session.removeOutput(output) }
-            session.commitConfiguration(); configured = false; device = nil
+            session.commitConfiguration(); configured = false; device = nil; rotation = nil
         }
+        delegates = [:]
         state = State(); publish()
     }
     nonisolated static func photoSettings(flash: AVCaptureDevice.FlashMode, supported: [AVCaptureDevice.FlashMode]) -> AVCapturePhotoSettings {
@@ -262,7 +266,11 @@ actor CoachCameraSession {
         let bytes: Data = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 let delegate = PhotoDelegate(owner: self, id: id)
-                requests[id] = CaptureRequest(delegate: delegate, generation: expected, continuation: continuation)
+                delegates[id] = delegate
+                requests[id] = CaptureRequest(generation: expected, continuation: continuation)
+                // Upright for how the phone is held now, including landscape and the open Duo.
+                if let connection = output.connection(with: .video), let angle = rotation?.videoRotationAngleForHorizonLevelCapture,
+                   connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
                 output.capturePhoto(with: Self.photoSettings(flash: flash, supported: output.supportedFlashModes), delegate: delegate)
             }
         } onCancel: { Task { await self.cancelCapture(id) } }
@@ -271,14 +279,16 @@ actor CoachCameraSession {
         return bytes
     }
     private func cancelCapture(_ id: UUID) {
-        guard var request = requests[id] else { return }
-        request.continuation?.resume(throwing: CoachCameraFailure.stalePresentation); request.continuation = nil; requests[id] = request
+        guard let request = requests.removeValue(forKey: id) else { return }
+        request.continuation?.resume(throwing: CoachCameraFailure.stalePresentation)
+        state.isCapturing = !requests.isEmpty; publish()
     }
     private func processed(_ id: UUID, data: Data?) {
         guard var request = requests[id] else { return }
         request.data = data; request.failed = data == nil; requests[id] = request; finishIfReady(id)
     }
     private func finished(_ id: UUID, failed: Bool) {
+        delegates[id] = nil
         guard var request = requests[id] else { return }
         request.finished = true; request.failed = request.failed || failed; requests[id] = request; finishIfReady(id)
     }
@@ -290,19 +300,19 @@ actor CoachCameraSession {
         else if let data = request.data, !request.failed { continuation.resume(returning: data) }
         else { continuation.resume(throwing: CoachCameraFailure.captureFailed) }
     }
-    private final class PhotoDelegate: NSObject, AVCapturePhotoCaptureDelegate {
-        let owner: CoachCameraSession
+    final class PhotoDelegate: NSObject, AVCapturePhotoCaptureDelegate {
+        weak var owner: CoachCameraSession?
         let id: UUID
         init(owner: CoachCameraSession, id: UUID) { self.owner = owner; self.id = id }
         func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
             let data = error == nil ? photo.fileDataRepresentation() : nil
             let owner = owner, id = id
-            Task { await owner.processed(id, data: data) }
+            Task { await owner?.processed(id, data: data) }
         }
         func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: Error?) {
             let failed = error != nil
             let owner = owner, id = id
-            Task { await owner.finished(id, failed: failed) }
+            Task { await owner?.finished(id, failed: failed) }
         }
     }
 }

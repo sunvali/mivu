@@ -35,6 +35,9 @@ struct CoachCameraPreview: UIViewRepresentable {
         var camera: CoachCameraSession?
         var presentationID: UUID?
         private let focusMark = CALayer()
+        private var started: NSObjectProtocol?
+        private var rotation: AVCaptureDevice.RotationCoordinator?
+        private var rotationObservation: NSKeyValueObservation?
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -64,7 +67,28 @@ struct CoachCameraPreview: UIViewRepresentable {
         func setSession(_ session: AVCaptureSession?) {
             guard let preview = layer as? AVCaptureVideoPreviewLayer else { return }
             preview.videoGravity = .resizeAspectFill; preview.session = session
-            if let connection = preview.connection, connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
+            if let started { NotificationCenter.default.removeObserver(started) }
+            started = nil; rotation = nil; rotationObservation = nil
+            guard let session else { return }
+            // The camera input exists once the session runs; from then on the preview follows how the phone is held.
+            started = NotificationCenter.default.addObserver(forName: AVCaptureSession.didStartRunningNotification, object: session, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.followRotation(of: session) }
+            }
+            if session.isRunning { followRotation(of: session) }
+        }
+        private func followRotation(of session: AVCaptureSession) {
+            guard let preview = layer as? AVCaptureVideoPreviewLayer,
+                  let device = session.inputs.compactMap({ ($0 as? AVCaptureDeviceInput)?.device }).first else { return }
+            let rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: preview)
+            self.rotation = rotation
+            rotationObservation = rotation.observe(\.videoRotationAngleForHorizonLevelPreview, options: .initial) { [weak self] rotation, _ in
+                let angle = rotation.videoRotationAngleForHorizonLevelPreview
+                Task { @MainActor in self?.setPreviewAngle(angle) }
+            }
+        }
+        private func setPreviewAngle(_ angle: CGFloat) {
+            guard let connection = (layer as? AVCaptureVideoPreviewLayer)?.connection, connection.isVideoRotationAngleSupported(angle) else { return }
+            connection.videoRotationAngle = angle
         }
     }
 }

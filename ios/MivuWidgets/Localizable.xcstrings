@@ -1049,25 +1049,25 @@
         }
       }
     },
-    "Yum! Got it." : {
+    "Yum! Meal saved." : {
       "comment" : "Pip's line on the widgets for an hour after a meal is logged: the meal was saved",
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "יאמי! נרשם."
+            "value" : "יאמי! הארוחה נשמרה."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¡Ñam! Se registró."
+            "value" : "¡Ñam! Comida guardada."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ням! Записано."
+            "value" : "Ням! Еда сохранена."
           }
         }
       }

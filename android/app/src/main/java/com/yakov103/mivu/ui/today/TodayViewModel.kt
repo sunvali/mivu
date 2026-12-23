@@ -1,5 +1,8 @@
 package com.yakov103.mivu.ui.today
 
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.channels.BufferOverflow
 import android.content.SharedPreferences
 import android.text.format.DateFormat
 import androidx.core.content.edit
@@ -32,6 +35,7 @@ import com.yakov103.mivu.diary.diaryDateLabel
 import com.yakov103.mivu.diary.deleteMeal
 import com.yakov103.mivu.diary.moveMeal
 import com.yakov103.mivu.diary.wakingDayTitle
+import com.yakov103.mivu.diary.dayMealsWithCoachState
 import com.yakov103.mivu.diary.nutritionTotals
 import com.yakov103.mivu.diary.startDay
 import java.text.NumberFormat
@@ -134,6 +138,11 @@ private class TodayData(
 )
 
 class TodayViewModel(private val repository: DiaryRepository, val profileID: UUID, sampleMode: Boolean) : ViewModel() {
+    private val _saves = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** A meal was saved by the person (composer, manual entry, Coach send): the moment a rating may be asked for. */
+    val saves: SharedFlow<Unit> = _saves.asSharedFlow()
+
     private val receipt = MutableStateFlow<UUID?>(null)
     private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val _loadFailed = MutableStateFlow(false)
@@ -178,6 +187,7 @@ class TodayViewModel(private val repository: DiaryRepository, val profileID: UUI
      */
     fun showReceipt(mealID: UUID) {
         receipt.value = mealID
+        _saves.tryEmit(Unit)
         receive(CompanionEvent.Kind.Saved, mealID)
         viewModelScope.launch {
             val day = withTimeoutOrNull(2_000) { state.first { s -> s?.meals?.any { it.id == mealID } == true } } ?: return@launch
@@ -316,7 +326,7 @@ class TodayViewModel(private val repository: DiaryRepository, val profileID: UUI
         val day = tx.head.activeDayID?.let(tx::day)
         if (day == null) TodayData(null, emptyList(), emptyList(), emptyList(), null)
         else {
-            val meals = tx.dayMeals(day.id)
+            val meals = tx.dayMealsWithCoachState(day.id)
             val weight = tx.dayWeight(day.id)
             TodayData(day, meals, tx.goals(), tx.dayWorkouts(day.id), weight, if (meals.isEmpty()) tx.morning(day, weight) else null)
         }
@@ -362,7 +372,7 @@ internal fun todayUiState(
     fun grams(value: Double?) = value?.let { "${it.text()} g" }
 
     val progress = day?.let { dailyProgress(listOf(it), meals, goals, workouts, it.localDate) }
-    val totals = progress?.foodTotals ?: nutritionTotals(emptyList())
+    val totals = (progress?.foodTotals ?: nutritionTotals(emptyList())).zeroIfEmpty
     val goal = progress?.goal?.targets?.kcal?.let { target ->
         val recorded = progress.foodTotals?.kcal
         val left = progress.remainingFromRecorded.kcal

@@ -35,6 +35,8 @@ extension DiaryDatabase {
             return bytes
         }
     }
+    /// Skipping a gap adds a row per empty day. Such rows settle the Diary's calendar but would crowd real days out of any recent-days list.
+    static let shownDay = "(json_extract(CAST(d.payload AS TEXT), '$.completeness') != 'untracked' OR EXISTS (SELECT 1 FROM meal c WHERE c.parent = d.id) OR EXISTS (SELECT 1 FROM weight c WHERE c.parent = d.id) OR EXISTS (SELECT 1 FROM workout c WHERE c.parent = d.id))"
     func diaryHistory(before: DiaryHistoryCursor? = nil, limit: Int = 30, recordedOnly: Bool = false, localDate: String? = nil, expectedProfileID: UUID) throws -> DiaryHistoryPage {
         try domainRead(expectedProfileID: expectedProfileID) { head in
             guard limit > 0, limit <= 30 else { throw DiaryError.invalidData }
@@ -47,6 +49,7 @@ extension DiaryDatabase {
                 clauses.append("(d.ordinal, d.id) < (?, ?)"); values += [.integer(before.ordinal), .text(before.dayID.uuidString)]
             }
             if let localDate { guard validLocalDate(localDate) else { throw DiaryError.invalidData }; clauses.append("json_extract(CAST(d.payload AS TEXT), '$.localDate') = ?"); values.append(.text(localDate)) }
+            else { clauses.append("(\(Self.shownDay) OR d.id = ?)"); values.append(.text(head.activeDayID?.uuidString ?? "")) }
             if recordedOnly { clauses.append("(json_extract(CAST(d.payload AS TEXT), '$.completeness') = 'complete' OR EXISTS (SELECT 1 FROM meal m WHERE m.parent = d.id AND json_extract(CAST(m.payload AS TEXT), '$.revision') > 0))") }
             let statement = try domainStatement("SELECT d.id, d.ordinal, d.payload FROM day d \(clauses.isEmpty ? "" : "WHERE " + clauses.joined(separator: " AND ")) ORDER BY d.ordinal DESC, d.id DESC LIMIT ?", values + [.integer(limit + 1)])
             defer { sqlite3_finalize(statement) }
@@ -694,7 +697,10 @@ func diaryDateLabel(_ at: Date, zone: String) -> String {
 
 /// The waking day an instant belongs to: before the cutoff hour it still counts for the previous date.
 func wakingDateLabel(_ at: Date, zone: String, cutoffHour: Int = DayCutoff.hour) -> String {
-    diaryDateLabel(at.addingTimeInterval(-Double(cutoffHour) * 3600), zone: zone)
+    // Compare the local clock hour, not a fixed offset, so daylight-saving mornings keep the cutoff.
+    var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: zone) ?? .current
+    let date = diaryDateLabel(at, zone: zone)
+    return calendar.component(.hour, from: at) < cutoffHour ? DiaryWeek.adding(-1, to: date) ?? date : date
 }
 
 enum DayCutoff {
@@ -787,7 +793,8 @@ enum WakingDayInstruction {
         guard (cutoffHour..<cutoffHour + 3).contains(calendar.component(.hour, from: capturedAt)) else {
             return "The current waking day is \(today); log new intake to it unless the person names another day."
         }
-        let previous = DiaryWeek.adding(-1, to: today) ?? wakingDateLabel(capturedAt.addingTimeInterval(-86_400), zone: zone, cutoffHour: cutoffHour)
+        let previous = DiaryWeek.adding(-1, to: today)
+            ?? calendar.date(byAdding: .day, value: -1, to: capturedAt).map { wakingDateLabel($0, zone: zone, cutoffHour: cutoffHour) } ?? today
         return "This was captured early in the morning, so choose the waking day from the food without asking: late-night intake such as alcohol, fast food or party snacks belongs to the night before (\(previous)); breakfast or anything else belongs to \(today)."
     }
 }

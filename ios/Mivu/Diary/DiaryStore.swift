@@ -118,12 +118,19 @@ actor DiaryStore {
     }
     func profiles() throws -> [DiaryProfile] {
         guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
+        sweepAbandonedReplacements()
         let ids = Set(try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .filter { ["sqlite", "json"].contains($0.pathExtension) }.compactMap { UUID(uuidString: $0.deletingPathExtension().lastPathComponent) })
-        return try ids.map { id in
-            try ensureDatabase(for: id)
-            return try DiaryDatabase(url: file(id), diagnostics: diagnostics).profileMetadata(expectedProfileID: id)
-        }.sorted { $0.name < $1.name }
+        // One damaged profile must not hide the healthy ones; only when none opens (a locked phone) is it an error.
+        var firstError: Error?
+        let healthy = ids.compactMap { id -> DiaryProfile? in
+            do {
+                try ensureDatabase(for: id)
+                return try DiaryDatabase(url: file(id), diagnostics: diagnostics).profileMetadata(expectedProfileID: id)
+            } catch { firstError = firstError ?? error; return nil }
+        }
+        if healthy.isEmpty, let firstError { throw firstError }
+        return healthy.sorted { $0.name < $1.name }
     }
     func selectProfile(_ id: UUID) throws -> DiaryReadModel {
         try ensureDatabase(for: id)
@@ -286,8 +293,8 @@ actor DiaryStore {
             return try database.updateCoachTurn(turnID: turnID, state: state, assistantText: kept?.assistantText, question: kept?.question, incomplete: kept?.incomplete, needsDayChoice: needsDayChoice, failureReason: failureReason, expected: head, maximumBytes: maximumFileBytes)
         }
     }
-    func completeCoachTurn(turnID: UUID, assistantText: String, question: CoachQuestion? = nil, incomplete: Bool? = nil, picks: [CoachPick]? = nil, expectedProfileID: UUID) throws {
-        _ = try pagedMutation(expectedProfileID) { try $0.updateCoachTurn(turnID: turnID, state: .completed, assistantText: assistantText, question: question, incomplete: incomplete, picks: picks, needsDayChoice: false, expected: $1, maximumBytes: maximumFileBytes) }
+    func completeCoachTurn(turnID: UUID, assistantText: String, question: CoachQuestion? = nil, incomplete: Bool? = nil, picks: [CoachPick]? = nil, dayReview: DayReview? = nil, expectedProfileID: UUID) throws {
+        _ = try pagedMutation(expectedProfileID) { try $0.updateCoachTurn(turnID: turnID, state: .completed, assistantText: assistantText, question: question, incomplete: incomplete, picks: picks, dayReview: dayReview, needsDayChoice: false, expected: $1, maximumBytes: maximumFileBytes) }
     }
     func deleteProfile(_ id: UUID) throws {
         do { for url in [legacyFile(id), selectedFile(id)] where FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) } }
@@ -315,9 +322,23 @@ actor DiaryStore {
     }
     func restore(_ incoming: DiarySnapshot, expectedProfileID: UUID? = nil) async throws {
         let request = try exportRequest(expectedProfileID: selectedOwner(expectedProfileID))
+        sweepAbandonedReplacements()
         let coordinator = DiaryExportCoordinator(store: self), ticket = try await coordinator.makeClone(request)
-        do { let prepared = try await coordinator.prepareReplacement(incoming, replacing: ticket); _ = try installReplacement(prepared); try await coordinator.release(ticket) }
-        catch { try? await coordinator.release(ticket); throw error }
+        var prepared: DiaryPreparedReplacement?
+        do { prepared = try await coordinator.prepareReplacement(incoming, replacing: ticket); _ = try installReplacement(prepared!); try await coordinator.release(ticket) }
+        catch {
+            if let prepared { try? FileManager.default.removeItem(at: prepared.protectedDatabaseURL.deletingLastPathComponent()) }
+            try? await coordinator.release(ticket); throw error
+        }
+    }
+    /// Staging left by a crash mid-restore; an hour-old folder cannot belong to a restore still running.
+    private func sweepAbandonedReplacements() {
+        let cutoff = currentTime().addingTimeInterval(-3600)
+        let entries = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        for url in entries where url.lastPathComponent.hasPrefix("diary-replacement-")
+            && ((try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantFuture) < cutoff {
+            try? FileManager.default.removeItem(at: url)
+        }
     }
     private func file(_ id: UUID) -> URL { selectedFile(id).appendingPathComponent("diary.sqlite") }
     private func legacyFile(_ id: UUID) -> URL { directory.appendingPathComponent(id.uuidString + ".json") }
@@ -534,6 +555,30 @@ actor DiaryStore {
         }
     }
 
+    /// Missed and half-logged days of a period, or of the last 30 days; changes nothing.
+    func dayReview(from: String?, to: String?, expectedProfileID: UUID) throws -> DayReview {
+        let database = try pagedConnection(expectedProfileID: expectedProfileID).database
+        return try database.domainRead(expectedProfileID: expectedProfileID) { head in
+            try DiaryTransaction(database: database, head: head).dayReview(from: from, to: to, onlyUnfinished: true, now: currentTime())
+        }
+    }
+    /// Half-logged days of the last 14, for Pip's notice.
+    func halfLoggedDayCount(expectedProfileID: UUID) throws -> Int {
+        let from = DiaryReport.shift(wakingDateLabel(currentTime(), zone: try diaryHead(expectedProfileID: expectedProfileID).profile.timeZoneID), by: -14)
+        return try dayReview(from: from, to: nil, expectedProfileID: expectedProfileID).days.filter { $0.mealCount > 0 }.count
+    }
+    /// The list card's button: skips its days except `keep`, leaving any that changed since the list was made.
+    func skipReviewedDays(turnID: UUID, keep: Set<String>, expectedProfileID: UUID) throws {
+        try pagedMutation(expectedProfileID) { database, head in
+            try database.transaction(expected: head, maximumBytes: maximumFileBytes) { try $0.skipReviewedDays(turnID: turnID, keep: keep, now: currentTime()) }
+        }
+    }
+    func undoDaySkip(turnID: UUID, expectedProfileID: UUID) throws {
+        try pagedMutation(expectedProfileID) { database, head in
+            try database.transaction(expected: head, maximumBytes: maximumFileBytes) { _ = try $0.undoDaySkip(turnID: turnID) }
+        }
+    }
+
     func coachGoals(localDate: String, expectedProfileID: UUID) throws -> String {
         let (database, _) = try pagedConnection(expectedProfileID: expectedProfileID)
         return try database.domainRead(expectedProfileID: expectedProfileID) { head in
@@ -627,9 +672,9 @@ actor DiaryStore {
         }
     }
 
-    func finishCoachTurn(turnID: UUID, assistantText: String, question: CoachQuestion? = nil, incomplete: Bool? = nil, picks: [CoachPick]? = nil, epoch: UInt64, expectedProfileID: UUID) throws {
+    func finishCoachTurn(turnID: UUID, assistantText: String, question: CoachQuestion? = nil, incomplete: Bool? = nil, picks: [CoachPick]? = nil, dayReview: DayReview? = nil, epoch: UInt64, expectedProfileID: UUID) throws {
         try validateSelection(epoch: epoch, expectedProfileID: expectedProfileID)
-        try completeCoachTurn(turnID: turnID, assistantText: assistantText, question: question, incomplete: incomplete, picks: picks, expectedProfileID: expectedProfileID)
+        try completeCoachTurn(turnID: turnID, assistantText: assistantText, question: question, incomplete: incomplete, picks: picks, dayReview: dayReview, expectedProfileID: expectedProfileID)
     }
 
     func failCoachTurn(turnID: UUID, state: CoachTurnState, needsDayChoice: Bool = false, failureReason: String? = nil, epoch: UInt64, expectedProfileID: UUID) throws {

@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.12.0](https://github.com/sunvali/mivu/compare/ios-v1.11.0...ios-v1.12.0) (2026-12-20)
+
+
+### Features
+
+* **coach:** skip missed and half-logged days together ([#216](https://github.com/sunvali/mivu/issues/216)) ([cf7c7eb](https://github.com/sunvali/mivu/commit/cf7c7eb170912a8e513ff1a48fc51ba8603832ae))
+* **duo:** table Snap It, wide meal photos, kitchen Coach, interactive Progress and short-screen Today ([#215](https://github.com/sunvali/mivu/issues/215)) ([ccd0969](https://github.com/sunvali/mivu/commit/ccd09693b552609b8ff4ac9de568769077c9005a))
+
+
+### Bug Fixes
+
+* **coach:** clear stale recovery after a successful Snap It meal ([#221](https://github.com/sunvali/mivu/issues/221)) ([0e81eb7](https://github.com/sunvali/mivu/commit/0e81eb7e9a3bfb95caa3202ad3e2e387019bc83b))
+* **coach:** keep camera, paging, queued turns and links reliable ([#220](https://github.com/sunvali/mivu/issues/220)) ([f831be6](https://github.com/sunvali/mivu/commit/f831be6a228bf486c0af2af9b59a4458e8d5e4ab))
+* **diary:** keep folder backups, restores and waking-day math reliable ([#218](https://github.com/sunvali/mivu/issues/218)) ([8f3a1af](https://github.com/sunvali/mivu/commit/8f3a1afff9578e12fa4dad9e13172554b5f2aa2a))
+* **ios:** harden ChatGPT sign-in, JWKS fetch, loopback and USDA key ([#217](https://github.com/sunvali/mivu/issues/217)) ([d7ae613](https://github.com/sunvali/mivu/commit/d7ae61356acbe1e549a8e38bf6fd6a9c0127e7bd))
+* **ios:** polish editors, onboarding, Today totals and Pip motion ([#219](https://github.com/sunvali/mivu/issues/219)) ([b54c80c](https://github.com/sunvali/mivu/commit/b54c80c741f42d24a8f206b3142495c14e6e823e))
+* **widget:** Pip's line as a speech bubble that says the meal was saved ([#212](https://github.com/sunvali/mivu/issues/212)) ([90d597d](https://github.com/sunvali/mivu/commit/90d597d7b10597c6b47a170a7e76e2b5fa489ab3))
+
 ## [1.11.0](https://github.com/sunvali/mivu/compare/ios-v1.10.0...ios-v1.11.0) (2026-12-14)
 
 

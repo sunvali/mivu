@@ -36,6 +36,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.yakov103.mivu.diary.Bootstrap
 import com.yakov103.mivu.diary.DiaryError
@@ -45,6 +46,7 @@ import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.MealTimePrecision
 import com.yakov103.mivu.diary.NutritionProvenance
 import com.yakov103.mivu.diary.NutritionValues
+import com.yakov103.mivu.diary.finishCoachTurn
 import com.yakov103.mivu.diary.startDay
 import com.yakov103.mivu.diary.wakingDayTitle
 import java.time.Instant
@@ -93,7 +95,7 @@ class TodayScreenTest {
         TodayFixture.seed(context, photo = false)
         launch()
         waitFor("mealRow")
-        listOf("todayDayActions", "todayGoalSummary", "logMeal", "addManually").forEach { compose.onNodeWithTag(it).assertExists() }
+        listOf("todayDayActions", "todayGoalSummary", "snapIt", "logMeal", "addManually").forEach { compose.onNodeWithTag(it).assertExists() }
         assertTrue(compose.onAllNodesWithTag("mealRow").fetchSemanticsNodes().size == 2)
         // One spoken button: the date is not read again from a child node.
         compose.onNodeWithTag("todayDayActions")
@@ -143,7 +145,7 @@ class TodayScreenTest {
         try {
             breakHead()
             val model = TodayViewModel(repository, id, sampleMode = false)
-            compose.setContent { MivuTheme { TodayScreen(model, null, {}, {}, {}) } }
+            compose.setContent { MivuTheme { TodayScreen(model, null, {}, {}, {}, {}) } }
             waitForText(failure)
             restoreHead()
             compose.onNodeWithText("Try again").performClick()
@@ -169,15 +171,28 @@ class TodayScreenTest {
         compose.onNodeWithText("129 g").assertIsDisplayed() // carbs stay known
     }
 
-    @Test fun kcalIsDashWhenNull() {
+    @Test fun blankDayReadsZero() {
         TodayFixture.diary(context)
         launch()
         waitFor("todayDayActions")
-        // kcal and the three macros: unknown, never 0
-        compose.onAllNodesWithText("—").assertCountEquals(4).apply { (0 until 4).forEach { get(it).assertIsDisplayed() } }
+        // Nothing logged reads 0 kcal and 0 g, never a dash (iOS #133); an unknown nutrient on a logged day still shows "—".
+        compose.onNodeWithText("0").assertIsDisplayed()
+        compose.onAllNodesWithText("0 g").assertCountEquals(3).apply { (0 until 3).forEach { get(it).assertIsDisplayed() } }
+        compose.onAllNodesWithText("—").assertCountEquals(0)
         compose.onNodeWithText("kcal recorded").assertIsDisplayed()
         compose.onNodeWithText("No meals recorded").assertIsDisplayed()
         compose.onNodeWithText("Your first meal starts here").assertIsDisplayed()
+    }
+
+    @Test fun snappedMealShowsThinkingOnTodayUntilCoachFinishes() {
+        val id = TodayFixture.thinkingMeal(context)
+        launch()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Thinking… ·", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("Captured", substring = true).assertCountEquals(0)
+        val db = repository!!.database(id)
+        val turn = db.coachTurnsWithoutPhotos().single()
+        db.transaction(null) { it.finishCoachTurn(turn.id, "Done") }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Thinking…", substring = true)).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun startNewDayCallsTheStore() {
@@ -222,6 +237,48 @@ class TodayScreenTest {
         waitFor("addManually")
         compose.onNodeWithTag("addManually").performClick()
         waitFor("manualFoodName")
+    }
+
+    @Test fun captureBarLeadsWithSnapItAndKeepsManualAsALink() {
+        TodayFixture.diary(context)
+        launch()
+        waitFor("snapIt")
+        val bounds = { tag: String -> compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot }
+        val (snap, chat, manual) = listOf("snapIt", "logMeal", "addManually").map(bounds)
+        assertEquals(snap.top, chat.top, 2f) // side by side
+        assertTrue(snap.right <= chat.left + 1f)
+        assertTrue(manual.top >= maxOf(snap.bottom, chat.bottom) - 1f) // the link sits under both
+        val minimum = with(Density(context)) { 48.dp.toPx() }
+        listOf(snap, chat, manual).forEach { assertTrue("touch target ${it.height}", it.height >= minimum - 1f) }
+        compose.onNodeWithText("Instant photo log").assertIsDisplayed()
+        compose.onNodeWithText("Chat with Pip").assertIsDisplayed()
+        compose.onNodeWithText("Add manually").assertIsDisplayed()
+    }
+
+    @Test fun captureBarStacksAtDoubleFontScale() {
+        TodayFixture.diary(context)
+        launch(fontScale = 2f)
+        waitFor("snapIt")
+        val snap = compose.onNodeWithTag("snapIt").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val chat = compose.onNodeWithTag("logMeal").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val manual = compose.onNodeWithTag("addManually").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(chat.top >= snap.bottom - 1f)
+        assertTrue(manual.top >= chat.bottom - 1f)
+    }
+
+    // The camera itself (Snap It over Coach) is covered by QuickCaptureTest; here the bar's button must request it.
+    @Test fun snapItAndChatWithPipCallTheirHandlers() {
+        val id = TodayFixture.diary(context)
+        val repository = DiaryRepository(context).also { repository = it }
+        val model = TodayViewModel(repository, id, false)
+        var snapped = 0
+        var chatted = 0
+        compose.setContent { MivuTheme { TodayScreen(model, null, { snapped++ }, { chatted++ }, {}, {}) } }
+        waitFor("snapIt")
+        compose.onNodeWithTag("snapIt").performClick()
+        compose.onNodeWithTag("logMeal").performClick()
+        assertEquals(1, snapped)
+        assertEquals(1, chatted)
     }
 
     @Test fun logWithPipSelectsCoach() {
@@ -273,7 +330,7 @@ class TodayScreenTest {
             val mealID = dayWithMeal(db, today.minusDays(1).atTime(12, 0).atZone(zone).toInstant(), today.atTime(1, 30).atZone(zone).toInstant())
             val model = TodayViewModel(repo, id, sampleMode = false)
             model.showReceipt(mealID)
-            compose.setContent { MivuTheme { TodayScreen(model, null, {}, {}, {}) } }
+            compose.setContent { MivuTheme { TodayScreen(model, null, {}, {}, {}, {}) } }
             waitForText("Added to ${wakingDayTitle(today.minusDays(1).toString())}")
             compose.onNodeWithTag("moveLateMeal").assertIsDisplayed()
                 .assert(hasText("Move to ${wakingDayTitle(today.toString())}"))
@@ -297,7 +354,7 @@ class TodayScreenTest {
             val mealID = dayWithMeal(db, yesterday.atTime(12, 0).atZone(zone).toInstant(), yesterday.atTime(12, 30).atZone(zone).toInstant())
             val model = TodayViewModel(repo, id, sampleMode = false)
             model.showReceipt(mealID)
-            compose.setContent { MivuTheme { TodayScreen(model, null, {}, {}, {}) } }
+            compose.setContent { MivuTheme { TodayScreen(model, null, {}, {}, {}, {}) } }
             waitForText("Saved on this phone")
             compose.onAllNodes(hasText("Added to", substring = true)).assertCountEquals(0)
             compose.onAllNodesWithTag("moveLateMeal").assertCountEquals(0)
@@ -321,7 +378,7 @@ class TodayScreenTest {
                 }
             }
             val model = TodayViewModel(repo, id, sampleMode = false)
-            compose.setContent { MivuTheme { TodayScreen(model, null, {}, {}, {}) } }
+            compose.setContent { MivuTheme { TodayScreen(model, null, {}, {}, {}, {}) } }
             compose.waitUntil(10_000) { model.companion.value.playback == Playback.Animated }
             compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag("logWeight"))
             compose.waitUntil(5_000) { model.companion.value.playback == Playback.Hidden }
@@ -348,7 +405,7 @@ class TodayScreenTest {
                 }
             }
             val model = TodayViewModel(repo, id, sampleMode = false)
-            compose.setContent { MivuTheme { TodayScreen(model, null, {}, {}, {}) } }
+            compose.setContent { MivuTheme { TodayScreen(model, null, {}, {}, {}, {}) } }
             compose.waitUntil(10_000) { model.companion.value.playback == Playback.Animated }
             val list = compose.onNode(hasScrollAction())
             val top = list.fetchSemanticsNode().boundsInRoot.top

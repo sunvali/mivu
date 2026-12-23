@@ -87,7 +87,9 @@ import androidx.compose.ui.unit.dp
 import com.yakov103.mivu.R
 import com.yakov103.mivu.coach.CoachActivity
 import com.yakov103.mivu.coach.CoachReplyLines
+import com.yakov103.mivu.connection.AccountState
 import com.yakov103.mivu.connection.CoachProvider
+import com.yakov103.mivu.ui.settings.PlanCopy
 import com.yakov103.mivu.diary.CoachExchange
 import com.yakov103.mivu.diary.CoachDestination
 import com.yakov103.mivu.diary.CoachReceiptTarget
@@ -124,6 +126,8 @@ class CoachRowActions(
     val openQuote: (com.yakov103.mivu.diary.CoachReply) -> Unit = {},
     /** A receipt's handoff link: only Settings and the ChatGPT connection exist on Android. */
     val openDestination: (CoachDestination) -> Unit = {},
+    /** Report this problem under a turn that needs a retry. */
+    val reportProblem: (CoachTurnState) -> Unit = {},
 )
 
 /** One exchange: the person's message on the right, then Pip's reply, status, receipts and the latest exchange's choices. */
@@ -137,6 +141,7 @@ fun CoachExchangeRow(
     undoing: Set<String> = emptySet(),
     highlighted: Boolean = false,
     provider: CoachProvider = CoachProvider.chatGPT,
+    account: AccountState = AccountState.connected,
     modifier: Modifier = Modifier,
 ) {
     val turn = exchange.turn
@@ -165,7 +170,7 @@ fun CoachExchangeRow(
                     CoachQuestionChips(question, exchange.questionMeals, enabled = true, loadPhoto = actions.mealPhoto, onPick = actions.answer)
                 }
                 if (turn.state != CoachTurnState.completed) {
-                    if (activity != null && turn.receipts.isEmpty()) ActivityRow(activity) else Status(turn, provider)
+                    if (activity != null && turn.receipts.isEmpty()) ActivityRow(activity) else Status(turn, provider, account)
                     TurnChoices(turn, days, actions)
                 }
                 exchange.receipts.filter(CoachReceiptPresentation::showsCard).forEach { receipt ->
@@ -340,13 +345,13 @@ private fun InputBubble(turn: CoachTurn, loadPhoto: suspend (UUID, UUID) -> Byte
 }
 
 @Composable
-private fun Status(turn: CoachTurn, provider: CoachProvider) {
+private fun Status(turn: CoachTurn, provider: CoachProvider, account: AccountState) {
     val color = when (turn.state) {
         CoachTurnState.needsRetry -> MaterialTheme.colorScheme.error
         CoachTurnState.analyzing -> MaterialTheme.colorScheme.primary
         else -> MivuTheme.colors.warning
     }
-    Text(status(turn.state, provider, turn.failureReason), style = MaterialTheme.typography.bodyMedium, color = color)
+    Text(status(turn.state, provider, account, turn.failureReason), style = MaterialTheme.typography.bodyMedium, color = color)
 }
 
 /** "Log to <date>" while the turn needs its day; otherwise Try again for a turn that stopped. */
@@ -364,6 +369,7 @@ private fun TurnChoices(turn: CoachTurn, days: Map<UUID, String>, actions: Coach
             }
         } else if (turn.state in RETRYABLE) {
             chip("Try again", R.drawable.ic_refresh) { actions.retry(turn.id) }
+            if (turn.state == CoachTurnState.needsRetry) chip("Report this problem", R.drawable.ic_feedback) { actions.reportProblem(turn.state) }
         }
     }
 }
@@ -374,10 +380,14 @@ private val LINKS = mapOf(CoachDestination.settings to "Open Settings", CoachDes
 private val RETRYABLE = setOf(CoachTurnState.waitingForConnection, CoachTurnState.waitingForNetwork, CoachTurnState.needsRetry,
     CoachTurnState.needsClarification)
 
-private fun status(state: CoachTurnState, provider: CoachProvider, failureReason: String?) = when (state) {
+private fun status(state: CoachTurnState, provider: CoachProvider, account: AccountState, failureReason: String?) = when (state) {
     CoachTurnState.captured -> "Waiting to start"
     CoachTurnState.analyzing -> "Thinking…"
-    CoachTurnState.waitingForConnection -> "Connect ChatGPT in Settings to continue"
+    CoachTurnState.waitingForConnection -> when (account) {
+        AccountState.planNotEligible -> PlanCopy.SHORT
+        AccountState.planPermissionMissing -> "Enable ChatGPT plan usage"
+        else -> "Connect ChatGPT in Settings to continue"
+    }
     CoachTurnState.waitingForNetwork -> if (provider == CoachProvider.onDevice) "I'll finish this when you're back in Mivu."
         else "Offline. I'll reply when you're back online."
     CoachTurnState.needsRetry -> when (failureReason) {

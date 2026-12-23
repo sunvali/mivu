@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,20 +24,33 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yakov103.mivu.R
+import com.yakov103.mivu.connection.AccountState
+import com.yakov103.mivu.connection.ConnectionNotice
 import com.yakov103.mivu.connection.ConnectionState
 
 object MivuLinks {
     // Android has its own policy page; /privacy is the iPhone one.
     const val PRIVACY = "https://mivuapp.com/privacy/android"
     const val USAGE = "https://chatgpt.com/settings/usage"
+    const val PLAN_HELP = "https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites"
     // Coach reply reports: sent in the app to the mivu-infra worker, with the mailbox as the fallback.
     const val REPORT_URL = "https://reports.mivuapp.com/"
     const val REPORT_EMAIL = "support@mivuapp.com"
+    const val PLAY_STORE = "https://play.google.com/store/apps/details?id=com.yakov103.mivu"
+    const val PLAY_MARKET = "market://details?id=com.yakov103.mivu"
+    // The referrer lets Play's console count installs that come from shares.
+    const val SHARE_URL = "$PLAY_STORE&referrer=utm_source%3Dshare"
+    const val FEEDBACK_URL = "https://reports.mivuapp.com/feedback"
 }
 
 /**
@@ -45,6 +60,38 @@ object MivuLinks {
 fun Context.openCustomTab(url: String) =
     CustomTabsIntent.Builder().build().apply { if (this@openCustomTab !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
         .launchUrl(this, Uri.parse(url))
+
+/** The shared wording for a ChatGPT plan that can't be used in other apps (OpenAI decides which plans can). */
+internal object PlanCopy {
+    const val REQUIREMENT = "Requires ChatGPT Go or higher."
+    const val TITLE = "Your ChatGPT plan can’t be used in Mivu"
+    const val BODY = "You’re signed in, but your ChatGPT plan can’t be used in other apps. You can keep logging meals by hand."
+    const val SHORT = "Your ChatGPT plan can’t be used in other apps."
+    const val ON_DEVICE = "Using on-device AI. Your ChatGPT plan can’t be used in other apps."
+    const val MEAL = "Your ChatGPT plan can’t be used in other apps. Add nutrition by hand."
+}
+
+/** The plan minimum before connecting, and why a sign-in that came back without plan permission still can't analyze. */
+@Composable
+fun ChatGPTPlanHint(state: ConnectionState, modifier: Modifier = Modifier) {
+    val missing = state.account == AccountState.planPermissionMissing
+    if (state.registrationID != null && !missing) return
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (missing) Text(ConnectionNotice.permission.text, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(PlanCopy.REQUIREMENT, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Opens OpenAI's page on which plans work in other apps. */
+@Composable
+fun PlanLearnMore(modifier: Modifier = Modifier) {
+    val uri = LocalUriHandler.current
+    TextButton({ uri.openUri(MivuLinks.PLAN_HELP) }, modifier.heightIn(min = 48.dp).semantics { contentDescription = "Learn more about ChatGPT plans in other apps" },
+        contentPadding = PaddingValues(horizontal = 4.dp)) {
+        Text("Learn more", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    }
+}
 
 enum class ConnectStyle { Filled, Outlined, Link }
 
@@ -57,6 +104,8 @@ fun ChatGPTConnectButton(
     title: String = state.buttonTitle,
     style: ConnectStyle = ConnectStyle.Filled,
 ) {
+    // Missing plan permission names its own action wherever the button sits.
+    val title = if (state.account == AccountState.planPermissionMissing) state.buttonTitle else title
     var askConsent by rememberSaveable { mutableStateOf(false) }
     val onClick = { if (state.consented) onConnect() else askConsent = true }
     val enabled = !state.isConnecting && !state.isDisconnecting

@@ -39,7 +39,7 @@ extension PipMood {
         switch self {
         case .hello: Text("Good morning!")
         case .hungry: Text("Time for a bite?")
-        case .yum: Text("Yum! Got it.")
+        case .yum: Text("Yum! Meal saved.")
         case .proud: Text("Proud of you today!")
         case .goodNight: Text("Good night!")
         case .content: Text("Here when you need me.")

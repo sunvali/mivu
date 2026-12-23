@@ -8,6 +8,8 @@ import android.graphics.Paint
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yakov103.mivu.analysis.MealAnalysisWorker
 import com.yakov103.mivu.analysis.SampleAnalyzer
+import com.yakov103.mivu.diary.CoachTurn
+import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryProfile
 import com.yakov103.mivu.diary.DiaryRepository
@@ -72,6 +74,23 @@ object TodayFixture {
         return id
     }
 
+    /** A snapped meal whose Coach turn is still analyzing (iOS `--coach-ui-test-slow`); returns the profile ID. */
+    fun thinkingMeal(context: Context, state: CoachTurnState = CoachTurnState.analyzing): UUID {
+        val id = diary(context)
+        val db = DiaryRepository(context).database(id)
+        val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+        db.startDay(now, db.head().revision)
+        val turnID = UUID.randomUUID()
+        val meal = db.captureProjection("Synthetic snapped soup", listOf(MealPhoto(UUID.randomUUID(), plateJpeg(), now, PhotoRole.unspecified)),
+            reviewFirst = false, dayID = db.head().activeDayID!!, at = now, submissionID = turnID, expectedRevision = db.head().revision)
+        db.transaction(null) { tx ->
+            tx.putCoachTurn(CoachTurn(turnID, now, "Synthetic snapped soup", emptyList(), state, null, emptyList(), ZoneId.systemDefault().id,
+                tx.head.activeDayID, meal.photos.map { it.id }, pendingMealID = meal.id, pendingMealRevision = meal.revision))
+        }
+        db.close()
+        return id
+    }
+
     private fun item(name: String, kcal: Double, protein: Double?, carbs: Double, fat: Double) = FoodItem(UUID.randomUUID(), name, 1.0,
         "serving", NutritionValues(kcal, carbs, protein, fat), NutritionProvenance.user, "Entered manually", false, emptyMap())
 
@@ -105,6 +124,19 @@ class TodayFixtureSeed {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         TodayFixture.wipe(context)
         TodayFixture.seed(context)
+    }
+
+    /** A blank started day and a meal waiting on Coach; run with `-e seedToday blank|thinking`. */
+    @Test fun seedTodayStates() {
+        val which = InstrumentationRegistry.getArguments().getString("seedToday")
+        assumeTrue(which != null)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        TodayFixture.wipe(context)
+        when (which) {
+            "blank" -> DiaryRepository(context).database(TodayFixture.diary(context)).let { db -> db.startDay(Instant.now(), db.head().revision); db.close() }
+            "thinking" -> TodayFixture.thinkingMeal(context)
+            else -> error("unknown seedToday $which")
+        }
     }
 
     /** The Diary screenshots' synthetic week; run with `-e seedDiaryFixture true`. */

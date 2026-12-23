@@ -33,6 +33,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -52,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -82,9 +84,11 @@ fun SettingsScreen(
     onOpenGoals: () -> Unit = {},
     onRedoSetup: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
+    onOpenFeedback: () -> Unit = {},
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val uri = LocalUriHandler.current
+    val context = LocalContext.current
     var stickers by remember { mutableStateOf(false) }
     if (stickers) PipStickerSheet(onDismiss = { stickers = false })
     Scaffold(
@@ -115,14 +119,21 @@ fun SettingsScreen(
             }
             WhiteCard(onClick = onOpenConnection) {
                 SettingsRow("Coach AI", R.drawable.ic_auto_awesome) {
-                    Text(if (state.provider == CoachProvider.onDevice) "Gemini Nano" else if (state.account == AccountState.connected) "ChatGPT" else "Connect ChatGPT",
+                    Text(if (state.provider == CoachProvider.onDevice) "Gemini Nano" else if (state.account == AccountState.connected) "ChatGPT"
+                        else if (state.account == AccountState.planNotEligible) "Plan unavailable" else "Connect ChatGPT",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             GroupHeader("Support")
-            WhiteCard(onClick = { uri.openUri(MivuLinks.PRIVACY) }) {
-                SettingsRow("Privacy Policy", R.drawable.ic_shield) {
-                    Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, Modifier.size(20.dp))
+            WhiteCard {
+                Column {
+                    SettingsRow("Send feedback", R.drawable.ic_feedback, modifier = Modifier.testTag("sendFeedback"), onClick = onOpenFeedback)
+                    SettingsRow("Privacy Policy", R.drawable.ic_shield, onClick = { uri.openUri(MivuLinks.PRIVACY) }) {
+                        Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, Modifier.size(20.dp))
+                    }
+                    SettingsRow("Rate Mivu", R.drawable.ic_star, modifier = Modifier.testTag("rateMivu"), onClick = { rateMivu(context::tryStart) })
+                    // The system share sheet; nothing is prompted elsewhere.
+                    SettingsRow("Share Mivu", R.drawable.ic_share, modifier = Modifier.testTag("shareMivu"), onClick = { context.tryStart(MivuInvite.intent()) })
                 }
             }
             Footnote("Calorie and nutrition figures are estimates, not medical advice. Check with a doctor or registered dietitian " +
@@ -144,10 +155,13 @@ fun ConnectionScreen(
     onBack: () -> Unit,
     onChoose: (CoachProvider) -> Unit = {},
     onDownloadNano: () -> Unit = {},
+    onCheckAgain: () -> Unit = {},
 ) {
     val uri = LocalUriHandler.current
     val onDevice = state.provider == CoachProvider.onDevice
     val connected = state.account == AccountState.connected
+    val notEligible = state.account == AccountState.planNotEligible
+    val permissionMissing = state.account == AccountState.planPermissionMissing
     Scaffold(
         topBar = {
             TopAppBar(
@@ -165,18 +179,23 @@ fun ConnectionScreen(
             // A chosen Gemini Nano that went missing keeps the picker, so ChatGPT stays one tap away.
             if (state.nano != NanoStatus.unavailable || onDevice) {
                 WhiteCard { ProviderPicker(state, onChoose, onDownloadNano) }
-                Footnote(if (onDevice) ON_DEVICE_FOOTER else CHATGPT_FOOTER)
+                Footnote(if (onDevice && notEligible) PlanCopy.ON_DEVICE else if (onDevice) ON_DEVICE_FOOTER else CHATGPT_FOOTER)
             }
             if (!onDevice || state.registrationID != null) {
                 WhiteCard {
-                    SettingsRow(if (connected) "ChatGPT connected" else "Connect for meal analysis",
+                    SettingsRow(if (notEligible) "ChatGPT plan unavailable" else if (permissionMissing) "Signed in without plan permission"
+                        else if (connected) "ChatGPT connected" else "Connect for meal analysis",
                         if (connected) R.drawable.ic_check else R.drawable.ic_person, bold = true)
                 }
-                if (state.nano == NanoStatus.unavailable && !onDevice) Footnote(CHATGPT_FOOTER)
-                Footnote("Coach analysis uses your selected ChatGPT account's plan allowance when eligible and is subject to its usage " +
+                if (state.nano == NanoStatus.unavailable && !onDevice && !notEligible) Footnote(CHATGPT_FOOTER)
+                // With on-device AI answering, the footnote under the picker already says so.
+                if (notEligible) { if (!onDevice) Footnote(PlanCopy.BODY) }
+                else Footnote("Coach analysis uses your selected ChatGPT account's plan allowance when eligible and is subject to its usage " +
                     "limits. Captures save locally without a connection.")
+                ChatGPTPlanHint(state, Modifier.padding(horizontal = 4.dp))
             }
-            state.notice?.let { notice ->
+            // The missing-permission notice is part of the plan hint above.
+            state.notice?.takeUnless { it == ConnectionNotice.permission }?.let { notice ->
                 // A finished disconnect is news, not an error.
                 val neutral = notice == ConnectionNotice.disconnected
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
@@ -192,6 +211,15 @@ fun ConnectionScreen(
                     Text("Connecting", style = MaterialTheme.typography.bodyLarge)
                 }
                 OutlinedButton(onCancel, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Cancel connection") }
+            } else if (state.isCheckingEligibility) {
+                Row(Modifier.heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    Text("Checking", style = MaterialTheme.typography.bodyLarge)
+                }
+            } else if (notEligible) {
+                FilledTonalButton({ if (state.planScopeGranted) onCheckAgain() else onConnect() },
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("checkEligibility"), enabled = !state.isDisconnecting) { Text("Check again") }
+                PlanLearnMore()
             } else if (!onDevice || state.registrationID != null) {
                 ChatGPTConnectButton(state, onAgree, onConnect, style = if (connected) ConnectStyle.Outlined else ConnectStyle.Filled)
             }
@@ -203,7 +231,7 @@ fun ConnectionScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
                 ) { Text("Disconnect ChatGPT") }
             }
-            TextButton({ uri.openUri(MivuLinks.USAGE) }, Modifier.heightIn(min = 48.dp)) {
+            if (!notEligible) TextButton({ uri.openUri(MivuLinks.USAGE) }, Modifier.heightIn(min = 48.dp)) {
                 Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, Modifier.size(18.dp))
                 Text("Manage usage", Modifier.padding(start = 8.dp))
             }
@@ -211,7 +239,7 @@ fun ConnectionScreen(
     }
 }
 
-private const val CHATGPT_FOOTER = "Uses your ChatGPT Go, Plus or Pro plan. Coach messages and photos you send are shared with OpenAI."
+private const val CHATGPT_FOOTER = "Uses your ChatGPT plan. Coach messages and photos you send are shared with OpenAI."
 private const val ON_DEVICE_FOOTER = "Runs on this phone with no account, but estimates are much less accurate. It only logs meals and " +
     "changes amounts; connect ChatGPT for accurate estimates, questions and other edits."
 
@@ -279,7 +307,7 @@ private fun ModelPicker(state: ConnectionState, onSelect: (String) -> Unit) {
 }
 
 @Composable
-private fun BackButton(onBack: () -> Unit) {
+internal fun BackButton(onBack: () -> Unit) {
     IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Navigate up") }
 }
 

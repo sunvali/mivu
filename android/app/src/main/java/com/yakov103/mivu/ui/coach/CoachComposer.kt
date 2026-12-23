@@ -8,10 +8,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.onClick
 import com.yakov103.mivu.ui.today.tabular
 import java.time.LocalTime
+import com.yakov103.mivu.connection.AccountState
 import com.yakov103.mivu.connection.CoachProvider
 import com.yakov103.mivu.connection.ConnectionState
 import com.yakov103.mivu.ui.settings.ChatGPTConnectButton
+import com.yakov103.mivu.ui.settings.ChatGPTPlanHint
 import com.yakov103.mivu.ui.settings.ConnectStyle
+import com.yakov103.mivu.ui.settings.PlanCopy
+import com.yakov103.mivu.ui.settings.PlanLearnMore
 import com.yakov103.mivu.ui.settings.MivuLinks
 import android.Manifest
 import android.animation.ValueAnimator
@@ -96,6 +100,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yakov103.mivu.R
+import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.pip.CompanionOutput
 import com.yakov103.mivu.pip.CompanionRuntime
 import com.yakov103.mivu.pip.CompanionSurface
@@ -142,6 +147,8 @@ fun CoachComposer(
     bubble: (@Composable () -> Unit)? = null,
     /** The day chip opens Today. */
     onSeeToday: () -> Unit = {},
+    /** "Report this problem" under a failure Mivu could not recover from; opens the feedback form. */
+    onReportProblem: (CoachTurnState) -> Unit = {},
 ) {
     val draft by model.draft.collectAsStateWithLifecycle()
     val sending by model.sending.collectAsStateWithLifecycle()
@@ -208,7 +215,8 @@ fun CoachComposer(
                         ?.takeUnless { large && it is PipLine.Say }
                     Crossfade(line, label = "pipLine") { shown ->
                         if (shown != null) PipBubble(shown, connection, onAgree, onConnect,
-                            retry = pip.turnID?.let { id -> { model.retry(id) } }, working = activity != null)
+                            retry = pip.turnID?.let { id -> { model.retry(id) } }, working = activity != null,
+                            report = pip.turnState?.let { state -> { onReportProblem(state) } })
                     }
                     coachDay?.let { DayChip(it.chip, onSeeToday) }
                 }
@@ -242,7 +250,13 @@ fun CoachComposer(
             Text(it, inset.testTag("coachVoiceNote").semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (connected && connection.provider == CoachProvider.onDevice) Text(
+        if (connected && connection.provider == CoachProvider.onDevice && connection.account == AccountState.planNotEligible) Row(
+            inset.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(PlanCopy.ON_DEVICE, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            PlanLearnMore()
+        }
+        else if (connected && connection.provider == CoachProvider.onDevice) Text(
             "Gemini Nano on this phone only logs meals and changes amounts, with lower accuracy. Choose ChatGPT in Settings → Coach AI for more.",
             inset.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else if (connected) Footnote(inset)
@@ -267,7 +281,7 @@ private fun CoachPip(model: CoachViewModel, output: CompanionOutput, width: Dp) 
 /** Pip's speech (iOS pipBubble): the corner nearest Pip stays tight so the bubble reads as his. */
 @Composable
 private fun PipBubble(line: PipLine, connection: ConnectionState, onAgree: () -> Unit, onConnect: () -> Unit, retry: (() -> Unit)?,
-    working: Boolean) {
+    working: Boolean, report: (() -> Unit)?) {
     val shape = RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp)
     val action = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
     Surface(Modifier.testTag("coachPipLine").semantics { liveRegion = LiveRegionMode.Polite }, shape = shape,
@@ -287,9 +301,16 @@ private fun PipBubble(line: PipLine, connection: ConnectionState, onAgree: () ->
                         line.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         if (line.canRetry && retry != null) TextButton(retry, Modifier.heightIn(min = 48.dp), enabled = !working,
                             contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Try again", style = action) }
+                        // Only Problem lines that offer a retry are needsRetry; waiting for the network or a sign-in is not a bug to report.
+                        if (line.canRetry && report != null) TextButton(report, Modifier.heightIn(min = 48.dp).testTag("coachReportProblem"),
+                            contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Report this problem", style = action) }
                     }
-                    PipLine.Connect -> {
-                        Text("Connect ChatGPT so I can count for you")
+                    PipLine.Connect -> if (connection.account == AccountState.planNotEligible) {
+                        Text(PlanCopy.SHORT)
+                        PlanLearnMore()
+                    } else {
+                        if (connection.account != AccountState.planPermissionMissing) Text("Connect ChatGPT so I can count for you")
+                        ChatGPTPlanHint(connection)
                         ChatGPTConnectButton(connection, onAgree, onConnect, title = "Connect", style = ConnectStyle.Link)
                     }
                 }

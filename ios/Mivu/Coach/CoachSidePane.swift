@@ -10,8 +10,14 @@ struct CoachSidePane: View {
     let openDiary: () -> Void
     /// False while the chat is expanded and this pane is slid away; the chat then shows what it opens itself.
     var shown = true
+    /// Shared with the chat's upright push, so the directly opened meal's food editor survives a fold.
+    var foodEditor: FoodItemEditHost? = nil
+    @Environment(\.duoSidePaneActive) private var sidePaneActive
     /// Receipts already shown, so opening the app or turning the phone never moves the pane.
     @State private var seen = CoachPaneMemory()
+    private var destination: Binding<CoachPane?> {
+        Binding(get: { shown ? pane : nil }, set: { if $0 == nil, shown && sidePaneActive { pane = nil } })
+    }
     private struct OpenMeal: Equatable { let id: UUID; let exists: Bool }
     /// Whether the meal open in the pane still exists. Coach's own removals arrive as receipts; this also catches Undo.
     private var openMeal: OpenMeal? {
@@ -30,10 +36,10 @@ struct CoachSidePane: View {
             TodayView(model: coach.diary, companionOutput: CompanionOutput(pose: .resting, playback: .hidden, reactionID: nil, nextDeadline: nil),
                       companionRuntime: companionRuntime, onCompanionContextChanged: { _ in }, isLiveDay: true)
                 .ignoresSafeArea(.container, edges: .trailing)
-                .navigationDestination(item: shown ? $pane : .constant(nil)) { pane in
+                .navigationDestination(item: destination) { pane in
                     Group {
                         switch pane {
-                        case .meal(let id): MealDetailView(model: coach.diary, mealID: id)
+                        case .meal(let id): MealDetailView(model: coach.diary, mealID: id).environment(\.foodItemEditHost, foodEditor)
                         case .workout(let id): WorkoutDetailView(model: coach.diary, sessionID: id)
                         case .day(let date): HistoryView(model: coach.diary, startDate: date).id(date)
                         case .progress: DiaryProgressView(model: coach.diary, openDiary: openDiary, showsCompanion: false)

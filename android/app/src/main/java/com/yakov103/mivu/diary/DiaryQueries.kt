@@ -78,7 +78,7 @@ fun DiaryDatabase.dayDetail(dayID: UUID): DayDetail = read { it.dayDetail(dayID)
 
 fun DiaryDatabase.Tx.dayDetail(dayID: UUID): DayDetail {
     val day = trackingDay(dayID)
-    return DayDetail(day, dayMeals(dayID).sortedBy { it.eatenAt }, dayWorkouts(dayID), dayWeight(dayID), goalOn(day.localDate, goals()))
+    return DayDetail(day, dayMealsWithCoachState(dayID).sortedBy { it.eatenAt }, dayWorkouts(dayID), dayWeight(dayID), goalOn(day.localDate, goals()))
 }
 
 fun DiaryDatabase.earliestRecordDate(): String? = read { it.earliestRecordDate() }
@@ -87,4 +87,17 @@ fun DiaryDatabase.Tx.earliestRecordDate(): String? = days().minOfOrNull { it.loc
 
 fun DiaryDatabase.setCompleteness(dayID: UUID, completeness: DayCompleteness, expectedRevision: Long) {
     transaction(expectedRevision) { tx -> tx.putDay(tx.trackingDay(dayID).copy(completeness = completeness)) }
+}
+
+/**
+ * iOS `mealProjection`'s `coachState`: each meal's newest unfinished Coach turn that names it as its pending meal, so list
+ * rows can say "Thinking…" instead of "Captured". One join through the submission index, bounded by the day's meals.
+ */
+fun DiaryDatabase.Tx.dayMealsWithCoachState(dayID: UUID): List<DiaryMeal> {
+    val states = query(
+        "SELECT s.parent, json_extract(CAST(t.payload AS TEXT), '$.state') FROM submission s JOIN coach_turn t ON t.id = s.id " +
+            "WHERE s.parent IN (SELECT id FROM meal WHERE parent = ?1) AND json_extract(CAST(t.payload AS TEXT), '$.pendingMealID') = s.parent " +
+            "AND json_extract(CAST(t.payload AS TEXT), '$.state') != 'completed' ORDER BY t.ordinal LIMIT 200", listOf(dayID.swift),
+    ) { c -> buildMap { while (c.moveToNext()) CoachTurnState.entries.firstOrNull { it.name == c.getString(1) }?.let { put(UUID.fromString(c.getString(0)), it) } } } // the newest turn wins
+    return dayMeals(dayID).map { m -> m.copy(coachState = states[m.id]) }
 }

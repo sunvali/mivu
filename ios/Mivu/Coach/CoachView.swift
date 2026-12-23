@@ -15,6 +15,8 @@ struct CoachView: View {
     @Binding var pane: CoachPane?
     /// True while the chat takes the whole sideways screen and the side pane is put away.
     @Binding var chatExpanded: Bool
+    /// Keeps the directly opened meal's food editor above the Coach split; nested pushes keep their own.
+    var foodEditor: FoodItemEditHost? = nil
     let openDestination: (CoachDestination) -> Void
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -58,11 +60,14 @@ struct CoachView: View {
     @State private var fillTaps = 0
     @State private var sendTaps = 0
     @FocusState private var editing: Bool
+    /// When typing last stopped: moving the composer to or from the flat half drops focus, and this brings it back.
+    @State private var stoppedTypingAt: Date?
     @ScaledMetric(relativeTo: .subheadline) private var dayRowHeight: CGFloat = 36
     /// Upright, a record or day is pushed over the chat. Progress keeps its own tab there, and sideways
     /// the pane shows everything, so leaving upright must not clear what the pane will show.
+    /// A cleared push only clears the pane once the record was on screen: a pop from before a fold or turn can land late.
     private var pushed: Binding<CoachPane?> {
-        Binding(get: { isWide || pane == .progress ? nil : pane }, set: { if $0 == nil, !isWide { pane = nil } })
+        Binding(get: { isWide || pane == .progress ? nil : pane }, set: { if $0 == nil, !isWide, showingDetail { pane = nil } })
     }
 
     private struct ReceiptRefreshKey: Equatable {
@@ -123,6 +128,10 @@ struct CoachView: View {
         // Propped on a table, the conversation keeps the standing half and the controls move to the flat half.
         DuoSplit(axis: .vertical, showsSecondary: atTable, followsCrease: !editing) {
             conversation
+                // At the kitchen table, the meal being made and what is left today stand above Pip's latest reply.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if atTable, !editing, kitchenMeal != nil || kitchenNutrition != nil { AnyView(kitchenSummary) }
+                }
                 // The conversation scrolls behind Pip and the composer; the table insets its content by the composer's height.
                 .overlay(alignment: .bottom) {
                     if coach.diary.readModel != nil, !atTable {
@@ -130,7 +139,13 @@ struct CoachView: View {
                     }
                 }
         } secondary: {
-            composerStack.frame(minHeight: 0, maxHeight: .infinity, alignment: .bottom)
+            // Accessibility text can make the controls taller than the flat half: there they scroll rather than spill over the crease.
+            if typeSize.isAccessibilitySize {
+                ScrollView { tableControls }.defaultScrollAnchor(.bottom).scrollBounceBehavior(.basedOnSize)
+                    .accessibilityIdentifier("coachTableControls")
+            } else {
+                tableControls.frame(minHeight: 0, maxHeight: .infinity, alignment: .bottom)
+            }
         }
         // Also behind the keyboard: on the Duo it can sit lower than the inset it reports, leaving a bare window band.
         .background { Color.diaryCanvas.ignoresSafeArea() }
@@ -164,14 +179,18 @@ struct CoachView: View {
         .navigationDestination(item: pushed) { record in
             Group {
                 switch record {
-                case .meal(let id): MealDetailView(model: coach.diary, mealID: id)
+                case .meal(let id): MealDetailView(model: coach.diary, mealID: id).environment(\.foodItemEditHost, foodEditor)
                 case .workout(let id): WorkoutDetailView(model: coach.diary, sessionID: id)
                 case .day(let date): HistoryView(model: coach.diary, startDate: date)
                 case .progress: EmptyView()
                 }
             }
             .onAppear { showingDetail = true; reportCompanionContext() }
-            .onDisappear { showingDetail = false; reportCompanionContext() }
+        }
+        // A day also disappears when it pushes a meal. Keep the push active until
+        // the route clears or moves sideways, so Back can pop both levels at once.
+        .onChange(of: pushed.wrappedValue) { _, destination in
+            if destination == nil { showingDetail = false }
         }
         .sheet(item: $reportContext) { context in
             NavigationStack {
@@ -224,7 +243,7 @@ struct CoachView: View {
         .task(id: receiptRefreshKey) { await coach.refreshLinks() }
         .task(id: navigationRequest?.requestID) {
             guard let request = navigationRequest else { return }
-            if request.target != nil { _ = await coach.seek(request) }
+            guard await coach.follow(request) else { return }
             // The quote goes first: startReply refuses a composer that already has text.
             if let reply = request.reply, !Task.isCancelled, coach.startReply(reply) { editing = true }
             if let draft = request.draft, !Task.isCancelled { coach.prefill(draft) }
@@ -232,6 +251,7 @@ struct CoachView: View {
             onNavigationConsumed(request.requestID)
         }
         .onDisappear { surfaceVisible = false; diagnostics.stop(); stopListening(); reportCompanionContext() }
+        .onChange(of: answersPipOffer, initial: true) { _, answered in if answered { coach.diary.markPipOfferTapped() } }
         .onChange(of: coach.captureReceipt) { _, id in
             if let id, fixtureDiagnostics != nil { diagnostics.expectReply(id, alreadyCompleted: coach.historyFixtureLatest?.id == id && coach.historyFixtureLatest?.state == .completed && coach.historyFixtureLatest?.assistantText != nil) }
         }
@@ -245,7 +265,12 @@ struct CoachView: View {
             diagnostics.observeFocusNotification(event)
         }
         .onChange(of: [editing, showPhotos, showingDetail, companionProcessing, companionRecovery, listening]) { _, _ in reportCompanionContext() }
-        .onChange(of: editing) { _, typing in if typing { stopListening() } } // typed edits must not be overwritten by later speech
+        .onChange(of: editing) { _, typing in if typing { stopListening() }; stoppedTypingAt = typing ? nil : .now } // typed edits must not be overwritten by later speech
+        // Folding to or from the table moves the field between halves; the keyboard follows it rather than closing.
+        .onChange(of: atTable) {
+            guard editing || stoppedTypingAt.map({ Date.now.timeIntervalSince($0) < 0.5 }) == true else { return }
+            Task { try? await Task.sleep(for: .milliseconds(150)); editing = true }
+        }
         // Only background stops listening: permission alerts briefly make the scene inactive.
         .onChange(of: scenePhase) { _, phase in if phase == .background { stopListening() } }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in stopListening() }
@@ -596,6 +621,60 @@ struct CoachView: View {
     // The parts are type-erased on purpose. Inlined, the composer was one generic type nested so deeply that the Swift
     // runtime overflowed the iPhone's 1 MB main-thread stack while building it and Coach crashed on open. The simulator's
     // stack is larger, so only a real phone shows it.
+    /// The meal on the counter: the one Coach just logged or changed today, else today's latest.
+    private var kitchenMeal: MealReadModel? {
+        let meals = coach.diary.todaysMeals.filter(\.isSaved)
+        if case .meal(let id, _, _) = latestForQuickPrompts, let meal = meals.first(where: { $0.id == id }) { return meal }
+        return meals.first
+    }
+    private var tableControls: some View {
+        VStack(spacing: 0) {
+            if !kitchenPrompts.isEmpty { AnyView(kitchenRow) }
+            composerStack
+        }
+    }
+    private var kitchenPrompts: [QuickPrompt] {
+        guard atTable, coach.attachmentDraft.text.isEmpty, coach.attachmentDraft.reply == nil, voice.phase == .idle, !coach.isSending,
+              let zone = coach.diary.readModel?.profile.timeZoneID else { return [] }
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: zone) ?? .current
+        return QuickPrompts.kitchen(for: kitchenMeal, calendar: calendar)
+    }
+    private var kitchenRow: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { ForEach(kitchenPrompts, id: \.id) { quickPromptChip($0, hideable: false) } }.fixedSize()
+            VStack(alignment: .leading, spacing: 4) { ForEach(kitchenPrompts, id: \.id) { quickPromptChip($0, wraps: true, hideable: false) } }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("coachKitchenPrompts")
+    }
+    /// What is left today, and the meal in progress, which opens like any record.
+    /// Nil with nothing to say, such as a weight-only goal before anything is logged.
+    private var kitchenNutrition: String? {
+        let model = coach.diary.readModel
+        return model.flatMap(leftToday) ?? model?.totals.kcal.map { String(localized: "\(kcal($0)) recorded", comment: "Calories logged today, e.g. '1,240 kcal recorded', when there is no goal") }
+    }
+    private var kitchenSummary: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let nutrition = kitchenNutrition {
+                Text(nutrition).font(.subheadline.weight(.semibold)).monospacedDigit()
+                    .accessibilityIdentifier("coachKitchenNutrition")
+            }
+            if let meal = kitchenMeal {
+                Button { pane = .meal(meal.id) } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "fork.knife").foregroundStyle(Color.diaryAccent).accessibilityHidden(true)
+                        Text(meal.displayTitle).lineLimit(1)
+                        Text(meal.totals.kcal.map(kcal) ?? "—").foregroundStyle(Color.diarySecondary).monospacedDigit()
+                        Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                    }.font(.subheadline).frame(minHeight: 44).contentShape(.rect)
+                }.buttonStyle(.plain).accessibilityHint("Opens the meal").accessibilityIdentifier("coachKitchenMeal")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20).padding(.vertical, 8)
+        .background(Color.diarySummarySurface)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("coachKitchenSummary")
+    }
     private var composer: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let timeline = coach.timeline, timeline.error != nil {
@@ -637,8 +716,9 @@ struct CoachView: View {
             if let note = voice.note {
                 Text(note).font(.caption).foregroundStyle(Color.diarySecondary).accessibilityIdentifier("coachVoiceNote")
             }
-            // Without a model, Pip's bubble offers the connection instead of a footer line.
-            if coach.connection.canInfer || DiaryLaunch.isCoachInferenceFixture {
+            // Without a model, Pip's bubble offers the connection instead of a footer line. On a short screen
+            // the keyboard leaves little room, so the footer steps aside while typing to keep the field and Pip clear.
+            if coach.connection.canInfer || DiaryLaunch.isCoachInferenceFixture, !(isShortWindow && editing) {
                 if coach.connection.provider == .apple, coach.connection.planNotEligible {
                     HStack(spacing: 4) {
                         Text("Using on-device AI. Your ChatGPT plan can’t be used in other apps.").foregroundStyle(Color.diarySecondary)
@@ -715,11 +795,19 @@ struct CoachView: View {
     /// Matches the compact card, which shows only while it still asks for today's weight.
     private var showsMorningCard: Bool {
         guard !editing, let day = coach.diary.activeDay, coach.diary.morningRecap != nil, coach.diary.todaysMeals.isEmpty,
-              coach.diary.readModel?.weight == nil else { return false }
+              // The pinned check-in would cover the list of days someone back from a break came to settle.
+              coach.diary.readModel?.weight == nil, !showsDayReview else { return false }
         return dismissedMorningDay != day.id.uuidString && skippedWeightDay != day.id.uuidString
     }
+    /// The newest reply is from today and carries the card of missed days.
+    private var showsDayReview: Bool {
+        guard let last = coach.timeline?.exchanges.last, last.dayReview != nil else { return false }
+        return last.displayLocalDate == coach.diary.activeDay?.localDate
+    }
+    /// Asked for in words, the list answers Pip's offer as a tap would, so Today and Coach stop repeating it.
+    private var answersPipOffer: Bool { showsDayReview && ["welcomeBack", "halfLogged"].contains(coach.diary.visiblePipNotice?.kind) }
     /// The closed Duo's outer screen and other short windows, keyboard excluded.
-    private var isShortWindow: Bool { windowHeight > 0 && windowHeight < 700 }
+    private var isShortWindow: Bool { DuoLayout.isShort(height: windowHeight) }
     /// The row steps aside while the person composes, records, attaches, replies, sends, or answers Pip's question,
     /// and on a short upright screen (the closed Duo) while the check-in card already asks something.
     private var showsQuickPromptRow: Bool {
@@ -752,7 +840,7 @@ struct CoachView: View {
             weighedToday: model.weight != nil, morningCardShowing: showsMorningCard, latest: latestForQuickPrompts,
             limit: isWide || isShortWindow || typeSize >= .accessibility3 ? 2 : 4, wide: isWide,
             hidden: Set(hiddenSuggestions.split(separator: ",").map(String.init)), notice: pipNotice,
-            canSuggest: coach.connection.provider != .apple))
+            canSuggest: coach.connection.provider != .apple, kitchenPromptsShowing: !kitchenPrompts.isEmpty))
     }
     private var latestForQuickPrompts: QuickPromptLatest? {
         guard let turn = coach.timeline?.exchanges.last, coach.timeline?.window.isLatest(turn.id) == true,
@@ -805,8 +893,10 @@ struct CoachView: View {
         .accessibilityLabel(suggestionsCollapsed ? String(localized: "Show suggestions") : String(localized: "Hide suggestions"))
         .accessibilityIdentifier(suggestionsCollapsed ? "coachQuickPromptsExpand" : "coachQuickPromptsCollapse")
     }
-    private func quickPromptChip(_ prompt: QuickPrompt) -> some View {
-        Button { use(prompt) } label: {
+    /// `hideable` is false for the kitchen row, which does not honour hidden suggestions.
+    private func quickPromptChip(_ prompt: QuickPrompt, wraps: Bool = false, hideable: Bool = true) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 17, style: .continuous)
+        return Button { use(prompt) } label: {
             // Footnote-sized (owner, 2026-11-17) so two whole chips fit on an iPhone and the closed Duo.
             HStack(spacing: prompt.kcal == nil ? 5 : 7) {
                 if prompt.kcal != nil { quickPromptThumbnail(prompt) }
@@ -814,7 +904,10 @@ struct CoachView: View {
                 else if let symbol = prompt.symbol, !prompt.sends {
                     Image(systemName: symbol).font(.footnote.weight(.medium)).foregroundStyle(Color.diaryAccent).accessibilityHidden(true)
                 }
-                Text(prompt.title).font(.footnote.weight(.medium)).foregroundStyle(Color.diaryText).lineLimit(1)
+                Text(prompt.title).font(.footnote.weight(.medium)).foregroundStyle(Color.diaryText)
+                    .lineLimit(wraps ? nil : 1)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: wraps)
                 if let kcal = prompt.kcal { Text(kcal, format: .number).font(.caption).foregroundStyle(Color.diarySecondary).monospacedDigit() }
                 if prompt.sends {
                     // Echoes the Send button: this chip asks right away.
@@ -823,22 +916,32 @@ struct CoachView: View {
                 }
             }
             .padding(.leading, prompt.kcal != nil ? 3 : prompt.sends ? 12 : 10).padding(.trailing, prompt.sends ? 7 : 12)
+            .padding(.vertical, wraps ? 6 : 0)
             .frame(minHeight: 34)
             .background {
-                Capsule().fill(Color.diarySurface)
-                    // Tinted like a re-log chip, so Pip's offer reads as part of what he just said.
-                    .overlay { if prompt.kcal != nil || prompt.id == QuickPrompts.pipNoticeID { Capsule().fill(Color.diaryAccent.opacity(colorScheme == .dark ? 0.22 : 0.09)) } }
+                if wraps {
+                    shape.fill(Color.diarySurface)
+                        .overlay { if prompt.kcal != nil || prompt.id == QuickPrompts.pipNoticeID { shape.fill(Color.diaryAccent.opacity(colorScheme == .dark ? 0.22 : 0.09)) } }
+                } else {
+                    Capsule().fill(Color.diarySurface)
+                        // Tinted like a re-log chip, so Pip's offer reads as part of what he just said.
+                        .overlay { if prompt.kcal != nil || prompt.id == QuickPrompts.pipNoticeID { Capsule().fill(Color.diaryAccent.opacity(colorScheme == .dark ? 0.22 : 0.09)) } }
+                }
             }
             .overlay {
                 if prompt.kcal == nil {
-                    Capsule().strokeBorder(colorScheme == .dark ? Color.white.opacity(0.16) : Color.diaryRule.opacity(0.6), lineWidth: 0.5)
+                    if wraps {
+                        shape.strokeBorder(colorScheme == .dark ? Color.white.opacity(0.16) : Color.diaryRule.opacity(0.6), lineWidth: 0.5)
+                    } else {
+                        Capsule().strokeBorder(colorScheme == .dark ? Color.white.opacity(0.16) : Color.diaryRule.opacity(0.6), lineWidth: 0.5)
+                    }
                 }
             }
             .frame(minHeight: 44).contentShape(.rect)
         }
         .buttonStyle(.plain)
         .contextMenu {
-            if prompt.id != QuickPrompts.pipNoticeID {
+            if hideable, prompt.id != QuickPrompts.pipNoticeID {
                 Button(String(localized: "Hide this suggestion"), systemImage: "eye.slash") {
                     hiddenSuggestions = (hiddenSuggestions.split(separator: ",").map(String.init) + [prompt.id]).joined(separator: ",")
                 }
@@ -972,14 +1075,7 @@ struct CoachView: View {
                 ForEach(Array(coach.attachmentDraft.attachments.enumerated()), id: \.element.id) { index, photo in
                     let remove = { _ = Task { try? await coach.attachmentDraft.remove(photo.id) } }
                     ZStack(alignment: .topTrailing) {
-                        Button { openCamera(replacing: photo.id) } label: {
-                            if let image = UIImage(data: photo.data) {
-                                // The fill and hairline keep a pale or cut-out photo reading as a tile.
-                                Image(uiImage: image).resizable().scaledToFill().frame(width: 60, height: 60)
-                                    .background(Color.diaryRule.opacity(0.3)).clipShape(RoundedRectangle(cornerRadius: 12))
-                                    .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.diaryRule, lineWidth: 0.5) }
-                            }
-                        }
+                        Button { openCamera(replacing: photo.id) } label: { CoachDraftThumbnail(id: photo.id, data: photo.data, limiter: coach.diary.photoWorkLimiter) }
                         .padding(.top, 8).padding(.trailing, 8)
                         .contextMenu {
                             Button("Retake", systemImage: "camera") { openCamera(replacing: photo.id) }
@@ -1148,6 +1244,7 @@ struct CoachView: View {
                            await coach.timeline?.jumpToLatest() }
                 })
             }
+            if let review = turn.dayReview { CoachDayReviewView(review: review, turnID: turn.id, coach: coach) }
             if let options = turn.question?.options {
                 let isLatest = coach.timeline?.window.isLatest(turn.id) == true
                 VStack(alignment: .leading, spacing: 8) {
@@ -1268,5 +1365,29 @@ private struct ShownIfItFits<Content: View>: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { needs = $0 }
             }
             .overlay { if needs <= room { content } }
+    }
+}
+
+/// Decodes a small tile off the main thread once per photo, so typing in the composer never decodes full-size JPEGs.
+/// It shares the app's photo permits, so eight tiles never decode beside a photo being prepared all at once.
+private struct CoachDraftThumbnail: View {
+    let id: UUID
+    let data: Data
+    let limiter: PhotoWorkLimiter
+    @State private var image: CGImage?
+    var body: some View {
+        // The fill and hairline keep a pale or cut-out photo reading as a tile.
+        Color.diaryRule.opacity(0.3)
+            .overlay { if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() } }
+            .frame(width: 60, height: 60).clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.diaryRule, lineWidth: 0.5) }
+            // A retake keeps the photo's ID but brings new bytes; the size tells them apart without comparing every byte.
+            .task(id: "\(id)-\(data.count)") {
+                let data = data
+                // The nonisolated permit work runs off the main actor and belongs to this view's task, so leaving cancels it.
+                let decoded = try? await limiter.withPermit { try DiaryPhotoLoader.decode(data, pixelSize: 240).image }
+                guard !Task.isCancelled else { return }
+                image = decoded
+            }
     }
 }

@@ -85,6 +85,8 @@ struct ProgressBucketChart: View {
     let range: ProgressRange
     let zone: String
     var height: CGFloat = 150
+    /// Day ranges only: the day picked on the chart, by tap or drag.
+    var selection: Binding<Date?>? = nil
 
     private var unit: Calendar.Component {
         switch range {
@@ -101,6 +103,10 @@ struct ProgressBucketChart: View {
     }
     private var stub: Double { (buckets.compactMap(\.averageKcal).max() ?? 2000) * 0.06 }
 
+    nonisolated static func selectionLineWidth(for range: ProgressRange) -> CGFloat {
+        range == .week ? 24 : 8
+    }
+
     var body: some View {
         Chart(buckets) { bucket in
             if let value = bucket.averageKcal {
@@ -112,6 +118,10 @@ struct ProgressBucketChart: View {
                 BarMark(x: .value("Date", bucket.start, unit: unit), y: .value("kcal", stub))
                     .foregroundStyle(Color.diaryRule.opacity(0.6))
                     .clipShape(RoundedRectangle(cornerRadius: 3))
+            }
+            if let selected = selection?.wrappedValue, calendar.isDate(selected, inSameDayAs: bucket.start) {
+                RuleMark(x: .value("Selected", bucket.start, unit: unit)).foregroundStyle(Color.diaryAccent.opacity(0.25))
+                    .lineStyle(StrokeStyle(lineWidth: Self.selectionLineWidth(for: range)))
             }
             if let target = bucket.averageTarget, let end = calendar.date(byAdding: unit, value: 1, to: bucket.start) {
                 RuleMark(xStart: .value("Start", bucket.start), xEnd: .value("End", end), y: .value("Target", target))
@@ -128,7 +138,19 @@ struct ProgressBucketChart: View {
         }
         .chartYAxis(.hidden)
         .environment(\.timeZone, TimeZone(identifier: zone) ?? .gmt)
+        .modifier(DaySelection(selection: unit == .day ? selection : nil))
         .frame(height: height)
+    }
+
+    private struct DaySelection: ViewModifier {
+        let selection: Binding<Date?>?
+        func body(content: Content) -> some View {
+            if let selection {
+                content
+                    .chartXSelection(value: selection)
+                    .chartGesture { proxy in SpatialTapGesture().onEnded { proxy.selectXValue(at: $0.location.x) } }
+            } else { content }
+        }
     }
 
     private var axisStride: Int {
@@ -179,6 +201,7 @@ struct ProgressHeadlineCard: View {
     let dates: String
     let companion: CompanionView?
     let openDiary: () -> Void
+    var selectedDate: Binding<Date?>? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -194,16 +217,37 @@ struct ProgressHeadlineCard: View {
                 Button(action: openDiary) { Label("Open Diary", systemImage: "calendar").frame(minHeight: 44) }
                     .accessibilityIdentifier("openDiaryForCoverage")
             } else {
-                ProgressBucketChart(buckets: snapshot.buckets, range: snapshot.range, zone: snapshot.zone, height: 96)
+                ProgressBucketChart(buckets: snapshot.buckets, range: snapshot.range, zone: snapshot.zone, height: 96, selection: selectedDate)
                     .accessibilityElement(children: .ignore)
+                    .modifier(DayStepping(snapshot: snapshot, selectedDate: selectedDate))
                     .accessibilityLabel(snapshot.range == .week || snapshot.range == .month ? Text("Calories by day") : snapshot.range == .quarter ? Text("Calories by week") : Text("Calories by month"))
-                    .accessibilityValue(ProgressSummary.buckets(snapshot.buckets, zone: snapshot.zone))
+                    .accessibilityValue(ProgressSummary.chartValue(snapshot: snapshot, selectedDate: selectedDate?.wrappedValue))
                     .accessibilityIdentifier("nutritionChartSummary")
             }
             Text("Empty days aren't counted as zero.").font(.caption).foregroundStyle(Color.diarySecondary)
                 .accessibilityIdentifier("missingDayCopy")
         }
         .diaryProgressCard()
+    }
+
+    /// VoiceOver picks a day by swiping up and down on the chart, as sighted people tap a bar.
+    private struct DayStepping: ViewModifier {
+        let snapshot: ProgressSnapshot
+        let selectedDate: Binding<Date?>?
+        func body(content: Content) -> some View {
+            if let selectedDate, let hint = ProgressSummary.chartHint(range: snapshot.range, selectable: true) {
+                content
+                    .accessibilityHint(hint)
+                    .accessibilityAdjustableAction { direction in
+                        let labels = snapshot.days.map(\.localDate)
+                        let current = selectedDate.wrappedValue.map { ProgressDate.label($0, zone: snapshot.zone) }
+                        let index = current.flatMap(labels.firstIndex) ?? (direction == .increment ? -1 : labels.count)
+                        let next = direction == .increment ? index + 1 : index - 1
+                        guard labels.indices.contains(next) else { return }
+                        selectedDate.wrappedValue = ProgressDate.date(labels[next], zone: snapshot.zone)
+                    }
+            } else { content }
+        }
     }
 
     /// Pip stands on the right, mirrored to face the verdict and the bars (the rig itself only faces right).
@@ -376,6 +420,29 @@ struct ProgressBurnCard: View {
 }
 
 enum ProgressSummary {
+    static var adjustableDayHint: String {
+        String(localized: "Swipe up or down to choose a day.", comment: "VoiceOver hint for the selectable week and month calorie chart")
+    }
+    static func chartHint(range: ProgressRange, selectable: Bool) -> String? {
+        guard selectable, range == .week || range == .month else { return nil }
+        return adjustableDayHint
+    }
+    static func chartValue(snapshot: ProgressSnapshot, selectedDate: Date?) -> String {
+        guard (snapshot.range == .week || snapshot.range == .month),
+              let selectedDate,
+              let day = ProgressInsights.selectedDay(snapshot.days, at: selectedDate, zone: snapshot.zone) else {
+            return buckets(snapshot.buckets, zone: snapshot.zone)
+        }
+        return selectedDay(day)
+    }
+    static func selectedDay(_ day: DailyProgress) -> String {
+        let label = DiaryWeek.format(day.localDate, "EEEE, d MMM")
+        guard day.status != nil, let calories = day.foodTotals?.kcal else {
+            return String(localized: "\(label): No data", comment: "VoiceOver value for a selected chart day with no logged calories, e.g. 'Wednesday, 16 Dec: No data'")
+        }
+        let energy = kcal(calories)
+        return ProgressInsights.band(day).map { String(localized: "\(label): \(energy), \($0.spoken)") } ?? String(localized: "\(label): \(energy)")
+    }
     static func buckets(_ buckets: [ProgressBucket], zone: String) -> String {
         let logged = buckets.filter { $0.averageKcal != nil }
         guard !logged.isEmpty else { return String(localized: "No logged days in this range.") }

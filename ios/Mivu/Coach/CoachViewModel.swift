@@ -40,6 +40,11 @@ private final class CoachNavigationReadFence: Sendable {
         didSet { if errorMessage != nil { errorRevision += 1 } }
     }
     private var errorRevision = 0
+    private var workerErrorRevision: Int?
+    private func reportWorkerError(_ error: Error) {
+        errorMessage = message(for: error)
+        workerErrorRevision = errorRevision
+    }
     private var sendingErrorRevision = 0
     @ObservationIgnored private let timelinePageLoading: (@Sendable (CoachPageRequest, DiarySelectionOwnership) async throws -> CoachPage)?
     @ObservationIgnored private let beginCaptureProtection: @MainActor () -> (@MainActor () -> Void)
@@ -228,6 +233,12 @@ private final class CoachNavigationReadFence: Sendable {
         attachmentDraft.reply = reply
         return true
     }
+    /// Opens a Diary or history link. False only when cancelled or still waiting for room: the link then stays queued.
+    /// A link that failed (no chat that day, a missing message) is done; its banner shows once.
+    func follow(_ request: CoachNavigationRequest) async -> Bool {
+        if request.target != nil { _ = await seek(request) }
+        return !Task.isCancelled && timeline?.isLoadDeferred != true
+    }
     func seek(_ request: CoachNavigationRequest) async -> Bool {
         guard let target = request.target else { return false }
         traceHistoryNavigation("entered", request)
@@ -311,7 +322,7 @@ private final class CoachNavigationReadFence: Sendable {
     }
     func refreshActiveOperation() async {
         guard let owner = diary.selection else { activeOperationTurn = nil; activeOperationOwnership = nil; return }
-        let operation = activityTurnID ?? companionSubmission.flatMap { $0.profileID == owner.identity.profileID ? $0.operationID : nil } ?? diary.workStatus.pendingTurnID
+        let operation = activityTurnID ?? diary.workStatus.pendingTurnID
         let request = UUID(); activeOperationRead = request
         do {
             var turn: CoachOperationMetadata?
@@ -444,6 +455,7 @@ private final class CoachNavigationReadFence: Sendable {
                 let acceptedDiaryCaptureAtPassStart = diary.captureReceipt
                 var processingFailed = false
                 var unfinished: (turnID: UUID, error: any Error)?
+                var skipped: Set<UUID> = []
                 do {
                     await requeueFailed(selected)
                     try await recoverLegacyCaptures(owner: owner)
@@ -522,11 +534,18 @@ private final class CoachNavigationReadFence: Sendable {
                             }).run(turnID: turn.id, expectedProfileID: owner)
                             // The reply already says it switched, so apply it before anything can stop this pass; it restarts the worker.
                             applyRequestedModel()
+                            // Snap It can finish in a later pass. Keep newer input errors and the older turn’s own retry.
+                            if diary.selection == selected, workerErrorRevision == errorRevision { errorMessage = nil }
                         } catch {
                             guard !Task.isCancelled, diary.selection == selected else { break }
-                            errorMessage = message(for: error)
+                            reportWorkerError(error)
                             // Trying again cannot help until the plan's usage resets.
                             if error as? ResponsesClient.Failure == .quotaReached { autoRetried.insert(turn.id) }
+                            // One turn's own failure must not strand the turns queued behind it.
+                            if Self.isTurnScoped(error), skipped.insert(turn.id).inserted {
+                                await settle(turn.id, after: error, owner: owner)
+                                continue
+                            }
                             processingFailed = true
                             unfinished = (turn.id, error)
                             break
@@ -543,12 +562,12 @@ private final class CoachNavigationReadFence: Sendable {
                     CoachEngine.logger.error("Coach worker failed: \(CoachEngine.failureReason(error), privacy: .public)")
                     // A failure outside any turn (e.g. a reload after saved food) only shows when a waiting turn can retry.
                     if unfinished == nil, let pending = diary.workStatus.pendingTurnID { unfinished = (pending, error) }
-                    if unfinished != nil, !Task.isCancelled, diary.selection == selected { errorMessage = message(for: error) }
+                    if unfinished != nil, !Task.isCancelled, diary.selection == selected { reportWorkerError(error) }
                 }
                 if let unfinished, !Task.isCancelled, diary.selection == selected, !diary.isChangingProfile {
                     await settle(unfinished.turnID, after: unfinished.error, owner: owner)
                     retrySoon()
-                }
+                } else if !skipped.isEmpty, !Task.isCancelled, diary.selection == selected, !diary.isChangingProfile { retrySoon() }
                 if diary.selection == selected, !diary.isChangingProfile { try? await diary.refresh(profileID: owner) }
                 if processingFailed {
                     guard captureReceipt != acceptedCaptureAtPassStart || diary.captureReceipt != acceptedDiaryCaptureAtPassStart else { break }
@@ -559,6 +578,16 @@ private final class CoachNavigationReadFence: Sendable {
         }
     }
 
+    /// A failure caused by this turn's content; network, sign-in, plan and profile failures stop every turn alike.
+    nonisolated static func isTurnScoped(_ error: any Error) -> Bool {
+        if let error = error as? DiaryError { return ![.noProfile, .wrongOwner, .persistenceFailed].contains(error) }
+        if let error = error as? CoachError { return error != .connectionRequired }
+        switch error as? ResponsesClient.Failure {
+        case .malformedResponse, .responseFailed, .limitExceeded, .invalidInput: return true
+        case .http(let status): return (400..<500).contains(status) && ![401, 403, 408, 429].contains(status)
+        default: return false
+        }
+    }
     /// The engine records a failure only while its selection epoch holds. A turn it left unfinished still ends with its
     /// saved-food summary or a Try again, never "Thinking…" with no way out.
     private func settle(_ turnID: UUID, after error: any Error, owner: UUID) async {
@@ -594,6 +623,7 @@ private final class CoachNavigationReadFence: Sendable {
     }
     /// Runs that retry after a pause instead of waiting for the app to be reopened.
     private func retrySoon() {
+        autoRetry?.cancel()
         autoRetry = Task { [weak self, retryPause] in
             guard (try? await Task.sleep(for: retryPause)) != nil else { return }
             // A pass still finishing would make resume a no-op and lose the retry.
@@ -672,18 +702,22 @@ private final class CoachNavigationReadFence: Sendable {
               let owner = diary.selection else { diary.enterBackground(); enterBackground(); connection.enterBackground(); return }
         let generation = UUID()
         backgroundGeneration = generation
+        // Set before begin: iOS may run the expiration handler before begin returns, and it must still end the task.
+        backgroundEnd = end
         guard begin({ [weak self] in
             guard let self, backgroundGeneration == generation else { return }
             guard diary.selection == owner, !diary.isChangingProfile else { endBackgroundLease(); return }
             diary.enterBackground(); enterBackground(); connection.enterBackground(); endBackgroundLease()
         }) else {
-            backgroundGeneration = nil
+            backgroundGeneration = nil; backgroundEnd = nil
             diary.enterBackground(); enterBackground(); connection.enterBackground()
             return
         }
-        backgroundEnd = end
+        guard backgroundGeneration == generation else { return }
         active = true
         diary.resumeWorker(allowProcessing: true)
+        // Turns already queued need no new capture to wake the worker; checked once so exhausted retries are not restarted.
+        if hasPendingWork { resume() }
         backgroundCompletion = Task {
             _ = await sending?.value
             await diary.waitForCapture()
@@ -848,6 +882,27 @@ private final class CoachNavigationReadFence: Sendable {
         defer { undoing.remove(receipt.operationKey) }
         await diary.change { try await self.diary.store.undoCoachChange(operationKey: receipt.operationKey, expectedProfileID: owner) }
         await refreshLinks()
+    }
+    /// Days the person unticked on a list card, kept here so scrolling the card away does not tick them again.
+    private var keptDays: [UUID: Set<String>] = [:]
+    private var changingDays: Set<UUID> = []
+    func keptDays(_ turnID: UUID) -> Set<String> { keptDays[turnID] ?? [] }
+    func setDays(_ dates: [String], kept: Bool, turnID: UUID) {
+        if kept { keptDays[turnID, default: []].formUnion(dates) } else { keptDays[turnID, default: []].subtract(dates) }
+    }
+    func isChangingDays(_ turnID: UUID) -> Bool { changingDays.contains(turnID) }
+    /// Skips the ticked days of a list card; a direct diary edit, not a chat exchange.
+    func skipReviewedDays(_ turnID: UUID) async -> Bool {
+        let keep = keptDays(turnID)
+        return await changeDays(turnID) { try await self.diary.store.skipReviewedDays(turnID: turnID, keep: keep, expectedProfileID: $0) }
+    }
+    func undoDaySkip(_ turnID: UUID) async -> Bool {
+        await changeDays(turnID) { try await self.diary.store.undoDaySkip(turnID: turnID, expectedProfileID: $0) }
+    }
+    private func changeDays(_ turnID: UUID, _ work: (UUID) async throws -> Void) async -> Bool {
+        guard let owner = diary.selection?.identity.profileID, changingDays.insert(turnID).inserted else { return false }
+        defer { changingDays.remove(turnID) }
+        return await diary.change { try await work(owner) }
     }
     func linkedMeals(_ turn: CoachExchangeSummary) -> [MealReadModel] {
         guard linksAreCurrent else { return [] }

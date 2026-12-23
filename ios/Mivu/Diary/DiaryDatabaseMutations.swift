@@ -24,6 +24,13 @@ extension DiaryDatabase {
         return head
     }
 
+    /// The head this database was created from (an import), kept in its lineage so the source device can restore later.
+    func lineageAnchor() throws -> UUID? {
+        let statement = try mutationStatement("SELECT token FROM lineage_anchor WHERE id = 1")
+        defer { sqlite3_finalize(statement) }
+        return try mutationStep(statement) ? UUID(uuidString: try mutationText(statement, 0)) : nil
+    }
+
     func trackingDay(id: UUID) throws -> TrackingDay {
         let statement = try mutationStatement("SELECT payload FROM day WHERE id = ?", [.text(id.uuidString)])
         defer { sqlite3_finalize(statement) }
@@ -109,7 +116,7 @@ extension DiaryDatabase {
         }
     }
 
-    func updateCoachTurn(turnID: UUID, state: CoachTurnState, assistantText: String?, question: CoachQuestion? = nil, incomplete: Bool? = nil, picks: [CoachPick]? = nil, needsDayChoice: Bool, failureReason: String? = nil,
+    func updateCoachTurn(turnID: UUID, state: CoachTurnState, assistantText: String?, question: CoachQuestion? = nil, incomplete: Bool? = nil, picks: [CoachPick]? = nil, dayReview: DayReview? = nil, needsDayChoice: Bool, failureReason: String? = nil,
                          expected: DiaryHead, maximumBytes: Int) throws -> DiaryCommit<CoachExchangeSummary> {
         try transaction(expected: expected, maximumBytes: maximumBytes) { transaction in
             guard var turn = try transaction.turn(id: turnID) else { throw DiaryError.notFound }
@@ -117,6 +124,8 @@ extension DiaryDatabase {
             turn.needsDayChoice = state == .needsClarification && needsDayChoice ? true : nil
             // A completed reply's cards are history: no caller drops them by leaving them out. Any other state starts clean.
             turn.picks = state == .completed ? picks ?? turn.picks : nil
+            // A committed skip stays with its undo, whatever the reply or a retry does next.
+            if turn.dayReview?.outcome == nil { turn.dayReview = state == .completed ? dayReview ?? turn.dayReview : nil }
             try transaction.saveTurn(turn)
             return try coachExchangeSummary(turnID: turnID, expectedProfileID: expected.profile.id)
         }
@@ -385,7 +394,7 @@ final class DiaryTransaction {
               head.revision == originalHead.revision, head.lineage == originalHead.lineage else { throw DiaryError.staleRevision }
         let previousRevision = originalHead.revision
         head.revision = previousRevision + 1
-        head.lineage = Array((originalHead.lineage ?? []).suffix(255)) + [UUID()]
+        head.lineage = DiarySnapshot.successorLineage(originalHead.lineage, pinning: try database.lineageAnchor())
         try validateDiaryMetadataFields(schemaVersion: 1, revision: head.revision, profile: head.profile,
             lineage: head.lineage, previousDayConfirmedAt: head.previousDayConfirmedAt)
         head.effectiveConversationSegmentID = try database.effectiveConversationSegmentID(for: head)

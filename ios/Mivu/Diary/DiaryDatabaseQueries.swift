@@ -203,7 +203,7 @@ extension DiaryDatabase {
             displayLocalDate: row.displayLocalDate, displayTimeZoneID: row.displayTimeZoneID,
             text: turn.text, assistantText: turn.assistantText, state: row.state,
             photos: try coachPhotoReferences(turn: turn, profileID: context.identity.profileID), receipts: receipts,
-            pendingMealID: turn.pendingMealID, needsDayChoice: turn.needsDayChoice == true, reply: turn.submissionManifest?.reply, question: turn.question, incomplete: turn.incomplete, picks: turn.picks)
+            pendingMealID: turn.pendingMealID, needsDayChoice: turn.needsDayChoice == true, reply: turn.submissionManifest?.reply, question: turn.question, incomplete: turn.incomplete, picks: turn.picks, dayReview: turn.dayReview)
     }
 
     private func coachPhotoReferences(turn: CoachTurn, profileID: UUID) throws -> [DiaryPhotoReference] {
@@ -383,13 +383,14 @@ extension DiaryDatabase {
         try domainRead(expectedProfileID: expectedProfileID) { head in
             let transaction = DiaryTransaction(database: self, head: head)
             guard let turn = try transaction.turn(id: turnID) else { throw DiaryError.notFound }
-            var summaries: [String] = []
+            var summaries: [String] = [], skipsTold = false
             func number(_ value: Double) -> String { value.formatted(.number.grouping(.never).locale(.current)) }
             for receipt in turn.receipts {
                 let facts = Self.coachCommittedReceipt(receipt)
                 if let range = receipt.operationKey.range(of: "/undo/") {
                     // An undone log has no meal left, so its names come from the original receipt.
                     let key = String(receipt.operationKey[range.upperBound...])
+                    if DayReview.turnID(operationKey: key) != nil { summaries.append(String(localized: "Undone. Those days count again.")); continue }
                     let names: [String]
                     if let id = receipt.mealID { names = (try? transaction.mealProjection(id: id).items.map(\.name)) ?? [] }
                     else {
@@ -459,6 +460,12 @@ extension DiaryDatabase {
                     summaries.append(String(localized: "Your goals are updated."))
                 } else if receipt.destination != nil { summaries.append(String(localized: "Use the Settings link to continue.")) }
                 else if receipt.operationKey.contains("/update_preferences") { summaries.append(String(localized: "Your preferences are updated.")) }
+                else if receipt.operationKey.contains("/skip_days/") {
+                    // Two periods in one message share one card, so one sentence covers both.
+                    guard !skipsTold else { continue }
+                    let count = turn.dayReview?.outcome?.skipped.count ?? 0; skipsTold = true
+                    summaries.append(count == 0 ? String(localized: "There were no days to skip there.") : String(localized: "Done. \(count) days no longer count in your averages."))
+                }
                 else if let id = receipt.dayID {
                     let day = try trackingDay(id: id)
                     let date = CoachReplyLines.shortDate(day.localDate)

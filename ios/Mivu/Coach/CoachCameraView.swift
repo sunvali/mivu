@@ -13,9 +13,10 @@ struct CoachCameraView: View {
     @State private var error: String?
     @State private var importing: Task<Void, Never>?
     @State private var closing = false
+    /// Set in the tap itself, before the camera can publish that it is busy, so a double tap adds one photo.
+    @State private var adding = false
     @State private var shotsAdded = 0
-    @State private var countdown: Int?
-    @State private var timer: Task<Void, Never>?
+    @State private var timer = CameraTimer()
     // One flash choice for every mivu camera.
     @AppStorage("quickLogFlash") private var flash = AVCaptureDevice.FlashMode.auto.rawValue
     @Environment(\.scenePhase) private var scene
@@ -32,15 +33,15 @@ struct CoachCameraView: View {
         }
         .onChange(of: selected) { _, items in startImport(items) }
         // Picking the phone up stops a countdown that was set for the table.
-        .onChange(of: atTable) { timer?.cancel() }
+        .onChange(of: atTable) { timer.cancel() }
         .alert("Could not add photo", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") { error = nil; selected = []; Task { try? await camera.libraryCancelled() } }
         } message: { Text(error ?? "") }
         .task { await observeCamera() }
         // A copy of `scene` read later inside a task can be stale, which left the camera off for good.
-        .onChange(of: scene, initial: true) { _, phase in Task { guard !closing else { return }; try? await camera.setForeground(phase == .active) } }
+        .onChange(of: scene, initial: true) { _, phase in timer.cancel(); Task { guard !closing else { return }; try? await camera.setForeground(phase == .active) } }
         .onDisappear {
-            closing = true; importing?.cancel()
+            closing = true; importing?.cancel(); timer.cancel()
             Task { try? await draft.endPresentation(presentationID); try? await camera.close(presentationID: presentationID) }
         }
     }
@@ -53,10 +54,7 @@ struct CoachCameraView: View {
                 Color.black.ignoresSafeArea()
                 CoachCameraPreview(camera: camera, presentationID: presentationID).ignoresSafeArea(edges: atTable ? [.top, .horizontal] : .all)
                 if scene != .active || !state.isRunning { statusCover }
-                if let countdown {
-                    Text("\(countdown)").font(.system(size: 96, weight: .bold, design: .rounded)).monospacedDigit()
-                        .shadow(radius: 8).accessibilityLabel("Taking photo in \(countdown)")
-                }
+                if let remaining = timer.remaining { CameraCountdownLabel(remaining: remaining) }
                 if !atTable { cameraControls }
             }
         } secondary: {
@@ -81,10 +79,8 @@ struct CoachCameraView: View {
         }.padding(24)
     }
     private var timerButton: some View {
-        Button { startTimer() } label: {
-            Label("3-second timer", systemImage: "timer").labelStyle(.iconOnly).font(.title2).frame(minWidth: 52, minHeight: 52)
-        }
-        .disabled(shutterDisabled)
+        CameraTimerButton(timer: timer) { if !shutterDisabled { shutter() } }
+        .disabled(shutterDisabled && timer.remaining == nil)
         .accessibilityIdentifier("coachCameraTimer")
     }
     private var statusCover: some View {
@@ -141,7 +137,7 @@ struct CoachCameraView: View {
             Label("Choose photos", systemImage: "photo.on.rectangle").labelStyle(.titleAndIcon).frame(minHeight: 52)
         }
         .accessibilityIdentifier("coachCameraLibrary")
-        .disabled(draft.isPreparing || (retaking == nil && draft.attachments.count >= 8))
+        .disabled(draft.isPreparing || adding || state.isCapturing || (retaking == nil && draft.attachments.count >= 8))
     }
     private var shutterButton: some View {
         Button { shutter() } label: {
@@ -155,19 +151,8 @@ struct CoachCameraView: View {
         .accessibilityIdentifier("coachCameraShutter")
     }
     private var shutterDisabled: Bool {
-        !state.isRunning || state.isCapturing || draft.isPreparing || scene != .active || closing || countdown != nil
+        !state.isRunning || state.isCapturing || adding || draft.isPreparing || scene != .active || closing || timer.remaining != nil
             || (atTable && draft.attachments.count >= 8)
-    }
-    private func startTimer() {
-        timer = Task {
-            for second in (1...3).reversed() {
-                countdown = second
-                guard (try? await Task.sleep(for: .seconds(1))) != nil, !closing else { countdown = nil; return }
-            }
-            countdown = nil
-            guard !shutterDisabled else { return }
-            shutter()
-        }
     }
     /// At the table the camera stays for the next plate; otherwise a photo returns straight to Coach.
     private func added() {
@@ -226,19 +211,27 @@ struct CoachCameraView: View {
         Task { try? await camera.choosePhotos(); guard !closing else { return }; selected = []; showLibrary = true }
     }
     private func shutter() {
+        guard !adding else { return }; adding = true
         importing = Task {
+            defer { adding = false }
             do { try await draft.capture(using: camera, presentationID: presentationID, replacing: retaking, flash: AVCaptureDevice.FlashMode(rawValue: flash) ?? .auto); added() }
             catch { if !Task.isCancelled, !closing { self.error = String(localized: "Could not take photo. Your note and other photos are kept.") } }
         }
     }
     private func importData(_ data: Data) {
+        guard !adding else { return }; adding = true
         importing = Task {
-            do { _ = try await draft.importSelections([.init { data }], presentationID: presentationID); added() }
+            defer { adding = false }
+            do {
+                if let retaking { try await draft.retake(retaking, selection: .init { data }, presentationID: presentationID) }
+                else if try await !draft.importSelections([.init { data }], presentationID: presentationID).isEmpty { throw DiaryError.invalidData }
+                added()
+            }
             catch { if !Task.isCancelled, !closing { self.error = String(localized: "Could not add photo. Your input is kept.") } }
         }
     }
     private func finish() {
-        guard !closing else { return }; closing = true; importing?.cancel()
+        guard !closing else { return }; closing = true; importing?.cancel(); timer.cancel()
         Task { try? await draft.endPresentation(presentationID); try? await camera.close(presentationID: presentationID); dismiss() }
     }
 }

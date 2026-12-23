@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import android.app.Activity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -81,6 +82,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.yakov103.mivu.R
 import com.yakov103.mivu.SampleMode
+import com.yakov103.mivu.ui.today.PlanNotEligible
+import com.yakov103.mivu.rating.RatingEffect
 import com.yakov103.mivu.ui.today.PlanWelcome
 import com.yakov103.mivu.ui.today.TodayScreen
 import com.yakov103.mivu.ui.coach.CoachCameraScreen
@@ -129,6 +132,9 @@ import com.yakov103.mivu.connection.ChatGPTConnection
 import com.yakov103.mivu.connection.ConnectionState
 import com.yakov103.mivu.ui.settings.BackupExportScreen
 import com.yakov103.mivu.ui.settings.ConnectionScreen
+import com.yakov103.mivu.ui.settings.FeedbackContext
+import com.yakov103.mivu.ui.settings.FeedbackKind
+import com.yakov103.mivu.ui.settings.FeedbackScreen
 import com.yakov103.mivu.ui.settings.SettingsScreen
 import com.yakov103.mivu.ui.settings.openCustomTab
 import com.yakov103.mivu.connection.SessionError
@@ -156,7 +162,8 @@ sealed interface Route {
     @Serializable data object Diary : Route
     @Serializable data object Progress : Route
     @Serializable data object Coach : Route
-    @Serializable data class ManualEntry(val dayID: String?, val mealID: String?) : Route
+    /** [describe]: opened from Today, so the form starts with "Easier: just describe it" when a model can analyze. */
+    @Serializable data class ManualEntry(val dayID: String?, val mealID: String?, val describe: Boolean = false) : Route
     @Serializable data object Composer : Route
     @Serializable data class MealDetail(val mealID: String) : Route
     /** [retaking] is the draft photo path a shot replaces. */
@@ -165,6 +172,8 @@ sealed interface Route {
     @Serializable data object Settings : Route
     @Serializable data object Connection : Route
     @Serializable data object BackupExport : Route
+    /** Send feedback: [kind] is a [FeedbackKind] name; [context] a [FeedbackContext] code from a failed Coach turn. */
+    @Serializable data class Feedback(val kind: String = FeedbackKind.Bug.name, val context: String? = null) : Route
     /** "Add weight manually" (today, or [dayID]) or, with [weightID], "Edit weight". */
     @Serializable data class WeightEditor(val dayID: String? = null, val weightID: String? = null) : Route
     @Serializable data class WorkoutEditor(val localDate: String, val dayID: String? = null, val sessionID: String? = null) : Route
@@ -201,6 +210,8 @@ fun MivuApp(
     appScope: CoroutineScope = rememberCoroutineScope(),
     setupNewDiary: Boolean = false,
     quickRequest: MutableStateFlow<QuickAction?> = remember { MutableStateFlow(null) },
+    /** Shows the system rating sheet; the activity passes Play's, tests leave it off so they never reach Play. */
+    requestReview: (Activity) -> Unit = {},
 ) {
     val state by repository.bootstrapState.collectAsState()
     val scope = rememberCoroutineScope()
@@ -209,7 +220,7 @@ fun MivuApp(
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (state) {
             is Bootstrap.Ready -> Shell(repository, (state as Bootstrap.Ready).profileID, onMealCaptured, coach, connection, appScope, setupNewDiary,
-                quickRequest)
+                quickRequest, requestReview)
             Bootstrap.Failed -> SetupMessage("Couldn't open your diary") {
                 Button(onClick = { scope.launch { repository.bootstrap() } }) { Text("Try again") }
             }
@@ -252,7 +263,8 @@ private fun ChooseDiary(profiles: List<DiaryProfile>, onChoose: (UUID) -> Unit) 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: (UUID) -> Unit, hooks: CoachHooks, connection: ChatGPTConnection?,
-    appScope: CoroutineScope, setupNewDiary: Boolean, quickRequest: MutableStateFlow<QuickAction?>) {
+    appScope: CoroutineScope, setupNewDiary: Boolean, quickRequest: MutableStateFlow<QuickAction?>,
+    requestReview: (Activity) -> Unit) {
     val navController = rememberNavController()
     // Single top: after a system kill the restored back stack may already show setup.
     LaunchedEffect(profileID) { if (setupNewDiary && repository.takeSetup()) navController.navigate(Route.Onboarding) { launchSingleTop = true } }
@@ -275,6 +287,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
         if (!host.isChangingConfigurations) { today.enterBackground(); coach.enterBackground() }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_START, host) { today.enterForeground(); coach.enterForeground() }
+    RatingEffect(repository, profileID, navController, host, today, coach, requestReview)
     var focusCoach by rememberSaveable { mutableStateOf(false) }
     // Ask Pip: the quote goes first (it never replaces a started message), then the unsent draft, then Coach with the field focused.
     val askPip = { ask: AskPip ->
@@ -365,9 +378,10 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                 TodayScreen(
                     today,
                     onOpenMeal = { navController.navigate(Route.MealDetail(it.toString())) },
+                    onSnapIt = { quickRequest.value = QuickAction.SnapIt },
                     onLogWithPip = { focusCoach = true; selectTab(Route.Coach) },
                     // As iOS Today: the current day (a new one when it has turned over), not a recorded-day target.
-                    onAddManually = { navController.navigate(Route.ManualEntry(null, null)) },
+                    onAddManually = { navController.navigate(Route.ManualEntry(null, null, describe = true)) },
                     onLogMeal = { navController.navigate(Route.Composer) },
                     onAddWeight = { navController.navigate(Route.WeightEditor()) },
                     onEditGoals = { navController.navigate(Route.Goals) },
@@ -402,6 +416,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                         navController.popBackStack(); selectTab(Route.Coach)
                     },
                     onAddFoodManually = { navController.navigate(Route.ManualEntry(null, mealID.toString())) },
+                    account = connectionState.account,
                     // Live analysis runs through Coach, as on iOS: the meal's own saved turn runs again.
                     onRetryAnalysis = { if (SampleMode.enabled) onMealCaptured(profileID) else coach.retryMeal(mealID) },
                     onReviewed = { if (fromToday) today.receiveReviewed(it) },
@@ -456,6 +471,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     onOpenSettings = { navController.navigate(Route.Settings) },
                     checkIn = today, // the weigh-in bubble is Today's check-in
                     onOpenWorkout = { navController.navigate(Route.WorkoutDetail(it.toString())) },
+                    onReportProblem = { navController.navigate(Route.Feedback(FeedbackKind.Bug.name, FeedbackContext.of(it).code)) },
                 )
             }
             composable<Route.CoachHistory> {
@@ -472,7 +488,13 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     onOpenGoals = { navController.navigate(Route.Goals) },
                     onRedoSetup = { navController.navigate(Route.Onboarding) },
                     onOpenBackup = { navController.navigate(Route.BackupExport) },
+                    onOpenFeedback = { navController.navigate(Route.Feedback()) },
                     onBack = { navController.popBackStack() })
+            }
+            composable<Route.Feedback> { entry ->
+                val route = entry.toRoute<Route.Feedback>()
+                FeedbackScreen(FeedbackKind.entries.firstOrNull { it.name == route.kind } ?: FeedbackKind.Bug,
+                    FeedbackContext.fromCode(route.context), onBack = { navController.popBackStack() })
             }
             composable<Route.BackupExport> {
                 // As iOS snapshotForExport: export is the one path that reads a whole snapshot.
@@ -494,6 +516,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     onBack = { navController.popBackStack() },
                     onChoose = { connection?.choose(it) },
                     onDownloadNano = { connection?.startNanoDownload() },
+                    onCheckAgain = { appScope.launch { connection?.checkEligibility(force = true) } },
                 )
             }
             // Full screen over Coach: Coach is no longer resumed, so Pip hides; the draft lives in the activity's model.
@@ -513,10 +536,15 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                         createSavedStateHandle())
                 }
                 val leave = { navController.popBackStack<Route.ManualEntry>(inclusive = true) }
+                // iOS `todayAskPip`: only from Today, and only when a model can analyze what is described.
+                val describe = route.describe && connectionState.canInfer
                 ManualNutritionScreen(model, onClose = { leave() }, onSaved = { id ->
                     navController.previousBackStackEntry?.savedStateHandle?.set(SAVED_MEAL_ID, id.toString())
                     leave()
-                })
+                },
+                    askPip = if (describe) { text, id -> coach.tell(text, id).also { if (it) selectTab(Route.Coach) } } else null,
+                    // The camera opens once the form has gone, so the two never stack.
+                    onSnapIt = if (describe) { { leave(); quickRequest.value = QuickAction.SnapIt } } else null)
             }
             // The Progress editors, full screen as manual entry: the screen owns back so an edit asks before it is discarded.
             val editor = DialogProperties(dismissOnBackPress = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
@@ -544,7 +572,9 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     OnboardingViewModel(repository, profileID, connection?.state ?: MutableStateFlow(ConnectionState()),
                         { connection?.inference() ?: { _, _ -> throw SessionError.NoActiveSession } }, createSavedStateHandle())
                 }
-                OnboardingScreen(model, onAgree = { connection?.recordConsent() }, onConnect = connect,
+                // Tuning targets needs ChatGPT as the provider, as iOS's "Tune with ChatGPT" sets it before signing in.
+                OnboardingScreen(model, onAgree = { connection?.recordConsent() },
+                    onConnect = { connection?.choose(CoachProvider.chatGPT); if (connection?.state?.value?.planAuthorized != true) connect() },
                     onFinish = { repository.finishSetup(profileID); navController.popBackStack<Route.Onboarding>(inclusive = true) },
                     onChooseNano = { connection?.choose(CoachProvider.onDevice) }, onDownloadNano = { connection?.startNanoDownload() })
             }
@@ -567,6 +597,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
     }
     // As iOS, over any tab once no route (capture, manual entry, meal detail) covers it, so it waits instead of being dropped.
     if (connectionState.showsPlanWelcome && root != null) PlanWelcome { connection?.acknowledgePlanWelcome() }
+    if (connectionState.showsNotEligibleNotice && root != null) PlanNotEligible { connection?.acknowledgeNotEligibleNotice() }
 }
 
 /**

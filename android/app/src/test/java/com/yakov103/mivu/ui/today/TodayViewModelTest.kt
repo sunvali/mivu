@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.today
 
+import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DayCompleteness
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.FoodItem
@@ -88,8 +89,10 @@ class TodayViewModelTest {
     @Test fun emptyDay() {
         val s = state(goals = listOf(goal(null)))
         assertTrue(s.hasDay)
-        assertNull(s.kcal)
-        assertNull(s.protein)
+        assertEquals("0", s.kcal) // a blank day reads 0, not a dash (iOS #133)
+        assertEquals("0 g", s.protein)
+        assertEquals("0 g", s.carbs)
+        assertEquals("0 g", s.fat)
         assertFalse(s.unknownNote)
         assertTrue(s.meals.isEmpty())
         assertNull(s.goal) // no kcal target: nothing to measure against
@@ -99,8 +102,20 @@ class TodayViewModelTest {
         val s = state(day = null, goals = listOf(goal(2000.0)))
         assertEquals("Your waking day", s.displayDate)
         assertFalse(s.hasDay)
-        assertNull(s.kcal)
+        assertEquals("0", s.kcal)
         assertNull(s.goal)
+    }
+
+    @Test fun savedMealShowsOnlyLiveCoachWork() {
+        val captured = meal(3, "2026-10-24T08:00:00Z", revision = 0).copy(coachState = CoachTurnState.analyzing)
+        assertEquals(CoachTurnState.analyzing, captured.rowCoachState)
+        assertEquals(CoachTurnState.needsRetry, captured.copy(coachState = CoachTurnState.needsRetry).rowCoachState) // not yet saved
+        val saved = meal(4, "2026-10-24T08:00:00Z", item(1, 100.0, 1.0, 1.0, 1.0))
+        assertNull(saved.rowCoachState)
+        assertNull(saved.copy(coachState = CoachTurnState.needsRetry).rowCoachState) // a stale failure never mislabels good numbers
+        assertEquals(CoachTurnState.captured, saved.copy(coachState = CoachTurnState.captured).rowCoachState)
+        assertEquals("Thinking…", CoachTurnState.analyzing.rowTitle)
+        assertEquals("Offline", CoachTurnState.waitingForNetwork.rowTitle)
     }
 
     @Test fun mealRowTitleAndStatus() {

@@ -40,6 +40,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.yakov103.mivu.R
@@ -88,7 +90,9 @@ fun GoalEditorScreen(model: GoalEditorViewModel, onClose: () -> Unit) {
         EditorNote("Leave a nutrient blank if you have no target for it.")
 
         EditorSection("Optional weight goal", Modifier.padding(top = 8.dp))
-        field(values.weight, "Weight (kg)", "goalWeight", Modifier.fillMaxWidth()) { v -> model.values = model.values.copy(weight = v) }
+        WeightRuler("Weight (kg)", values.weight, { v -> model.values = model.values.copy(weight = v) }, "kg", "goalWeight", 70.0, editable)
+        if (!validOptional(values.weight)) Text("Enter a positive number, or leave this blank.", Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
 
         EditorSection("Exercise", Modifier.padding(top = 8.dp))
         Row(

@@ -93,22 +93,25 @@ object CoachReports {
         JSONObject().put("reply", reply.take(8_000)).put("reason", reason).put("note", note.trim().take(2_000)).put("app", app.take(40))
 
     /** Posts [body] to Mivu's report inbox; false when it was not accepted, so the dialog can fall back to email. */
-    fun send(body: JSONObject, url: String = MivuLinks.REPORT_URL): Boolean = try {
-        val conn = URL(url).openConnection() as HttpURLConnection
-        try {
-            conn.requestMethod = "POST"
-            conn.connectTimeout = 10_000
-            conn.readTimeout = 10_000
-            conn.doOutput = true
-            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            conn.outputStream.use { it.write(body.toString().toByteArray()) }
-            conn.responseCode in 200..299
-        } finally {
-            conn.disconnect()
-        }
-    } catch (_: IOException) {
-        false
+    fun send(body: JSONObject, url: String = MivuLinks.REPORT_URL): Boolean = postJson(url, body) { it in 200..299 }
+}
+
+/** POSTs [body] as JSON; true when the status is [accepted], false on any other status or network failure. */
+internal fun postJson(url: String, body: JSONObject, accepted: (Int) -> Boolean): Boolean = try {
+    val conn = URL(url).openConnection() as HttpURLConnection
+    try {
+        conn.requestMethod = "POST"
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 10_000
+        conn.doOutput = true
+        conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        conn.outputStream.use { it.write(body.toString().toByteArray()) }
+        accepted(conn.responseCode)
+    } finally {
+        conn.disconnect()
     }
+} catch (_: IOException) {
+    false
 }
 
 @VisibleForTesting internal var sendReportForTest: ((JSONObject) -> Boolean)? = null

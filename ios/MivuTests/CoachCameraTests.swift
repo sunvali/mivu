@@ -264,6 +264,18 @@ import Testing
 }
 
 @Suite struct CoachCameraZoomTests {
+    @Test func pendingPhotoCallbackDoesNotKeepAClosedCameraAlive() {
+        weak var released: CoachCameraSession?
+        var delegate: CoachCameraSession.PhotoDelegate?
+        do {
+            let camera = CoachCameraSession()
+            released = camera
+            delegate = CoachCameraSession.PhotoDelegate(owner: camera, id: UUID())
+        }
+        #expect(delegate != nil)
+        #expect(released == nil)
+    }
+
     @Test func lensButtonsUseTheZoomNumbersPeopleKnow() {
         // A triple camera reports its ultra-wide as 1 and switches lenses at 2 and 6; people call those 0.5x, 1x and 3x.
         #expect(CoachCameraSession.lensFactors(switchOvers: [2, 6], multiplier: 0.5) == [0.5, 1, 3])

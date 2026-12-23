@@ -89,6 +89,7 @@ class CoachScreenTest {
     private var opened: UUID? = null
     private var workout: UUID? = null
     private val destinations = mutableListOf<String>()
+    private val reported = mutableListOf<CoachTurnState>()
     private lateinit var model: CoachViewModel
     private val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
     private val today = LocalDate.now(ZoneId.systemDefault()).toString()
@@ -114,7 +115,8 @@ class CoachScreenTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale ?: density.fontScale)) {
                 MivuTheme { CoachScreen(model, onOpenMeal = { opened = it }, onSeeToday = {}, onSeeProgress = {}, onOpenWorkout = { workout = it },
-                    onOpenConnection = { destinations += "connection" }, onOpenSettings = { destinations += "settings" }) }
+                    onOpenConnection = { destinations += "connection" }, onOpenSettings = { destinations += "settings" },
+                    onReportProblem = { reported += it }) }
             }
         }
         compose.waitUntil(10_000) { model.timeline.value.loaded }
@@ -286,6 +288,15 @@ class CoachScreenTest {
         // The row's Try again; Pip's bubble offers the same retry (CoachComposerTest).
         compose.onNode(hasText("Try again") and hasAnyAncestor(hasTestTag("coachTimeline"))).performClick()
         compose.waitUntil(10_000) { latest().state == CoachTurnState.captured && drains > 0 }
+    }
+
+    @Test fun needsRetryRowOffersReportThisProblem() {
+        start(); val t = turn()
+        db().transaction(null) { it.failCoachTurn(t.id, CoachTurnState.needsRetry) }
+        launch()
+        waitForText("Couldn't finish. Your message is saved.")
+        compose.onNode(hasText("Report this problem") and hasAnyAncestor(hasTestTag("coachTimeline"))).performClick()
+        assertEquals(listOf(CoachTurnState.needsRetry), reported)
     }
 
     @Test fun dayChoiceLogsToChosenDay() {
