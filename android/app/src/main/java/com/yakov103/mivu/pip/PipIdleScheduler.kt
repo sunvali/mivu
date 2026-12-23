@@ -52,6 +52,9 @@ class PipIdleScheduler(private val random: Random) {
         return beat to now + (random.nextDouble(2.0, 6.0) * 1000).toLong()
     }
 
+    /** Forgets the hug and the curl, for a Pip that was reset or moved surface and is awake again. */
+    fun reset() { hugged = null; curled = null }
+
     private fun glanceTarget() = Beat.Glance(random.nextDouble(-0.9, 0.9), random.nextDouble(-0.4, 0.4))
 
     private fun sameKind(a: Beat, b: Beat?) = a == b || (a is Beat.Glance && b is Beat.Glance)

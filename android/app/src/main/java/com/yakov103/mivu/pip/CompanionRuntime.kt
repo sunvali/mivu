@@ -149,6 +149,7 @@ class CompanionRuntime(
 
     private fun show(surface: CompanionSurface) {
         curled = false
+        scheduler.reset()
         displayedSurface = surface
         motion.apply(restPose(surface))
     }
@@ -190,7 +191,11 @@ class CompanionRuntime(
             val (beat, at) = scheduler.next(lastInput, now, surface)
             delay(maxOf(0, at - now))
             // The wait can outlast a touch, a reaction or a surface change; a beat chosen before them is stale.
-            if (!live || displayedPose != CompanionPose.Resting || gestureActive || lastInput > now || displayedSurface != surface) continue
+            if (!live || displayedPose != CompanionPose.Resting || gestureActive || lastInput > now || displayedSurface != surface) {
+                // The scheduler already counted a stale hug or curl as played; Pip never did it.
+                if (beat == PipIdleScheduler.Beat.HugTail || beat == PipIdleScheduler.Beat.CurlUp) scheduler.reset()
+                continue
+            }
             idleBeats++
             when (beat) {
                 PipIdleScheduler.Beat.Blink -> motion.blink(false, nowMs() * 1_000_000)

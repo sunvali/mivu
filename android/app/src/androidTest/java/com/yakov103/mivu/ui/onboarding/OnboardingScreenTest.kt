@@ -394,6 +394,21 @@ class OnboardingScreenTest {
         assertNull(tools)
     }
 
+    @Test fun leavingTheTargetsDropsTheAnswerOnItsWay() {
+        val gate = CompletableDeferred<Unit>()
+        host(connected) { _, _ -> gate.await(); reply(good) }
+        toResults()
+        waitForText("ChatGPT is tuning your targets…")
+        compose.onNodeWithTag("onboardingBack").performClick()
+        waitFor(heading("How do you eat?"))
+        assertEquals(false, model.asking)
+        assertEquals("Pip stops thinking", CompanionPose.Resting, model.reaction?.pose)
+        gate.complete(Unit)
+        compose.waitForIdle()
+        assertNull(model.explanation)
+        assertEquals(CompanionPose.Resting, model.reaction?.pose)
+    }
+
     @Test fun aReplyUnderTheSexFloorIsRejected() {
         // Unspecified sex has a 1,350 kcal floor, so 1,300 is not a target.
         host(connected) { _, _ -> reply("""{"kcal":1300,"protein":110,"carbs":120,"fat":42,"explanation":"Lean."}""") }

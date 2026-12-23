@@ -55,7 +55,9 @@ class DiaryRestoreTest {
         assertEquals(fixture.revision + 1, result.revision)
         assertEquals((fixture.deletedMealIDs + UUID(0, 0x903)).sortedBy { it.toString() }, result.deletedMealIDs)
         assertEquals(original.deletedWorkoutIDs, result.deletedWorkoutIDs)
-        assertEquals(incoming.lineage, result.lineage!!.dropLast(1))
+        // The root stays first and the restored head moves up to second, where later history keeps it.
+        assertEquals(listOf(incoming.lineage!!.first(), extra), result.lineage!!.take(2))
+        assertEquals(incoming.lineage!!.toSet(), result.lineage!!.dropLast(1).toSet())
         assertEquals(incoming.copy(revision = result.revision, deletedMealIDs = result.deletedMealIDs,
             deletedWorkoutIDs = result.deletedWorkoutIDs, lineage = result.lineage), result)
 
@@ -108,5 +110,23 @@ class DiaryRestoreTest {
             assertEquals(1, attachments.size)
             for ((a, photo) in attachments) assertEquals(a.contentFingerprint, spool.fingerprint(photo.data))
         }
+    }
+
+    @Test fun longOfflineHistoryStillProvesDescent() {
+        // The phone and this device last exchanged at `shared`; 600 later revisions must not drop it.
+        var lineage = restoredLineage(listOf(UUID.randomUUID(), UUID.randomUUID()))
+        val root = lineage[0]
+        val restoredHead = lineage[1]
+        val imported = UUID.randomUUID()
+        lineage = lineage + imported
+        repeat(600) { lineage = successorLineage(lineage, pinned = imported) }
+        assertEquals(256, lineage.size)
+        assertEquals(256, lineage.toSet().size)
+        assertEquals(listOf(root, restoredHead, imported), lineage.take(3))
+        val archive = fixture.copy(revision = fixture.revision + 601, lineage = lineage)
+        for (shared in listOf(root, restoredHead, imported)) {
+            assertEquals(archive.revision + 1, replacement(archive, fixture.copy(lineage = listOf(shared))).revision)
+        }
+        throws<DiaryError.StaleArchive> { replacement(archive, fixture.copy(lineage = listOf(UUID.randomUUID()))) }
     }
 }

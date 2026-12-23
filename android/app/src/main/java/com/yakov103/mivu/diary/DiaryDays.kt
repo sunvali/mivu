@@ -33,8 +33,11 @@ object DayCutoff {
 fun diaryDateLabel(at: Instant, zone: String): String = at.atZone(ZoneId.of(zone, ZoneId.SHORT_IDS)).toLocalDate().toString()
 
 /** The waking day an instant belongs to: before the cutoff hour it still counts for the previous date. */
-fun wakingDateLabel(at: Instant, zone: String, cutoffHour: Int = DayCutoff.hour) =
-    diaryDateLabel(at.minusSeconds(cutoffHour * 3600L), zone)
+fun wakingDateLabel(at: Instant, zone: String, cutoffHour: Int = DayCutoff.hour): String {
+    // The local clock hour, not a fixed offset, so daylight-saving mornings keep the cutoff.
+    val local = at.atZone(ZoneId.of(zone, ZoneId.SHORT_IDS))
+    return local.toLocalDate().minusDays(if (local.hour < cutoffHour) 1 else 0).toString()
+}
 
 /** The instant after its Swift Date (Double) round trip: the value a stored row reads back as. */
 internal val Instant.stored: Instant get() = SwiftJson.decodeFromJsonElement(SwiftDate, SwiftJson.encodeToJsonElement(SwiftDate, this))

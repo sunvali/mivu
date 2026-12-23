@@ -98,6 +98,14 @@ class TodayViewModelTest {
         assertNull(s.goal) // no kcal target: nothing to measure against
     }
 
+    @Test fun pendingMealKeepsTheTotalUnknown() {
+        val waiting = meal(1, "2026-10-24T08:00:00Z", revision = 0)
+        val s = state(meals = listOf(waiting))
+        assertNull(s.kcal) // a dash, not a false 0 (iOS #219)
+        assertNull(s.protein)
+        assertEquals("100", state(meals = listOf(waiting, meal(2, "2026-10-24T09:00:00Z", item(1, 100.0, 1.0, 1.0, 1.0)))).kcal)
+    }
+
     @Test fun noActiveDay() {
         val s = state(day = null, goals = listOf(goal(2000.0)))
         assertEquals("Your waking day", s.displayDate)

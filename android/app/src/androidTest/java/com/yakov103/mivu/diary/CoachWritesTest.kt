@@ -77,6 +77,33 @@ class CoachWritesTest {
         assertEquals(listOf(receipt), db.coachTurn(t.id)!!.receipts)
     }
 
+    private fun turnAt(captured: Instant): CoachTurn {
+        val h = db.head()
+        return db.captureCoachSubmission(CoachSubmissionPayload(UUID.randomUUID(), "Synthetic night food", emptyList(),
+            CoachCaptureContext(captured, "UTC", h.activeDayID, h.previousDayConfirmedAt, h.activeConversationSegmentID)), h.revision)
+    }
+
+    @Test fun firstChatAfterMidnightStartsTheWakingDay() {
+        val fresh = DiaryDatabase.create(context, profile.copy(id = UUID.randomUUID()))
+        db.close()
+        db = fresh
+        // 01:00 on Oct 25 is still the Oct 24 waking day before the 4 am cutoff.
+        val night = Instant.parse("2026-10-25T01:00:00Z")
+        val receipt = db.applyCoachWrites(turnAt(night).id, listOf(CoachWrite.Food(today, listOf(food()), null)), at = night).single()
+        assertEquals(receipt.dayID!!, db.head().activeDayID)
+        assertEquals(listOf(today), db.snapshot().days.map { it.localDate })
+    }
+
+    @Test fun yesterdayNamedAfterMidnightStaysYesterdayOnceTodayStarted() {
+        val yesterday = db.head().activeDayID
+        // Started early, before the 4 am cutoff: today is Oct 25 while the waking date is still Oct 24.
+        val started = db.startDay(Instant.parse("2026-10-25T01:00:00Z"), db.head().revision)
+        assertEquals("2026-10-25", started.localDate)
+        val night = Instant.parse("2026-10-25T01:30:00Z")
+        val receipt = db.applyCoachWrites(turnAt(night).id, listOf(CoachWrite.Food(today, listOf(food()), null)), at = night).single()
+        assertEquals(yesterday, receipt.dayID)
+    }
+
     @Test fun replaySameKeyReturnsPriorReceipt() {
         val t = turn()
         val write = CoachWrite.Food(today, listOf(food()), null)

@@ -296,17 +296,19 @@ private fun DiaryDatabase.Tx.validateCoachWrite(write: CoachWrite, turn: CoachTu
 private fun DiaryDatabase.Tx.coachDay(date: String, turn: CoachTurn, activateIfEmpty: Boolean = true, exact: Boolean = false): TrackingDay {
     val zone = turn.captureTimeZoneID
     val noon = diaryDateOnlyInstant(date, zone)
-    val current = diaryDateLabel(turn.capturedAt, zone) == date
+    val calendarDate = diaryDateLabel(turn.capturedAt, zone)
+    val waking = wakingDateLabel(turn.capturedAt, zone)
+    val active = if (date == calendarDate || date == waking) turn.activeDayID?.let(::trackingDay) else null
+    // A send after midnight is current for its waking date too, unless a later day already started (early start, flying west).
+    val current = date == calendarDate || date == waking && (active == null || active.localDate <= waking)
     var rollsOver = false
     if (!exact && current) {
         turn.resolvedDayID?.let { return trackingDay(it) }
-        turn.activeDayID?.let { id ->
-            val active = trackingDay(id)
-            val waking = wakingDateLabel(turn.capturedAt, zone)
-            // Before the cutoff the active day is still the waking day, so late food stays in it.
-            if (active.localDate == waking) return active
+        if (active != null) {
+            // The open day also covers a waking date at or before it (before the cutoff, or after flying west), so food stays in it.
+            if (waking <= active.localDate) return active
             // After the cutoff with yesterday still open (the app stayed open), this capture starts the new day.
-            rollsOver = active.localDate < waking && date == waking && head.activeDayID == id
+            rollsOver = active.localDate < waking && date == waking && head.activeDayID == active.id
             if (active.localDate != date && !rollsOver) throw DiaryError.AmbiguousDay
         }
     }

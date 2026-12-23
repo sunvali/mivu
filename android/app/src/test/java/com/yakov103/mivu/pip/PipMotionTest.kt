@@ -188,4 +188,38 @@ class PipMotionTest {
         advanceTimeBy(80); runCurrent()
         assertEquals(0f, motion.pose.headTurn)
     }
+
+    @Test fun glanceNodReturnsToLevel() = runTest {
+        val player = player()
+        motion.apply(PipPose())
+        player.look(0f, 0.4f)
+        advanceTimeBy(1_000); runCurrent()
+        assertTrue("precondition: the glance nods", headTarget() > 0f)
+        player.look(0f, 0f)
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals("looking back ahead levels the head", 0f, headTarget(), 0f)
+        motion.apply(nod(5.0)) // a pose's own bow stays
+        player.look(0f, 0.4f)
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals(nod(5.0).joints.getValue("head").rotation, headTarget(), 0f)
+    }
+
+    @Test fun faceChangeEndsAnInFlightBlink() {
+        val shapes = listOf("open", "half", "closedSleepy")
+        fun eyes(atMs: Long) = motion.sample(ms(atMs)).let { f -> listOf("right", "front").flatMap { v -> shapes.filter { f.isVisible("eye-l.$it@$v") }.map { "$it@$v" } } }
+        motion.apply(PipPose())
+        motion.blink(double = true, nowNanos = ms(0))
+        motion.apply(PipPose(headTurn = 0f))
+        assertEquals(listOf("open@front"), eyes(20))
+        motion.apply(PipPose())
+        motion.blink(double = true, nowNanos = ms(1_000))
+        motion.apply(PipPose(eyes = PipPose.EyeShape.closedSleepy))
+        assertEquals(listOf("closedSleepy@right"), eyes(1_020))
+        // An animated turn mid-blink blinks again in the new view, so it still lands on shut eyes.
+        motion.apply(PipPose())
+        motion.blink(double = false, nowNanos = ms(2_000))
+        motion.transition(PipPose(headTurn = 0f), 0.3, ms(2_080))
+        assertEquals(listOf("half@front"), eyes(2_090))
+        assertEquals(listOf("open@front"), eyes(2_300))
+    }
 }

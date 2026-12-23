@@ -14,6 +14,22 @@ private fun DiarySnapshot.isVerifiedSuccessor(prior: DiarySnapshot): Boolean {
     return lineage.lastOrNull() != head && head in lineage.dropLast(1)
 }
 
+/**
+ * The next revision's lineage. The first two tokens (the root, and after a restore the restored head) and the [pinned]
+ * imported head stay as anchors, so a device that exchanged them still proves descent after any later history.
+ */
+internal fun successorLineage(lineage: List<UUID>?, pinned: UUID? = null): List<UUID> {
+    val all = lineage.orEmpty()
+    val kept = (all.take(2) + listOfNotNull(pinned)).toSet()
+    val (anchors, rest) = all.partition { it in kept }
+    return anchors + rest.takeLast(255 - anchors.size) + UUID.randomUUID()
+}
+
+/** A restore keeps the root first and anchors the restored head second. */
+internal fun restoredLineage(lineage: List<UUID>?): List<UUID> =
+    if (lineage == null || lineage.size < 2) successorLineage(lineage)
+    else successorLineage(listOf(lineage.first(), lineage.last()) + lineage.drop(1).dropLast(1))
+
 /** The diary that restoring [incoming] over [original] writes; never older, unrelated or resurrecting a deletion. */
 fun replacement(incoming: DiarySnapshot, original: DiarySnapshot): DiarySnapshot {
     validateArchiveManifests(incoming)
@@ -30,7 +46,7 @@ fun replacement(incoming: DiarySnapshot, original: DiarySnapshot): DiarySnapshot
         deletedWeightIDs = union(incoming.deletedWeightIDs, original.deletedWeightIDs),
         deletedWorkoutIDs = union(incoming.deletedWorkoutIDs, original.deletedWorkoutIDs),
         revision = maxOf(incoming.revision, original.revision) + 1,
-        lineage = (incoming.lineage ?: emptyList()).takeLast(255) + UUID.randomUUID(),
+        lineage = restoredLineage(incoming.lineage),
     )
 }
 

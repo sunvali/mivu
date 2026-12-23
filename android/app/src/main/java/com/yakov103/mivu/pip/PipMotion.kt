@@ -69,6 +69,7 @@ class PipMotion(val scene: PipRigScene) {
             alphaTo[i] = r.alpha[part.id] ?: 1f
             fadeStart[i] = NONE
         }
+        if (changesFace(pose)) blinkStart = NONE
         this.pose = pose
     }
 
@@ -111,8 +112,17 @@ class PipMotion(val scene: PipRigScene) {
             }
             alphaTo[i] = alpha
         }
+        val blinks = blinkStart != NONE && nowNanos - blinkStart < BLINK + (if (blinkDouble) DOUBLE_GAP else 0) && pose.eyes == target.eyes
+        val changed = changesFace(target)
+        if (changed) blinkStart = NONE
         pose = target
+        // The old view's blink ended; a turn blinks again so it still lands while the eyes are shut.
+        if (changed && blinks) blink(false, nowNanos)
     }
+
+    /** A blink drives the eye shapes of one view, so one left running across a face change shows two pairs of eyes. */
+    private fun changesFace(next: PipPose) =
+        next.eyes != pose.eyes || PipRigScene.viewFor(next.headTurn).first != PipRigScene.viewFor(pose.headTurn).first
 
     /** A drawn cartoon blink: half-shut 40 ms, shut 72 ms, half-shut 40 ms, open; [double] blinks again 0.3 s later. */
     fun blink(double: Boolean, nowNanos: Long) {
@@ -244,6 +254,8 @@ class PipPlayer(private val scope: CoroutineScope, private val motion: PipMotion
 
     private var playback: Playback? = null
     private var lookFollow: Job? = null
+    /** The head nod the last idle glance added, so looking back ahead can take it off again. */
+    private var lookNod = 0f
 
     /** Timers still waiting; bounded by one pass of the current gesture's keys, even for a loop. */
     val pendingJobs: Int get() = (playback?.jobs?.count { it.isActive } ?: 0) + (if (lookFollow?.isActive == true) 1 else 0)
@@ -272,13 +284,18 @@ class PipPlayer(private val scope: CoroutineScope, private val motion: PipMotion
         lookFollow?.cancel()
         if (playback != null) return
         val head = next.joints["head"] ?: PipPose.Joint()
+        // A pose that already bows the head (typing looks down at the text) keeps its nod; only a glance's own nod moves.
+        val nod = if (head.rotation == 0f || head.rotation == lookNod) (3 * PI / 180).toFloat() * y else null
         val follow = next.copy(
             headTurn = 1 + 0.35f * x, // 0.65...1.35 stays in the right view
-            joints = if (head.rotation == 0f) next.joints + ("head" to head.copy(rotation = (3 * PI / 180).toFloat() * y)) else next.joints,
+            joints = if (nod != null) next.joints + ("head" to head.copy(rotation = nod)) else next.joints,
         )
         lookFollow = scope.launch {
             delay(100)
-            if (playback == null && motion.pose == next) motion.transition(follow, 0.45, nanos())
+            if (playback == null && motion.pose == next) {
+                nod?.let { lookNod = it }
+                motion.transition(follow, 0.45, nanos())
+            }
         }
     }
 
