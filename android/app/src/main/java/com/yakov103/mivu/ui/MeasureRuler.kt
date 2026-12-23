@@ -169,7 +169,7 @@ fun MeasureRuler(
     val swipe = max(1.0, step * feedbackEvery)
     fun adjust(to: Double) = onTextChange(write(((to / swipe).roundToInt() * swipe).coerceIn(range.start, range.endInclusive)))
     fun nudge(by: Double) = onTextChange(write((current + by).coerceIn(range.start, range.endInclusive)))
-    val value = write(current).removeSuffix(".0")
+    val value = write(current).removeSuffix(".0").replace('.', DecimalFormatSymbols.getInstance(LocalResources.current.locale).decimalSeparator)
     val spoken = formatted?.invoke(current) ?: if (unit.isEmpty()) value else stringResource(R.string.amount_unit, value, unit)
     val increase = stringResource(R.string.manual_increase)
     val decrease = stringResource(R.string.manual_decrease)
@@ -276,7 +276,7 @@ private fun Readout(title: String, text: String, onTextChange: (String) -> Unit,
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterEnd) {
-                        if (text.isEmpty()) Text(placeholder.let { if (step < 1) String.format(Locale.ROOT, "%.1f", it) else it.roundToInt().toString() }.removeSuffix(".0"),
+                        if (text.isEmpty()) Text(placeholder.let { if (step < 1) String.format(Locale.ROOT, "%.1f", it) else it.roundToInt().toString() }.removeSuffix(".0").replace('.', point),
                             style = numberStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
                         inner()
                     }
