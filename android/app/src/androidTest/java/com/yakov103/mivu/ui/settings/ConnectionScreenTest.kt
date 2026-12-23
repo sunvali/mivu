@@ -71,7 +71,7 @@ class ConnectionScreenTest {
     }
 
     private val consentBody = "To estimate nutrition and answer Coach, Mivu sends OpenAI, through your ChatGPT account, what you record: " +
-        "meals, photos, messages, weights, workouts, goals and profile details. Your diary stays on this phone, and you can " +
+        "meals, photos, messages, weights, workouts, goals and profile details, including the diet and health conditions you choose. Your diary stays on this phone, and you can " +
         "disconnect any time in Settings."
 
     @Test fun profileButtonOpensSettingsAndCoachAiRow() {
