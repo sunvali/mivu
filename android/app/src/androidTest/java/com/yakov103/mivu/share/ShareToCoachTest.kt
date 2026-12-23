@@ -37,6 +37,7 @@ import com.yakov103.mivu.MivuApplication
 import com.yakov103.mivu.coach.CoachInferenceResult
 import com.yakov103.mivu.coach.TellCoach
 import com.yakov103.mivu.coach.TellCoachOutcome
+import com.yakov103.mivu.coach.CoachReplyNotification
 import com.yakov103.mivu.diary.Bootstrap
 import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DiaryDatabase
@@ -84,7 +85,7 @@ class ShareToCoachTest {
         asked(true) // the other tests finish on send; firstSendAsksForNotificationsOnce clears it
     }
 
-    private fun asked(value: Boolean) = DiaryRepository.preferences(app).edit().putBoolean(ShareToCoachActivity.NOTIFICATIONS_ASKED, value).commit()
+    private fun asked(value: Boolean) = DiaryRepository.preferences(app).edit().putBoolean(CoachReplyNotification.ASKED, value).commit()
 
     @After fun close() {
         inserted.forEach { app.contentResolver.delete(it, null, null) }
@@ -149,7 +150,7 @@ class ShareToCoachTest {
         ActivityScenario.launch<ShareToCoachActivity>(textShare("Synthetic tea ${UUID.randomUUID()}")).use { scenario ->
             waitFor(hasText("Tell Coach"))
             send()
-            until { DiaryRepository.preferences(app).getBoolean(ShareToCoachActivity.NOTIFICATIONS_ASKED, false) }
+            until { DiaryRepository.preferences(app).getBoolean(CoachReplyNotification.ASKED, false) }
             assertNotEquals(Lifecycle.State.DESTROYED, scenario.state) // the prompt is up; answering it finishes the sheet
             InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("input keyevent KEYCODE_BACK").close()
             until { scenario.state == Lifecycle.State.DESTROYED }

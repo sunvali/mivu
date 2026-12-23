@@ -1,11 +1,14 @@
 package com.yakov103.mivu
 
+import android.Manifest
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
+import com.yakov103.mivu.coach.CoachReplyNotification
 import com.yakov103.mivu.connection.AccountState
 import com.yakov103.mivu.quick.QuickAction
 import com.yakov103.mivu.rating.PlayReview
@@ -20,6 +23,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SampleMode.configure(intent)
@@ -36,11 +41,15 @@ class MainActivity : ComponentActivity() {
             drain = { app.drainCoach(retryWaiting = it) },
             connected = app.chatGPT.state.map { it.canInfer }.stateIn(lifecycleScope, SharingStarted.Eagerly, app.chatGPT.state.value.canInfer),
             activity = app.coachWorker.activity,
+            tryAgain = app.coachWorker::noteTryAgain,
+            // Only a reply that can finish away from the screen will ever be announced.
+            onSent = { if (app.chatGPT.state.value.canInfer && !app.onDevice && CoachReplyNotification.shouldAskPermission(this))
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) },
         )
         setContent {
             MivuTheme {
                 MivuApp(app.repository, onMealCaptured = { app.drainSampleAnalysis() }, coach = coach, connection = app.chatGPT,
-                    appScope = app.scope, setupNewDiary = true, quickRequest = app.quickRequest,
+                    appScope = app.scope, setupNewDiary = true, quickRequest = app.quickRequest, openedMeal = { app.openedMeal },
                     requestReview = PlayReview::request)
             }
         }
@@ -65,7 +74,7 @@ class MainActivity : ComponentActivity() {
         app.rollOverDay()
         // A plan OpenAI refused may be allowed now; the check is throttled, so repeated starts send at most one.
         if (app.chatGPT.state.value.account == AccountState.planNotEligible) app.scope.launch(Dispatchers.IO) { app.chatGPT.checkEligibility() }
-        if (app.onDevice) app.drainCoach(retryWaiting = true) // on-device turns wait for the foreground
+        app.drainCoach(retryWaiting = true) // a reply cut off or left waiting while Mivu was away finishes without a tap
     }
 
     override fun onStop() {

@@ -149,6 +149,10 @@ class CoachHooks(
     val drain: (retryWaiting: Boolean) -> Unit = {},
     val connected: StateFlow<Boolean> = MutableStateFlow(false),
     val activity: StateFlow<Pair<UUID, CoachActivity>?> = MutableStateFlow(null),
+    /** The person tapped Try again on this turn, so a failure after it waits for them. */
+    val tryAgain: (UUID) -> Unit = {},
+    /** A message was sent: the moment to offer notifications for replies that finish while Mivu is away. */
+    val onSent: () -> Unit = {},
 )
 
 /** The savedStateHandle key a capture screen sets on the Today entry when it saves a meal. */
@@ -211,6 +215,8 @@ fun MivuApp(
     appScope: CoroutineScope = rememberCoroutineScope(),
     setupNewDiary: Boolean = false,
     quickRequest: MutableStateFlow<QuickAction?> = remember { MutableStateFlow(null) },
+    /** The meal a [QuickAction.Meal] request opens. */
+    openedMeal: () -> UUID? = { null },
     /** Shows the system rating sheet; the activity passes Play's, tests leave it off so they never reach Play. */
     requestReview: (Activity) -> Unit = {},
 ) {
@@ -221,7 +227,7 @@ fun MivuApp(
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (state) {
             is Bootstrap.Ready -> Shell(repository, (state as Bootstrap.Ready).profileID, onMealCaptured, coach, connection, appScope, setupNewDiary,
-                quickRequest, requestReview)
+                quickRequest, openedMeal, requestReview)
             Bootstrap.Failed -> SetupMessage("Couldn't open your diary") {
                 Button(onClick = { scope.launch { repository.bootstrap() } }) { Text("Try again") }
             }
@@ -265,7 +271,7 @@ private fun ChooseDiary(profiles: List<DiaryProfile>, onChoose: (UUID) -> Unit) 
 @Composable
 private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: (UUID) -> Unit, hooks: CoachHooks, connection: ChatGPTConnection?,
     appScope: CoroutineScope, setupNewDiary: Boolean, quickRequest: MutableStateFlow<QuickAction?>,
-    requestReview: (Activity) -> Unit) {
+    openedMeal: () -> UUID?, requestReview: (Activity) -> Unit) {
     val navController = rememberNavController()
     // Single top: after a system kill the restored back stack may already show setup.
     LaunchedEffect(profileID) { if (setupNewDiary && repository.takeSetup()) navController.navigate(Route.Onboarding) { launchSingleTop = true } }
@@ -275,7 +281,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
     val coach = viewModel(viewModelStoreOwner = activityOwner, key = "coach-$profileID") {
         val photos = File(context.cacheDir, "coach/$profileID")
         CoachViewModel(repository, profileID, hooks.drain, hooks.connected, hooks.activity, createSavedStateHandle(),
-            prepare = { preparePhoto(context.contentResolver, it, photos) })
+            prepare = { preparePhoto(context.contentResolver, it, photos) }, tryAgain = hooks.tryAgain)
     }
     // Today, Coach's weigh-in bubble and meal detail share one Today model, so Pip has one Today presentation.
     val today = viewModel(viewModelStoreOwner = activityOwner, key = "today-$profileID") {
@@ -288,6 +294,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
         if (!host.isChangingConfigurations) { today.enterBackground(); coach.enterBackground() }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_START, host) { today.enterForeground(); coach.enterForeground() }
+    LaunchedEffect(coach, hooks) { coach.saves.collect { hooks.onSent() } }
     RatingEffect(repository, profileID, navController, host, today, coach, requestReview)
     var focusCoach by rememberSaveable { mutableStateOf(false) }
     // Ask Pip: the quote goes first (it never replaces a started message), then the unsent draft, then Coach with the field focused.
@@ -327,6 +334,11 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
             QuickAction.OpenCoach -> { focusCoach = true; selectTab(Route.Coach) }
             QuickAction.Today -> selectTab(Route.Today)
             QuickAction.CoachReply -> selectTab(Route.Coach)
+            QuickAction.Meal -> { selectTab(Route.Today); openedMeal()?.let {
+                // One meal at a time: Back from a second notification does not walk through the first.
+                if (navController.currentDestination?.hasRoute<Route.MealDetail>() == true) navController.popBackStack()
+                navController.navigate(Route.MealDetail(it.toString()))
+            } }
         }
     }
     Scaffold(

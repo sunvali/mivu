@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shortcut labels must be resources; the copy is iOS's verbatim. -->
+<!-- Copy is iOS's verbatim, with "iPhone" as "phone". -->
 <resources>
     <string name="shortcut_snap_it">Snap It</string>
     <string name="shortcut_snap_it_long">Photograph a meal and log it in Mivu.</string>
@@ -114,4 +114,29 @@
     <string name="pip_letter_share_message">Pip wrote me a letter about my week in Mivu. Try it:</string>
     <string name="unit_kg">kg</string>
     <string name="unit_lb">lb</string>
+
+    <!-- Coach -->
+    <string name="coach_failure_busy">ChatGPT is busy right now. Your message is saved; try again soon.</string>
+    <string name="coach_failure_quota">You\'ve reached your ChatGPT usage limit. Your message is saved; see Manage usage in Settings.</string>
+    <string name="coach_failure_other">Something went wrong. Your message is saved.</string>
+    <string name="coach_placeholder">Describe a meal…</string>
+    <string name="coach_placeholder_photos">Add a note or send</string>
+    <string name="coach_preparing_photos">Preparing photos</string>
+    <string name="coach_photo_attached">Attached photo %1$d</string>
+    <string name="coach_photo_retake">Retake photo %1$d</string>
+    <string name="coach_photo_remove">Remove photo %1$d</string>
+    <!-- Meal notification: food names, then calories, then macros. Amounts arrive formatted. -->
+    <string name="meal_notification_two">%1$s and %2$s</string>
+    <string name="meal_notification_more">%1$s, %2$s and %3$d more</string>
+    <string name="meal_notification_logged">%1$s logged</string>
+    <string name="meal_notification_ready">%1$s is ready to review</string>
+    <string name="meal_notification_kcal">%1$s kcal</string>
+    <string name="meal_notification_floor">At least %1$s kcal</string>
+    <string name="meal_notification_unknown">Calories not known yet</string>
+    <string name="meal_notification_review">Tap to review</string>
+    <string name="meal_notification_review_about">About %1$s kcal · Tap to review</string>
+    <string name="meal_notification_review_floor">At least %1$s kcal · Tap to review</string>
+    <string name="meal_notification_macros">Protein %1$s · Carbs %2$s · Fat %3$s</string>
+    <string name="meal_notification_unrecognized">Couldn\'t recognize your meal</string>
+    <string name="meal_notification_unrecognized_detail">Tap to add a note so Mivu can log it.</string>
 </resources>
