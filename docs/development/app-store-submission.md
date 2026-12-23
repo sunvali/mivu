@@ -180,3 +180,10 @@ only.
 
 A failed fetch never blocks anyone, and it never unblocks anyone either. To
 undo a block, lower the minimum and deploy again.
+
+Android reads the separate `androidMinimum` key, for example
+`{"ios":"1.9.1","android":"1.0.0","androidMinimum":"0.4.0"}`, and blocks
+nobody while it is missing. The older `android` key is not used: it was
+deployed as `1.0.0` before the Android app had reached that version. Add
+`androidMinimum` only when an Android version must stop working, once the
+fixed one is live in Google Play for everyone.

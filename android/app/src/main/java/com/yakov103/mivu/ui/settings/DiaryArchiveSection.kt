@@ -80,6 +80,8 @@ fun DiaryArchiveSection(
     onImported: (UUID) -> Unit,
     /** Runs a confirmed restore; the app passes a scope that outlives this screen so leaving never drops the result. */
     workScope: CoroutineScope,
+    /** The update screen offers only an export, under its own title. */
+    exportOnly: String? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -210,9 +212,9 @@ fun DiaryArchiveSection(
         WhiteCard {
             Column {
                 val busy = working != null
-                if (profileID != null) SettingsRow("Export diary and photos", R.drawable.ic_arrow_upward, onClick = (::export).takeUnless { busy },
+                if (profileID != null) SettingsRow(exportOnly ?: "Export diary and photos", R.drawable.ic_arrow_upward, onClick = (::export).takeUnless { busy },
                     trailing = { if (working == "Preparing…" || working == "Saving export") Progress(working!!) })
-                SettingsRow("Restore from diary archive", R.drawable.ic_history,
+                if (exportOnly == null) SettingsRow("Restore from diary archive", R.drawable.ic_history,
                     onClick = { open.launch(arrayOf("application/json", "application/octet-stream")) }.takeUnless { busy },
                     trailing = { if (working == "Reading archive" || working == "Restoring diary") Progress(working!!) })
             }

@@ -36,6 +36,8 @@ import com.yakov103.mivu.diary.rollOverDay
 import com.yakov103.mivu.progress.PipObservations
 import com.yakov103.mivu.progress.text
 import com.yakov103.mivu.quick.QuickAction
+import com.yakov103.mivu.update.AppUpdate
+import com.yakov103.mivu.update.WhatsNew
 import com.yakov103.mivu.widget.CaloriesWidget
 import com.yakov103.mivu.widget.WidgetSnapshot
 import com.yakov103.mivu.widget.widgetSnapshot
@@ -75,6 +77,9 @@ class MivuApplication : Application() {
     /** The meal of a [QuickAction.Meal] request; null when its notification carried none. */
     @Volatile var openedMeal: UUID? = null
     val folderBackup by lazy { FolderBackup(File(noBackupFilesDir, "folder-backup"), cacheDir, repository) { DocumentFolder.open(this, it) } }
+    private val versionName by lazy { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
+    val appUpdate by lazy { AppUpdate(repository.preferences, versionName, { AppUpdate.playStore(this) }, { AppUpdate.website() }) }
+    val whatsNew by lazy { WhatsNew(repository.preferences, versionName).apply { recordLaunch() } }
     val analysisWorker by lazy { MealAnalysisWorker(repository, SampleAnalyzer::analyze) }
 
     /** Finishes captured meals once the diary is ready; live analysis (milestone 5) replaces this. A failure stays needsRetry. */

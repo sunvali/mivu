@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MivuTheme {
                 MivuApp(app.repository, onMealCaptured = { app.drainSampleAnalysis() }, coach = coach, connection = app.chatGPT, backup = app.folderBackup,
+                    update = app.appUpdate, whatsNew = app.whatsNew,
                     appScope = app.scope, setupNewDiary = true, quickRequest = app.quickRequest, openedMeal = { app.openedMeal },
                     requestReview = PlayReview::request)
             }
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
         app.screenVisible = true
         app.chatGPT.refreshNano() // a download or AICore update may have finished while Mivu was away
         app.rollOverDay()
+        app.scope.launch { app.appUpdate.check() } // iOS on launch and on every return; at most hourly
         // A plan OpenAI refused may be allowed now; the check is throttled, so repeated starts send at most one.
         if (app.chatGPT.state.value.account == AccountState.planNotEligible) app.scope.launch(Dispatchers.IO) { app.chatGPT.checkEligibility() }
         app.drainCoach(retryWaiting = true) // a reply cut off or left waiting while Mivu was away finishes without a tap
