@@ -22,15 +22,17 @@ struct DiaryProgressView: View {
     /// The day picked on the calorie chart; it stays picked as the phone turns or folds.
     @State private var selectedDay: Date?
     @State private var scrollMemory = DuoScrollMemory()
-    @State private var companionRuntime = CompanionRuntime()
+    @State private var companionRuntime = CompanionRuntime(surface: .progress)
     @State private var companionVisible = false
+    @State private var pipOnScreen = true
+    @State private var thermalState = ProcessInfo.processInfo.thermalState
     @State private var pipEntered = false
     @State private var pipReaction: PipReaction?
     /// A requested one-shot; a fresh id replays the same pose (two taps in a row).
     private struct PipReaction: Equatable { let pose: CompanionPose; var level = 0; var id = UUID() }
     @State private var pipTaps = 0
     private struct PipRequest: Equatable {
-        let celebrates: Bool?, visible: Bool, dark: Bool, reduceMotion: Bool, reaction: PipReaction?
+        let celebrates: Bool?, playback: MotionPolicy.Playback, dark: Bool, reaction: PipReaction?
     }
     private static func lifetime(of pose: CompanionPose) -> TimeInterval {
         switch pose {
@@ -41,6 +43,7 @@ struct DiaryProgressView: View {
     }
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openDiaryCoach) private var openChat
 
@@ -140,7 +143,7 @@ struct DiaryProgressView: View {
         .accessibilityIdentifier("progressRange")
         // The last report stays on screen during a range switch, so a failed switch must still say so.
         if let loadError { loadFailure(loadError) }
-        ProgressHeadlineCard(snapshot: snapshot, dates: dates(progress), companion: showsCompanion ? companion(snapshot.headline) : nil, openDiary: openDiary,
+        ProgressHeadlineCard(snapshot: snapshot, dates: dates(progress), companion: showsCompanion ? companion(snapshot.headline) : nil, onCompanionVisible: { pipOnScreen = $0 }, openDiary: openDiary,
                              selectedDate: $selectedDay)
             .duoScrollAnchor("headline", in: scrollMemory)
         // Single-column puts the day right under its chart; sideways and table splits lead the secondary pane with it.
@@ -208,29 +211,36 @@ struct DiaryProgressView: View {
         // The letter first: its card leads the screen, so it must not push the cards down after they show.
         .task(id: reportRequest) { await model.loadWeeklyLetter(); await reloadProgress() }
         // Keyed on visibility too: leaving the tab stops Pip, and coming back must start the rig again.
-        .task(id: PipRequest(celebrates: snapshot?.headline.celebrates, visible: companionVisible, dark: colorScheme == .dark,
-                             reduceMotion: reduceMotion, reaction: pipReaction)) {
-            guard companionVisible, let snapshot else { return }
+        .task(id: PipRequest(celebrates: snapshot?.headline.celebrates, playback: playback, dark: colorScheme == .dark, reaction: pipReaction)) {
+            guard showsCompanion, let snapshot else { return }
+            // Scrolled away or under a sheet, he must not keep drawing.
+            guard playback != .hidden else { companionRuntime.stop(); pipReaction = nil; return }
             await companionRuntime.select(CharacterCatalog.bundled.resolve("pip"))
             await companionRuntime.attach(eligible: true)
-            companionRuntime.rig?.showsProgressProps = true
             // A one-shot first (entrance, range switch, tap), then back to holding the chart.
             let reaction = pipReaction?.pose ?? (pipEntered ? nil : (snapshot.headline.celebrates ? .progressEntranceCheer : .progressEntrance))
             pipEntered = true
-            if let reaction, !reduceMotion {
+            if let reaction, playback == .animated {
                 var output = CompanionOutput(pose: reaction, playback: .animated, reactionID: UUID(), nextDeadline: nil)
                 output.tapLevel = pipReaction?.level ?? 0
-                await companionRuntime.apply(output, darkMode: colorScheme == .dark)
+                await companionRuntime.apply(output, darkMode: colorScheme == .dark, surface: .progress)
                 try? await Task.sleep(for: .seconds(Self.lifetime(of: reaction)))
                 guard !Task.isCancelled else { return }
                 // Clearing the request reruns this task, which settles Pip back into holding the chart.
                 if pipReaction != nil { pipReaction = nil; return }
             }
-            await companionRuntime.apply(companionOutput(snapshot.headline), darkMode: colorScheme == .dark)
+            await companionRuntime.apply(companionOutput(snapshot.headline), darkMode: colorScheme == .dark, surface: .progress)
         }
         .onChange(of: splitAxis) { scrollMemory.layoutChanged(order: ["headline", "day", "weight", "macros", "more"]) }
         .onChange(of: range) { _, _ in pipReaction = PipReaction(pose: .progressRange); selectedDay = nil }
         .onAppear { companionVisible = showsCompanion }
+        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification).receive(on: RunLoop.main)) { _ in
+            thermalState = ProcessInfo.processInfo.thermalState
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // A suspended app misses thermal notifications.
+            if phase == .active { thermalState = ProcessInfo.processInfo.thermalState }
+        }
         .onDisappear { companionVisible = false; pipEntered = false; if showsCompanion { companionRuntime.stop() } }
         .onChange(of: model.selection) { _, _ in
             selectedWeightDate = nil; selectedDay = nil
@@ -315,13 +325,17 @@ struct DiaryProgressView: View {
             .buttonStyle(.plain).accessibilityIdentifier(id)
     }
 
+    private var playback: MotionPolicy.Playback {
+        MotionPolicy.playback(reduceMotion: reduceMotion, thermalState: thermalState, sceneActive: scenePhase == .active, selected: companionVisible,
+                              visible: pipOnScreen, covered: showWorkout || showGoals || showWeight || editingWeight != nil || openLetter != nil)
+    }
     /// Pip leans in over the chart: excited on a good period, a calm smile otherwise; never a sad pose.
     private func companionOutput(_ headline: ProgressHeadline) -> CompanionOutput {
-        CompanionOutput(pose: headline.celebrates ? .presentingCheer : .presentingCalm, playback: reduceMotion ? .staticPose : .animated, reactionID: nil, nextDeadline: nil)
+        CompanionOutput(pose: headline.celebrates ? .presentingCheer : .presentingCalm, playback: playback == .animated ? .animated : .staticPose, reactionID: nil, nextDeadline: nil)
     }
     private func companion(_ headline: ProgressHeadline) -> CompanionView {
         CompanionView(presentation: companionOutput(headline), darkMode: colorScheme == .dark, size: typeSize.isAccessibilitySize ? 120 : 150,
-                      runtime: companionRuntime) { _ in
+                      runtime: companionRuntime, surface: .progress) { _ in
             // Each tap plays the next silly gesture.
             pipReaction = PipReaction(pose: .progressTap, level: pipTaps); pipTaps += 1
         }

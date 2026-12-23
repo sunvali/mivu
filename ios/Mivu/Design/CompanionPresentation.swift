@@ -11,7 +11,15 @@ enum CompanionPose: Int, CaseIterable {
 }
 
 enum CompanionSurface: Hashable {
-    case today, coach
+    case today, coach, progress
+
+    var stance: PipMotion.Stance {
+        switch self {
+        case .today: .sitting
+        case .coach: .peeking
+        case .progress: .presenting
+        }
+    }
 }
 
 struct CompanionEvent: Equatable {

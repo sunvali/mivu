@@ -6,7 +6,7 @@ from pathlib import Path
 
 from build import set_bounds
 
-RIG = Path(__file__).resolve().parents[5] / "ios/Mivu/Resources/Characters/pip/pip-rig.json"
+RIG = Path(__file__).resolve().parents[5] / "android/app/src/main/assets/pip/pip-rig.json"
 
 HEAD_IDS = (
     "head ear-l ear-r ear-inner-l ear-inner-r muzzle nose brow-l brow-r eye-l eye-r "

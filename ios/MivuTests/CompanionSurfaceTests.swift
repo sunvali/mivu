@@ -16,13 +16,11 @@ import UIKit
 @Suite(.serialized) @MainActor struct CompanionSurfaceTests {
     @Test func cameraCoverageRejectsAColdLoadAndConsumedReaction() async throws {
         let descriptor = CharacterCatalog.bundled.resolve("pip")
-        let path = try #require(Bundle.main.url(forResource: descriptor.animationResourcePath, withExtension: nil))
-        let bytes = try Data(contentsOf: path)
         let gate = CompanionCoveredLoadGate()
         var firstLoad = true
-        let runtime = CompanionRuntime(load: { _ in
+        let runtime = CompanionRuntime(renderer: nil, load: {
             if firstLoad { firstLoad = false; await gate.pause() }
-            return bytes
+            return await PipRenderer.load()
         })
         await runtime.select(descriptor)
         let loading = Task { await runtime.attach(eligible: true) }
@@ -57,7 +55,7 @@ import UIKit
         #expect(triggers == 1)
         await runtime.apply(CompanionOutput(pose: .resting, playback: .hidden, reactionID: nil, nextDeadline: nil),
                             darkMode: false, surface: .coach)
-        #expect(runtime.isPaused && animationKeys(in: rig.layer).isEmpty && !runtime.isIdleScheduled)
+        #expect(runtime.isPaused && !rig.isLive && !runtime.isIdleScheduled)
         for _ in 0..<3 {
             await runtime.attach(eligible: false)
             await runtime.attach(eligible: true)
@@ -84,36 +82,34 @@ import UIKit
             await runtime.apply(CompanionOutput(pose: .submitted, playback: .animated, reactionID: UUID(), nextDeadline: nil),
                 darkMode: false, surface: surface)
             #expect(runtime.lastGestureName == "submitted" && runtime.displayedPose == .submitted)
-            #expect(!animationKeys(in: rig.layer).isEmpty, "The submit gesture starts in the same turn")
+            #expect(rig.isLive && rig.motion.isPlaying, "The submit gesture starts in the same turn")
         }
         #expect(runtime.triggerCount == 2)
     }
 
-    @Test func coachKeepsTheSeatedCropAcrossStatesAndTodayRestoresItsOwn() async throws {
+    @Test func coachKeepsPipAtTheComposerAndTodaySitsHimDownAgain() async throws {
         let runtime = CompanionRuntime()
         await runtime.select(CharacterCatalog.bundled.resolve("pip"))
         await runtime.attach(eligible: true)
         let rig = try #require(runtime.rig)
         let window = try mount(rig)
         defer { runtime.stop(); window.isHidden = true }
-        let asset = try PipRigAsset.load(PipRigAssetTests.bundledData())
-        let seated = try #require(asset.parts.first { $0.set == "seated" })
         for reattach in [false, true] {
             if reattach { await runtime.attach(eligible: false); await runtime.attach(eligible: true) }
             await runtime.apply(CompanionOutput(pose: .resting, playback: .animated, reactionID: nil, nextDeadline: nil),
                                 darkMode: reattach, surface: .coach)
-            #expect(rig.visibleRect == asset.frames["coach"] && runtime.triggerCount == 0)
+            #expect(rig.motion.stance == .peeking && runtime.triggerCount == 0)
         }
         for pose in CompanionPose.allCases {
             let reaction = ![.resting, .attentive, .thinking, .recovery].contains(pose) ? UUID() : nil
             await runtime.apply(CompanionOutput(pose: pose, playback: .animated, reactionID: reaction, nextDeadline: nil),
                                 darkMode: false, surface: .coach)
-            #expect(rig.visibleRect == asset.frames["coach"] && rig.layer(named: seated.id)?.isHidden == false,
-                    "Every Coach state must stay on its seated rig")
+            #expect(rig.motion.stance == .peeking,
+                    "Every Coach state must stay at the composer")
         }
         await runtime.apply(CompanionOutput(pose: .resting, playback: .animated, reactionID: nil, nextDeadline: nil),
                             darkMode: false, surface: .today)
-        #expect(rig.visibleRect == asset.frames["today"] && rig.layer(named: seated.id)?.isHidden == true)
+        #expect(rig.motion.stance == .sitting)
     }
 
     private func mount(_ rig: PipRigView) throws -> UIWindow {

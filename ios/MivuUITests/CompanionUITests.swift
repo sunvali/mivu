@@ -261,7 +261,7 @@ import XCTest
 
     func testLargestTextGoalKeyboardDoneKeepsCoachSendReachable() {
         let app = launch(["--proof-largest-text", "--proof-dark"]); settings(in: app)
-        app.buttons["editGoals"].tap()
+        reveal(app.buttons["editGoals"], in: app); app.buttons["editGoals"].tap()
         let target = app.textFields["goalKcal"]
         XCTAssertTrue(target.waitForExistence(timeout: 5)); reveal(target, in: app); target.tap(); target.typeText("2000")
         let done = app.buttons["progressKeyboardDone"]
@@ -322,7 +322,8 @@ import XCTest
             // Slow drags toward the target: a fling can skip a control inside a receipt several screens tall.
             func nudge(toward element: XCUIElement, by distance: CGFloat) {
                 let above = element.exists && element.frame.minY < viewport.frame.minY + 8
-                let start = viewport.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                // High up: the middle of the screen is the day chip, where a slow drag presses it.
+                let start = viewport.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
                 start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: above ? distance : -distance)),
                     withVelocity: .slow, thenHoldForDuration: 0.2)
             }

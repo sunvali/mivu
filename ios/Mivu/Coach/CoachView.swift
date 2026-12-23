@@ -441,6 +441,7 @@ struct CoachView: View {
             CompanionView(presentation: companionOutput, darkMode: colorScheme == .dark,
                           size: typeSize.isAccessibilitySize ? 76 : isShortWindow ? 64 : 112, runtime: companionRuntime, surface: .coach,
                           onTouch: onCompanionTouch)
+                .padding(.leading, 18) // past the composer's rounded corner, so the bar hides all of his cut edge
             // The chip's 44-point tap area already pads it, so the stack itself adds no gap.
             VStack(alignment: .leading, spacing: 0) {
                 if let line = pipLine { pipBubble(line).transition(.opacity) }

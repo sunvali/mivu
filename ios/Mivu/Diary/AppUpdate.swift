@@ -94,7 +94,9 @@ private func isOlder(_ version: String, than other: String) -> Bool { version.co
 /// Bundled highlights, shown once by Pip to people who updated into a feature release.
 @MainActor @Observable final class WhatsNew {
     /// Add one entry per feature release, at most three short lines. Fix-only versions get none.
-    static let notes: [String: [LocalizedStringResource]] = [:]
+    static let notes: [String: [LocalizedStringResource]] = [
+        "1.13.0": ["Meet the new 3D Pip. He sits with you, waves and looks your way.", "Missed a few days? Ask Pip to skip them all at once."]
+    ]
     static let shared: WhatsNew = {
         #if DEBUG
         if DiaryLaunch.isUITest && ProcessInfo.processInfo.arguments.contains("--whats-new-fixture") {

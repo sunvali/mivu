@@ -88,7 +88,8 @@ struct DiaryReportTests {
     @Test func summaryCountsEveryCalendarDayInTheRequestedRange() throws {
         let report = DiaryReport(Self.snapshot(), from: "2026-08-30", through: "2026-09-02")
         let summary = try #require(PDFDocument(data: report.pdfData())?.page(at: 0)?.string)
-        #expect(summary.contains("2 / 4") && summary.contains("30 Aug 2026"))
+        #expect(summary.contains("2 / 4"))
+        #expect(summary.contains("30 Aug 2026") || summary.contains("Aug 30, 2026"), "The day order follows the phone's region")
     }
     @Test func filesAreWrittenForTheChosenFormat() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

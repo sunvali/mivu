@@ -40348,6 +40348,54 @@
           }
         }
       }
+    },
+    "Meet the new 3D Pip. He sits with you, waves and looks your way." : {
+      "comment" : "What's New card line, shown once after updating to 1.13.0. Pip is the app's animal mascot.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conoce al nuevo Pip en 3D. Se sienta contigo, saluda y te mira."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פיפ החדש כאן, בתלת ממד. הוא יושב איתך, מנופף ומביט אליך."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Встречай нового Пипа в 3D. Он сидит рядом, машет лапой и смотрит на тебя."
+          }
+        }
+      }
+    },
+    "Missed a few days? Ask Pip to skip them all at once." : {
+      "comment" : "What's New card line, shown once after updating to 1.13.0. Pip is the app's animal mascot.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Te faltaron algunos días? Pídele a Pip que los omita todos a la vez."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פספסת כמה ימים? אפשר לבקש מפיפ לדלג על כולם בבת אחת."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Есть дни без записей? Попроси Пипа пропустить их все сразу."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

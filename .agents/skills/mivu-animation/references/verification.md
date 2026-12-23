@@ -7,25 +7,12 @@ simulator or change global defaults while another job is using them.
 
 ## Regenerate only when authoring changes
 
-`pip.svg` is the source; `pip-rig.json` is generated and must not be hand-edited.
-`build.py` needs only the standard library; `--png` needs `cairosvg` and Pillow in
-the repo-root `.venv` (`python3 -m venv .venv && .venv/bin/pip install cairosvg pillow`).
+`model.py` is the source; `pip.mesh` and the still pictures are generated. Commands and
+when to run them: [model README](../../../../design-system/mivu/characters/pip/model/README.md).
+Compare Pip beside `reference.png` and `storyboard.png` at 40, 64, 88 and 200 pt.
 
-```sh
-.venv/bin/python design-system/mivu/characters/pip/rig/build.py --png OUT
-.venv/bin/python design-system/mivu/characters/pip/rig/test_rig.py
-```
-
-`--png` also rewrites the static fallback images in
-`ios/Mivu/Assets.xcassets/Companion/Pip/`: inspect that diff. Check the SVG and
-JSON diff at source and output, keep `pip-rig.json` under 512 KiB (the loader
-rejects more than **1,048,576 bytes**), and do not replace `reference.png` to make
-a test pass. Compare Pip beside `reference.png` at 40, 64, 88 and 200 pt.
-
-`design-system/mivu/characters/pip/asset-manifest.json` is separate provenance;
-the builder does not refresh it. After intended changes, update the SHA-256 and
-byte entries for `runtimeAsset`, `authoringSources` and `fallbacks`. Preserve
-historical validation and record fresh evidence separately.
+`design-system/mivu/characters/pip/asset-manifest.json` is separate provenance; the builder
+does not refresh it. After intended changes, update the SHA-256 and byte entries.
 
 ## Choose checks for the changed owner
 
@@ -33,8 +20,9 @@ Tests live in `ios/MivuTests/` unless specified otherwise.
 
 | Change | Useful checks |
 |---|---|
-| `pip.svg` / `build.py` | `rig/test_rig.py`; `PipRigAssetTests`, `PipRigViewTests`, `PipRigSnapshotTests` |
-| Gestures, moment mapping | `PipGestureTests` (covers every library entry), `PipRigSnapshotTests` |
+| Mesh, shaders, renderer, motion | `PipRigViewTests` |
+| Android `pip.svg` / `rig/build.py` | `rig/test_rig.py` |
+| Gestures, moment mapping | `PipGestureTests` and `PipRigViewTests` (both cover every library entry) |
 | Idle beats | `PipIdleSchedulerTests` |
 | Runtime playback, interruption, gaze, policy | `CompanionRigRuntimeTests`, `CompanionMountTests`, `CompanionSurfaceTests` |
 | Accepted input versus durable save/review, priority | `CompanionPresentationTests`, `CompanionReceiptTests`, `DiaryCompanionMomentTests`, `CoachReceiptFeedbackTests`, `CompanionRootIntegrationTests` |
@@ -84,13 +72,12 @@ acceptance. Do not rerun native tests for documentation-only changes.
 
 ## Inspect actual motion
 
-Inspect native Core Animation rendering at **88 pt and 148 pt**, light and dark.
-Sample gesture onset, peak, settle and joins; verify chest/head and paw acting
-below the eyes, intact face/scarf paint and grounded supporting paw. Watch at
-original speed: screenshots alone cannot establish smooth pacing.
+Look at the running app, light and dark, in dense frame strips: onset, peak, settle
+and joins, intact paint, planted feet. Watch at original speed: screenshots alone
+cannot establish smooth pacing. Switch tabs back and forth and check frame by frame
+that no still or blank picture flashes.
 
-Leave Today untouched for at least three complete eight-second loops per
-appearance, including blink and wrap. Exercise Coach typing, accepted submit,
+Leave Today untouched long enough to see him idle. Exercise Coach typing, accepted submit,
 durable save, review, recovery, interrupted feedback, rapid tabs and reattachment.
 Check largest text, composer reachability and retained keyboard focus. Verify
 policy/static fallbacks and expired/cancelled reactions do not replay after load,

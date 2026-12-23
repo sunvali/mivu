@@ -64,6 +64,7 @@ struct DuoLayoutTests {
     @Test func scrollAnchorIsTheFirstVisibleInScreenOrder() {
         #expect(DuoLayout.firstVisible(["summary", "meal-a", "meal-b", "weight"], visible: ["weight", "meal-b"]) == "meal-b")
         #expect(DuoLayout.firstVisible(["summary"], visible: []) == nil)
+        #expect(DuoLayout.firstVisible(["summary", "weight"], visible: ["summary", "weight"]) == nil, "At the top nothing scrolls, so the controls above stay in view")
     }
 
     @Test func progressDayPanelLivesInSecondaryPaneForSidewaysAndTableSplits() {

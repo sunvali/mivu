@@ -185,10 +185,10 @@ import Testing
             kind: .saved, committedAt: t), now: t)
         let accepted = presentation.resolve(context: context(processing: true), now: t)
         #expect(accepted.pose == .submitted)
-        #expect(accepted.nextDeadline == t.addingTimeInterval(0.8))
-        #expect(presentation.resolve(context: context(processing: true), now: t.addingTimeInterval(0.799)) == accepted)
-        #expect(presentation.resolve(context: context(processing: true), now: t.addingTimeInterval(0.8)).pose == .saved)
-        #expect(presentation.resolve(context: context(processing: true), now: t.addingTimeInterval(1.6)).pose == .thinking)
+        #expect(accepted.nextDeadline == t.addingTimeInterval(MivuMotion.submitted))
+        #expect(presentation.resolve(context: context(processing: true), now: t.addingTimeInterval(MivuMotion.submitted - 0.001)) == accepted)
+        #expect(presentation.resolve(context: context(processing: true), now: t.addingTimeInterval(MivuMotion.submitted)).pose == .saved)
+        #expect(presentation.resolve(context: context(processing: true), now: t.addingTimeInterval(MivuMotion.submitted + MivuMotion.saved)).pose == .thinking)
     }
 
     @Test func acceptedSubmissionReturnsToThinkingAndNeverReplaysDuplicate() {
@@ -198,7 +198,7 @@ import Testing
         presentation.receive(submission, now: t)
         let first = presentation.resolve(context: context(processing: true), now: t)
         #expect(first.pose == .submitted && first.reactionID != nil)
-        #expect(presentation.resolve(context: context(processing: true), now: t.addingTimeInterval(0.8)).pose == .thinking)
+        #expect(presentation.resolve(context: context(processing: true), now: t.addingTimeInterval(MivuMotion.submitted)).pose == .thinking)
         presentation.receive(CompanionSubmission(profileID: owner, operationID: operation,
             acceptedAt: t.addingTimeInterval(1), attemptID: submission.attemptID), now: t.addingTimeInterval(1))
         let duplicate = presentation.resolve(context: context(processing: true), now: t.addingTimeInterval(1))

@@ -80,7 +80,7 @@ import XCTest
         let strip = app.descendants(matching: .any)["coachCompanionStrip"]
         XCTAssertTrue(strip.exists, "Pip's strip is on screen")
         let top = app.navigationBars["Coach"].frame.maxY, bottom = strip.frame.minY
-        for text in ["What would you like to record?", "Describe a meal"] {
+        for text in ["What would you like to record?", "Describe a meal, add a photo"] {
             let element = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
             guard element.exists else { continue }
             XCTAssertGreaterThanOrEqual(element.frame.minY, top, "\(text) runs under the bar")

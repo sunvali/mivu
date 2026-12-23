@@ -136,6 +136,8 @@ struct ProgressBucketChart: View {
                 AxisValueLabel(format: axisFormat)
             }
         }
+        // Seven day names must fit side by side; larger ones run into each other.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .chartYAxis(.hidden)
         .environment(\.timeZone, TimeZone(identifier: zone) ?? .gmt)
         .modifier(DaySelection(selection: unit == .day ? selection : nil))
@@ -200,6 +202,7 @@ struct ProgressHeadlineCard: View {
     let snapshot: ProgressSnapshot
     let dates: String
     let companion: CompanionView?
+    var onCompanionVisible: (Bool) -> Void = { _ in }
     let openDiary: () -> Void
     var selectedDate: Binding<Date?>? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -251,7 +254,7 @@ struct ProgressHeadlineCard: View {
     }
 
     /// Pip stands on the right, mirrored to face the verdict and the bars (the rig itself only faces right).
-    @ViewBuilder private var pip: some View { if let companion { companion.scaleEffect(x: -1, y: 1) } }
+    @ViewBuilder private var pip: some View { if let companion { companion.scaleEffect(x: -1, y: 1).onScrollVisibilityChange(threshold: 0.05, onCompanionVisible) } }
 
     private var verdict: some View {
         VStack(alignment: .leading, spacing: 6) {

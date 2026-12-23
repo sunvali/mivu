@@ -13,7 +13,11 @@ enum DuoLayout {
     static func isShort(height: CGFloat) -> Bool { height > 0 && height < 700 }
 
     /// The anchor to scroll back to after a layout change: the first one on screen, in screen order.
-    static func firstVisible(_ order: [String], visible: Set<String>) -> String? { order.first(where: visible.contains) }
+    /// Nil at the first anchor: new scroll views start at the top, and scrolling to it would hide what stands above it.
+    static func firstVisible(_ order: [String], visible: Set<String>) -> String? {
+        let place = order.first(where: visible.contains)
+        return place == order.first ? nil : place
+    }
 
     enum Posture { case flat, book, table }
 
@@ -192,6 +196,7 @@ extension View {
     fileprivate var pending: String?
     /// Call when the layout changes, with the anchors in screen order.
     func layoutChanged(order: [String]) {
+        // iOS turns the app both ways for its app-switcher pictures, so this also runs on every trip to the background.
         pending = DuoLayout.firstVisible(order, visible: visible)
         visible = []
         // Every new scroll view gets its chance; then the place is spent, so coming back from a pushed screen never jumps.

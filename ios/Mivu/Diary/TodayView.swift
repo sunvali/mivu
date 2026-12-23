@@ -129,18 +129,14 @@ struct DiaryRootView: View {
             // Test-only alias validates switching with the production rig; never a shipping character.
             let pip = catalog.resolve("pip")
             catalog = CharacterCatalog(characters: [pip, CharacterDescriptor(
-                id: "pip-test-alias", displayName: "Pip test fixture", schemaVersion: pip.schemaVersion,
-                animationResourcePath: pip.animationResourcePath, fallbackAssetPrefix: pip.fallbackAssetPrefix,
+                id: "pip-test-alias", displayName: "Pip test fixture", fallbackAssetPrefix: pip.fallbackAssetPrefix,
                 previewAssetName: pip.previewAssetName)])
         }
         if DiaryLaunch.isUITest && ProcessInfo.processInfo.arguments.contains("--companion-unknown-selection") {
             DiaryLaunch.defaults.set("unavailable-test-character", forKey: "selectedCharacterID")
         }
-        if DiaryLaunch.isUITest && ProcessInfo.processInfo.arguments.contains("--companion-load-failure") {
-            _companionRuntime = State(initialValue: CompanionRuntime(load: { _ in throw CocoaError(.fileReadCorruptFile) }))
-        } else {
-            _companionRuntime = State(initialValue: CompanionRuntime())
-        }
+        let pipFails = DiaryLaunch.isUITest && ProcessInfo.processInfo.arguments.contains("--companion-load-failure")
+        _companionRuntime = State(initialValue: pipFails ? CompanionRuntime(renderer: nil, load: { nil }) : CompanionRuntime())
         #else
         _companionRuntime = State(initialValue: CompanionRuntime())
         #endif
@@ -152,7 +148,7 @@ struct DiaryRootView: View {
         _selectedTab = State(initialValue: DiaryLaunch.isUITest && !DiaryLaunch.isSampleMode && !startToday ? "coach" : "today")
     }
     #if DEBUG
-    // Hosted integration tests exercise the actual root task with an intentionally delayed asset.
+    // Hosted integration tests exercise the actual root task on a synthetic diary.
     init(testDiary: DiaryViewModel, testCoach: CoachViewModel, testRuntime: CompanionRuntime, testTab: String, testDefaults: UserDefaults,
          observeCompanionApplication: ((CompanionOutput) -> Void)? = nil,
          observeCompanionOutput: @escaping (CompanionOutput) -> Void) {
@@ -216,7 +212,7 @@ struct DiaryRootView: View {
             Task { await checkForUpdate() }
             await services.syncTimeZone()
             if DiaryLaunch.rollsOverDays { await model.rollOverDay() }
-            resetCompanionProfile()
+            // Pip is set up by the profile and `hasLoaded` changes: this task still sees the launch's inactive phase and would freeze him.
             await services.start(createDefaultProfile: createDefaultProfile)
             await services.startHealth()
             // The first Siri use may have been on a locked phone, where no permission prompt can show.
@@ -667,16 +663,18 @@ struct DiaryRootView: View {
         let loaded: Bool
         // Loading can outlive its requesting task; readiness reconciles the latest output.
         let ready: Bool
+        // Covered and uncovered within one update, he is stopped while the output looks unchanged.
+        let stops: Int
 
-        init(output: CompanionOutput, surface: CompanionSurface?, characterID: String, darkMode: Bool, loaded: Bool, ready: Bool) {
+        init(output: CompanionOutput, surface: CompanionSurface?, characterID: String, darkMode: Bool, loaded: Bool, ready: Bool, stops: Int) {
             self.surface = surface; self.characterID = characterID; pose = output.pose.rawValue
             playback = output.playback; reactionID = output.reactionID; typing = output.typingProgress
-            self.darkMode = darkMode; self.loaded = loaded; self.ready = ready
+            self.darkMode = darkMode; self.loaded = loaded; self.ready = ready; self.stops = stops
         }
     }
     private var runtimeUpdate: RuntimeUpdate {
         RuntimeUpdate(output: companionOutput, surface: selectedCompanionSurface, characterID: companionSelection.selectedCharacterID,
-                      darkMode: colorScheme == .dark, loaded: hasLoaded, ready: companionRuntime.isReady)
+                      darkMode: colorScheme == .dark, loaded: hasLoaded, ready: companionRuntime.isReady, stops: companionRuntime.stopCount)
     }
     private var profileControl: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
@@ -802,7 +800,7 @@ struct TodayView: View {
                     } else {
                         intakeHero(totals: nutritionTotals([]).zeroIfEmpty, day: nil)
                     }
-                }.diarySummaryCard(padding: isShort ? 12 : 20, verticalInset: isShort ? 4 : 8).duoScrollAnchor("summary", in: scrollMemory)
+                }.diarySummaryCard(padding: isShort ? 12 : 20, verticalInset: isShort ? 4 : 8).duoScrollAnchor("summary", in: scrollMemory).diaryCardRow(verticalInset: isShort ? 4 : 8)
             }
             if !showsMorningCard, whatsNew.pending == nil, !updateCardHidden, update.showsCard(), let version = update.available {
                 Section {
@@ -831,6 +829,7 @@ struct TodayView: View {
                         .accessibilityHint(justChanged ? "Just updated" : "") // A value here would hide MealRow's "Needs review".
                         .modifier(MealRowDeletion(meal: meal, model: model))
                         .duoScrollAnchor(meal.id.uuidString, in: scrollMemory)
+                        .diaryCardRow(verticalInset: isShort ? 4 : 8)
                 }
                 .animation(reduceMotion ? nil : .snappy, value: changedMealID)
             } header: { DiarySectionHeader(title: "Meals") }
@@ -851,7 +850,7 @@ struct TodayView: View {
                             Text("\(entry.value.formatted(.number.precision(.fractionLength(1)))) \(entry.shownUnit)").monospacedDigit()
                         } else { Text("Log weight").foregroundStyle(Color.diarySecondary) }
                     }.frame(minHeight: 44)
-                }.accessibilityIdentifier("logWeight").diarySummaryCard().duoScrollAnchor("weight", in: scrollMemory)
+                }.accessibilityIdentifier("logWeight").diarySummaryCard().duoScrollAnchor("weight", in: scrollMemory).diaryCardRow()
             }
         }
     }
@@ -1062,7 +1061,11 @@ struct TodayView: View {
         guard parts.count == 3, let date = Calendar.gregorianUTC.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)) else { return value }
         return date.formatted(Date.FormatStyle(calendar: .gregorianUTC, timeZone: .gmt).weekday(.wide).month(.wide).day())
     }
-    private var companionArt: some View {
+    /// Beside Coach his own Pip is right there and the one rig is his, so a second, still Pip is left out.
+    @ViewBuilder private var companionArt: some View {
+        if !isLiveDay { companion }
+    }
+    private var companion: some View {
         // 186 keeps the hero's old height; taller pushes the first meal row under the floating Log meal bar.
         CompanionView(presentation: companionOutput, darkMode: colorScheme == .dark,
                       size: isShort ? 68 : typeSize.isAccessibilitySize ? 144 : 186, runtime: companionRuntime, onTouch: onCompanionTouch)

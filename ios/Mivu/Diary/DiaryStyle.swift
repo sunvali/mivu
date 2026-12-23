@@ -25,8 +25,11 @@ struct DiarySummaryCardStyle: ViewModifier {
 
 extension View {
     func diarySummaryCard(padding: CGFloat = 20, fill: Color = .diarySurface, verticalInset: CGFloat = 8) -> some View {
-        modifier(DiarySummaryCardStyle(padding: padding, fill: fill))
-            .listRowInsets(EdgeInsets(top: verticalInset, leading: 20, bottom: verticalInset, trailing: 20))
+        modifier(DiarySummaryCardStyle(padding: padding, fill: fill)).diaryCardRow(verticalInset: verticalInset)
+    }
+    /// Repeat it after `duoScrollAnchor`, which on iOS 27.1 hides the row's styling from the List: white bands and dividers show.
+    func diaryCardRow(verticalInset: CGFloat = 8) -> some View {
+        listRowInsets(EdgeInsets(top: verticalInset, leading: 20, bottom: verticalInset, trailing: 20))
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
     }
