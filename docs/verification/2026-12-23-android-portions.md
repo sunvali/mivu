@@ -1,6 +1,6 @@
 # Android portions tracking
 
-Port of iOS #202. Product source `@@SHA@@`, emulator `Mivu_LaneB` (Pixel 8, API 37), debug build, synthetic data only.
+Port of iOS #202. Product source `82b723ea04ab29534b6a8b584ae83f0b9a5086ed` (on `main` at `ff37790e`), emulator `Mivu_LaneB` (Pixel 8, API 37), debug build, synthetic data only.
 
 ## What works
 
@@ -15,11 +15,21 @@ Port of iOS #202. Product source `@@SHA@@`, emulator `Mivu_LaneB` (Pixel 8, API 
 
 ## Tests
 
-@@TESTS@@
+- Unit, at the product source: `./gradlew :app:testDebugUnitTest`: 564 tests, 0 failed.
+- Lint, at `fdc29c332d8745607ed62e86b2696c589b1dd4d3`: 0 errors.
+- Emulator, at `fdc29c332d8745607ed62e86b2696c589b1dd4d3`, only the classes this change touches: `PortionsFlowTest`, `MealEditorsTest`,
+  `TodayScreenTest`, `OnboardingScreenTest`, `CoachEngineTest`: 95 run, 93 passed. `theFloorIsStatedWhenAPaceWouldGoUnderIt` and
+  `leavingTheTargetsDropsTheAnswerOnItsWay` timed out in the height, weight and birth-year steps, which this change does not touch. Both pass
+  alone (2 run, 2 passed). It is the intermittent setup timeout on record since 2026-11-30; its cause is still not known.
+- The product source adds one fix on top (a hidden invalid number no longer blocks saving goals), covered by
+  `GoalEditorValuesTest.switchingNeverLeavesAnUnsavableNumberInAHiddenField`. The emulator classes were not run again for it.
+- No full emulator suite was run.
 
 ## Reviews
 
-- UX/UI: @@UX@@
+- UX/UI: the screenshots in `android-portions/` (light, dark, font scale 2.0): ship, nothing blocking. Taken from its suggestions: the "Counts as" chips tell
+  TalkBack that several can be picked, and a meal's portions take one row each at large text. Kept as on iOS: the Coach card's gram line stays
+  above the portions. The screenshots predate both changes.
 - Senior QA: @@QA@@
 
 ## Blocked (owner)
