@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shortcut labels must be resources; the copy is iOS's verbatim. -->
+<!-- Copy is iOS's verbatim, with "iPhone" as "phone". -->
 <resources>
     <string name="shortcut_snap_it">Snap It</string>
     <string name="shortcut_snap_it_long">Photograph a meal and log it in Mivu.</string>
@@ -38,4 +38,105 @@
     <string name="meal_history_submission">Submission %1$d</string>
     <string name="meal_history_base">Based on revision</string>
     <string name="meal_history_proposal">Stored proposal</string>
+
+    <!-- Pip's observations: one sentence a day about the person's own diary, in his Coach bubble and the morning check-in. Numbers are day counts. -->
+    <string name="pip_observations">Pip’s observations</string>
+    <string name="pip_notice_welcome_back">Good to see you again. Pick up from today?</string>
+    <string name="pip_notice_best_week">%1$d of %2$d days near target. Your best week this month!</string>
+    <string name="pip_notice_better_week">%1$d days near target this week, up from %2$d.</string>
+    <string name="pip_notice_weekend_over">Weekends tend to run over for you.</string>
+    <string name="pip_notice_weekend_under">Weekends tend to come in well under for you.</string>
+    <!-- Monday first. -->
+    <string-array name="pip_notice_weekday_over">
+        <item>Mondays usually run over for you.</item>
+        <item>Tuesdays usually run over for you.</item>
+        <item>Wednesdays usually run over for you.</item>
+        <item>Thursdays usually run over for you.</item>
+        <item>Fridays usually run over for you.</item>
+        <item>Saturdays usually run over for you.</item>
+        <item>Sundays usually run over for you.</item>
+    </string-array>
+    <!-- Monday first. -->
+    <string-array name="pip_notice_weekday_under">
+        <item>Mondays usually come in well under for you.</item>
+        <item>Tuesdays usually come in well under for you.</item>
+        <item>Wednesdays usually come in well under for you.</item>
+        <item>Thursdays usually come in well under for you.</item>
+        <item>Fridays usually come in well under for you.</item>
+        <item>Saturdays usually come in well under for you.</item>
+        <item>Sundays usually come in well under for you.</item>
+    </string-array>
+    <string name="pip_notice_late_dinners">Your last meal came after 9:30 pm on %1$d days this week.</string>
+    <string name="pip_notice_late_first_meal">Your first meal came after 1 pm on %1$d days this week.</string>
+    <string name="pip_notice_protein_short">Protein came in short on %1$d of your last %2$d logged days.</string>
+    <!-- Pip's offer beside an observation: a short button, and the message it sends to Coach in the person's voice. -->
+    <string name="pip_offer_weekend_over">Plan a lighter weekend</string>
+    <string name="pip_offer_weekend_over_message">My weekends usually run over my calorie target. Help me plan a lighter one.</string>
+    <string name="pip_offer_weekend_under">Ideas to fill the weekend</string>
+    <string name="pip_offer_weekend_under_message">My weekends usually come in well under my calorie target. Give me easy ideas to reach it.</string>
+    <string name="pip_offer_weekday_over">Plan today with me</string>
+    <string name="pip_offer_weekday_over_message">This day of the week usually runs over my calorie target. Help me plan today.</string>
+    <string name="pip_offer_weekday_under">Easy ideas for today</string>
+    <string name="pip_offer_weekday_under_message">This day of the week usually comes in well under my calorie target. Give me easy ideas to reach it.</string>
+    <string name="pip_offer_late_dinners">Earlier dinner ideas</string>
+    <string name="pip_offer_late_dinners_message">My last meal has been running late this week. Give me an idea for an earlier dinner.</string>
+    <string name="pip_offer_late_first_meal">A quick earlier option</string>
+    <string name="pip_offer_late_first_meal_message">My first meal has been coming late this week. Suggest a quick earlier option.</string>
+    <string name="pip_offer_protein_short">Easy ways to add protein</string>
+    <string name="pip_offer_protein_short_message">My protein has been short of my target lately. Give me easy ways to add some.</string>
+    <!-- TalkBack: what tapping Pip's offer does, "Double-tap to …". -->
+    <string name="pip_offer_action">send to Coach</string>
+    <string name="pip_offer_failed">Could not send to Pip. Try again.</string>
+
+    <!-- Pip's weekly letter about the last full Monday-to-Sunday week. -->
+    <string name="pip_letter_wrote">Pip wrote you a letter</string>
+    <string name="pip_letter_heading">A letter from Pip</string>
+    <string name="pip_letter_title">Pip’s letter</string>
+    <string name="pip_letter_signature">Pip</string>
+    <string name="pip_letter_logged">You logged %1$d of 7 days.</string>
+    <string name="pip_letter_logged_near">You logged %1$d of 7 days, and %2$d of them landed near your calorie target.</string>
+    <!-- %1$s is a food name the person typed; %2$d is at least 2. -->
+    <string name="pip_letter_favourite">The food you logged most was %1$s, in %2$d meals.</string>
+    <string name="pip_letter_protein_up">Protein was up from the week before.</string>
+    <string name="pip_letter_protein_steady">Protein held steady with the week before.</string>
+    <!-- %1$s is an amount such as 0.4 and %2$s its unit, kg or lb. -->
+    <string name="pip_letter_weight_down">Your average weight is down %1$s %2$s from the week before.</string>
+    <string name="pip_letter_weight_up">Your average weight is up %1$s %2$s from the week before.</string>
+    <string name="pip_letter_weight_steady">Your average weight held steady with the week before.</string>
+    <string name="pip_letter_idea_protein">One idea for this week: add a little protein to breakfast.</string>
+    <string name="pip_letter_idea_lighter">One idea for this week: plan one lighter dinner ahead.</string>
+    <string name="pip_letter_idea_fuller">One idea for this week: keep a snack you like within reach.</string>
+    <string name="pip_letter_idea_keep_going">Keep going just like this. See you next week!</string>
+    <string name="pip_letter_share">Share</string>
+    <string name="pip_letter_share_failed">Couldn’t share the letter. Try again.</string>
+    <string name="pip_letter_share_note">The picture leaves out your weight and protein.</string>
+    <!-- Sent with the picture of the letter; the Play Store link follows it. -->
+    <string name="pip_letter_share_message">Pip wrote me a letter about my week in Mivu. Try it:</string>
+    <string name="unit_kg">kg</string>
+    <string name="unit_lb">lb</string>
+
+    <!-- Coach -->
+    <string name="coach_failure_busy">ChatGPT is busy right now. Your message is saved; try again soon.</string>
+    <string name="coach_failure_quota">You\'ve reached your ChatGPT usage limit. Your message is saved; see Manage usage in Settings.</string>
+    <string name="coach_failure_other">Something went wrong. Your message is saved.</string>
+    <string name="coach_placeholder">Describe a meal…</string>
+    <string name="coach_placeholder_photos">Add a note or send</string>
+    <string name="coach_preparing_photos">Preparing photos</string>
+    <string name="coach_photo_attached">Attached photo %1$d</string>
+    <string name="coach_photo_retake">Retake photo %1$d</string>
+    <string name="coach_photo_remove">Remove photo %1$d</string>
+    <!-- Meal notification: food names, then calories, then macros. Amounts arrive formatted. -->
+    <string name="meal_notification_two">%1$s and %2$s</string>
+    <string name="meal_notification_more">%1$s, %2$s and %3$d more</string>
+    <string name="meal_notification_logged">%1$s logged</string>
+    <string name="meal_notification_ready">%1$s is ready to review</string>
+    <string name="meal_notification_kcal">%1$s kcal</string>
+    <string name="meal_notification_floor">At least %1$s kcal</string>
+    <string name="meal_notification_unknown">Calories not known yet</string>
+    <string name="meal_notification_review">Tap to review</string>
+    <string name="meal_notification_review_about">About %1$s kcal · Tap to review</string>
+    <string name="meal_notification_review_floor">At least %1$s kcal · Tap to review</string>
+    <string name="meal_notification_macros">Protein %1$s · Carbs %2$s · Fat %3$s</string>
+    <string name="meal_notification_unrecognized">Couldn\'t recognize your meal</string>
+    <string name="meal_notification_unrecognized_detail">Tap to add a note so Mivu can log it.</string>
 </resources>

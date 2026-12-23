@@ -67,6 +67,8 @@ class CoachEngine(
     private val prepareImages: suspend (List<ByteArray>) -> List<ByteArray> = { it },
     /** Queues a model switch for after this turn and returns the tool result; the turn keeps its own model. */
     private val chooseModel: suspend (String) -> String = { """{"changed":false,"reason":"unavailable"}""" },
+    /** What Pip noticed for the person today, so "yes, let's do that" has something to refer to. */
+    private val pipNotice: () -> String? = { null },
     private val onActivity: suspend (CoachActivity) -> Unit = {},
 ) {
     suspend fun run(turnID: UUID): CoachTurn = try {
@@ -90,8 +92,10 @@ class CoachEngine(
             if (!isFinal && isModelOutputFailure(error)) throw error
             val reason = failureReason(error)
             Log.w(TAG, "Coach turn failed: $reason")
+            // A reply cut off by the app going away or a model change is not a failure: the next worker pass picks it up.
+            val cutOff = error is CancellationException || error == SessionError.SessionChanged
             // Saved food is never reported as a failure; the person can ask for the rest.
-            if (error !is CancellationException && error != SessionError.SessionChanged) {
+            if (!cutOff) {
                 val done = runCatching {
                     if (stored(turnID).receipts.isEmpty()) return@runCatching null
                     val text = db.coachCommittedSummary(turnID)
@@ -101,17 +105,18 @@ class CoachEngine(
                 if (done != null) return@withContext done
             }
             val state = when {
+                cutOff -> CoachTurnState.captured
                 error == DiaryError.AmbiguousDay || error == CoachError.UngroundedConfirmation -> CoachTurnState.needsClarification
                 error == CoachError.ConnectionRequired || error == ResponsesClient.Failure.Unauthorized ||
                     error == ResponsesClient.Failure.Forbidden || error == ResponsesClient.Failure.NotEligible || error == SessionError.NoActiveSession ||
                     error == SessionError.PlanPermissionMissing -> CoachTurnState.waitingForConnection
-                error == ResponsesClient.Failure.UsageUnavailable -> CoachTurnState.needsRetry
-                isTransient(error) -> CoachTurnState.waitingForNetwork
+                isTransient(error) && !isBusy(error) -> CoachTurnState.waitingForNetwork
                 else -> CoachTurnState.needsRetry
             }
             // As iOS `try?`: a lost state write is logged, never attached to the (often shared) error; the worker settles the turn.
             try {
-                db.transaction(null) { it.failCoachTurn(turnID, state, needsDayChoice = error == DiaryError.AmbiguousDay, failureReason = reason) }
+                db.transaction(null) { it.failCoachTurn(turnID, state, needsDayChoice = error == DiaryError.AmbiguousDay,
+                    failureReason = reason.takeUnless { cutOff }) }
             } catch (w: Exception) {
                 Log.w(TAG, "Coach turn state write lost: ${failureReason(w)}")
             }
@@ -132,10 +137,14 @@ class CoachEngine(
         // Per-turn values live only in the tail message so the leading rules stay a cacheable prefix.
         val bare = context.copy(recentTurns = emptyList())
         val reply = if (context.replyTo == null) "" else "The user's message replies to replyTo, a quoted message or record: act on its real IDs rather than another record, and ask if it is unavailable. "
+        // The app computed Pip's notice from the diary, so its numbers count as verified below. They may not have opened the
+        // screen that shows it, so it is a note, never "as I told you".
+        val noticed = pipNotice()
+        val pipSaid = noticed?.let { "Pip's note for the person today: \"$it\" The app computed it from their diary; they may not have seen it. " }.orEmpty()
         val input = (listOf(CoachInferenceInput.Message(CoachInferenceInput.Role.developer, STABLE_RULES)) +
             coachHistoryMessages(context.recentTurns) +
             CoachInferenceInput.Message(CoachInferenceInput.Role.developer,
-                "The app language is ${appLanguage()}. The captured local clock is ${diaryLocalClock(context.capturedAt, context.captureTimeZoneID)}. ${wakingDayInstruction(context.capturedAt, context.captureTimeZoneID)} ${reply}Context: " + coachJSON(CoachContext.serializer(), bare)) +
+                "The app language is ${appLanguage()}. The captured local clock is ${diaryLocalClock(context.capturedAt, context.captureTimeZoneID)}. ${wakingDayInstruction(context.capturedAt, context.captureTimeZoneID)} ${reply}${pipSaid}Context: " + coachJSON(CoachContext.serializer(), bare)) +
             capturedInput(turn.text, images)).toMutableList()
         val knownMeals = context.meals.toMutableList()
         val foundMeals = mutableListOf<CoachMealCandidate>()
@@ -171,7 +180,7 @@ class CoachEngine(
                     if (size(WorkoutSession.serializer(), w) > 48_000) throw CoachError.LimitExceeded } }
                 val goals = requestedGoals.mapNotNull { date -> db.read { it.effectiveGoal(date) } }
                 val receipts = stored.receipts.map(::coachCommittedReceipt)
-                val sources = mutableListOf(turn.text, coachJSON(CoachContext.serializer(), context)) + toolOutputs +
+                val sources = mutableListOf(turn.text, coachJSON(CoachContext.serializer(), context)) + listOfNotNull(noticed) + toolOutputs +
                     progress.map { coachJSON(CoachProgress.serializer(), it) } + workouts.map { coachJSON(WorkoutSession.serializer(), it) } +
                     goals.map { coachJSON(GoalRecord.serializer(), it) }
                 // After a save, prose may say how each saved day now stands.
@@ -266,7 +275,14 @@ class CoachEngine(
                 if (command is CoachCommand.Write) return@forEachIndexed
                 if (command is CoachCommand.SetModel) { outputs[index] = chooseModel(command.name); return@forEachIndexed }
                 onActivity(CoachActivity.reading)
-                val output = db.executeCoachRead(turnID, command).toString()
+                val output = try {
+                    db.executeCoachRead(turnID, command).toString()
+                } catch (error: Exception) {
+                    if (error != DiaryError.NotFound && error != CoachError.LimitExceeded) throw error
+                    // A missing or oversized read is one call's answer; the model can read something else.
+                    outputs[index] = """{"available":false,"error":"${failureReason(error)}"}"""
+                    return@forEachIndexed
+                }
                 outputs[index] = output
                 when (command) {
                     is CoachCommand.Meal -> {
@@ -286,8 +302,9 @@ class CoachEngine(
             }
             currentCoroutineContext().ensureActive()
             if (writes.isNotEmpty()) onActivity(CoachActivity.saving)
-            val receipts = db.applyCoachWrites(turnID, writes, mode)
-            for (id in receipts.mapNotNull { it.mealID }.toSet()) {
+            // Writes valid alone can be stale together on one meal; the batch rolled back, so the model can resend it.
+            val receipts = try { db.applyCoachWrites(turnID, writes, mode) } catch (_: DiaryError.StaleRevision) { null }
+            for (id in receipts.orEmpty().mapNotNull { it.mealID }.toSet()) {
                 // Receipt results can omit a review that changed without a food revision.
                 knownMeals.removeAll { it.id == id }
                 try { knownMeals += db.read { it.coachMealDetail(id) } } catch (_: DiaryError.NotFound) {}
@@ -298,7 +315,7 @@ class CoachEngine(
                 knownMeals.removeAll { it.id == meal.id }; knownMeals += meal
             }
             var nextReceipt = 0
-            commands.forEachIndexed { index, command -> if (command is CoachCommand.Write) outputs[index] = receipts[nextReceipt++].resultJSON }
+            commands.forEachIndexed { index, command -> if (command is CoachCommand.Write) outputs[index] = receipts?.get(nextReceipt++)?.resultJSON ?: STALE_BATCH }
             input += response.outputItems.map { CoachInferenceInput.PriorOutput(it) }
             // Fixtures and transport use the same function-output boundary.
             response.calls.forEachIndexed { index, call ->
@@ -397,6 +414,7 @@ class CoachEngine(
             error is ResponsesClient.Failure.Malformed || error == ResponsesClient.Failure.ResponseFailed
 
         private val SAYS_SAVED = Regex("""\b(?:i|i've|i have|we|we've|we have) (?:saved|logged|recorded|updated|deleted|closed|added)""")
+        private const val STALE_BATCH = """{"saved":false,"error":"DiaryError.StaleRevision","detail":"Nothing in this batch was saved. Read the meal again and send one write per meal with its current revision."}"""
         private const val REPHRASE = "That reply was not shown because a number in it could not be verified. Answer again in at most four short lines. Numbers about the person's diary, goals, weight or workouts must match the context or a tool result exactly. A general food number needs about, around, typically or ~, in a sentence that does not mention their diary."
 
         /**
@@ -447,8 +465,25 @@ class CoachEngine(
             is EOFException, is SSLException, is ProtocolException -> true
             SessionError.NetworkUnavailable, ResponsesClient.Failure.IncompleteResponse, ResponsesClient.Failure.UsageUnavailable -> true
             is ResponsesClient.Failure.Http -> error.code in 500..599 || error.code == 408
+            // A sign-in refresh fails the same two ways a reply does.
+            is SessionError.ProviderFailure -> error.code in 500..599 || error.code == 408
             // Gemini Nano is busy, or Mivu left the foreground; the turn waits for the next start.
             OnDeviceFailure.Busy, OnDeviceFailure.Paused -> true
+            else -> false
+        }
+
+        /** iOS `ProbeRunner.isBusy`: transient, but the service answered, so the phone is not offline. */
+        internal fun isBusy(error: Throwable): Boolean =
+            isTransient(error) && (error is ResponsesClient.Failure || error is SessionError.ProviderFailure)
+
+        /** iOS `isTurnScoped`: caused by this turn's content; network, sign-in, plan and storage failures stop every turn alike. */
+        internal fun isTurnScoped(error: Throwable): Boolean = when (error) {
+            is DiaryError -> error != DiaryError.WrongOwner && error != DiaryError.Busy
+            is CoachError -> error != CoachError.ConnectionRequired
+            is ResponsesClient.Failure.Malformed, ResponsesClient.Failure.ResponseFailed, ResponsesClient.Failure.LimitExceeded,
+            ResponsesClient.Failure.InvalidInput -> true
+            is ResponsesClient.Failure.Http -> error.code in 400..499 && error.code != 408
+            OnDeviceFailure.ImagesUnsupported -> true
             else -> false
         }
     }

@@ -148,6 +148,10 @@ class CoachComposerTest {
     private fun waitForText(text: String) =
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
 
+    private fun waitForPhotos(count: Int) = compose.waitUntil(10_000) {
+        compose.onAllNodesWithContentDescription("Remove photo", substring = true).fetchSemanticsNodes().size == count
+    }
+
     private fun type(text: String) = compose.onNodeWithTag("coachInput").performTextReplacement(text)
 
     @Test fun sendSavesTurnAndClearsDraft() {
@@ -205,23 +209,36 @@ class CoachComposerTest {
         try {
             // The field's camera opens the camera, which hosts the Photo Picker (CoachCameraTest); here the model imports directly.
             compose.runOnUiThread { model.importPhotos(picked.map(Uri::fromFile)) }
-            waitForText("8 of 8 photos")
+            waitForPhotos(8)
         } finally {
             picked.forEach { it.delete() }
         }
+        compose.onNodeWithText("Add a note or send").assertIsDisplayed()
         waitForText("Photo 9 was not added: a meal holds up to 8 photos.")
         assertEquals(8, compose.onAllNodesWithContentDescription("Remove photo", substring = true).fetchSemanticsNodes().size)
         compose.onNodeWithContentDescription("Send").assertIsDisplayed() // photos alone can be sent
         compose.onNodeWithContentDescription("Remove photo 1").performClick()
-        waitForText("7 of 8 photos")
+        waitForPhotos(7)
         assertEquals(7, model.draft.value.photos.size)
+    }
+
+    /** Signed out at the largest text, where Pip's connection offer alone fills the screen. */
+    @Test fun waitingPhotosNeverPushTheNoteOrCameraOffScreen() {
+        launch(fontScale = 2f)
+        importTwo()
+        compose.onNodeWithTag("coachInput").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Add photos").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Remove photo 1").performClick()
+        waitForPhotos(1)
+        compose.onNodeWithContentDescription("Remove photo 1").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("coachPipLine").fetchSemanticsNodes().isNotEmpty() } // the offer returns
     }
 
     private fun importTwo(): List<String> {
         val picked = (1..2).map { png("synthetic-retake-$it.png") }
         try {
             compose.runOnUiThread { model.importPhotos(picked.map(Uri::fromFile)) }
-            waitForText("2 of 8 photos")
+            waitForPhotos(2)
         } finally {
             picked.forEach { it.delete() }
         }
@@ -268,7 +285,7 @@ class CoachComposerTest {
         val picked = (1..2).map { png("synthetic-retry-$it.png") }
         try {
             compose.runOnUiThread { model.importPhotos(picked.map(Uri::fromFile)) }
-            waitForText("2 of 8 photos")
+            waitForPhotos(2)
         } finally {
             picked.forEach { it.delete() }
         }
@@ -290,7 +307,7 @@ class CoachComposerTest {
         val picked = png("synthetic-cleared.png")
         try {
             compose.runOnUiThread { model.importPhotos(listOf(Uri.fromFile(picked))) }
-            waitForText("1 of 8 photos")
+            waitForPhotos(1)
         } finally {
             picked.delete()
         }

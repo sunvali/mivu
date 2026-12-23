@@ -353,6 +353,18 @@ class ChatGPTConnectionTest {
         assertEquals(ConnectionNotice.offline, restored().state.value.notice)
     }
 
+    /** The sign-in still works but the reply's host does not answer: offline. A host that answers with an error is not. */
+    @Test fun unreachableResponsesHostShowsOfflineNotice() {
+        consent(); saved()
+        val c = restored()
+        status = 503
+        respond(c)
+        assertEquals(ConnectionNotice.unavailable, c.state.value.notice)
+        api.stop(0)
+        respond(c)
+        assertEquals(ConnectionNotice.offline, c.state.value.notice)
+    }
+
     @Test fun respondReturnsTheModelReply() {
         consent(); saved()
         assertEquals("Synthetic reply", (respond(restored()).getOrThrow() as com.yakov103.mivu.coach.CoachInferenceResult).text)

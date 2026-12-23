@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -62,8 +64,11 @@ import com.yakov103.mivu.pip.PipCompanion
 import com.yakov103.mivu.pip.PipGestureLibrary
 import com.yakov103.mivu.pip.PipRigScene
 import com.yakov103.mivu.pip.rememberMotionPlayback
+import com.yakov103.mivu.progress.PipObservations
 import com.yakov103.mivu.progress.ProgressRange
 import com.yakov103.mivu.progress.ProgressSnapshot
+import com.yakov103.mivu.progress.WeeklyLetter
+import com.yakov103.mivu.progress.WeeklyLetterMark
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -87,7 +92,9 @@ import kotlinx.coroutines.flow.stateIn
 
 sealed interface ProgressUiState {
     data object Loading : ProgressUiState
-    data class Loaded(val snapshot: ProgressSnapshot, val foods: List<TopFood>, val progress: CoachProgress) : ProgressUiState
+    data class Loaded(val snapshot: ProgressSnapshot, val foods: List<TopFood>, val progress: CoachProgress,
+        /** Pip's letter about last week and whether it was opened; null without one. */
+        val letter: Pair<WeeklyLetter, WeeklyLetterMark>? = null) : ProgressUiState
     /** [last] is the report still on screen: a failed range switch keeps it, a new day never does (iOS `shows`). */
     data class Failed(val message: String, val last: Loaded?) : ProgressUiState
 }
@@ -108,6 +115,7 @@ internal fun progressToday(db: DiaryDatabase): Pair<String, String> {
 class ProgressViewModel(
     private val repository: DiaryRepository,
     private val profileID: UUID,
+    private val pip: PipObservations = PipObservations(repository, profileID),
     private val read: (DiaryDatabase, String, Int) -> CoachProgress = { db, end, days -> db.progressRange(end, days, includeDailyReports = true) },
 ) : ViewModel() {
     private val _range = MutableStateFlow(ProgressRange.Week)
@@ -115,12 +123,14 @@ class ProgressViewModel(
     private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     @Volatile private var last: ProgressUiState.Loaded? = null
 
-    val state: StateFlow<ProgressUiState> = combine(_range, merge(repository.changes, retries).onStart { emit(Unit) }) { range, _ -> range }
+    val state: StateFlow<ProgressUiState> = combine(_range, merge(repository.changes, retries, pip.changes).onStart { emit(Unit) }) { range, _ -> range }
         .mapLatest(::load)
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProgressUiState.Loading)
 
     fun select(range: ProgressRange) { _range.value = range }
+
+    fun markLetterOpened(letter: WeeklyLetter) = pip.markLetterOpened(letter)
 
     fun retry() { retries.tryEmit(Unit) }
 
@@ -132,7 +142,9 @@ class ProgressViewModel(
             today = end
             val progress = read(db, end, ProgressSnapshot.loadDays(range))
             val foods = db.topFoods(ProgressSnapshot.rangeStart(progress, range), progress.endLocalDate, 4)
-            ProgressUiState.Loaded(ProgressSnapshot(progress, range, zone, end), foods, progress).also { last = it }
+            // With the cards, so the letter never pushes them down after they show; a failed one never fails Progress.
+            val letter = runCatching { pip.letter(db) }.getOrNull()
+            ProgressUiState.Loaded(ProgressSnapshot(progress, range, zone, end), foods, progress, letter).also { last = it }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -180,6 +192,9 @@ fun ProgressScreen(
         return
     }
     val snapshot = loaded.snapshot
+    var openLetter by rememberSaveable { mutableStateOf<WeeklyLetter?>(null) }
+    val openPipLetter = { letter: WeeklyLetter -> openLetter = letter; model.markLetterOpened(letter) }
+    openLetter?.let { WeeklyLetterSheet(it) { openLetter = null } }
     LazyColumn(
         Modifier.fillMaxSize().testTag("progressList"),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
@@ -202,6 +217,10 @@ fun ProgressScreen(
         }
         // The last report stays on screen during a range switch, so a failed switch must still say so.
         if (failure != null) item(key = "failure") { Failure(failure, model::retry) }
+        // Unread, Pip's letter leads the screen; once opened it waits under More.
+        loaded.letter?.takeIf { (_, mark) -> !mark.opened }?.let { (letter, _) ->
+            item(key = "letter") { ProgressCard(Modifier.animateItem(), onClick = { openPipLetter(letter) }) { WeeklyLetterRow(letter) } }
+        }
         item(key = "headline") {
             HeadlineCard(snapshot, rangeDates(loaded.progress, snapshot.range), large, onOpenDiary) { ProgressPip(pip, if (large) 120.dp else 150.dp) }
         }
@@ -229,6 +248,10 @@ fun ProgressScreen(
                     MoreDivider()
                     MoreRow("openWorkouts", R.drawable.ic_fitness_center, "Workouts", "${loaded.progress.workoutTotal ?: 0} recorded") {
                         onOpenDetail(ProgressDetailKind.Workouts)
+                    }
+                    loaded.letter?.takeIf { (_, mark) -> mark.opened }?.let { (letter, _) ->
+                        MoreDivider()
+                        MoreRow("progressPipLetter", R.drawable.ic_mail, stringResource(R.string.pip_letter_title), letter.dates) { openPipLetter(letter) }
                     }
                     MoreDivider()
                     MoreRow("progressGoals", R.drawable.ic_target, "Goals", "Manage", onOpenGoals)

@@ -38,7 +38,8 @@ struct CoachCameraView: View {
             Button("OK") { error = nil; selected = []; Task { try? await camera.libraryCancelled() } }
         } message: { Text(error ?? "") }
         .task { await observeCamera() }
-        .onChange(of: scene) { _, phase in timer.cancel(); Task { guard !closing else { return }; try? await camera.setForeground(phase == .active) } }
+        // A copy of `scene` read later inside a task can be stale, which left the camera off for good.
+        .onChange(of: scene, initial: true) { _, phase in timer.cancel(); Task { guard !closing else { return }; try? await camera.setForeground(phase == .active) } }
         .onDisappear {
             closing = true; importing?.cancel(); timer.cancel()
             Task { try? await draft.endPresentation(presentationID); try? await camera.close(presentationID: presentationID) }
@@ -194,9 +195,6 @@ struct CoachCameraView: View {
         do {
             try Task.checkCancellation()
             guard !closing, draft.isPresentationCurrent(presentationID), let owner = draft.ownership else { return }
-            try await camera.setForeground(scene == .active)
-            try Task.checkCancellation()
-            guard !closing, draft.isPresentationCurrent(presentationID), draft.ownership == owner else { return }
             try await camera.open(presentationID: presentationID, ownership: owner)
         } catch { if !Task.isCancelled, !closing { self.error = String(localized: "Camera is unavailable. Choose photos or close.") } }
     }

@@ -27,6 +27,10 @@ import com.yakov103.mivu.diary.captureProjection
 import com.yakov103.mivu.diary.prepareManualNutritionTarget
 import com.yakov103.mivu.diary.saveManualNutrition
 import com.yakov103.mivu.diary.startDay
+import com.yakov103.mivu.progress.PipObservationFixture
+import com.yakov103.mivu.progress.WeeklyLetter
+import com.yakov103.mivu.progress.WeeklyLetterMark
+import com.yakov103.mivu.progress.WeeklyLetterStore
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Instant
@@ -91,10 +95,10 @@ object TodayFixture {
         return id
     }
 
-    private fun item(name: String, kcal: Double, protein: Double?, carbs: Double, fat: Double) = FoodItem(UUID.randomUUID(), name, 1.0,
+    internal fun item(name: String, kcal: Double, protein: Double?, carbs: Double, fat: Double) = FoodItem(UUID.randomUUID(), name, 1.0,
         "serving", NutritionValues(kcal, carbs, protein, fat), NutritionProvenance.user, "Entered manually", false, emptyMap())
 
-    private fun manual(db: DiaryDatabase, profileID: UUID, at: Instant, item: FoodItem) {
+    internal fun manual(db: DiaryDatabase, profileID: UUID, at: Instant, item: FoodItem) {
         val payload = ManualNutritionPayload(profileID, UUID.randomUUID(), UUID.randomUUID(), ManualNutritionOperation.create,
             db.prepareManualNutritionTarget(ManualNutritionDayChoice.Current, at), at, at, MealTimePrecision.exact, null, listOf(item))
         db.saveManualNutrition(payload, db.head().revision)
@@ -137,6 +141,23 @@ class TodayFixtureSeed {
             "thinking" -> TodayFixture.thinkingMeal(context)
             else -> error("unknown seedToday $which")
         }
+    }
+
+    /**
+     * Three weeks for Pip's observations; run with `-e seedPip notice|letter`. "letter" leaves last week's letter unread, "notice"
+     * opens it, so the morning card shows what Pip noticed.
+     */
+    @Test fun seedPipObservations() {
+        val which = InstrumentationRegistry.getArguments().getString("seedPip")
+        assumeTrue(which != null)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        TodayFixture.wipe(context)
+        val id = TodayFixture.diary(context)
+        val db = DiaryRepository(context).database(id)
+        val day = PipObservationFixture.history(db, Instant.now())
+        db.close()
+        if (which == "notice") WeeklyLetterStore(DiaryRepository.preferences(context))
+            .save(WeeklyLetterMark(WeeklyLetter.week(day.localDate).last(), opened = true), id)
     }
 
     /** The Diary screenshots' synthetic week; run with `-e seedDiaryFixture true`. */

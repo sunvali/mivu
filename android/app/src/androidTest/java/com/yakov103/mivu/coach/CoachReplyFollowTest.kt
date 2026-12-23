@@ -19,8 +19,12 @@ import com.yakov103.mivu.R
 import com.yakov103.mivu.MainActivity
 import com.yakov103.mivu.MivuApplication
 import com.yakov103.mivu.diary.Bootstrap
+import com.yakov103.mivu.diary.CoachCaptureContext
+import com.yakov103.mivu.diary.CoachSubmissionPayload
 import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DiaryDatabase
+import com.yakov103.mivu.diary.DiaryError
+import com.yakov103.mivu.diary.captureCoachSubmission
 import com.yakov103.mivu.diary.startDay
 import com.yakov103.mivu.quick.QuickAction
 import com.yakov103.mivu.quick.quickIntent
@@ -95,6 +99,7 @@ class CoachReplyFollowTest {
         until { !app.screenVisible }
         val id = share("Synthetic soup for lunch")
         until { id !in app.followed }
+        until { replies().isNotEmpty() } // the system lists a posted notification a moment later
         val posted = replies().single()
         assertEquals("coach-reply-$id", posted.tag)
         assertEquals(0, posted.id)
@@ -108,6 +113,70 @@ class CoachReplyFollowTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).forEach { it.finish() }
         }
+    }
+
+    private fun meals() = manager.activeNotifications.filter { it.tag?.startsWith("meal-") == true }
+    private fun leave() { shell("input keyevent KEYCODE_HOME") }
+    private fun finishActivities() = InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).forEach { it.finish() }
+    }
+    private fun send(text: String): UUID {
+        repeat(20) {
+            try {
+                val h = db.head()
+                return db.captureCoachSubmission(CoachSubmissionPayload(UUID.randomUUID(), text, emptyList(), CoachCaptureContext(Instant.now(),
+                    h.profile.timeZoneID, h.activeDayID, h.previousDayConfirmedAt, h.activeConversationSegmentID)), h.revision).id
+            } catch (_: DiaryError.StaleRevision) {} // the opening screen wrote its own row
+        }
+        error("capture stayed stale")
+    }
+    private fun logFood(name: String) = CoachInferenceResult("fixture-model", "", listOf(CoachToolCall("fc_1", "call_1", "log_food", "mivu",
+        """{"target_local_date":"${db.read { it.day(db.head().activeDayID!!) }!!.localDate}","items":[{"name":"$name","quantity":1,"unit":"serving","kcal":530,"carbs":1,"protein":2,"fat":3}]}""")), emptyList())
+
+    /** A message sent in Coach, then Mivu leaves the screen: the meal it logs is announced and its notification opens it. */
+    @Test fun mealLoggedOffScreenIsAnnouncedAndOpens() = runBlocking<Unit> {
+        app.startActivity(quickIntent(app, QuickAction.Today))
+        until { app.screenVisible }
+        gate = CompletableDeferred()
+        var round = 0
+        app.coachInferenceForTest = { { _, _ -> gate.await(); if (round++ == 0) logFood("Synthetic toast") else CoachInferenceResult("fixture-model", "Logged.", emptyList(), emptyList()) } }
+        val id = send("Synthetic toast")
+        app.drainCoach()
+        until { db.coachTurn(id)!!.state == CoachTurnState.analyzing }
+        leave()
+        until { !app.screenVisible }
+        gate.complete(Unit)
+        until { meals().isNotEmpty() }
+        val posted = meals().single()
+        assertEquals("Synthetic toast logged", posted.notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertEquals("530 kcal\nProtein 2g · Carbs 1g · Fat 3g", body(posted))
+        posted.notification.contentIntent.send()
+        compose.waitUntil(15_000) { runCatching { compose.onAllNodes(hasText("Synthetic toast", substring = true)).fetchSemanticsNodes().isNotEmpty() &&
+            compose.onAllNodes(hasText("530", substring = true)).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false) }
+        assertEquals(null, app.quickRequest.value) // the shell consumed the request
+        finishActivities()
+    }
+
+    /** Coming back to Mivu finishes a reply the network cut off, with no tap and one meal. */
+    @Test fun returningToMivuFinishesAWaitingMessage() = runBlocking<Unit> {
+        app.startActivity(quickIntent(app, QuickAction.Today))
+        until { app.screenVisible }
+        var offline = true
+        var round = 0
+        app.coachInferenceForTest = { { _, _ ->
+            if (offline) throw java.net.UnknownHostException("synthetic")
+            if (round++ == 0) logFood("Synthetic return toast") else CoachInferenceResult("fixture-model", "Logged.", emptyList(), emptyList())
+        } }
+        val id = send("Synthetic return toast")
+        app.drainCoach().join()
+        assertEquals(CoachTurnState.waitingForNetwork, db.coachTurn(id)!!.state)
+        leave()
+        until { !app.screenVisible }
+        offline = false
+        app.startActivity(quickIntent(app, QuickAction.Today))
+        until { db.coachTurn(id)!!.state == CoachTurnState.completed }
+        assertEquals(1, db.snapshot().meals.count { m -> m.items.any { it.name == "Synthetic return toast" } })
+        finishActivities()
     }
 
     @Test fun noNotificationWhileMivuIsOnScreen() = runBlocking<Unit> {

@@ -112,8 +112,7 @@ internal fun mivuColors(dark: Boolean, highContrast: Boolean) = MivuColors(
 
 /** Mivu's fixed brand palette (dynamic colour is off), light or dark with the system, high contrast from API 34. */
 @Composable
-fun MivuTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun MivuTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val highContrast = systemHighContrast()
     CompositionLocalProvider(LocalMivuColors provides mivuColors(dark, highContrast)) {
         MaterialTheme(colorScheme = mivuColorScheme(dark, highContrast), content = content)

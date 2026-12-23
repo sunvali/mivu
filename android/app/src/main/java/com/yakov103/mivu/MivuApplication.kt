@@ -20,6 +20,7 @@ import com.yakov103.mivu.coach.CoachInferenceResult
 import com.yakov103.mivu.coach.CoachJobService
 import com.yakov103.mivu.coach.CoachReplyNotification
 import com.yakov103.mivu.coach.CoachWorker
+import com.yakov103.mivu.coach.MealNotification
 import com.yakov103.mivu.connection.AuthSession
 import com.yakov103.mivu.connection.ChatGPTConnection
 import com.yakov103.mivu.connection.CoachProvider
@@ -30,6 +31,8 @@ import com.yakov103.mivu.diary.DayCutoff
 import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.rollOverDay
+import com.yakov103.mivu.progress.PipObservations
+import com.yakov103.mivu.progress.text
 import com.yakov103.mivu.quick.QuickAction
 import com.yakov103.mivu.widget.CaloriesWidget
 import com.yakov103.mivu.widget.WidgetSnapshot
@@ -65,6 +68,8 @@ class MivuApplication : Application() {
     val scope = CoroutineScope(SupervisorJob())
     /** A shortcut, tile or widget request the shell has not opened yet; it sets this back to null once it navigates. */
     val quickRequest = MutableStateFlow<QuickAction?>(null)
+    /** The meal of a [QuickAction.Meal] request; null when its notification carried none. */
+    @Volatile var openedMeal: UUID? = null
     val analysisWorker by lazy { MealAnalysisWorker(repository, SampleAnalyzer::analyze) }
 
     /** Finishes captured meals once the diary is ready; live analysis (milestone 5) replaces this. A failure stays needsRetry. */
@@ -155,7 +160,15 @@ class MivuApplication : Application() {
         CoachWorker(repository, {
             if (onDevice && !isForeground) throw OnDeviceFailure.Paused // never bind Nano in a job: the turn stays captured
             coachInferenceForTest?.invoke() ?: chatGPT.inference()
-        }, scope = scope, chooseModel = chatGPT::requestModel, onTurnEnd = chatGPT::finishModelRequest)
+        }, scope = scope, chooseModel = chatGPT::requestModel, pipNotice = { db, id ->
+            db.read { tx -> tx.head.activeDayID?.let(tx::day) }?.let { PipObservations(repository, id).saved(it.localDate)?.notice?.text(resources) }
+        }, onTurnEnd = { db, turnID, completed ->
+            chatGPT.finishModelRequest(completed)
+            // A shared message gets its reply as the notification instead (followReply).
+            if (completed && !screenVisible && !onDevice && turnID !in followed) runCatching {
+                db.read { it.coachTurnWithoutPhotos(turnID) }?.let { MealNotification.post(this, db, it) }
+            }
+        }, wake = { if (isForeground) drainCoach(retryWaiting = true) }) // away from the screen the turn waits for onStart
     }
     private val watchingNetwork = AtomicBoolean(false)
 

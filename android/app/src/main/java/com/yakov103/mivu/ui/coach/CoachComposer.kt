@@ -4,8 +4,14 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.onClick
+import com.yakov103.mivu.progress.PipNotice
+import com.yakov103.mivu.progress.offer
+import com.yakov103.mivu.progress.text
 import com.yakov103.mivu.ui.today.tabular
 import java.time.LocalTime
 import com.yakov103.mivu.connection.AccountState
@@ -29,13 +35,16 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -79,6 +88,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -86,6 +96,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -114,9 +126,11 @@ import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.decode
 import com.yakov103.mivu.ui.today.isLargeText
 import java.io.File
+import java.util.UUID
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // Port of the iOS Coach composer (ios/Mivu/Coach/CoachView.swift: companionStrip :311, composer :343, composerInput :411,
@@ -149,6 +163,9 @@ fun CoachComposer(
     onSeeToday: () -> Unit = {},
     /** "Report this problem" under a failure Mivu could not recover from; opens the feedback form. */
     onReportProblem: (CoachTurnState) -> Unit = {},
+    /** What Pip noticed today: his bubble says it and its offer leads the chips. [onOfferTapped] runs once the offer is sent. */
+    notice: PipNotice? = null,
+    onOfferTapped: () -> Unit = {},
 ) {
     val draft by model.draft.collectAsStateWithLifecycle()
     val sending by model.sending.collectAsStateWithLifecycle()
@@ -164,6 +181,14 @@ fun CoachComposer(
     var focused by remember { mutableStateOf(false) }
     val connected by model.connected.collectAsStateWithLifecycle()
     val large = isLargeText()
+    val resources = LocalResources.current
+    // Large text hides his greeting, so his observation stays on Today; without a connection the bubble asks for one.
+    val noticed = notice?.takeIf { !large && connected }
+    val offer = noticed?.offer(resources)
+    val offerID = rememberSaveable(offer?.message) { UUID.randomUUID().toString() }
+    val scope = rememberCoroutineScope()
+    // Waiting photos on a short screen or at large text leave no room for Pip above the note field.
+    val crowded = draft.photos.isNotEmpty() && (large || LocalConfiguration.current.screenHeightDp < 480)
 
     val focus = LocalFocusManager.current
     val context = LocalContext.current
@@ -188,44 +213,54 @@ fun CoachComposer(
         drawRect(Brush.verticalGradient(0f to background.copy(alpha = 0f), (56.dp.toPx() / size.height).coerceAtMost(1f) to background))
     }.padding(top = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (bubble != null && !focused && phase == CoachVoiceInput.Phase.Idle) Box(inset) { bubble() }
-        // Each starter fills the draft for review; nothing is sent until Send.
-        if (showStarters && !draft.canSend && !focused && phase == CoachVoiceInput.Phase.Idle) Row(
+        // Each starter fills the draft for review; nothing is sent until Send. Pip's offer asks right away.
+        if ((showStarters || offer != null) && !draft.canSend && !focused && phase == CoachVoiceInput.Phase.Idle) Row(
             // Scrolls under the side margins, so the last chip reads as more, not as clipped.
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            STARTERS.forEach { (title, text) ->
+            offer?.let {
+                SuggestionChip({ scope.launch { if (model.tell(it.message, UUID.fromString(offerID))) onOfferTapped() } }, { Text(it.title) },
+                    Modifier.heightIn(min = 48.dp).testTag("coachPipOffer").semantics { onClick(resources.getString(R.string.pip_offer_action), null) },
+                    enabled = !sending, shape = RoundedCornerShape(12.dp), border = null,
+                    // Tinted, so it reads as part of what he just said.
+                    colors = SuggestionChipDefaults.suggestionChipColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer))
+            }
+            if (showStarters) STARTERS.forEach { (title, text) ->
                 SuggestionChip({ model.updateText(text); focusRequester.requestFocus() }, { Text(title) },
                     Modifier.heightIn(min = 48.dp).testTag("coachStarter"), shape = RoundedCornerShape(12.dp))
             }
         }
-        if (draft.photos.isNotEmpty()) DraftPhotos(draft.photos, enabled = !sending, onRemove = model::removePhoto,
-            onRetake = onOpenCamera.takeIf { hasCamera }, inset)
-        if (importing) Text("Preparing photos", inset, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Pip stands on the left of the field's flat top edge, never on the round button; his bubble and chip may run over
         // the button's column so short lines do not wrap (iOS #70).
-        Column(inset) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CoachPip(model, companion, if (large) 76.dp else 112.dp)
-                Column(Modifier.weight(1f)) {
+        // Weighted, so the field is measured first: Pip's strip gives way to it, never the other way round.
+        Column(inset.weight(1f, fill = false)) {
+            Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (!crowded) CoachPip(model, companion, if (large) 76.dp else 112.dp)
+                Column(Modifier.weight(1f).then(if (crowded) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
                     val line = PipLine.current(LocalTime.now().hour, coachDay?.mealsLogged == true, focused, connected, pip.processing,
-                        pip.withPhotos, pip.recovery, message, pip.turnState, connection.provider == CoachProvider.onDevice,
-                        connection.nanoMissing)
+                        pip.withPhotos, pip.recovery,
+                        message ?: coachFailureDetail(pip.failureReason)?.takeIf { pip.turnState == CoachTurnState.needsRetry }?.let { stringResource(it) },
+                        pip.turnState, connection.provider == CoachProvider.onDevice,
+                        connection.nanoMissing, noticed?.text(resources))
                         // At large sizes the greeting would crowd the conversation; status and errors still show.
                         ?.takeUnless { large && it is PipLine.Say }
+                        // The connection offer returns once the photos are sent; what went wrong always shows.
+                        ?.takeUnless { crowded && it !is PipLine.Problem }
                     Crossfade(line, label = "pipLine") { shown ->
                         if (shown != null) PipBubble(shown, connection, onAgree, onConnect,
                             retry = pip.turnID?.let { id -> { model.retry(id) } }, working = activity != null,
                             report = pip.turnState?.let { state -> { onReportProblem(state) } })
                     }
-                    coachDay?.let { DayChip(it.chip, onSeeToday) }
+                    coachDay?.takeUnless { crowded }?.let { DayChip(it.chip, onSeeToday) }
                 }
             }
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Typing stops listening, so later speech never overwrites typed words.
                 Box(Modifier.weight(1f)) {
                     Field(model, draft, sending, focusRequester, phase == CoachVoiceInput.Phase.Listening, levels,
-                        onFocus = { focused = it; if (it) voice.stop() }, hasCamera = hasCamera,
+                        onFocus = { focused = it; if (it) voice.stop() }, hasCamera = hasCamera, importing = importing,
+                        onRetake = onOpenCamera.takeIf { hasCamera },
                         onAddPhotos = { if (hasCamera) onOpenCamera(null) else picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) })
                 }
                 // One round action: Stop while voice runs, the mic while the draft is empty, Send once there is something to send.
@@ -341,6 +376,8 @@ private fun Field(
     levels: List<Float>,
     onFocus: (Boolean) -> Unit,
     hasCamera: Boolean,
+    importing: Boolean,
+    onRetake: ((String) -> Unit)?,
     onAddPhotos: () -> Unit,
 ) {
     // Local field state keeps the cursor; outside changes (a chip, a handoff, a send) put the caret at the end.
@@ -355,6 +392,8 @@ private fun Field(
             .border(1.dp, if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), shape),
     ) {
         draft.reply?.let { CoachReplyBar(it, model::cancelReply) }
+        if (draft.photos.isNotEmpty() || importing) DraftPhotos(draft.photos, enabled = !sending, onRemove = model::removePhoto, onRetake,
+            preparing = if (importing) 1 else 0, inset = 12.dp)
         Row(verticalAlignment = Alignment.Bottom) {
             BasicTextField(
                 value,
@@ -379,7 +418,8 @@ private fun Field(
                 },
                 decorationBox = { inner ->
                     Box {
-                        if (value.text.isEmpty() && !listening) Text("Describe a meal…", style = MaterialTheme.typography.bodyLarge,
+                        if (value.text.isEmpty() && !listening) Text(
+                            stringResource(if (draft.photos.isEmpty()) R.string.coach_placeholder else R.string.coach_placeholder_photos), style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         inner()
                     }
@@ -415,51 +455,47 @@ private fun Wave(levels: List<Float>, modifier: Modifier) {
     }
 }
 
-private val THUMB = 64.dp
+/** Wider than iOS's 60: the 48 dp remove target must leave the middle of the photo to Retake, never delete it. */
+private val THUMB = 88.dp
 
 /**
- * The draft's photos, each with a 48 dp remove control on its corner and Retake under it (iOS draftPhotos; none without a
- * camera), and how many of the eight are used.
+ * Photos waiting to be sent, as tiles with a remove badge (iOS draftPhotos), so they read as part of the message. Tapping a
+ * tile retakes it; without [onRetake] (no camera, the share sheet) it is only a picture.
  */
 @Composable
-internal fun DraftPhotos(photos: List<String>, enabled: Boolean, onRemove: (String) -> Unit, onRetake: ((String) -> Unit)?, modifier: Modifier,
-    preparing: Int = 0) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()).padding(top = 8.dp, end = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            photos.forEachIndexed { index, path ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(THUMB)) {
-                        val px = with(LocalDensity.current) { THUMB.roundToPx() }
-                        val bitmap by produceState<ImageBitmap?>(null, path) {
-                            value = withContext(Dispatchers.IO) { runCatching { decode(File(path).readBytes(), px) }.getOrNull() }
-                        }
-                        val shape = RoundedCornerShape(12.dp)
-                        bitmap?.let { Image(it, contentDescription = "Attached photo ${index + 1}", Modifier.size(THUMB).clip(shape), contentScale = ContentScale.Crop) }
-                            ?: Box(Modifier.size(THUMB).background(MivuTheme.colors.summarySurface, shape))
-                        IconButton({ onRemove(path) }, Modifier.align(Alignment.TopEnd).offset(16.dp, (-16).dp).size(48.dp), enabled = enabled) {
-                            Box(Modifier.size(24.dp).background(MaterialTheme.colorScheme.inverseSurface, CircleShape), contentAlignment = Alignment.Center) {
-                                Icon(painterResource(R.drawable.ic_close), contentDescription = "Remove photo ${index + 1}", Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.inverseOnSurface)
-                            }
-                        }
-                    }
-                    onRetake?.let { retake ->
-                        TextButton({ retake(path) }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Retake photo ${index + 1}" },
-                            enabled = enabled, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                            Text("Retake", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
+internal fun DraftPhotos(photos: List<String>, enabled: Boolean, onRemove: (String) -> Unit, onRetake: ((String) -> Unit)?,
+    preparing: Int = 0, inset: Dp = 0.dp) {
+    val shape = RoundedCornerShape(12.dp)
+    val tile = Modifier.padding(top = 8.dp, end = 8.dp).size(THUMB).clip(shape).background(MivuTheme.colors.summarySurface)
+        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, shape) // keeps a pale or cut-out photo reading as a tile
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = inset, top = 4.dp, end = inset)) {
+        photos.forEachIndexed { index, path ->
+            Box {
+                val px = with(LocalDensity.current) { THUMB.roundToPx() }
+                val bitmap by produceState<ImageBitmap?>(null, path) {
+                    value = withContext(Dispatchers.IO) { runCatching { decode(File(path).readBytes(), px) }.getOrNull() }
+                }
+                val label = stringResource(if (onRetake == null) R.string.coach_photo_attached else R.string.coach_photo_retake, index + 1)
+                Box(tile.then(if (onRetake == null) Modifier else Modifier.clickable(enabled, role = Role.Button) { onRetake(path) })
+                    .semantics { contentDescription = label }) {
+                    bitmap?.let { Image(it, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                }
+                // The badge looks small on the tile's corner; its target is the full 48 dp.
+                val remove = stringResource(R.string.coach_photo_remove, index + 1)
+                Box(Modifier.align(Alignment.TopEnd).size(48.dp).clickable(enabled, role = Role.Button) { onRemove(path) }
+                    .semantics { contentDescription = remove }, contentAlignment = Alignment.TopEnd) {
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = null, Modifier.size(22.dp)
+                        .background(Color.Black.copy(alpha = 0.6f), CircleShape).padding(4.dp), tint = Color.White)
                 }
             }
-            // Photos still being prepared off the main thread.
-            repeat(preparing) {
-                Box(Modifier.size(THUMB).background(MivuTheme.colors.summarySurface, RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }
+        }
+        // Photos still being prepared off the main thread.
+        val waiting = stringResource(R.string.coach_preparing_photos)
+        repeat(preparing) {
+            Box(tile.semantics { contentDescription = waiting }, contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
             }
         }
-        Text("${photos.size} of $MAX_PHOTOS photos", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -124,7 +124,7 @@ class CoachCameraTest {
         compose.onNodeWithContentDescription("Take photo").performClick()
         // As on iPhone: one shot returns to Coach, where the photo shows and the camera opens again for another.
         compose.waitUntil(15_000) { !exists(hasContentDescription("Take photo")) && exists(hasTestTag("coachInput")) }
-        compose.waitUntil(15_000) { exists(hasContentDescription("Attached photo 1")) }
+        compose.waitUntil(15_000) { exists(hasContentDescription("Retake photo 1")) }
         compose.onNodeWithText("Synthetic snack").assertIsDisplayed()
         assertEquals(1, coachModel().draft.value.photos.size)
         assert(File(coachModel().draft.value.photos.single()).length() > 0)
@@ -168,7 +168,7 @@ class CoachCameraTest {
         val picked = png("synthetic-supper.png")
         try {
             compose.runOnUiThread { coachModel().importPhotos(listOf(Uri.fromFile(picked))) }
-            waitForText("1 of 8 photos")
+            waitForPhotos(1)
         } finally {
             picked.delete()
         }
@@ -187,7 +187,7 @@ class CoachCameraTest {
         val picked = png("synthetic-retake.png")
         try {
             compose.runOnUiThread { coachModel().importPhotos(listOf(Uri.fromFile(picked))) }
-            waitForText("1 of 8 photos")
+            waitForPhotos(1)
         } finally {
             picked.delete()
         }
@@ -203,6 +203,8 @@ class CoachCameraTest {
         assert(!File(old).exists())
     }
 
+    private fun waitForPhotos(count: Int) = compose.waitUntil(10_000) { coachModel().draft.value.photos.size == count }
+
     private fun png(name: String) = File(context.cacheDir, name).apply {
         val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
         Canvas(bitmap).drawColor(Color.rgb(60, 140, 70))
@@ -217,7 +219,6 @@ class CoachCameraTest {
             intending(hasAction(MediaStore.ACTION_PICK_IMAGES))
                 .respondWith(Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().apply { clipData = clip }))
             action()
-            waitForText("$count of 8 photos")
             intended(hasAction(MediaStore.ACTION_PICK_IMAGES))
         } finally {
             Intents.release()
@@ -228,7 +229,7 @@ class CoachCameraTest {
     @Test fun choosingPhotosReturnsToCoachAndAFullDraftDisablesTheCamera() {
         launchApp()
         openCamera()
-        pick(8) { compose.onNodeWithText("Choose photos").performClick() }
+        pick(8) { compose.onNodeWithText("Choose photos").performClick(); waitForPhotos(8) }
         compose.waitUntil(10_000) { !exists(hasContentDescription("Take photo")) && exists(hasTestTag("coachInput")) }
         compose.onNodeWithContentDescription("Add photos").assertIsNotEnabled()
     }
@@ -269,7 +270,7 @@ class CoachCameraTest {
         } finally {
             Intents.release()
         }
-        pick(2) { compose.onNodeWithText("Choose photos").performClick() }
+        pick(2) { compose.onNodeWithText("Choose photos").performClick(); compose.waitUntil(10_000) { model.draft.value.photos.size == 2 } }
         assertEquals("Synthetic salad", model.draft.value.text)
         assertEquals(2, model.draft.value.photos.size)
         assert(closed) { "choosing photos returns to Coach" }
