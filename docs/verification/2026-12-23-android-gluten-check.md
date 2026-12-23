@@ -1,6 +1,6 @@
 # Android gluten check
 
-Port of iOS #199. Product source `c65ebc86ec8f6dabe496f0743161c3db766def7e` (on `main` at `62fc1c1e`; the
+Port of iOS #199. Product source `2c5b3e75ece923227a384d010a61e067b037aeb3` (on `main` at `2b5d7859`; the
 runs below at earlier commits are the same change before the rebase), emulator `Mivu_LaneB` (Pixel 8, API 37), debug build,
 synthetic data only.
 
@@ -17,7 +17,7 @@ synthetic data only.
 
 ## Tests
 
-- Unit, at the product source: `./gradlew :app:testDebugUnitTest`: 541 tests, 0 failed (14 in `FoodChecksTest`). `CoachToolsTest.declarationsMatchIosGolden` still passes. Lint: 0 errors (run
+- Unit, at the product source: `./gradlew :app:testDebugUnitTest`: 546 tests, 0 failed (14 in `FoodChecksTest`). `CoachToolsTest.declarationsMatchIosGolden` still passes. Lint: 0 errors (run
   at `85087735c01e3770ea2fa86889438bbce06f09cc`).
 - Emulator, at `ffce8546bb6cba5189918cfe191478fc936383e8`: `CoachEngineTest`, `CoachReadsTest`, `CoachWritesTest`, `MealEditsTest`,
   `DiaryPreferencesScreenTest`, `ConnectionScreenTest`, `MealDetailScreenTest`, `MealEditorsTest`, `ProgressScreenTest`,
@@ -26,7 +26,8 @@ synthetic data only.
 - Emulator, at `5b9540cc0ae61c3b99066e1ce200a33765e8db03` (on `main` at `86072e23`): `MealDetailScreenTest`, `MealEditorsTest`: 24 run, 24 passed.
 - Emulator, at `eed5a8aa8301892897298b9fa03bf690e149f356` (on `main` at `62fc1c1e`): `CoachEngineTest`, `CoachRecoveryTest`, `ProgressScreenTest`:
   57 run, 55 passed. The two failures, `weightLedgerPagesAndEdits` and `eachMoreRowOpensItsDetail`, are the Progress bug below.
-- Emulator, at the product source: `ProgressScreenTest`: 11 run, 11 passed.
+- Emulator, at `c65ebc86ec8f6dabe496f0743161c3db766def7e` (on `main` at `62fc1c1e`), with that bug fixed: `ProgressScreenTest`: 11 run, 11 passed.
+- Emulator, at the product source: `CoachEngineTest`, `CoachWritesTest` (the code `main` changed too): 52 run, 52 passed.
 - Not run again after the last rebase: the other emulator classes above. No full emulator suite was run.
 - Emulator, at `caead5400dcb9a230749c3e3dda9da8a8a895c7b`, after the deleted-food fix below: `CoachScreenTest`: 25 run, 24 passed.
   `newestReplyStaysAboveTheKeyboard` timed out because a test tool's keyboard was the emulator's default; with Gboard back it passes (1 run, 1 passed).
