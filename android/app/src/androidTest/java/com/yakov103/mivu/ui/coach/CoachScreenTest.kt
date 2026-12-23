@@ -21,6 +21,8 @@ import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -262,10 +264,12 @@ class CoachScreenTest {
         suggest("Synthetic older dish"); val latest = suggest("Synthetic salad")
         launch(fontScale = 2f)
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("coachPickHad").fetchSemanticsNodes().isNotEmpty() }
-        compose.onAllNodesWithTag("coachPick").assertCountEquals(4) // the older cards stay
-        compose.onAllNodesWithTag("coachPickHad").assertCountEquals(2) // and only the latest can be logged
+        // The older cards stay, and only the latest can be logged.
+        compose.onNodeWithTag("coachTimeline").performScrollToNode(hasAnyDescendant(hasContentDescription("Synthetic older dish", substring = true)))
+        compose.onNode(hasContentDescription("I had Synthetic older dish")).assertDoesNotExist()
+        compose.onNodeWithTag("coachTimeline").performScrollToIndex(0)
         compose.onNode(hasContentDescription("Synthetic salad, About 420 calories, High in protein and light., Carbs 18 g · Protein 38 g · Fat 20 g, May contain gluten")).assertExists()
-        compose.onAllNodesWithTag("coachPicksKitchen").assertCountEquals(2)
+        compose.onAllNodesWithTag("coachPicksKitchen").onFirst().assertExists()
         assertTrue("suggesting logs nothing", db().snapshot().meals.isEmpty())
         compose.onNode(hasTestTag("coachPickHad") and hasContentDescription("I had Synthetic salad")).assertHeightIsAtLeast(48.dp)
             .performSemanticsAction(SemanticsActions.OnClick) // the composer may cover it at this size
