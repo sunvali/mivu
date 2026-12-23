@@ -40,6 +40,9 @@ import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -79,12 +82,15 @@ class CoachDayReviewCardTest {
         val turn = CoachTurn(UUID.randomUUID(), now, "Show me the days I missed", emptyList(), CoachTurnState.completed, "Untick any that were real.",
             emptyList(), ZoneId.systemDefault().id, open.id, emptyList(), dayReview = review)
         db().replaceAll(snapshot.copy(revision = snapshot.revision + 1, days = fed + snapshot.days, meals = snapshot.meals + meals, coachTurns = listOf(turn)))
-        val model = CoachViewModel(repository, profileID, drain = {}, connected = MutableStateFlow(false),
+        model = CoachViewModel(repository, profileID, drain = {}, connected = MutableStateFlow(false),
             activity = MutableStateFlow<Pair<UUID, CoachActivity>?>(null), saved = SavedStateHandle())
         compose.setContent { MivuTheme { CoachScreen(model, onOpenMeal = {}, onSeeToday = {}) } }
         waitFor("coachDayReview")
         return dates
     }
+    /** A changed card ignores taps for a moment. */
+    private fun settle() = compose.mainClock.advanceTimeBy(600)
+    private lateinit var model: CoachViewModel
     private fun waitFor(tag: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
     private fun completeness() = db().snapshot().days.associate { it.localDate to it.completeness }
 
@@ -100,12 +106,46 @@ class CoachDayReviewCardTest {
         assertEquals(DayCompleteness.complete, completeness()[dates[0]])
         dates.drop(1).forEach { assertEquals(it, DayCompleteness.untracked, completeness()[it]) }
 
+        settle()
         compose.onNodeWithTag("coachDayReviewUndo").performScrollTo().performClick()
         waitFor("coachDayReviewSkip")
         compose.onNodeWithText("Undone. These days count again.").performScrollTo().assertIsDisplayed()
         assertEquals(before, completeness())
         // The unticked day is still unticked.
         compose.onNodeWithTag("coachDayReviewSkip").assertTextEquals("Skip 4 days")
+    }
+
+    /** The list's button lands where Undo was, so the second tap of a double tap would skip the days again. */
+    @Test fun aDoubleTapOnUndoDoesNotSkipAgain() {
+        show(logged = 2)
+        val before = completeness()
+        compose.onNodeWithTag("coachDayReviewSkip").performScrollTo().performClick()
+        waitFor("coachDayReviewDone")
+        settle()
+        compose.onNodeWithTag("coachDayReviewUndo").performScrollTo().performClick()
+        waitFor("coachDayReviewSkip")
+        compose.onNodeWithTag("coachDayReviewSkip").performClick()
+        compose.waitForIdle()
+        assertTrue(model.undoing.value.isEmpty())
+        assertEquals(before, completeness())
+        settle()
+        compose.onNodeWithTag("coachDayReviewSkip").performClick()
+        waitFor("coachDayReviewDone")
+    }
+
+    /** A card that has not refreshed yet can send the same tap twice. */
+    @Test fun repeatingAFinishedSkipOrUndoIsNotAnError() {
+        show(logged = 2)
+        val id = db().snapshot().coachTurns.orEmpty().single().id
+        fun twice(change: (UUID) -> Unit) = repeat(2) {
+            compose.runOnUiThread { change(id) }
+            compose.waitUntil(10_000) { model.undoing.value.isEmpty() }
+            assertNull(model.message.value)
+        }
+        twice(model::skipReviewedDays)
+        assertNotNull(db().coachTurn(id)!!.dayReview!!.outcome)
+        twice(model::undoDaySkip)
+        assertNull(db().coachTurn(id)!!.dayReview!!.outcome)
     }
 
     @Test fun aLongListOpensAndEveryDayCanBeCounted() {

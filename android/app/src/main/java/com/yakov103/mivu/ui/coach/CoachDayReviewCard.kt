@@ -58,6 +58,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 
 // Port of ios/Mivu/Coach/CoachDayReviewView.swift.
 
@@ -82,8 +83,15 @@ internal fun CoachDayReviewCard(
         val said = review.outcome?.let { doneTitle(it) } ?: stringResource(R.string.days_undone)
         val view = LocalView.current
         var shown by remember { mutableStateOf(review.outcome) }
-        LaunchedEffect(review.outcome) { if (shown != review.outcome) view.announceForAccessibility(said); shown = review.outcome }
-        if (review.outcome == null) DayList(review, kept, !changing, onKeep, onSkip) else Done(review, review.outcome, !changing, onUndo)
+        LaunchedEffect(review.outcome) {
+            if (shown == review.outcome) return@LaunchedEffect
+            view.announceForAccessibility(said)
+            delay(500) // one button lands where the other was, so the second tap of a double tap would reverse the first
+            shown = review.outcome
+        }
+        fun settled(action: () -> Unit) { if (shown == review.outcome) action() }
+        if (review.outcome == null) DayList(review, kept, !changing, { dates, keep -> settled { onKeep(dates, keep) } }, { settled(onSkip) })
+        else Done(review, review.outcome, !changing) { settled(onUndo) }
     }
 }
 

@@ -547,14 +547,15 @@ class CoachViewModel(
     }
 
     /** Skips the ticked days of a card; a direct diary edit, not a chat exchange. */
-    fun skipReviewedDays(turnID: UUID): Unit = changeDays(turnID) { it.skipReviewedDays(turnID, _keptDays.value[turnID].orEmpty()) }
-    fun undoDaySkip(turnID: UUID): Unit = changeDays(turnID) { it.undoDaySkip(turnID) }
+    fun skipReviewedDays(turnID: UUID): Unit = changeDays(turnID, skip = true) { it.skipReviewedDays(turnID, _keptDays.value[turnID].orEmpty()) }
+    fun undoDaySkip(turnID: UUID): Unit = changeDays(turnID, skip = false) { it.undoDaySkip(turnID) }
 
-    private fun changeDays(turnID: UUID, work: (DiaryDatabase) -> Unit) {
+    /** Does nothing when it is already done: a card that has not refreshed yet can send the same tap twice. */
+    private fun changeDays(turnID: UUID, skip: Boolean, work: (DiaryDatabase) -> Unit) {
         val key = DayReview.operationKey(turnID)
         if (key in _undoing.value) return
         _undoing.value += key
-        viewModelScope.launch { try { act { work(this) } } finally { _undoing.value -= key } }
+        viewModelScope.launch { try { act { if ((coachTurn(turnID)?.dayReview?.outcome != null) != skip) work(this) } } finally { _undoing.value -= key } }
     }
 
     fun retry(turnID: UUID) = viewModelScope.launch { if (act { retryCoachTurn(turnID) }) { tryAgain(turnID); drain(false) } }
