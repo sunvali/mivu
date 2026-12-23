@@ -283,5 +283,5 @@
     <string name="picks_had">I had this</string>
     <!-- The message sent, and what the button says to TalkBack; the placeholder is the dish. -->
     <string name="picks_had_dish">I had %s</string>
-    <string name="picks_had_hint">Logs this food</string>
+    <string name="picks_had_hint">log this food</string>
 </resources>
