@@ -214,6 +214,10 @@ native speaker. Everything else is copied from the iOS app. `/` separates plural
 | `report_file_meals` | Mivu meals %1$s.csv | Mivu meals %1$s.csv | Comidas de Mivu %1$s.csv | Приёмы пищи Mivu %1$s.csv |
 | `report_file_days` | Mivu days %1$s.csv | Mivu days %1$s.csv | Días de Mivu %1$s.csv | Дни Mivu %1$s.csv |
 | `report_file_weights` | Mivu weights %1$s.csv | Mivu weights %1$s.csv | Pesajes de Mivu %1$s.csv | Вес Mivu %1$s.csv |
+| `report_protein_g` | Protein g | חלבון גרם | Prot. g | Белки, г |
+| `report_carbs_g` | Carbs g | פחמימות גרם | Carb. g | Углеводы, г |
+| `report_days_logged_detail` | days with saved meals | ימים עם ארוחות שמורות | días con comidas guardadas | дней с записями еды |
+| `widget_set_target` | Set a target | הגדרת יעד | Fijar meta | Задать норму |
 | `widget_preview_goal` | of 2,000 kcal | מתוך 2,000 קק״ל | de 2000 kcal | из 2000 ккал |
 | `widget_preview_spoken` | 1,360 of 2,000 calories eaten | נאכלו 1,360 מתוך 2,000 קלוריות | 1360 de 2000 calorías consumidas | Съедено 1360 из 2000 калорий |
 | `health_read` | Read workouts from Health Connect | קריאת אימונים מ-Health Connect | Leer entrenamientos de Health Connect | Читать тренировки из Health Connect |

@@ -52,6 +52,8 @@ private fun DiaryReport.render(total: Int): Pair<ByteArray, Int> {
     var y = MARGIN
     val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     val rightToLeft = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+    // Before a time and an isolated name, it keeps the times in one column whatever language the name is in.
+    val pageDirection = if (rightToLeft) "\u200f" else "\u200e"
     fun canvas(): Canvas = page!!.canvas
     /** Positions are written left to right and mirrored here; the weight chart is not, since time runs left to right. */
     fun place(left: Float, width: Float) = if (rightToLeft) PAGE_WIDTH - left - width else left
@@ -155,7 +157,7 @@ private fun DiaryReport.render(total: Int): Pair<ByteArray, Int> {
         row(listOf(R.string.meal, R.string.kcal_unit, R.string.report_protein_g, R.string.report_carbs_g, R.string.report_fat_g)
             .map(resources::getString), 275f, header = true)
         for (meal in day.meals) {
-            row(listOf(listOf(meal.time, meal.name).filter { it.isNotEmpty() }.joinToString("  "), whole(resources, meal.totals.kcal),
+            row(listOf(if (meal.time.isEmpty()) meal.name else "$pageDirection${meal.time}  \u2068${meal.name}\u2069", whole(resources, meal.totals.kcal),
                 whole(resources, meal.totals.protein), whole(resources, meal.totals.carbs), whole(resources, meal.totals.fat)), 275f)
         }
     }
@@ -169,7 +171,8 @@ private fun DiaryReport.render(total: Int): Pair<ByteArray, Int> {
 }
 
 /** Text takes its own direction, so a food name reads right inside its cell; numbers and "82.4 → 81.8" read left to right. */
-private fun directed(text: String) = (if (contentDirection(text) == TextDirection.Rtl) "\u200f" else "\u200e") + text
+private fun directed(text: String) =
+    if (text.startsWith("\u200e") || text.startsWith("\u200f")) text else (if (contentDirection(text) == TextDirection.Rtl) "\u200f" else "\u200e") + text
 
 private val DiaryReport.Day.isOver get() = (totals.kcal ?: 0.0) > (target?.kcal ?: Double.POSITIVE_INFINITY)
 

@@ -107,6 +107,8 @@ object CaloriesWidget {
             setContentDescription(R.id.widget_figure, spokenCalories(context, snapshot))
             // As iOS, anything eaten shows at least a 6 dp sliver.
             val fraction = maxOf(snapshot.ringFraction, if (snapshot.eaten > 0) 6 / barDp.toDouble() else 0.0)
+            // A launcher reuses the bar and redraws it only when its level changes, so a new language would leave it filled from the old side.
+            setProgressBar(R.id.widget_bar, 1000, 0, false)
             setProgressBar(R.id.widget_bar, 1000, (fraction * 1000).roundToLong().toInt(), false)
         }
 
