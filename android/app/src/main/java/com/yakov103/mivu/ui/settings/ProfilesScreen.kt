@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -118,7 +119,7 @@ fun ProfilesScreen(
 @Composable
 private fun ProfileRow(profile: DiaryProfile, selected: Boolean, onDelete: () -> Unit, onSelect: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).heightIn(min = 56.dp).selectable(selected, onClick = onSelect).padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+        Row(Modifier.weight(1f).heightIn(min = 56.dp).selectable(selected, role = Role.RadioButton, onClick = onSelect).padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(profile.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = if (selected) FontWeight.SemiBold else null)
             // The row itself says "selected" to TalkBack.

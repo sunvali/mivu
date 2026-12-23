@@ -185,7 +185,7 @@
     <!-- Spoken label of the delete button in a profile's row. -->
     <string name="profiles_delete_named">Delete %1$s</string>
     <string name="profiles_delete_title">Delete %1$s?</string>
-    <string name="profiles_delete_message">This removes %1$s\'s meals, photos, weights and preferences from this phone. Export or save a backup first if you want to keep your records. Other profiles are preserved. Deleting your last profile also disconnects ChatGPT.</string>
+    <string name="profiles_delete_message">This removes %1$s\'s meals, photos, weights and preferences from this phone. Export first if you want to keep your records. Other profiles are preserved. Deleting your last profile also disconnects ChatGPT.</string>
     <string name="profiles_delete_failed">Could not delete this profile. It is still on this phone.</string>
     <string name="cancel">Cancel</string>
     <string name="ok">OK</string>
