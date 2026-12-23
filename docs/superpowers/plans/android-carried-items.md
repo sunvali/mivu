@@ -8,7 +8,6 @@ are done.
 Milestone 5 closed in [its record](../../verification/2026-10-24-android-connection.md): the model picker, the
 "Connect ChatGPT for replies" link and the emulator live Coach turn are done; the DNS note is in AGENTS.md; the three
 `MealAnalysisWorker` items closed as not applicable (live analysis is the Coach, the worker is sample-only).
-- Responses-host network errors still map to "unavailable"; map them to the offline notice as sign-in errors are.
 
 ## Milestone 7 (Pip moments)
 Milestone 7 closed in [its record](../../verification/2026-10-25-android-pip-moments.md): Today plays saved, first
@@ -83,4 +82,3 @@ and the restore time from Drive or Downloads.
 - Day complete: iOS has no trigger yet.
 - `record_source`: only fixes two invisible shortcuts, leftover photo copies after `delete_workout` and the
   `find_meals` origin fallback (meal seek uses the same fallback). The `shortcut:` comments stay until then.
-- Meal-analysis notification: apply iOS #72 'At least N kcal' with the #64 rule when it is built.

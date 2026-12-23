@@ -3,9 +3,7 @@ package com.yakov103.mivu.share
 import android.Manifest
 import android.content.ContentResolver
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.widget.Toast
@@ -59,7 +57,7 @@ import com.yakov103.mivu.MivuApplication
 import com.yakov103.mivu.R
 import com.yakov103.mivu.coach.TellCoach
 import com.yakov103.mivu.coach.TellCoachOutcome
-import com.yakov103.mivu.diary.DiaryRepository
+import com.yakov103.mivu.coach.CoachReplyNotification
 import com.yakov103.mivu.quick.QuickAction
 import com.yakov103.mivu.quick.quickIntent
 import com.yakov103.mivu.ui.coach.DraftPhotos
@@ -269,10 +267,7 @@ class ShareToCoachActivity : ComponentActivity() {
 
     /** True when it launched the prompt, which finishes the sheet when answered. */
     private fun askForNotifications(): Boolean {
-        val prefs = DiaryRepository.preferences(this)
-        if (Build.VERSION.SDK_INT < 33 || prefs.getBoolean(NOTIFICATIONS_ASKED, false) ||
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return false
-        prefs.edit().putBoolean(NOTIFICATIONS_ASKED, true).apply()
+        if (!CoachReplyNotification.shouldAskPermission(this)) return false
         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         return true
     }
@@ -280,10 +275,6 @@ class ShareToCoachActivity : ComponentActivity() {
     override fun onDestroy() {
         if (isFinishing && content != null) model.discard()
         super.onDestroy()
-    }
-
-    companion object {
-        const val NOTIFICATIONS_ASKED = "coachNotificationsAsked"
     }
 }
 
@@ -311,7 +302,9 @@ internal fun ShareSheet(model: ShareViewModel, onClose: () -> Unit, onOpenMivu: 
                 }
             }
             if (photos.isNotEmpty() || preparing > 0) DraftPhotos(photos, enabled = !sending, onRemove = model::remove, onRetake = null,
-                Modifier.fillMaxWidth(), preparing = preparing)
+                preparing = preparing)
+            if (photos.isNotEmpty()) Text("${photos.size} of $MAX_PHOTOS photos", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             photoLine?.let {
                 Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)

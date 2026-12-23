@@ -10,6 +10,7 @@ import com.yakov103.mivu.analysis.GeminiNano
 import com.yakov103.mivu.analysis.OnDeviceInference
 import com.yakov103.mivu.analysis.OnDeviceModel
 import com.yakov103.mivu.analysis.ResponsesClient
+import com.yakov103.mivu.coach.CoachEngine
 import com.yakov103.mivu.coach.CoachInferenceInput
 import com.yakov103.mivu.coach.CoachInferenceResult
 import kotlinx.coroutines.CancellationException
@@ -485,7 +486,7 @@ class ChatGPTConnection(
                     _state.update { it.copy(account = AccountState.planPermissionMissing) }
                     ConnectionNotice.permission
                 }
-                error == SessionError.NetworkUnavailable -> ConnectionNotice.offline
+                CoachEngine.isTransient(error) && !CoachEngine.isBusy(error) -> ConnectionNotice.offline
                 else -> ConnectionNotice.unavailable
             }
             _state.update { it.copy(notice = notice) }

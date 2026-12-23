@@ -95,10 +95,10 @@ object TodayFixture {
         return id
     }
 
-    private fun item(name: String, kcal: Double, protein: Double?, carbs: Double, fat: Double) = FoodItem(UUID.randomUUID(), name, 1.0,
+    internal fun item(name: String, kcal: Double, protein: Double?, carbs: Double, fat: Double) = FoodItem(UUID.randomUUID(), name, 1.0,
         "serving", NutritionValues(kcal, carbs, protein, fat), NutritionProvenance.user, "Entered manually", false, emptyMap())
 
-    private fun manual(db: DiaryDatabase, profileID: UUID, at: Instant, item: FoodItem) {
+    internal fun manual(db: DiaryDatabase, profileID: UUID, at: Instant, item: FoodItem) {
         val payload = ManualNutritionPayload(profileID, UUID.randomUUID(), UUID.randomUUID(), ManualNutritionOperation.create,
             db.prepareManualNutritionTarget(ManualNutritionDayChoice.Current, at), at, at, MealTimePrecision.exact, null, listOf(item))
         db.saveManualNutrition(payload, db.head().revision)

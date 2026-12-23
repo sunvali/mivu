@@ -193,10 +193,10 @@ class CoachWorkerTest {
         val copies = visionCopies(listOf(large, large))
         assertEquals(2, copies.size)
         copies.forEach { copy ->
-            assertTrue(copy.size <= 524_288)
+            assertTrue(copy.size <= 1_572_864)
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(copy, 0, copy.size, bounds)
-            assertTrue(maxOf(bounds.outWidth, bounds.outHeight) <= 1280)
+            assertTrue(maxOf(bounds.outWidth, bounds.outHeight) in 1281..2048) // label text needs more than the old 1280
             assertEquals("image/jpeg", CoachInferenceInput.imageMIME(copy))
         }
     }
@@ -291,7 +291,7 @@ class CoachWorkerTest {
         CoachWorker(repository, { { _, _ -> throw ResponsesClient.Failure.Http(500) } }, sleep = { }, scope = scope, settle = spy)
             .drain(profile.id, true)!!.join()
         // Called once, after the engine recorded its own failure.
-        assertEquals(listOf(t.id to CoachTurnState.waitingForNetwork), settled)
+        assertEquals(listOf(t.id to CoachTurnState.needsRetry), settled)
         settled.clear()
         val other = turn("Synthetic second")
         CoachWorker(repository, { throw CoachError.ConnectionRequired }, sleep = { }, scope = scope, settle = spy)

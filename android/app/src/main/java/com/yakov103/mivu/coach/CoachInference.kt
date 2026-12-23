@@ -43,6 +43,7 @@ sealed interface CoachInferenceInput {
                     add(buildJsonObject { put("type", if (role == Role.assistant) "output_text" else "input_text"); put("text", text) })
                     for (image in images) add(buildJsonObject {
                         put("type", "input_image")
+                        put("detail", "high") // small print on a nutrition label
                         put("image_url", "data:${imageMIME(image)};base64," + Base64.getEncoder().encodeToString(image))
                     })
                 })

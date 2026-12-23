@@ -217,8 +217,9 @@ class CoachEngineTest {
         val t = turn()
         assertTrue(failure(Script(failing(SocketTimeoutException())), t.id) is SocketTimeoutException)
         assertEquals(CoachTurnState.waitingForNetwork, stored(t.id).state)
+        // The service answered, so the phone is online: waiting for the network would never end.
         failure(Script(failing(ResponsesClient.Failure.Http(503))), t.id)
-        assertEquals(CoachTurnState.waitingForNetwork, stored(t.id).state)
+        assertEquals(CoachTurnState.needsRetry, stored(t.id).state)
     }
 
     @Test fun droppedConnectionIsTransient() {
@@ -262,6 +263,45 @@ class CoachEngineTest {
         assertEquals(CoachTurnState.completed, done.state)
         assertEquals(1, done.receipts.size)
         assertEquals(listOf("Synthetic toast"), db.snapshot().meals.single().items.map { it.name })
+    }
+
+    /** An iOS-only tool Android has not ported is refused like any unknown one; nothing in its batch saves. */
+    @Test fun unknownToolIsReturnedForCorrection() {
+        val t = turn()
+        val script = Script(result(call("suggest_options", "{}"), call("log_food", logFood)),
+            { assertEquals(0, stored(t.id).receipts.size); result(call("log_food", logFood, "fixed"))() }, result(text = "Logged."))
+        val done = run(script, t.id)
+        assertEquals(listOf("""{"saved":false,"error":"CoachError.InvalidTool"""", """{"saved":false,"error":"CoachError.InvalidTool""""),
+            script.inputs[1].filterIsInstance<CoachInferenceInput.FunctionOutput>().map { it.output.substringBefore(",\"detail") })
+        assertEquals(CoachTurnState.completed, done.state)
+        assertEquals(1, db.snapshot().meals.size)
+    }
+
+    @Test fun missingRecordReadIsOneCallsAnswer() {
+        val t = turn("Synthetic question")
+        val script = Script(result(call("get_meal", """{"meal_id":"${UUID.randomUUID()}"}""")), result(text = "Nutrition remains uncertain."))
+        assertEquals(CoachTurnState.completed, run(script, t.id).state)
+        assertEquals("""{"available":false,"error":"DiaryError.NotFound"}""",
+            script.inputs[1].filterIsInstance<CoachInferenceInput.FunctionOutput>().single().output)
+    }
+
+    /** Two writes valid alone go stale together on one meal: the batch rolls back and the model hears why. */
+    @Test fun writesStaleTogetherAreReturnedForCorrection() {
+        run(Script(result(call("log_food", logFood)), result(text = "Logged.")), turn().id)
+        fun meal() = db.snapshot().meals.single()
+        fun read() = result(call("get_meal", """{"meal_id":"${meal().id}"}"""))
+        fun scale(quantity: Int) = call("correct_item",
+            """{"meal_id":"${meal().id}","item_id":"${meal().items.single().id}","expected_revision":${meal().revision},"quantity":$quantity}""")
+        val doubled = run(Script(read(), result(scale(2)), result(text = "Nutrition remains uncertain.")), turn("Synthetic edit").id)
+        val before = meal()
+        val undo = """{"operation_key":"${doubled.receipts.single().operationKey}"}"""
+        val script = Script(read(), result(scale(3), call("undo_change", undo)), result(text = "Nutrition remains uncertain."))
+        val done = run(script, turn("Synthetic edits").id)
+        val outputs = script.inputs[2].filterIsInstance<CoachInferenceInput.FunctionOutput>().drop(1)
+        assertEquals(2, outputs.size)
+        outputs.forEach { assertTrue(it.output, "\"error\":\"DiaryError.StaleRevision\"" in it.output) }
+        assertEquals(CoachTurnState.completed, done.state)
+        assertEquals(before, meal())
     }
 
     @Test fun modelOutputFailureRetriesOnceWithoutShowingIt() {

@@ -11,6 +11,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.CoachTurn
 import com.yakov103.mivu.diary.CoachTurnState
+import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.quick.QuickAction
 import com.yakov103.mivu.quick.quickIntent
 import com.yakov103.mivu.ui.coach.coachReplyText
@@ -23,6 +24,7 @@ import java.util.UUID
  */
 object CoachReplyNotification {
     const val TURN = "coachTurnID"
+    const val ASKED = "coachNotificationsAsked"
     private const val CHANNEL = "coach"
     private const val SAVED = "Your message is saved. Open Mivu for the Coach's reply."
 
@@ -45,21 +47,35 @@ object CoachReplyNotification {
     }
 
     fun post(context: Context, turn: CoachTurn) {
-        text(turn)?.let { add(context, turn.id, it.first, it.second) }
+        text(turn)?.let { add(context, "coach-reply-${turn.id}", it.first, it.second, open(context, turn.id)) }
     }
 
     /** Tagged like the reply, so a reply that still arrives replaces this one. */
-    fun postSaved(context: Context, turnID: UUID) = add(context, turnID, "Coach", SAVED)
+    fun postSaved(context: Context, turnID: UUID) = add(context, "coach-reply-$turnID", "Coach", SAVED, open(context, turnID))
 
-    private fun add(context: Context, turnID: UUID, title: String, body: String) {
+    /** Opens Coach at the latest exchange, as iOS sets openCoach; the turn ID rides along as iOS userInfo does. */
+    internal fun open(context: Context, turnID: UUID): PendingIntent = PendingIntent.getActivity(context, 0,
+        quickIntent(context, QuickAction.OpenCoach).putExtra(TURN, turnID.toString()), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    /**
+     * True once, the first time a finished reply could be announced and the person was not asked yet (iOS
+     * `requestPermissionIfNeeded`); a denial is never asked again.
+     */
+    fun shouldAskPermission(context: Context): Boolean {
+        val prefs = DiaryRepository.preferences(context)
+        if (Build.VERSION.SDK_INT < 33 || prefs.getBoolean(ASKED, false) ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return false
+        prefs.edit().putBoolean(ASKED, true).apply()
+        return true
+    }
+
+    /** Posts on the Coach channel; a later one with the same [tag] replaces it. */
+    internal fun add(context: Context, tag: String, title: String, body: String, open: PendingIntent) {
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = NotificationManagerCompat.from(context)
         manager.createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT).setName("Coach replies").build())
-        // Opens Coach at the latest exchange, as iOS sets openCoach; the turn ID rides along as iOS userInfo does.
-        val open = PendingIntent.getActivity(context, 0, quickIntent(context, QuickAction.OpenCoach).putExtra(TURN, turnID.toString()),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_pip)
             .setContentTitle(title)
@@ -68,6 +84,6 @@ object CoachReplyNotification {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        manager.notify("coach-reply-$turnID", 0, notification)
+        manager.notify(tag, 0, notification)
     }
 }

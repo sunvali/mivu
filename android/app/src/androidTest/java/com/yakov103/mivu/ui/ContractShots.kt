@@ -55,6 +55,7 @@ import com.yakov103.mivu.diary.CoachClarification
 import com.yakov103.mivu.diary.CoachQuestion
 import com.yakov103.mivu.diary.CoachSubmissionPayload
 import com.yakov103.mivu.diary.CoachTurn
+import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.FoodItem
@@ -69,6 +70,7 @@ import com.yakov103.mivu.diary.WorkoutKind
 import com.yakov103.mivu.diary.WorkoutSession
 import com.yakov103.mivu.diary.applyCoachWrites
 import com.yakov103.mivu.diary.captureCoachSubmission
+import com.yakov103.mivu.diary.failCoachTurn
 import com.yakov103.mivu.diary.finishCoachTurn
 import com.yakov103.mivu.diary.startDay
 import com.yakov103.mivu.ui.coach.CoachModelMenu
@@ -195,11 +197,34 @@ class ContractShots {
         return mealID
     }
 
-    private fun coach(dark: Boolean = false, scale: Float = 1f) {
-        val model = CoachViewModel(repository, profileID, drain = {}, connected = MutableStateFlow(true), activity = MutableStateFlow(null), saved = SavedStateHandle())
+    private fun coach(dark: Boolean = false, scale: Float = 1f): CoachViewModel {
+        val model = CoachViewModel(repository, profileID, drain = {}, connected = MutableStateFlow(true), activity = MutableStateFlow(null), saved = SavedStateHandle(),
+            prepare = { com.yakov103.mivu.ui.composer.preparePhoto(context.contentResolver, it, File(context.cacheDir, "coach-shots")) })
         host(dark, scale) { CoachScreen(model, onOpenMeal = {}, onSeeToday = {}, onSeeProgress = {}, connection = connected) }
         compose.waitUntil(10_000) { model.timeline.value.loaded }
+        return model
     }
+
+    // ---- 0. a failed reply, and photos waiting in the field
+    private fun failed(reason: String, dark: Boolean, scale: Float, name: String) {
+        val t = turn("Two eggs, rye toast and a coffee", now.minus(5, ChronoUnit.MINUTES))
+        db().transaction(null) { it.failCoachTurn(t.id, CoachTurnState.needsRetry, needsDayChoice = false, failureReason = reason) }
+        coach(dark, scale); waitForText("Try again"); shot(name)
+    }
+    @Test fun busyLight() = failed("ResponsesClient.Failure.Http(503)", false, 1f, "busy-light")
+    @Test fun busyDarkFont2() = failed("ResponsesClient.Failure.Http(503)", true, 2f, "busy-dark-font2")
+    @Test fun usageLimitLight() = failed("ResponsesClient.Failure.QuotaReached", false, 1f, "usage-limit-light")
+    private fun tiles(dark: Boolean, scale: Float, name: String) {
+        val model = coach(dark, scale)
+        val plate = File(context.cacheDir, "shot-plate.jpg").apply { writeBytes(TodayFixture.plateJpeg()) }
+        compose.runOnUiThread { model.importPhotos(List(3) { android.net.Uri.fromFile(plate) }) }
+        compose.waitUntil(10_000) { model.draft.value.photos.size == 3 }
+        Thread.sleep(700) // the thumbnails decode off the main thread
+        shot(name)
+    }
+    @Test fun tilesLight() = tiles(false, 1f, "photo-tiles-light")
+    @Test fun tilesDark() = tiles(true, 1f, "photo-tiles-dark")
+    @Test fun tilesFont2() = tiles(false, 2f, "photo-tiles-font2")
 
     // ---- 1. option chips
     private fun seedOptionQuestion() {

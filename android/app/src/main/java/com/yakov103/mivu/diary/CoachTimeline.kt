@@ -110,6 +110,19 @@ fun DiaryDatabase.coachTurnForMeal(mealID: UUID): UUID? = read { tx ->
     }
 }
 
+/**
+ * The conversation's newest turn when it failed after [since] and nothing was logged after it on its own day or
+ * the open one (a night's message can be read the next morning): the person did not wait for this one. Null otherwise.
+ * shortcut: a hand edit of an older meal is not seen, keep the turn's revision if such a fix ever doubles (as iOS).
+ */
+fun DiaryDatabase.failedLatestCoachTurn(since: Instant): UUID? = read { tx ->
+    val id = tx.query("SELECT id FROM coach_turn ORDER BY ordinal DESC LIMIT 1", emptyList()) { if (it.moveToFirst()) swiftUUID(it.getString(0)) else null }
+    id?.let(tx::coachTurnWithoutPhotos)?.takeIf { turn ->
+        turn.state == CoachTurnState.needsRetry && turn.capturedAt > since &&
+            listOfNotNull(turn.activeDayID, tx.head.activeDayID).distinct().flatMap(tx::dayMeals).none { it.capturedAt > turn.capturedAt && it.id != turn.pendingMealID }
+    }?.id
+}
+
 /** iOS `retry`: the person asks for the turn again; the worker picks it up as newly captured. */
 /** Leaves a turn the worker is running, or has finished, alone; Android has no worker cancel as iOS `retry` has. */
 fun DiaryDatabase.retryCoachTurn(turnID: UUID) = atHead { tx ->

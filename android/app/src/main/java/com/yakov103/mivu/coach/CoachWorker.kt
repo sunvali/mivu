@@ -2,14 +2,20 @@ package com.yakov103.mivu.coach
 
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
-import com.yakov103.mivu.analysis.ResponsesClient
 import android.util.Log
+import com.yakov103.mivu.analysis.OnDeviceFailure
+import com.yakov103.mivu.analysis.ResponsesClient
+import com.yakov103.mivu.connection.SessionError
 import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryRepository
+import com.yakov103.mivu.diary.failedLatestCoachTurn
+import com.yakov103.mivu.diary.retryCoachTurn
 import com.yakov103.mivu.diary.settleCoachTurn
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
+import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
@@ -30,9 +36,10 @@ import kotlinx.serialization.json.JsonObject
 
 /**
  * Runs saved Coach turns oldest first, one worker at a time. No lock is held while a turn runs: a request during a
- * pass only sets a flag, and the running worker makes one more pass for it. A failed turn ends the pass with its
- * state saved by the engine, or settled here when that write was lost, so it never stays on "Thinking"; the next
- * request (a capture, the app starting or the network returning) resumes it.
+ * pass only sets a flag, and the running worker makes one more pass for it. A failed turn has its state saved by the
+ * engine, or settled here when that write was lost, so it never stays on "Thinking". A failure of the turn's own leaves
+ * the turns behind it running; one that stops every turn alike (network, sign-in, plan) ends the pass. After either, the
+ * worker wakes itself once after [retryPause]; a capture, the app starting or the network returning resumes it sooner.
  */
 class CoachWorker(
     private val repository: DiaryRepository,
@@ -48,7 +55,10 @@ class CoachWorker(
     /** What Pip noticed today in one profile's diary, already in words. */
     private val pipNotice: (DiaryDatabase, UUID) -> String? = { _, _ -> null },
     /** Called once a turn ends: true when it completed, so a queued switch applies; false drops it. */
-    private val onTurnEnd: (completed: Boolean) -> Unit = {},
+    private val onTurnEnd: (db: DiaryDatabase, turnID: UUID, completed: Boolean) -> Unit = { _, _, _ -> },
+    private val retryPause: Long = 20_000,
+    /** Asks for another run [retryPause] after a failure; the app declines while no screen shows. */
+    private val wake: () -> Unit = {},
 ) {
     private val running = MutableStateFlow(false)
     private val requested = AtomicBoolean(false)
@@ -60,6 +70,11 @@ class CoachWorker(
      * that finds nothing pending at all, clears it.
      */
     @Volatile private var capturedOnly = false
+    /** Messages already retried unasked this launch, so one that keeps failing cannot loop or drain the plan. */
+    private val autoRetried: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
+    /** The pending [wake]; tests join it. */
+    @Volatile internal var autoRetry: Job? = null
+        private set
     private val _activity = MutableStateFlow<Pair<UUID, CoachActivity>?>(null)
 
     /** The running turn and its phase, or null between turns. */
@@ -103,14 +118,15 @@ class CoachWorker(
     }
 
     /**
-     * Runs pending turns oldest first and updates [capturedOnly]. Any failure ends the pass: a turn's state is saved by the
-     * engine (or settled here), and a diary error waits for the next request. Only failure codes are logged, so no prompt,
-     * context or reply leaves the diary; an escaped error would end the process.
+     * Runs pending turns oldest first and updates [capturedOnly]. A diary error waits for the next request. Only failure
+     * codes are logged, so no prompt, context or reply leaves the diary; an escaped error would end the process.
      */
     private suspend fun pass(profileID: UUID) {
         try {
             val db = repository.database(profileID)
+            requeueFailed(db)
             var previous: UUID? = null
+            val restarted = mutableSetOf<UUID>()
             while (true) {
                 val turnID = db.nextPendingCoachTurn(includeWaitingForConnection, capturedOnly)
                 if (turnID == null) {
@@ -129,12 +145,21 @@ class CoachWorker(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    if (started) runCatching { settle(db, turnID, e) }
+                    // The model or sign-in changed under the reply: it starts again under the new one, as iOS cancels and resumes.
+                    if (e == SessionError.SessionChanged && restarted.add(turnID)) { previous = null; continue }
+                    if (started) {
+                        runCatching { settle(db, turnID, e) }
+                        // Trying again cannot help until the plan's usage or the battery quota resets.
+                        if (e == ResponsesClient.Failure.QuotaReached || e is OnDeviceFailure) autoRetried += turnID
+                        retrySoon()
+                        // One turn's own failure must not strand the turns queued behind it.
+                        if (CoachEngine.isTurnScoped(e)) continue
+                    }
                     capturedOnly = true // the engine saved its failed state; newer captures go first until the network changes
                     return
                 } finally {
                     _activity.value = null
-                    onTurnEnd(completed)
+                    onTurnEnd(db, turnID, completed)
                 }
             }
         } catch (e: CancellationException) {
@@ -144,27 +169,51 @@ class CoachWorker(
         }
     }
 
-    /** iOS `resilient`: retries a transient inference failure after 1, 2 and 4 seconds. */
+    /**
+     * iOS `requeueFailed`: the newest message, if it failed in the last day, gets one unasked retry per launch. Older or
+     * superseded failures keep Try again: the person may have sent or logged that food again, and a late retry would save it twice.
+     */
+    private fun requeueFailed(db: DiaryDatabase) {
+        val turnID = db.failedLatestCoachTurn(Instant.now().minusSeconds(86_400)) ?: return
+        if (autoRetried.add(turnID)) db.retryCoachTurn(turnID)
+    }
+
+    /** The person's own Try again is the retry; a failure after it waits for them. */
+    fun noteTryAgain(turnID: UUID) { autoRetried += turnID }
+
+    private fun retrySoon() {
+        autoRetry?.cancel()
+        autoRetry = scope.launch {
+            delay(retryPause)
+            awaitIdle() // a pass still finishing would run before the failed turn is due
+            wake()
+        }
+    }
+
+    /**
+     * iOS `resilient`: a dead network gives up after three retries so the turn can wait for it; a busy service gets five,
+     * about 30 seconds.
+     */
     private suspend fun resilient(
         infer: suspend (List<CoachInferenceInput>, JsonObject) -> CoachInferenceResult,
         input: List<CoachInferenceInput>,
         tools: JsonObject,
     ): CoachInferenceResult {
-        for (delayMs in DELAYS) {
+        var attempt = 0
+        while (true) {
             try {
                 return infer(input, tools)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (!CoachEngine.isTransient(e)) throw e
+                if (!CoachEngine.isTransient(e) || attempt >= (if (CoachEngine.isBusy(e)) DELAYS.size else 3)) throw e
             }
-            sleep(delayMs)
+            sleep(DELAYS[attempt++])
         }
-        return infer(input, tools)
     }
 
     private companion object {
-        val DELAYS = listOf(1_000L, 2_000L, 4_000L)
+        val DELAYS = listOf(1_000L, 2_000L, 4_000L, 8_000L, 15_000L)
     }
 }
 
@@ -172,12 +221,13 @@ class CoachWorker(
 suspend fun visionCopies(originals: List<ByteArray>): List<ByteArray> = withContext(Dispatchers.Default) {
     if (originals.size > 30) throw ResponsesClient.Failure.InvalidInput
     if (originals.isEmpty()) return@withContext emptyList()
-    val budget = minOf(524_288, 4_194_304 / originals.size)
+    // Label text must survive; the total stays within the request body limit.
+    val budget = minOf(1_572_864, 4_194_304 / originals.size)
     originals.map { data -> copy(data, budget) }
 }
 
 private fun copy(data: ByteArray, budget: Int): ByteArray {
-    for (pixels in listOf(1280, 960, 720, 480, 320)) {
+    for (pixels in listOf(2048, 1600, 1280, 960, 720, 480, 320)) {
         val bitmap = try {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(data))) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE // compress reads the pixels

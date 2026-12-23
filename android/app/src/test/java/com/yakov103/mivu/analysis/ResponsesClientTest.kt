@@ -68,6 +68,14 @@ class ResponsesClientTest {
         assertEquals("data:image/jpeg;base64,AQID", part.getString("image_url"))
     }
 
+    @Test fun coachPhotosAskForHighDetail() {
+        reply = fixture("text-ok.sse")
+        runBlocking { client.respond("m", listOf(CoachInferenceInput.Message(CoachInferenceInput.Role.user, "Synthetic label",
+            listOf(byteArrayOf(-1, -40, -1, 0)))), null, "tok") }
+        val part = JSONObject(seenBody).getJSONArray("input").getJSONObject(0).getJSONArray("content").getJSONObject(1)
+        assertEquals("high", part.getString("detail"))
+    }
+
     @Test fun textOk() { reply = fixture("text-ok.sse"); assertEquals("Synthetic result", run().text) }
 
     @Test fun terminalShapes() {

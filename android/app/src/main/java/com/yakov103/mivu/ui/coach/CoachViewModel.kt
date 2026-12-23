@@ -8,16 +8,16 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.channels.BufferOverflow
 import android.database.SQLException
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.yakov103.mivu.analysis.ResponsesClient
+import com.yakov103.mivu.R
 import com.yakov103.mivu.coach.CoachActivity
 import com.yakov103.mivu.coach.CoachEngine
 import com.yakov103.mivu.coach.CoachError
 import com.yakov103.mivu.coach.CoachReplyLines
-import com.yakov103.mivu.connection.SessionError
 import com.yakov103.mivu.diary.CoachTurn
 import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.MealPhoto
@@ -159,24 +159,36 @@ internal fun DiaryDatabase.loggingLine(): String? = read { tx ->
 
 /** iOS `CoachViewModel.message(for:)`, each string verbatim ("iPhone" becomes "phone" where it appears). */
 fun coachMessage(error: Throwable): String = when {
-    error == ResponsesClient.Failure.UsageUnavailable -> "ChatGPT is busy right now. Your message is saved; try again soon."
-    CoachEngine.isTransient(error) -> "You're offline. Your message is saved and I'll reply when you're back online."
-    error is CancellationException || error == SessionError.SessionChanged -> "The connection changed. Your message is saved; tap Try again."
-    error == ResponsesClient.Failure.QuotaReached -> "You've reached your ChatGPT usage limit. Your message is saved; see Manage usage in Settings."
     error == DiaryError.UndoExpired -> "Undo is no longer available."
     error == DiaryError.StaleRevision -> "Something changed while I was working. Check it, then try again."
     error == DiaryError.InvalidAmountUnitChange -> error.message.orEmpty()
     error == DiaryError.AmbiguousDay -> "Which day is this for?"
     error == CoachError.UngroundedConfirmation -> "I need a little more detail to log that."
     error is SQLException -> "Couldn't save that. Your message is kept; tap Try again." // iOS DiaryError.persistenceFailed
-    else -> "Something went wrong. Your message is saved; tap Try again."
+    else -> "Something went wrong. Your message is saved."
 }
+
+/**
+ * Why the turn's last run failed, from its stored failure code, for the line under Pip's "That one didn’t go through." It reads
+ * the turn rather than the worker's last error, so a later success never leaves an old error showing (iOS #221). Null for
+ * on-device failures, which the message's own status already explains.
+ */
+@StringRes internal fun coachFailureDetail(reason: String?): Int? = when {
+    reason == null || reason.startsWith("OnDevice.") -> null
+    reason == "ResponsesClient.Failure.UsageUnavailable" || reason == "ResponsesClient.Failure.IncompleteResponse" ||
+        BUSY.matches(reason) -> R.string.coach_failure_busy
+    reason == "ResponsesClient.Failure.QuotaReached" -> R.string.coach_failure_quota
+    else -> R.string.coach_failure_other
+}
+
+private val BUSY = Regex("""(ResponsesClient\.Failure\.Http|SessionError\.ProviderFailure)\((5\d\d|408)\)""")
 
 private val RECOVERY = setOf(CoachTurnState.needsRetry, CoachTurnState.waitingForConnection, CoachTurnState.waitingForNetwork,
     CoachTurnState.needsClarification)
 
 /** What Pip's bubble reads from the model: the work in progress and the latest exchange's turn. */
-data class PipState(val processing: Boolean, val withPhotos: Boolean, val recovery: Boolean, val turnID: UUID?, val turnState: CoachTurnState?)
+data class PipState(val processing: Boolean, val withPhotos: Boolean, val recovery: Boolean, val turnID: UUID?, val turnState: CoachTurnState?,
+    val failureReason: String? = null)
 
 class CoachViewModel(
     private val repository: DiaryRepository,
@@ -188,6 +200,7 @@ class CoachViewModel(
     private val saved: SavedStateHandle,
     /** Prepares a picked photo as a JPEG file in the draft's folder (`preparePhoto`); off the main thread. */
     private val prepare: (Uri) -> File = { throw IOException("photo import unavailable") },
+    private val tryAgain: (UUID) -> Unit = {},
 ) : ViewModel() {
     private val _saves = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -510,7 +523,7 @@ class CoachViewModel(
         }
     }
 
-    fun retry(turnID: UUID) = viewModelScope.launch { if (act { retryCoachTurn(turnID) }) drain(false) }
+    fun retry(turnID: UUID) = viewModelScope.launch { if (act { retryCoachTurn(turnID) }) { tryAgain(turnID); drain(false) } }
 
     /** iOS `retryMeal`: meal detail's "Retry analysis" reruns the meal's own pending turn; it never captures a new one. */
     fun retryMeal(mealID: UUID): Job = viewModelScope.launch {
@@ -651,7 +664,7 @@ class CoachViewModel(
         val processing = !recovery && (_sending.value || activity.value != null ||
             (connected.value && turn?.state in setOf(CoachTurnState.captured, CoachTurnState.analyzing)))
         val withPhotos = sentWithPhotos && (_sending.value || (photoTurn != null && turn?.id == photoTurn))
-        _pip.value = PipState(processing, withPhotos, recovery, turn?.id, turn?.state)
+        _pip.value = PipState(processing, withPhotos, recovery, turn?.id, turn?.state, turn?.failureReason)
         val output = presentation.resolve(CompanionContext(CompanionSurface.Coach, isTyping = typing && !_sending.value,
             isProcessing = activity.value != null, needsRecovery = recovery, playback, caret))
         _companion.value = output
