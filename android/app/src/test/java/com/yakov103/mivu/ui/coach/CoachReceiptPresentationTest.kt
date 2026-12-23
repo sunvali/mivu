@@ -164,6 +164,8 @@ class CoachReceiptPresentationTest {
 
         val half = saved.meal.copy(submissions = listOf(submission.copy(proposal = AnalysisOutput(1, UUID.randomUUID(), saved.meal.id, submission.id, 2,
             listOf(toast.copy(nutrition = NutritionValues(80.0, 14.0), checks = null))))))
+        val proposal = CoachReceiptPresentation(receipt.copy(submissionState = SubmissionState.awaitingReview), CoachReceiptTarget.Meal(half, "2026-10-24")).itemRows.single()
+        assertEquals("the correction's own card shows what it proposes", emptyList<FoodCheck>() to NutritionValues(80.0, 14.0), proposal.checks to proposal.nutrition)
         val neverSaved = saved.meal.copy(items = emptyList(), revision = 0)
         listOf(CoachReceiptTarget.Meal(half, "2026-10-24") to "a correction not accepted changes nothing",
             CoachReceiptTarget.Meal(neverSaved, "2026-10-24") to "a meal never saved lost no food").forEach { (target, why) ->

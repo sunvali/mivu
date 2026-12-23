@@ -112,9 +112,11 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
 
     val itemRows: List<ItemRow> get() {
         // The meal's marks and groups as they are now: a corrected one must never linger on the card, nor an old one come back once the food is deleted.
-        // A saved food stays as it is until its correction is accepted; a proposed one brings its own. A meal never saved has lost no food.
+        // A saved food stays as it is until its correction is accepted, except on that correction's own card; a proposed one brings its own. A meal never saved has lost no food.
         val live = when (target) {
-            is CoachReceiptTarget.Meal -> (current(target.meal) + target.meal.items).takeIf { target.meal.revision > 0 || it.isNotEmpty() }
+            is CoachReceiptTarget.Meal -> current(target.meal).let {
+                if (receipt.submissionState == SubmissionState.awaitingReview) target.meal.items + it else it + target.meal.items
+            }.takeIf { target.meal.revision > 0 || it.isNotEmpty() }
             CoachReceiptTarget.Unavailable -> emptyList()
             else -> null
         }?.associateBy { it.id }
