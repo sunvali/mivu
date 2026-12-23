@@ -212,7 +212,7 @@ struct DiaryRootView: View {
             Task { await checkForUpdate() }
             await services.syncTimeZone()
             if DiaryLaunch.rollsOverDays { await model.rollOverDay() }
-            resetCompanionProfile()
+            // Pip is set up by the profile and `hasLoaded` changes: this task still sees the launch's inactive phase and would freeze him.
             await services.start(createDefaultProfile: createDefaultProfile)
             await services.startHealth()
             // The first Siri use may have been on a locked phone, where no permission prompt can show.
@@ -1060,7 +1060,11 @@ struct TodayView: View {
         guard parts.count == 3, let date = Calendar.gregorianUTC.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)) else { return value }
         return date.formatted(Date.FormatStyle(calendar: .gregorianUTC, timeZone: .gmt).weekday(.wide).month(.wide).day())
     }
-    private var companionArt: some View {
+    /// Beside Coach his own Pip is right there and the one rig is his, so a second, still Pip is left out.
+    @ViewBuilder private var companionArt: some View {
+        if !isLiveDay { companion }
+    }
+    private var companion: some View {
         // 186 keeps the hero's old height; taller pushes the first meal row under the floating Log meal bar.
         CompanionView(presentation: companionOutput, darkMode: colorScheme == .dark,
                       size: isShort ? 68 : typeSize.isAccessibilitySize ? 144 : 186, runtime: companionRuntime, onTouch: onCompanionTouch)

@@ -32,7 +32,7 @@ struct CoachSidePane: View {
 
     var body: some View {
         NavigationStack {
-            // Pip stays a still image here and Progress shows none, so the rig mounts once.
+            // No Pip here or in Progress: he is alive in the chat beside it, and the rig mounts once.
             TodayView(model: coach.diary, companionOutput: CompanionOutput(pose: .resting, playback: .hidden, reactionID: nil, nextDeadline: nil),
                       companionRuntime: companionRuntime, onCompanionContextChanged: { _ in }, isLiveDay: true)
                 .ignoresSafeArea(.container, edges: .trailing)
