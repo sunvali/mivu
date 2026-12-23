@@ -110,9 +110,10 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
     }
 
     val itemRows: List<ItemRow> get() {
-        // The meal's marks and groups as they are now: a corrected one must never linger on the card, nor an old mark come back once the food is deleted.
+        // The meal's marks and groups as they are now: a corrected one must never linger on the card, nor an old one come back once the food is deleted.
+        // A food still in the meal keeps them while a review waits; a proposed one brings its own.
         val live = when (target) {
-            is CoachReceiptTarget.Meal -> current(target.meal)
+            is CoachReceiptTarget.Meal -> target.meal.items + current(target.meal)
             CoachReceiptTarget.Unavailable -> emptyList()
             else -> null
         }?.associateBy { it.id }
@@ -120,7 +121,7 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
             val now = live?.get(it.itemID)
             ItemRow(it.name, "${plain(it.quantity)} ${it.unit}", it.nutrition?.kcal?.let(::whole) ?: "—",
                 (if (live == null) it.checks else now?.checks).orEmpty().filter { c -> c.label != null },
-                now?.groups ?: it.groups, now?.nutrition ?: it.nutrition ?: NutritionValues())
+                if (live == null) it.groups else now?.groups, (if (live == null) it.nutrition else now?.nutrition) ?: NutritionValues())
         }
     }
 
