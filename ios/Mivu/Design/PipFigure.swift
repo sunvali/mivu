@@ -151,8 +151,9 @@ struct PipSkeleton {
             let spread = min(max(open, 0), 1), curl = (1 - spread) * (1 - grip) * 16
             self[paw].scale = SIMD3(repeating: 1 - 0.3 * grip) // a hand is bigger than a foot
             hang(toes, turn * simd_quatf(angle: curl.radians * side, axis: simd_normalize(simd_cross(offset(paw), SIMD3(0, 0, -1)) * side)))
-            if side > 0 { // the card faces the viewer whatever the wrist does
-                self[.card] = Bone(turn: spin(-14, .up) * spin(6, .away), at: self[paw].at + SIMD3(0.12, 0.42, 0.22), scale: SIMD3(repeating: min(max(c.card, 0), 1.1)))
+            if side > 0 { // the card faces the viewer whatever the wrist does, so it tucks away while his back is turned
+                let facing = min(max((stage.act(SIMD3(0, 0, 1)).z + 0.1) / 0.5, 0), 1)
+                self[.card] = Bone(turn: spin(-14, .up) * spin(6, .away), at: self[paw].at + SIMD3(0.12, 0.42, 0.22), scale: SIMD3(repeating: min(max(c.card, 0), 1.1) * facing))
             }
             // Closed, the toes tuck into a round little paw.
             self[toes].scale = self[paw].scale * simd_mix(SIMD3(0.62, 0.46, 1.45), SIMD3(repeating: 1.04), SIMD3(repeating: spread))

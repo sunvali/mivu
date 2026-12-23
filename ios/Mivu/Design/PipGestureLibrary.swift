@@ -145,13 +145,13 @@ enum PipGestureLibrary {
             $0.at(1.26) { $0.face(6); $0.gaze(0, 0); $0.tilt = 14; $0.wide = 0.5; $0.earLeft = 16; $0.earRight = -6; $0.liftLeft = 0.44; $0.mouthOpen = 0.15 }
             $0.settle(at: 1.8)
         },
-        // Leans into the hand and melts.
+        // Leans into the hand and melts, away from the number beside him on Today.
         PipGesture("patted") {
-            $0.at(0.18) { patted(&$0); $0.tilt = -4 }
-            $0.at(0.50, hearts: 1) { patted(&$0); $0.tilt = 15; $0.x = 0.12; $0.wag = 0.7 }
-            $0.at(0.82) { patted(&$0); $0.tilt = 5; $0.x = 0.04; $0.wag = 0.9 }
-            $0.at(1.14, hearts: 1) { patted(&$0); $0.tilt = 16; $0.x = 0.12; $0.wag = 0.9 }
-            $0.at(1.46) { patted(&$0); $0.tilt = 8; $0.wag = 0.6 }
+            $0.at(0.18) { patted(&$0); $0.tilt = 4 }
+            $0.at(0.50, hearts: 1) { patted(&$0); $0.tilt = -15; $0.x = -0.12; $0.wag = 0.7 }
+            $0.at(0.82) { patted(&$0); $0.tilt = -5; $0.x = -0.04; $0.wag = 0.9 }
+            $0.at(1.14, hearts: 1) { patted(&$0); $0.tilt = -16; $0.x = -0.12; $0.wag = 0.9 }
+            $0.at(1.46) { patted(&$0); $0.tilt = -8; $0.wag = 0.6 }
             $0.settle(at: 2.1)
         },
 
