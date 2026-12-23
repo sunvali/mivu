@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -191,7 +192,7 @@ fun ProgressScreen(
         return
     }
     val snapshot = loaded.snapshot
-    var openLetter by remember { mutableStateOf<WeeklyLetter?>(null) }
+    var openLetter by rememberSaveable { mutableStateOf<WeeklyLetter?>(null) }
     val openPipLetter = { letter: WeeklyLetter -> openLetter = letter; model.markLetterOpened(letter) }
     openLetter?.let { WeeklyLetterSheet(it) { openLetter = null } }
     LazyColumn(

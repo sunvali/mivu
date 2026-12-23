@@ -18,15 +18,15 @@ import kotlinx.serialization.json.Json
 
 // Port of ios/Mivu/Progress/WeeklyLetter.swift.
 
-/** Pip's letter about one finished week. Every count is made here from the diary, never by a model. */
+/** Pip's letter about one finished week. Every count is made here from the diary, never by a model. Serializable so an open letter survives rotation. */
 data class WeeklyLetter(
     /** The week's Monday and Sunday, yyyy-MM-dd. */
     val start: String,
     val end: String,
     /** Two to four facts, then one idea. */
     val lines: List<Line>,
-) {
-    sealed interface Line {
+) : java.io.Serializable {
+    sealed interface Line : java.io.Serializable {
         data class Logged(val days: Int) : Line
         data class LoggedNear(val days: Int, val near: Int) : Line
         data class Favourite(val name: String, val meals: Int) : Line

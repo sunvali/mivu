@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -212,9 +213,10 @@ private fun NoticeRow(notice: PipNotice, onOffer: ((String) -> Unit)?) {
             // A quiet text link under his sentence, so the weigh-in stays the card's one real job.
             val offer = notice.offer(resources)
             if (offer != null && onOffer != null) Row(
-                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                // The touch area reaches past the words; the words stay in line with the sentence.
+                Modifier.offset(x = (-8).dp).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                     .clickable(onClickLabel = stringResource(R.string.pip_offer_action), role = Role.Button) { onOffer(offer.message) }
-                    .testTag("morningPipOffer"),
+                    .padding(horizontal = 8.dp).testTag("morningPipOffer"),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(offer.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary)

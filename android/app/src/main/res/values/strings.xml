@@ -108,6 +108,7 @@
     <string name="pip_letter_idea_fuller">One idea for this week: keep a snack you like within reach.</string>
     <string name="pip_letter_idea_keep_going">Keep going just like this. See you next week!</string>
     <string name="pip_letter_share">Share</string>
+    <string name="pip_letter_share_failed">Couldn’t share the letter. Try again.</string>
     <string name="pip_letter_share_note">The picture leaves out your weight and protein.</string>
     <!-- Sent with the picture of the letter; the Play Store link follows it. -->
     <string name="pip_letter_share_message">Pip wrote me a letter about my week in Mivu. Try it:</string>

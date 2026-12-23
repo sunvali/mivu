@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.progress
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -48,8 +49,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -67,18 +70,20 @@ import com.yakov103.mivu.ui.settings.reportsDirectory
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.MorningKeys
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // Port of ios/Mivu/Progress/WeeklyLetterViews.swift.
 
-/** "Pip wrote you a letter": the content of a card on Progress and of a row in the morning check-in. */
+/** "Pip wrote you a letter": the content of a card on Progress and of a row in the morning check-in, which read it as one button. */
 @Composable
 internal fun WeeklyLetterRow(letter: WeeklyLetter, modifier: Modifier = Modifier) {
-    Row(modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) {}.testTag("pipLetter"), verticalAlignment = Alignment.CenterVertically,
+    Row(modifier.heightIn(min = 48.dp).testTag("pipLetter"), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PipBesideText()
+        // At the largest text sizes the words need the whole row.
+        if (LocalDensity.current.fontScale < 1.5f) PipBesideText()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(R.string.pip_letter_wrote), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             Text(letter.dates, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -87,10 +92,10 @@ internal fun WeeklyLetterRow(letter: WeeklyLetter, modifier: Modifier = Modifier
     }
 }
 
-/** Pip beside his own words; at the largest text sizes the words need the whole row. */
+/** Pip beside his own words. */
 @Composable
 internal fun PipBesideText() {
-    if (LocalDensity.current.fontScale < 1.5f) Image(painterResource(R.drawable.pip_preview), contentDescription = null, Modifier.size(44.dp))
+    Image(painterResource(R.drawable.pip_preview), contentDescription = null, Modifier.size(44.dp))
 }
 
 /** The letter, with Share. */
@@ -101,6 +106,7 @@ internal fun WeeklyLetterSheet(letter: WeeklyLetter, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val picture = rememberGraphicsLayer()
     var sharing by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     val unit = remember { DiaryRepository.preferences(context).getString(MorningKeys.UNIT, null) ?: "kg" }
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.background) {
@@ -112,14 +118,18 @@ internal fun WeeklyLetterSheet(letter: WeeklyLetter, onDismiss: () -> Unit) {
             WeeklyLetterPaper(letter.dates, letter.lines, unit, page)
             Button({
                 sharing = true
-                scope.launch { try { share(context, picture) } finally { sharing = false } }
+                failed = false
+                scope.launch {
+                    try { share(context, picture) } catch (e: CancellationException) { throw e } catch (_: Exception) { failed = true } finally { sharing = false }
+                }
             }, page.fillMaxWidth().heightIn(min = 48.dp).testTag("sharePipLetter"), enabled = !sharing) {
                 Icon(painterResource(R.drawable.ic_share), contentDescription = null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.pip_letter_share))
             }
-            Text(stringResource(R.string.pip_letter_share_note), page, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Text(stringResource(if (failed) R.string.pip_letter_share_failed else R.string.pip_letter_share_note),
+                page.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall,
+                color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
     }
 }
@@ -187,5 +197,6 @@ private suspend fun share(context: Context, picture: GraphicsLayer) {
     val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
         .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.pip_letter_share_message) + " " + MivuLinks.SHARE_LETTER_URL)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    send.clipData = ClipData.newRawUri(null, uri) // lets the share sheet itself show the picture
     context.startActivity(Intent.createChooser(send, null))
 }

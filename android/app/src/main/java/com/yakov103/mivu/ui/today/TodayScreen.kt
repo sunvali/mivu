@@ -150,7 +150,7 @@ fun TodayScreen(
     val scope = rememberCoroutineScope()
     val offerID by rememberSaveable(state.activeDayID) { mutableStateOf(UUID.randomUUID().toString()) }
     val offerFailed = stringResource(R.string.pip_offer_failed)
-    var openLetter by remember { mutableStateOf<WeeklyLetter?>(null) }
+    var openLetter by rememberSaveable { mutableStateOf<WeeklyLetter?>(null) }
     openLetter?.let { WeeklyLetterSheet(it) { openLetter = null } }
     // As iOS safeAreaBar: the bar floats over the list, which pads its end by the bar's height and fades into it.
     var barHeight by remember { mutableStateOf(0.dp) }

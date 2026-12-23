@@ -11,11 +11,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -149,9 +151,14 @@ class PipObservationsScreenTest {
     }
 
     @Test fun progressLeadsWithTheLetterUntilItIsOpened() {
-        show { ProgressScreen(ProgressViewModel(repository, profileID), {}, {}, {}) }
+        val restoration = StateRestorationTester(compose)
+        val model = ProgressViewModel(repository, profileID)
+        restoration.setContent { MivuTheme { Surface { ProgressScreen(model, {}, {}, {}) } } }
         waitFor("pipLetter")
-        compose.onNodeWithTag("pipLetter", useUnmergedTree = true).assertIsDisplayed().performClick()
+        // TalkBack reads the card as one button.
+        compose.onNodeWithText("Pip wrote you a letter").assertHasClickAction().assertTextContains("–", substring = true).performClick()
+        waitFor("pipLetterText")
+        restoration.emulateSavedInstanceStateRestore() // a rotation keeps the letter open
         waitFor("pipLetterText")
         waitGone("pipLetter")
         androidx.test.espresso.Espresso.pressBack()
@@ -169,7 +176,8 @@ class PipObservationsScreenTest {
         val monitor = Instrumentation.ActivityMonitor(IntentFilter(Intent.ACTION_CHOOSER), null, true)
         instrumentation.addMonitor(monitor)
         try {
-            show(fontScale = 2f) { ProgressScreen(ProgressViewModel(repository, profileID), {}, {}, {}) }
+            val model = ProgressViewModel(repository, profileID)
+            show(fontScale = 2f) { ProgressScreen(model, {}, {}, {}) }
             waitFor("pipLetter")
             compose.onNodeWithTag("pipLetter", useUnmergedTree = true).performClick()
             waitFor("sharePipLetter")
