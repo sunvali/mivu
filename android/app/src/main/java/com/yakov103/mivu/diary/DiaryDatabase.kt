@@ -234,13 +234,24 @@ class DiaryDatabase private constructor(private val db: SQLiteDatabase, private 
             changed = true
         }
 
-        fun putDay(day: TrackingDay) {
-            // Manual acceptances name their day's date and zone: re-check the meals that target this day.
+        fun putDay(day: TrackingDay) = putDays(listOf(day))
+
+        /** Upserts distinct days with one check of the diary, however many there are. */
+        fun putDays(days: List<TrackingDay>) {
+            if (days.isEmpty()) return
+            val ids = days.map { it.id }.toSet()
+            // Manual acceptances name their day's date and zone: re-check the meals that target these days.
             val targeting = records("submission", MealSubmission.serializer())
-                .filter { (_, sub) -> sub.manualAcceptance?.let { targetDay(it.target).first == day.id } == true }
+                .filter { (_, sub) -> sub.manualAcceptance?.let { targetDay(it.target).first in ids } == true }
                 .mapNotNull { it.first.parent }.distinct().mapNotNull { meal(UUID.fromString(it)) }
-            verify(pending, days = days().filter { it.id != day.id } + day, meals = targeting)
-            put("day", day.id.key, day, TrackingDay.serializer())
+            verify(pending, days = days().filter { it.id !in ids } + days, meals = targeting)
+            days.forEach { put("day", it.id.key, it, TrackingDay.serializer()) }
+            changed = true
+        }
+
+        /** Removes a day row nothing refers to; the caller checks its records, the chat and the meals that name it. */
+        internal fun removeDay(id: UUID) {
+            db.delete("day", "id = ?", arrayOf(id.key))
             changed = true
         }
 
@@ -310,14 +321,25 @@ class DiaryDatabase private constructor(private val db: SQLiteDatabase, private 
         fun updateCoachTurn(
             turnID: UUID, state: CoachTurnState, assistantText: String?, question: CoachQuestion? = null,
             incomplete: Boolean? = null, needsDayChoice: Boolean = false, failureReason: String? = null,
-            picks: List<CoachPick>? = null,
+            picks: List<CoachPick>? = null, dayReview: DayReview? = null,
         ) {
             val stored = coachTurnWithoutPhotos(turnID) ?: throw DiaryError.NotFound
             val turn = stored.copy(state = state, assistantText = assistantText,
                 question = question, incomplete = incomplete, failureReason = failureReason?.utf8Prefix(200),
                 needsDayChoice = if (state == CoachTurnState.needsClarification && needsDayChoice) true else null,
                 // A completed reply's cards are history: no caller drops them by leaving them out. Any other state starts clean.
-                picks = if (state == CoachTurnState.completed) picks ?: stored.picks else null)
+                picks = if (state == CoachTurnState.completed) picks ?: stored.picks else null,
+                // A committed skip stays with its undo, whatever the reply or a retry does next.
+                dayReview = if (stored.dayReview?.outcome != null) stored.dayReview
+                    else if (state == CoachTurnState.completed) dayReview ?: stored.dayReview else null)
+            putTurnRow(turn)
+        }
+
+        /** Stores what a turn listed or skipped (DayReview.kt). */
+        internal fun putDayReview(turnID: UUID, review: DayReview) =
+            putTurnRow((coachTurnWithoutPhotos(turnID) ?: throw DiaryError.NotFound).copy(dayReview = review))
+
+        private fun putTurnRow(turn: CoachTurn) {
             verify(pending, turns = listOf(turn.copy(photoIDs = emptyList())))
             put("coach_turn", turn.id.key, turn, CoachTurn.serializer())
             changed = true

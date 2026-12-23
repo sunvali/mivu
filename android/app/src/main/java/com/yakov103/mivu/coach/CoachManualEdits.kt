@@ -4,6 +4,7 @@ import com.yakov103.mivu.diary.CoachDestination
 import com.yakov103.mivu.diary.CoachReceipt
 import com.yakov103.mivu.diary.DayCompleteness
 import com.yakov103.mivu.diary.FoodGroup
+import com.yakov103.mivu.diary.DayReview
 import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.PhotoRole
@@ -49,6 +50,8 @@ sealed interface CoachManualEdit {
     data class Preferences(val timezone: String?, val text: String?, val revision: Int, val dietOn: List<String> = emptyList(), val dietOff: List<String> = emptyList()) : CoachManualEdit
     data class StartDay(val revision: Int) : CoachManualEdit
     data class Coverage(val date: String, val completeness: DayCompleteness) : CoachManualEdit
+    /** Null dates mean the last 30 days; without [onlyUnfinished] every day of the period is skipped. */
+    data class SkipDays(val from: String?, val to: String?, val onlyUnfinished: Boolean, val keep: List<String>) : CoachManualEdit
     data class Undo(val operationKey: String) : CoachManualEdit
     data class Open(val destination: CoachDestination) : CoachManualEdit
 
@@ -69,6 +72,7 @@ sealed interface CoachManualEdit {
         is Preferences -> "update_preferences"
         is StartDay -> "start_day"
         is Coverage -> "set_day_coverage/$date"
+        is SkipDays -> "skip_days/${from ?: "recent"}/${to ?: "recent"}/${if (onlyUnfinished) "unfinished" else "all"}"
         is Undo -> "undo/$operationKey"
         is Open -> "open_settings/${destination.name}"
     }
@@ -279,13 +283,24 @@ internal fun parseManual(call: CoachToolCall, args: CoachTools.Args, meals: List
             val skipped = bool("skipped") ?: invalid()
             CoachManualEdit.Coverage(date("local_date"), if (skipped) DayCompleteness.untracked else DayCompleteness.unknown)
         }
+        "skip_days" -> {
+            args.keys(setOf("only_unfinished", "from_date", "to_date", "keep_dates"), setOf("only_unfinished"))
+            val only = bool("only_unfinished") ?: invalid()
+            val (from, to) = CoachTools.dayPeriod(args)
+            if (!only && (from == null || to == null)) invalid()
+            val keep = if (!optional("keep_dates")) emptyList() else {
+                (args["keep_dates"] as? JsonArray)?.map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content ?: invalid() } ?: invalid()
+            }
+            if (keep.size > DayReview.MAXIMUM_DAYS || !keep.all(::validLocalDate)) invalid()
+            CoachManualEdit.SkipDays(from, to, only, keep.distinct().sorted())
+        }
         "undo_change" -> {
             args.keys(setOf("operation_key"), setOf("operation_key"))
             val key = string("operation_key")
             // Swift's split drops empty pieces; a leading "/" fails the UUID check either way.
             val parts = key.split("/", limit = 2)
             val food = listOf("food/", "correct/", "edit_item/", "append_food/", "delete_item/", "scale_meal/",
-                "delete_meal/", "delete_photo/", "delete_weight/", "delete_workout/", "undo/")
+                "delete_meal/", "delete_photo/", "delete_weight/", "delete_workout/", "undo/", "skip_days")
             if (parts.size != 2 || swiftUUID(parts[0]) == null || food.none { parts[1].startsWith(it) }) invalid()
             CoachManualEdit.Undo(key)
         }

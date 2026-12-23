@@ -205,6 +205,7 @@ private fun validateTurn(turn: CoachTurn, s: DiarySnapshot, dayIds: Set<UUID>): 
             (turn.pendingMealRevision?.let { it >= 0 } ?: true) && (turn.failureReason?.let { it.utf8Size() <= 200 } ?: true) &&
             // The spare 32 bytes: Kotlin writes 520.0 where iOS wrote 520, and an iOS card at its limit must still import.
             (turn.picks?.let { isValidPicks(it, spare = 32) } ?: true) &&
+            turn.dayReview?.isValid != false &&
             (turn.submissionManifest?.reply?.let { it.excerpt.atMost(280) && !it.excerpt.blankLikeSwift() } ?: true),
         "coach turn",
     )

@@ -108,7 +108,7 @@ private fun DiaryDatabase.Tx.coachRead(turnID: UUID, command: CoachCommand): Str
     is CoachCommand.Goals -> coachJSON(Goals.serializer(), Goals(exactGoal(command.date), effectiveGoal(command.date), head.revision.toInt()))
     is CoachCommand.Preferences -> coachJSON(Preferences.serializer(), Preferences(head.profile, head.revision.toInt()))
     is CoachCommand.Lookup -> COACH_LOOKUP_UNAVAILABLE
-    is CoachCommand.Clarification, is CoachCommand.SetModel, is CoachCommand.Suggest, is CoachCommand.Write -> throw CoachError.InvalidArguments
+    is CoachCommand.Clarification, is CoachCommand.SetModel, is CoachCommand.Suggest, is CoachCommand.ReviewDays, is CoachCommand.Write -> throw CoachError.InvalidArguments
 }
 
 private const val DAY_DATE = "json_extract(CAST(d.payload AS TEXT), '$.localDate')"

@@ -7,7 +7,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 // Ports of iOS diaryWeek (DiaryDatabaseScreenQueries.swift:43), daySummary (DiaryDatabaseMealMutations.swift:238),
-// dayProjection (:224), setCompleteness (:133) and ProgressAnalytics.status (ProgressAnalytics.swift:70).
+// dayProjection (:224), setCompleteness (:133, here setSkipped) and ProgressAnalytics.status (ProgressAnalytics.swift:70).
 // Meals are read without photo bytes.
 
 @Serializable enum class DayStatus { @SerialName("open") Open, @SerialName("closed") Closed, @SerialName("skipped") Skipped }
@@ -111,8 +111,14 @@ fun DiaryDatabase.earliestRecordDate(): String? = read { it.earliestRecordDate()
 
 fun DiaryDatabase.Tx.earliestRecordDate(): String? = days().minOfOrNull { it.localDate }
 
-fun DiaryDatabase.setCompleteness(dayID: UUID, completeness: DayCompleteness, expectedRevision: Long) {
-    transaction(expectedRevision) { tx -> tx.putDay(tx.trackingDay(dayID).copy(completeness = completeness)) }
+/** Counting a day with food again says it was real, so Coach does not offer to skip it next time. */
+internal fun DiaryDatabase.Tx.countedAgain(dayID: UUID) =
+    if (dayMeals(dayID).any { it.revision > 0 }) DayCompleteness.complete else DayCompleteness.unknown
+
+fun DiaryDatabase.setSkipped(dayID: UUID, skip: Boolean, expectedRevision: Long) {
+    transaction(expectedRevision) { tx ->
+        tx.putDay(tx.trackingDay(dayID).copy(completeness = if (skip) DayCompleteness.untracked else tx.countedAgain(dayID)))
+    }
 }
 
 /**

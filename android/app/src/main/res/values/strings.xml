@@ -78,6 +78,11 @@
         <item>Saturdays usually come in well under for you.</item>
         <item>Sundays usually come in well under for you.</item>
     </string-array>
+    <!-- Shown for 3 or more days. -->
+    <plurals name="pip_notice_half_logged">
+        <item quantity="one">%1$d recent day has very little logged. Leave it out of your averages?</item>
+        <item quantity="other">%1$d recent days have very little logged. Leave them out of your averages?</item>
+    </plurals>
     <string name="pip_notice_late_dinners">Your last meal came after 9:30 pm on %1$d days this week.</string>
     <string name="pip_notice_late_first_meal">Your first meal came after 1 pm on %1$d days this week.</string>
     <string name="pip_notice_protein_short">Protein came in short on %1$d of your last %2$d logged days.</string>
@@ -94,6 +99,10 @@
     <string name="pip_offer_late_dinners_message">My last meal has been running late this week. Give me an idea for an earlier dinner.</string>
     <string name="pip_offer_late_first_meal">A quick earlier option</string>
     <string name="pip_offer_late_first_meal_message">My first meal has been coming late this week. Suggest a quick earlier option.</string>
+    <string name="pip_offer_welcome_back">Skip the days I missed</string>
+    <string name="pip_offer_welcome_back_message">Show me the days I missed or only half logged, so I can skip them.</string>
+    <string name="pip_offer_half_logged">Choose days to skip</string>
+    <string name="pip_offer_half_logged_message">Show me my recent days that look half logged, so I can choose which to skip.</string>
     <string name="pip_offer_protein_short">Easy ways to add protein</string>
     <string name="pip_offer_protein_short_message">My protein has been short of my target lately. Give me easy ways to add some.</string>
     <!-- TalkBack: what tapping Pip's offer does, "Double-tap to …". -->
@@ -137,6 +146,46 @@
     <string name="coach_photo_attached">Attached photo %1$d</string>
     <string name="coach_photo_retake">Retake photo %1$d</string>
     <string name="coach_photo_remove">Remove photo %1$d</string>
+    <!-- Coach's card of days with little or nothing logged. A skipped day keeps its food but stays out of averages. -->
+    <string name="days_to_skip">Days to skip</string>
+    <string name="days_undone">Undone. These days count again.</string>
+    <plurals name="day_meals">
+        <item quantity="one">%1$d meal</item>
+        <item quantity="other">%1$d meals</item>
+    </plurals>
+    <!-- %1$s is "2 meals", %2$s a calorie amount. -->
+    <string name="day_meals_kcal">%1$s · %2$s kcal</string>
+    <!-- The button under a shortened list of half-logged days. -->
+    <plurals name="days_show_all">
+        <item quantity="one">Show all %1$d day</item>
+        <item quantity="other">Show all %1$d days</item>
+    </plurals>
+    <plurals name="days_nothing_logged">
+        <item quantity="one">%1$d day with nothing logged</item>
+        <item quantity="other">%1$d days with nothing logged</item>
+    </plurals>
+    <!-- The button that keeps the ticked days out of averages. -->
+    <plurals name="days_skip">
+        <item quantity="one">Skip %1$d day</item>
+        <item quantity="other">Skip %1$d days</item>
+    </plurals>
+    <!-- The same button when the person unticked every day: they all stay in the averages. -->
+    <string name="days_count_all">Count all these days</string>
+    <string name="days_skip_note">Your meals stay in the Diary. Skipped days don\'t count in your averages.</string>
+    <plurals name="days_skipped">
+        <item quantity="one">Skipped %1$d day</item>
+        <item quantity="other">Skipped %1$d days</item>
+    </plurals>
+    <string name="days_stay_counted">These days stay counted</string>
+    <string name="days_settled">These days are already settled</string>
+    <!-- Both are calorie amounts, before and after skipping half-logged days. -->
+    <string name="days_average">Your 30-day average went from %1$s to %2$s kcal.</string>
+    <string name="days_meals_stay">Your meals stay in the Diary.</string>
+    <!-- TalkBack: what tapping a day does, read as "Double tap to ...". -->
+    <string name="days_hint_skip">leave this out of your averages</string>
+    <string name="days_hint_count">count this in your averages</string>
+    <!-- TalkBack: the Undo button on the card of skipped days. -->
+    <string name="days_undo_spoken">Undo, count these days again</string>
     <!-- Coach quick prompts: chips above the message box. An ellipsis means the chip fills the box for the person to finish;
          a question is sent as it reads. Keep titles to about 18 characters. -->
     <string name="prompt_log_breakfast">Log breakfast…</string>

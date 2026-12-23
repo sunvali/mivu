@@ -48,7 +48,9 @@ class DiaryReport(snapshot: DiarySnapshot, from: String?, through: String?) {
             if (!inRange(localDate)) null
             else Weight(localDate, if (entry.timePrecision == MealTimePrecision.dateOnly) "" else clock(entry.measuredAt, zone), entry)
         }.sortedBy { it.entry.measuredAt }
-        days = snapshot.days.filter { inRange(it.localDate) }.sortedBy { it.localDate }.map { day ->
+        val filled = (snapshot.meals.map { it.dayID } + snapshot.weights.mapNotNull { it.dayID } + snapshot.workouts.map { it.dayID }).toSet()
+        // A skipped day with nothing in it would only print an empty row.
+        days = snapshot.days.filter { inRange(it.localDate) && (it.completeness != DayCompleteness.untracked || it.id in filled) }.sortedBy { it.localDate }.map { day ->
             val dayMeals = snapshot.meals.filter { it.dayID == day.id }
             val meals = dayMeals.filter { it.revision > 0 }.sortedBy { it.eatenAt }.map { meal ->
                 val name = meal.items.joinToString(", ") { it.name }

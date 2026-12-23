@@ -74,14 +74,21 @@ class DiaryQueriesTest {
         assertEquals(listOf(early.id, late.id), db.dayDetail(d.id).meals.map { it.id })
     }
 
-    @Test fun setCompletenessBumpsRevisionAndChangesStatus() {
+    @Test fun setSkippedBumpsRevisionAndChangesStatus() {
         val d = addDay("2026-10-21")
         val before = db.head().revision
-        db.setCompleteness(d.id, DayCompleteness.untracked, before)
+        db.setSkipped(d.id, true, before)
         assertEquals(before + 1, db.head().revision)
         val day = db.dayDetail(d.id).day
         assertEquals(DayCompleteness.untracked, day.completeness)
         assertEquals(DayStatus.Skipped, dayStatus(listOf(day), db.head().activeDayID, hasSavedFood = false))
+        // Counted again: an empty day waits to be judged, a day with food is remembered as real.
+        db.setSkipped(d.id, false, db.head().revision)
+        assertEquals(DayCompleteness.unknown, db.dayDetail(d.id).day.completeness)
+        addMeal(d, 1, items = listOf(item(200.0)))
+        db.setSkipped(d.id, true, db.head().revision)
+        db.setSkipped(d.id, false, db.head().revision)
+        assertEquals(DayCompleteness.complete, db.dayDetail(d.id).day.completeness)
     }
 
     // iOS ManualNutritionTransactionTests/recentFoodsAreNewestSavedItemsOncePerName.

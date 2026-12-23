@@ -55,6 +55,8 @@ data class CoachTurn(
     val failureReason: String? = null,
     /** Options Pip suggested in this reply, shown as cards; written once, when the turn completes. */
     val picks: List<CoachPick>? = null,
+    /** Missed or half-logged days this reply listed or skipped; only a skip and its undo change it later. */
+    val dayReview: DayReview? = null,
 )
 
 /**

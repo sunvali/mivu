@@ -97,6 +97,7 @@ import com.yakov103.mivu.diary.CoachReceiptTarget
 import com.yakov103.mivu.diary.CoachReply
 import com.yakov103.mivu.diary.CoachTurn
 import com.yakov103.mivu.diary.CoachTurnState
+import com.yakov103.mivu.diary.DayReview
 import com.yakov103.mivu.diary.diaryDateLabel
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.decode
@@ -125,6 +126,10 @@ class CoachRowActions(
     val openQuote: (com.yakov103.mivu.diary.CoachReply) -> Unit = {},
     /** A receipt's handoff link: only Settings and the ChatGPT connection exist on Android. */
     val openDestination: (CoachDestination) -> Unit = {},
+    /** The card of missed days: unticks (or ticks again) days, skips the ticked ones, and undoes that skip. */
+    val keepDays: (UUID, List<String>, Boolean) -> Unit = { _, _, _ -> },
+    val skipDays: (UUID) -> Unit = {},
+    val undoSkip: (UUID) -> Unit = {},
     /** Report this problem under a turn that needs a retry. */
     val reportProblem: (CoachTurnState) -> Unit = {},
     /** "I had this" on one of Pip's picks: sends the message as a reply to that turn. */
@@ -141,6 +146,8 @@ fun CoachExchangeRow(
     actions: CoachRowActions,
     watching: Boolean = false,
     undoing: Set<String> = emptySet(),
+    /** Days the person unticked on this exchange's card of missed days. */
+    keptDays: Set<String> = emptySet(),
     highlighted: Boolean = false,
     provider: CoachProvider = CoachProvider.chatGPT,
     account: AccountState = AccountState.connected,
@@ -184,6 +191,10 @@ fun CoachExchangeRow(
                 }
                 // Logging goes through Coach as a reply to this message, so the option's numbers stay in context.
                 turn.picks?.let { picks -> CoachPicksCards(picks, turn.resolvedDayID ?: turn.activeDayID, watching, if (isLatest) ({ actions.had(turn, it) }) else null) }
+                turn.dayReview?.let { review ->
+                    CoachDayReviewCard(review, keptDays, changing = DayReview.operationKey(turn.id) in undoing,
+                        onKeep = { dates, keep -> actions.keepDays(turn.id, dates, keep) }, onSkip = { actions.skipDays(turn.id) }, onUndo = { actions.undoSkip(turn.id) })
+                }
                 if (options != null) OptionAnswers(turn, parts.second, options, isLatest, actions)
                 // iOS turnActions: one link per handoff destination, in CoachDestination order.
                 LINKS.filterKeys { d -> exchange.receipts.any { it.destination == d } }.forEach { (destination, title) ->

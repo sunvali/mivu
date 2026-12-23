@@ -1,6 +1,7 @@
 package com.yakov103.mivu.coach
 
 import com.yakov103.mivu.diary.DayCompleteness
+import com.yakov103.mivu.diary.DayReview
 import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryError
 import com.yakov103.mivu.diary.FoodItem
@@ -98,6 +99,7 @@ internal fun swiftRounded(value: Double) = sign(value) * floor(abs(value) + 0.5)
 fun DiaryDatabase.coachCommittedSummary(turnID: UUID): String = read { tx ->
     val turn = tx.coachTurnWithoutPhotos(turnID) ?: throw DiaryError.NotFound
     val summaries = mutableListOf<String>()
+    var skipsTold = false
     fun number(value: Double) = BigDecimal(value.toString()).stripTrailingZeros().toPlainString()
     fun known(items: List<FoodItem>) = swiftRounded(items.mapNotNull { it.nutrition.kcal }.sum()).toInt()
     for (receipt in turn.receipts) {
@@ -106,6 +108,7 @@ fun DiaryDatabase.coachCommittedSummary(turnID: UUID): String = read { tx ->
         if (undo >= 0) {
             // An undone log has no meal left, so its names come from the original receipt.
             val key = receipt.operationKey.substring(undo + "/undo/".length)
+            if (DayReview.turnID(key) != null) { summaries += "Undone. Those days count again."; continue }
             val names = if (receipt.mealID != null) tx.mealWithoutPhotoBytes(receipt.mealID)?.items?.map { it.name }.orEmpty()
             else swiftUUID(key.take(36))?.let { tx.coachTurnWithoutPhotos(it) }?.receipts?.firstOrNull { it.operationKey == key }
                 ?.let { coachCommittedReceipt(it).items.map { item -> item.name } }.orEmpty()
@@ -162,6 +165,17 @@ fun DiaryDatabase.coachCommittedSummary(turnID: UUID): String = read { tx ->
             }
             receipt.destination != null -> summaries += "Use the Settings link to continue."
             "/update_preferences" in key -> summaries += "Your preferences are updated."
+            "/skip_days/" in key -> {
+                // Two periods in one message share one card, so one sentence covers both.
+                if (skipsTold) continue
+                skipsTold = true
+                val count = turn.dayReview?.outcome?.skipped?.size ?: 0
+                summaries += when (count) {
+                    0 -> "There were no days to skip there."
+                    1 -> "Done. 1 day no longer counts in your averages."
+                    else -> "Done. $count days no longer count in your averages."
+                }
+            }
             receipt.dayID != null -> {
                 val day = tx.trackingDay(receipt.dayID)
                 summaries += "Marked ${CoachReplyLines.shortDate(day.localDate)} as ${if (day.completeness == DayCompleteness.untracked) "skipped" else "counted"}."

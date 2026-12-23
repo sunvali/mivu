@@ -34,6 +34,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -58,6 +59,7 @@ import com.yakov103.mivu.diary.CoachSubmissionPayload
 import com.yakov103.mivu.diary.CoachTurn
 import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DiaryMeal
+import com.yakov103.mivu.diary.DayReview
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.GoalRecord
@@ -249,6 +251,25 @@ class ContractShots {
     @Test fun noticeUpgradedDark() = notice(ModelNotice.Kind.Upgraded, true, 1f, "notice-upgraded-dark")
     @Test fun noticeUpgradedFont2() = notice(ModelNotice.Kind.Upgraded, false, 2f, "notice-upgraded-font2")
     @Test fun noticeReanswering() = notice(ModelNotice.Kind.Reanswering, false, 1f, "notice-reanswering-light")
+
+    // ---- 0c. days to skip
+    private fun days(dark: Boolean, scale: Float, name: String, outcome: Boolean = false, undone: Boolean? = null) {
+        val open = LocalDate.now(ZoneId.systemDefault())
+        val days = (12 downTo 1).map { DayReview.Day(open.minusDays(it.toLong()).toString(), if (it > 5) 1 + it % 2 else 0, if (it > 5) 180.0 + 60 * it else null) }
+        val done = DayReview.Outcome(days.drop(1).map { it.localDate }, listOf(days[0].localDate), averageBefore = 1_412.0, averageAfter = 1_986.0)
+        val t = turn("Show me the days I missed or only half logged, so I can skip them.")
+        db().transaction(null) { it.finishCoachTurn(t.id, "In the last 2 weeks, 12 days have little or nothing logged. Untick any that were real.",
+            dayReview = DayReview(days.first().localDate, days.last().localDate, days, done.takeIf { outcome }, undone)) }
+        coach(dark, scale); waitForTag("coachDayReview"); Thread.sleep(500); shot(name)
+        if (scale > 1f) { compose.onNodeWithTag(if (outcome) "coachDayReviewUndo" else "coachDayReviewSkip").performScrollTo(); shot("$name-end") }
+    }
+    @Test fun daysLight() = days(false, 1f, "days-light")
+    @Test fun daysDark() = days(true, 1f, "days-dark")
+    @Test fun daysFont2() = days(false, 2f, "days-font2")
+    @Test fun daysDoneLight() = days(false, 1f, "days-done-light", outcome = true)
+    @Test fun daysDoneDark() = days(true, 1f, "days-done-dark", outcome = true)
+    @Test fun daysDoneFont2() = days(false, 2f, "days-done-font2", outcome = true)
+    @Test fun daysUndone() = days(false, 1f, "days-undone", undone = true)
 
     // ---- 1. option chips
     private fun seedOptionQuestion() {

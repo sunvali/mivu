@@ -13,6 +13,7 @@ import com.yakov103.mivu.diary.CoachSubmissionPayload
 import com.yakov103.mivu.diary.CoachTurn
 import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DiaryArchive
+import com.yakov103.mivu.diary.DayReview
 import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryProfile
 import com.yakov103.mivu.diary.FoodCheck
@@ -134,7 +135,7 @@ class CoachEngineTest {
         val meal = db.snapshot().meals.single()
         assertEquals(listOf("fixture-model"), meal.items.map { it.estimatedBy })
         val first = script.inputs[0]
-        assertEquals(CoachInferenceInput.Message(CoachInferenceInput.Role.developer, CoachEngine.STABLE_RULES + CoachPicks.INSTRUCTION), first[0])
+        assertEquals(CoachInferenceInput.Message(CoachInferenceInput.Role.developer, CoachEngine.STABLE_RULES + DayReview.INSTRUCTION + CoachPicks.INSTRUCTION), first[0])
         assertTrue((first[1] as CoachInferenceInput.Message).text.startsWith("The app language is English. The captured local clock is "))
         assertEquals(CoachInferenceInput.Message(CoachInferenceInput.Role.user, t.text), first.last())
         // The next round replays the call and answers it with the receipt.
@@ -152,7 +153,7 @@ class CoachEngineTest {
         val done = runBlocking { CoachEngine(db, script::infer, pipNotice = { note }).run(t.id) }
         assertEquals("Protein was short on 9 of your last 12 logged days.", done.assistantText)
         val messages = script.inputs[0].filterIsInstance<CoachInferenceInput.Message>()
-        assertEquals("The leading rules stay cacheable", CoachEngine.STABLE_RULES + CoachPicks.INSTRUCTION, messages[0].text)
+        assertEquals("The leading rules stay cacheable", CoachEngine.STABLE_RULES + DayReview.INSTRUCTION + CoachPicks.INSTRUCTION, messages[0].text)
         assertTrue(messages[1].text.contains("Pip's note for the person today: \"$note\" The app computed it from their diary; they may not have seen it. Context: "))
         // Without one the message is exactly what it was.
         val plain = Script(result(text = "Nothing yet."))

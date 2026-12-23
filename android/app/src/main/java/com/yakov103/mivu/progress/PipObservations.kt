@@ -12,6 +12,7 @@ import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.TrackingDay
 import com.yakov103.mivu.diary.dayAssignment
+import com.yakov103.mivu.diary.halfLoggedDayCount
 import com.yakov103.mivu.diary.loggedDayCount
 import com.yakov103.mivu.diary.progressRange
 import com.yakov103.mivu.diary.recentMeals
@@ -53,7 +54,7 @@ class PipObservations(private val preferences: SharedPreferences, private val pr
         val day = activeDay(db) ?: return null
         val today = day.localDate
         if (notices.log(profileID).scanned != today && db.dayAssignment(now) is DayAssignment.Existing) {
-            val candidates = candidates(db, today) // a failed read throws here and leaves the day unscanned, so it is tried again
+            val candidates = candidates(db, today, now) // a failed read throws here and leaves the day unscanned, so it is tried again
             val log = notices.log(profileID)
             val chosen = PipNotices.choose(candidates, log.shown, today)
             notices.save(log.copy(scanned = today, shown = log.shown + listOfNotNull(chosen?.let { PipNoticeLog.Shown(today, it) })), profileID)
@@ -88,14 +89,14 @@ class PipObservations(private val preferences: SharedPreferences, private val pr
 
     private fun activeDay(db: DiaryDatabase): TrackingDay? = db.read { tx -> tx.head.activeDayID?.let(tx::day) }
 
-    private fun candidates(db: DiaryDatabase, today: String): List<PipNotice> {
+    private fun candidates(db: DiaryDatabase, today: String, now: Instant): List<PipNotice> {
         val logged = db.loggedDayCount()
         if (logged < PipNotices.MINIMUM_DAYS) return emptyList()
         val yesterday = LocalDate.parse(today).minusDays(1)
         val progress = db.progressRange(yesterday.toString(), 30, includeDailyReports = true)
         val meals = db.recentMeals(yesterday.minusDays(6).toString(), yesterday.toString())
         return PipNotices.candidates(PipNoticeInput(today, progress.dailyReports.orEmpty(), meals, logged,
-            ZoneId.of(db.head().profile.timeZoneID, ZoneId.SHORT_IDS), weekend()))
+            ZoneId.of(db.head().profile.timeZoneID, ZoneId.SHORT_IDS), weekend(), db.halfLoggedDayCount(now)))
     }
 }
 

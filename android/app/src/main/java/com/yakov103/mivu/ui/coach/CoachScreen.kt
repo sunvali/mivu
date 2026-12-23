@@ -72,6 +72,7 @@ import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.ui.coach.CoachHistoryWindow.Direction
 import com.yakov103.mivu.ui.coach.CoachHistoryWindow.EdgeState
 import com.yakov103.mivu.diary.CoachReply
+import com.yakov103.mivu.progress.PipNotice
 import com.yakov103.mivu.ui.today.MorningCheckInCard
 import com.yakov103.mivu.ui.today.TodayViewModel
 import java.util.UUID
@@ -112,6 +113,8 @@ fun CoachScreen(
     val state by model.timeline.collectAsStateWithLifecycle()
     val activity by model.activity.collectAsStateWithLifecycle()
     val undoing by model.undoing.collectAsStateWithLifecycle()
+    val keptDays by model.keptDays.collectAsStateWithLifecycle()
+    val diary by model.promptDiary.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val twoDp = with(LocalDensity.current) { 2.dp.toPx() }
     fun LazyListState.atLatest() = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset < twoDp
@@ -120,7 +123,14 @@ fun CoachScreen(
     val rows = state.exchanges.asReversed()
     val focusRequester = remember { FocusRequester() }
     val tip = rememberReplyTip()
-    val morning = checkIn?.state?.collectAsStateWithLifecycle()?.value?.morning
+    val today = checkIn?.state?.collectAsStateWithLifecycle()?.value
+    // The newest reply is from today and carries the card of missed days.
+    val showsDayReview = state.exchanges.lastOrNull()?.turn?.let { it.dayReview != null && diary?.dayID == (it.resolvedDayID ?: it.activeDayID) } == true
+    // The pinned check-in would cover the list of days someone back from a break came to settle.
+    val morning = today?.morning.takeUnless { showsDayReview }
+    // Asked for in words, the list answers Pip's offer as a tap would, so Today and Coach stop repeating it.
+    val answersOffer = showsDayReview && today?.notice.let { it is PipNotice.WelcomeBack || it is PipNotice.HalfLogged }
+    LaunchedEffect(answersOffer) { if (answersOffer) checkIn?.markPipOfferTapped() }
     // A failed weigh-in save from the bubble, as Today's snackbar.
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(checkIn) { checkIn?.messages?.collect { snackbar.showSnackbar(it, withDismissAction = true) } }
@@ -137,6 +147,7 @@ fun CoachScreen(
                 model.answer(CoachReply.Target.Message(turn.id, fromPip = true), message, turn.assistantText.orEmpty())
                 scope.launch { model.jumpToLatest().join(); listState.scrollToItem(0) }
             },
+            keepDays = model::keepDays, skipDays = { model.skipReviewedDays(it) }, undoSkip = { model.undoDaySkip(it) },
         )
     }
 
@@ -192,6 +203,7 @@ fun CoachScreen(
                 items(rows, key = { it.turn.id }) { exchange ->
                     CoachExchangeRow(exchange, isLatest = exchange.turn.id == state.latestID,
                         activity = activity?.takeIf { it.first == exchange.turn.id }?.second, days = state.days, watching = state.watching, actions = actions, undoing = undoing,
+                        keptDays = keptDays[exchange.turn.id].orEmpty(),
                         highlighted = exchange.turn.id == state.highlighted, provider = connection.provider, account = connection.account)
                 }
             }
@@ -219,9 +231,9 @@ fun CoachScreen(
             // Measured outside imePadding, so the reported height includes the keyboard.
             modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { composerHeight = with(density) { it.height.toDp() } }.imePadding(),
             connection = connection, onAgree = onAgree, onConnect = onConnect, onSeeToday = onSeeToday, onReportProblem = onReportProblem,
-            notice = checkIn?.state?.collectAsStateWithLifecycle()?.value?.notice, onOfferTapped = { checkIn?.markPipOfferTapped() },
+            notice = today?.notice, onOfferTapped = { checkIn?.markPipOfferTapped() },
             onUndoModel = onUndoModel, onDismissModelNotice = onDismissModelNotice, tip = tip,
-            bubble = checkIn?.takeIf { morning != null }?.let { today -> { WeighInBubble(today) { model.updateText("My weight this morning is "); focusRequester.requestFocus() } } })
+            bubble = checkIn?.takeIf { morning != null }?.let { checkIn -> { WeighInBubble(checkIn) { model.updateText("My weight this morning is "); focusRequester.requestFocus() } } })
     }
 }
 

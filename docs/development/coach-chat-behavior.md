@@ -200,9 +200,9 @@ that ends, and a tap then only queues the message.
 
 ## Skipping missed and half-logged days
 
-`review_days` and `skip_days` (sent only by iOS, beside `suggest_options`) let a
-person settle many past days at once. The app finds the days; the model never
-judges one. A day is listed when nothing is logged on it, or when its food is
+`review_days` and `skip_days` (sent by the Coach engine on iOS and Android,
+outside the contract in `fixtures/coach`) let a person settle many past days at
+once. The app finds the days; the model never judges one. A day is listed when nothing is logged on it, or when its food is
 under half of that day's calorie target. Without a target, with a food of
 unknown calories, or with unfinished input a day with food is never listed. The
 period is the one the person named, the last 30 days by default and at most a

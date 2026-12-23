@@ -74,6 +74,7 @@ fun CoachWrite.commandFingerprint(): String {
                     (if (edit.dietOn.isEmpty()) emptyMap() else mapOf("dietOn" to edit.dietOn.sorted())) +
                     (if (edit.dietOff.isEmpty()) emptyMap() else mapOf("dietOff" to edit.dietOff.sorted()))
                 is CoachManualEdit.Coverage -> mapOf("coverage" to edit.completeness.name)
+                is CoachManualEdit.SkipDays -> mapOf("keep" to edit.keep)
                 is CoachManualEdit.Undo, is CoachManualEdit.Open -> emptyMap()
             }
             // Parser patch keys preserve explicit supplied fields even when current values later match.

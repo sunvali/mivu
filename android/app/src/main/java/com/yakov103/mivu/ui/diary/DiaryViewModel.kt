@@ -14,7 +14,7 @@ import com.yakov103.mivu.diary.dayStatus
 import com.yakov103.mivu.diary.deleteMeal
 import com.yakov103.mivu.diary.diaryWeek
 import com.yakov103.mivu.diary.earliestRecordDate
-import com.yakov103.mivu.diary.setCompleteness
+import com.yakov103.mivu.diary.setSkipped
 import com.yakov103.mivu.ui.today.failureMessage
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -155,7 +155,7 @@ class DiaryViewModel(
 
     fun retry() { retries.tryEmit(Unit) }
 
-    /** iOS DayStatusChip: skipping stores `untracked`; counting again stores `unknown`, read as open or closed. */
+    /** iOS DayStatusChip: skipping stores `untracked`; counting a day with food again stores `complete`, else `unknown`. */
     fun setSkipped(dayID: UUID, skip: Boolean) {
         if (skipping) return
         skipping = true
@@ -163,7 +163,7 @@ class DiaryViewModel(
             try {
                 withContext(Dispatchers.IO) {
                     val db = repository.database(profileID)
-                    val write = { db.setCompleteness(dayID, if (skip) DayCompleteness.untracked else DayCompleteness.unknown, db.head().revision) }
+                    val write = { db.setSkipped(dayID, skip, db.head().revision) }
                     try { write() } catch (_: DiaryError.StaleRevision) { write() }
                 }
             } catch (e: CancellationException) {

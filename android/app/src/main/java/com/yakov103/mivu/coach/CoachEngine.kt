@@ -27,6 +27,8 @@ import com.yakov103.mivu.diary.blankLikeSwift
 import com.yakov103.mivu.diary.CoachClarification
 import com.yakov103.mivu.diary.diaryDateLabel
 import com.yakov103.mivu.diary.diaryLocalClock
+import com.yakov103.mivu.diary.dayReview
+import com.yakov103.mivu.diary.DayReview
 import com.yakov103.mivu.diary.effectiveGoal
 import com.yakov103.mivu.diary.failCoachTurn
 import com.yakov103.mivu.diary.finishCoachTurn
@@ -146,7 +148,7 @@ class CoachEngine(
         // screen that shows it, so it is a note, never "as I told you".
         val noticed = pipNotice()
         val pipSaid = noticed?.let { "Pip's note for the person today: \"$it\" The app computed it from their diary; they may not have seen it. " }.orEmpty()
-        val input = (listOf(CoachInferenceInput.Message(CoachInferenceInput.Role.developer, STABLE_RULES + CoachPicks.INSTRUCTION)) +
+        val input = (listOf(CoachInferenceInput.Message(CoachInferenceInput.Role.developer, STABLE_RULES + DayReview.INSTRUCTION + CoachPicks.INSTRUCTION)) +
             // Food check rules follow the stable rules, so both stay a cacheable prefix for this person.
             listOfNotNull(FoodWatch.instruction(context.profile.dietTags)?.let { CoachInferenceInput.Message(CoachInferenceInput.Role.developer, it) }) +
             listOfNotNull(TrackingPlan.instruction(context.goal)?.let { CoachInferenceInput.Message(CoachInferenceInput.Role.developer, it) }) +
@@ -167,6 +169,8 @@ class CoachEngine(
         val tools = CoachTools.declarations(checking = watched, portions = context.goal?.portionPlan != null, picks = true)
         // Options Pip suggested this turn; they are stored with the reply and never saved as food.
         var picks: List<CoachPick>? = null
+        // Days Pip listed this turn; stored with the reply, and nothing is skipped until the person taps.
+        var dayReview: DayReview? = null
         var callCount = 0
         var rephrased = false
         repeat(8) { round ->
@@ -230,7 +234,7 @@ class CoachEngine(
                         CoachReplyLines.factLine(progress, goals, workouts, requestedPreferences, today)
                     }
                 }
-                db.transaction(null) { it.finishCoachTurn(turnID, text, picks = picks) }
+                db.transaction(null) { it.finishCoachTurn(turnID, text, picks = picks, dayReview = dayReview) }
                 return stored(turnID)
             }
             if (response.calls.map { it.callID }.toSet().size != response.calls.size ||
@@ -287,6 +291,12 @@ class CoachEngine(
                 if (command is CoachCommand.SetModel) { outputs[index] = chooseModel(command.name); return@forEachIndexed }
                 if (command is CoachCommand.Suggest) { picks = command.picks; outputs[index] = CoachPicks.output(command.picks); return@forEachIndexed }
                 onActivity(CoachActivity.reading)
+                if (command is CoachCommand.ReviewDays) {
+                    val found = db.dayReview(command.from, command.to)
+                    dayReview = found.takeIf { it.days.isNotEmpty() }
+                    outputs[index] = found.output()
+                    return@forEachIndexed
+                }
                 val output = try {
                     db.executeCoachRead(turnID, command).toString()
                 } catch (error: Exception) {
