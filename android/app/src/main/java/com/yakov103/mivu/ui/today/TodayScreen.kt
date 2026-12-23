@@ -3,6 +3,7 @@ package com.yakov103.mivu.ui.today
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.yakov103.mivu.diary.TimeZoneView
 import com.yakov103.mivu.progress.WeeklyLetter
@@ -67,6 +68,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -101,6 +103,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yakov103.mivu.R
+import com.yakov103.mivu.diary.WorkoutSession
+import com.yakov103.mivu.ui.progress.WorkoutOverlapWarning
 import com.yakov103.mivu.ui.update.UpdateCard
 import com.yakov103.mivu.ui.update.WhatsNewCard
 import com.yakov103.mivu.update.AppUpdate
@@ -201,7 +205,7 @@ fun TodayScreen(
             if (state.morning == null && notes != null) item(key = "whatsNew") {
                 WhatsNewCard(whatsNew.version, notes, whatsNew::markSeen, Modifier.animateItem())
             }
-            item(key = "summary") { SummaryCard(state, viewModel::startNewDay, pip, onEditGoals, timeZone, onUseDeviceZone) }
+            item(key = "summary") { SummaryCard(state, viewModel::startNewDay, pip, onEditGoals, viewModel::deleteWorkout, timeZone, onUseDeviceZone) }
             if (state.morning == null && notes == null && newVersion != null && !updateHidden) item(key = "update") {
                 UpdateCard(onUpdate, { update.dismissCard(); updateHidden = true }, Modifier.animateItem())
             }
@@ -248,7 +252,8 @@ internal fun PlanNotEligible(onDone: () -> Unit) {
 }
 
 @Composable
-private fun SummaryCard(state: TodayUiState, onStartNewDay: () -> Unit, pip: TodayPip, onEditGoals: () -> Unit, timeZone: TimeZoneView?, onUseDeviceZone: () -> Unit) {
+private fun SummaryCard(state: TodayUiState, onStartNewDay: () -> Unit, pip: TodayPip, onEditGoals: () -> Unit, onRemoveWorkout: (WorkoutSession) -> Unit,
+    timeZone: TimeZoneView?, onUseDeviceZone: () -> Unit) {
     val large = isLargeText()
     Surface(Modifier.fillMaxWidth().testTag("todaySummary"), shape = RoundedCornerShape(28.dp), color = MivuTheme.colors.summarySurface) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -284,7 +289,7 @@ private fun SummaryCard(state: TodayUiState, onStartNewDay: () -> Unit, pip: Tod
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             when {
-                state.goal != null -> Goal(state.goal, large)
+                state.goal != null -> Goal(state.goal, state.displayDate, large, onRemoveWorkout)
                 // As iOS `todayGoal`: without a kcal target, the way to set one.
                 state.hasDay -> TextButton(onEditGoals, Modifier.heightIn(min = 48.dp).testTag("todayGoalSummary")) {
                     Icon(painterResource(R.drawable.ic_target), contentDescription = null, Modifier.size(18.dp))
@@ -421,7 +426,7 @@ private fun Intake(state: TodayUiState, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Goal(goal: GoalSummary, large: Boolean) {
+private fun Goal(goal: GoalSummary, date: String, large: Boolean, onRemove: (WorkoutSession) -> Unit) {
     Column(Modifier.fillMaxWidth().testTag("todayGoalSummary"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val style = MaterialTheme.typography.bodyLarge.tabular()
         val target = @Composable { Text(goal.target, style = style, fontWeight = FontWeight.Medium) }
@@ -446,9 +451,15 @@ private fun Goal(goal: GoalSummary, large: Boolean) {
                 trackColor = MaterialTheme.colorScheme.surface,
             )
         }
-        goal.exerciseAdjusted?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        goal.exerciseAdjusted?.let { adjusted ->
+            Column(Modifier.semantics(mergeDescendants = true) {}.testTag("todayHealthCredit")) {
+                listOfNotNull(adjusted, goal.healthKcal?.let { stringResource(R.string.health_credit_included, it) },
+                    goal.withoutCalories.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.health_without_calories, it, it) }).forEach {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
+        goal.overlaps.forEach { (own, cover) -> key(own.id) { WorkoutOverlapWarning(own, date, cover, enabled = true) { onRemove(own) } } }
     }
 }
 

@@ -7,9 +7,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.yakov103.mivu.coach.CoachReplyNotification
 import com.yakov103.mivu.connection.AccountState
+import com.yakov103.mivu.diary.Bootstrap
 import com.yakov103.mivu.quick.QuickAction
 import com.yakov103.mivu.rating.PlayReview
 import com.yakov103.mivu.quick.receive
@@ -36,6 +39,8 @@ class MainActivity : ComponentActivity() {
         } else if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) app.receive(intent)
         app.drainSampleAnalysis()
         app.watchNetworkForCoach()
+        // Each time Mivu comes on screen or another profile opens: Health Connect answers only the app on screen.
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { app.repository.bootstrapState.collect { if (it is Bootstrap.Ready) app.syncHealth() } } }
         enableEdgeToEdge()
         val coach = CoachHooks(
             drain = { app.drainCoach(retryWaiting = it) },
@@ -51,7 +56,7 @@ class MainActivity : ComponentActivity() {
                 MivuApp(app.repository, onMealCaptured = { app.drainSampleAnalysis() }, coach = coach, connection = app.chatGPT, backup = app.folderBackup,
                     update = app.appUpdate, whatsNew = app.whatsNew,
                     appScope = app.scope, setupNewDiary = true, quickRequest = app.quickRequest, openedMeal = { app.openedMeal },
-                    requestReview = PlayReview::request)
+                    requestReview = PlayReview::request, health = app.health.takeUnless { SampleMode.enabled })
             }
         }
     }

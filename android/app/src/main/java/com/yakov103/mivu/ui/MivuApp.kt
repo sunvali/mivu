@@ -129,6 +129,7 @@ import com.yakov103.mivu.ui.progress.ProgressScreen
 import com.yakov103.mivu.ui.progress.ProgressViewModel
 import com.yakov103.mivu.ui.today.TodayViewModel
 import com.yakov103.mivu.diary.Bootstrap
+import com.yakov103.mivu.health.HealthWorkoutSync
 import com.yakov103.mivu.diary.CoachDestination
 import com.yakov103.mivu.diary.DiaryProfile
 import com.yakov103.mivu.diary.DiaryRepository
@@ -151,6 +152,7 @@ import com.yakov103.mivu.ui.settings.FeedbackKind
 import com.yakov103.mivu.ui.settings.FeedbackScreen
 import com.yakov103.mivu.ui.settings.DiaryPreferencesScreen
 import com.yakov103.mivu.ui.settings.DiaryPreferencesViewModel
+import com.yakov103.mivu.ui.settings.HealthSettings
 import com.yakov103.mivu.ui.settings.ProfilesScreen
 import com.yakov103.mivu.ui.settings.SettingsScreen
 import com.yakov103.mivu.ui.settings.openCustomTab
@@ -243,6 +245,8 @@ fun MivuApp(
     openedMeal: () -> UUID? = { null },
     /** Shows the system rating sheet; the activity passes Play's, tests leave it off so they never reach Play. */
     requestReview: (Activity) -> Unit = {},
+    /** Workouts from Health Connect; null hides its Settings, as for a sample diary. */
+    health: HealthWorkoutSync? = null,
 ) {
     val state by repository.bootstrapState.collectAsState()
     val scope = rememberCoroutineScope()
@@ -256,7 +260,7 @@ fun MivuApp(
             // Keyed by the diary: a switch closes every screen, form and dialog of the one before it.
             is Bootstrap.Ready -> key((state as Bootstrap.Ready).profileID) {
                 Shell(repository, (state as Bootstrap.Ready).profileID, onMealCaptured, coach, connection, backup, update, whatsNew, appScope, setupNewDiary,
-                    quickRequest, openedMeal, requestReview)
+                    quickRequest, openedMeal, requestReview, health)
             }
             Bootstrap.Failed -> SetupMessage("Couldn't open your diary") {
                 Button(onClick = { scope.launch { repository.bootstrap() } }) { Text("Try again") }
@@ -284,7 +288,7 @@ private fun SetupMessage(text: String, action: @Composable () -> Unit) {
 private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: (UUID) -> Unit, hooks: CoachHooks, connection: ChatGPTConnection?,
     backup: FolderBackup?, update: AppUpdate?, whatsNew: WhatsNew?, appScope: CoroutineScope, setupNewDiary: Boolean,
     quickRequest: MutableStateFlow<QuickAction?>,
-    openedMeal: () -> UUID?, requestReview: (Activity) -> Unit) {
+    openedMeal: () -> UUID?, requestReview: (Activity) -> Unit, health: HealthWorkoutSync?) {
     val navController = rememberNavController()
     // Single top: after a system kill the restored back stack may already show setup.
     LaunchedEffect(profileID) { if (setupNewDiary && repository.takeSetup()) navController.navigate(Route.Onboarding) { launchSingleTop = true } }
@@ -581,6 +585,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     onOpenFeedback = { navController.navigate(Route.Feedback()) },
                     profileName = profile?.name, onOpenProfiles = { navController.navigate(Route.Profiles) }, onDeleteProfile = { deleting = profile },
                     onUpdate = if (update?.available?.collectAsStateWithLifecycle()?.value == null) null else { { rateMivu(host::tryStart) } },
+                    health = { health?.let { HealthSettings(it, profileID, appScope) } },
                     onBack = { navController.popBackStack() })
             }
             composable<Route.Profiles> {

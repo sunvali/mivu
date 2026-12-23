@@ -39,6 +39,7 @@ import com.yakov103.mivu.diary.WorkoutSession
 import com.yakov103.mivu.diary.dailyProgress
 import com.yakov103.mivu.diary.diaryDateLabel
 import com.yakov103.mivu.diary.deleteMeal
+import com.yakov103.mivu.diary.deleteWorkout
 import com.yakov103.mivu.diary.hasUnresolvedInput
 import com.yakov103.mivu.diary.moveMeal
 import com.yakov103.mivu.diary.wakingDayTitle
@@ -85,6 +86,12 @@ data class GoalSummary(
     val progress: Float?,
     val progressValue: String?,
     val exerciseAdjusted: String?,
+    /** The part of [exerciseAdjusted] from Health Connect workouts; null when none. */
+    val healthKcal: String? = null,
+    /** Workouts in [exerciseAdjusted] whose calories are unknown; they add nothing. */
+    val withoutCalories: Int = 0,
+    /** Diary workouts that an imported one already covers, each with the one that counts instead. */
+    val overlaps: List<Pair<WorkoutSession, WorkoutSession>> = emptyList(),
 )
 
 /** Today's read model, formatted as iOS `TodayView` shows it. A null number is shown as "—". */
@@ -293,6 +300,17 @@ class TodayViewModel(
         }
     }
 
+    /** Removes the person's own copy of a workout that Health Connect already has. */
+    fun deleteWorkout(workout: WorkoutSession) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                repository.database(profileID).deleteWorkout(workout.id, workout.revision)
+            } catch (e: Exception) {
+                _messages.send("Could not complete action. ${failureMessage(e)}")
+            }
+        }
+    }
+
     /** iOS `moveToCalendarDay`: a late meal moves to its calendar date. Starting before the cutoff opens that date. */
     fun moveToCalendarDay(mealID: UUID) {
         viewModelScope.launch(Dispatchers.IO) {
@@ -422,6 +440,9 @@ internal fun todayUiState(
             progressValue = recorded?.takeIf { target > 0 }?.let { "${it.text()} of ${target.text()} kilocalories" },
             exerciseAdjusted = progress.exerciseAdjustedKcalRemaining?.takeIf { progress.goal.exerciseCreditEnabled }
                 ?.let { "Exercise-adjusted remaining: ${it.text()} kcal" },
+            healthKcal = progress.credit.healthKcal.takeIf { it > 0 }?.text(),
+            withoutCalories = progress.credit.uncountedCount,
+            overlaps = workouts.mapNotNull { own -> progress.credit.coveredBy[own.id]?.let { own to it } },
         )
     }
     val plan = progress?.goal?.portionPlan

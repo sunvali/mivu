@@ -30,18 +30,25 @@ internal fun restoredLineage(lineage: List<UUID>?): List<UUID> =
     if (lineage == null || lineage.size < 2) successorLineage(lineage)
     else successorLineage(listOf(lineage.first(), lineage.last()) + lineage.drop(1).dropLast(1))
 
+/** What a folder backup holds: Health workouts stay on the device they came from. */
+internal fun DiarySnapshot.withoutHealthWorkouts() = copy(workouts = workouts.filter { !it.isFromHealth })
+
 /** The diary that restoring [incoming] over [original] writes; never older, unrelated or resurrecting a deletion. */
 fun replacement(incoming: DiarySnapshot, original: DiarySnapshot): DiarySnapshot {
     validateArchiveManifests(incoming)
     if (incoming.profile.id != original.profile.id) throw DiaryError.WrongOwner
     if (incoming.revision < original.revision ||
-        !(incoming == original || incoming.isVerifiedSuccessor(original)) ||
+        !(incoming == original || incoming == original.withoutHealthWorkouts() || incoming.isVerifiedSuccessor(original)) ||
         incoming.meals.any { it.id in original.deletedMealIDs } ||
         incoming.weights.any { it.id in original.deletedWeightIDs } ||
         incoming.workouts.any { it.id in original.deletedWorkoutIDs }
     ) throw DiaryError.StaleArchive
     fun union(a: List<UUID>, b: List<UUID>) = (a + b).distinct().sortedBy { it.toString() } // same order as Swift's uppercase uuidString
+    // Backups leave out Health workouts, so keep this phone's copies wherever their day survives.
+    val days = incoming.days.map { it.id }.toSet()
+    val gone = incoming.deletedWorkoutIDs + incoming.workouts.map { it.id }
     return incoming.copy(
+        workouts = incoming.workouts + original.workouts.filter { it.isFromHealth && it.dayID in days && it.id !in gone },
         deletedMealIDs = union(incoming.deletedMealIDs, original.deletedMealIDs),
         deletedWeightIDs = union(incoming.deletedWeightIDs, original.deletedWeightIDs),
         deletedWorkoutIDs = union(incoming.deletedWorkoutIDs, original.deletedWorkoutIDs),

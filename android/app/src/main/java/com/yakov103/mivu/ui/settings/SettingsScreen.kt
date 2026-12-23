@@ -96,6 +96,8 @@ fun SettingsScreen(
     onDeleteProfile: () -> Unit = {},
     /** Opens Google Play; set only while it has a newer version. */
     onUpdate: (() -> Unit)? = null,
+    /** The Health Connect section, where the phone and the diary have one. */
+    health: @Composable () -> Unit = {},
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val uri = LocalUriHandler.current
@@ -152,6 +154,7 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            health()
             GroupHeader("Support")
             WhiteCard {
                 Column {

@@ -141,7 +141,8 @@ class CoachReadsTest {
         // The Today and Progress screens keep Health workouts and their calories.
         val screen = db.read { it.coachProgress(today, 7, includeDailyReports = true) }
         assertEquals(2, screen.daily.workoutCount)
-        assertEquals(700.0, screen.daily.estimatedBurnKcal!!, 0.0)
+        // One session: the imported workout counts and the untimed one of the same kind does not.
+        assertEquals(500.0, screen.daily.estimatedBurnKcal!!, 0.0)
         assertEquals(2, screen.workouts.size)
     }
 }

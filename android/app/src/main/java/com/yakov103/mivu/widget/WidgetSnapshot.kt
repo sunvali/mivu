@@ -3,6 +3,7 @@ package com.yakov103.mivu.widget
 import com.yakov103.mivu.diary.DayCompleteness
 import com.yakov103.mivu.diary.DayCutoff
 import com.yakov103.mivu.diary.DiaryDatabase
+import com.yakov103.mivu.diary.dailyProgress
 import com.yakov103.mivu.diary.dayNutritionTotals
 import com.yakov103.mivu.diary.diaryDateLabel
 import com.yakov103.mivu.diary.goalOn
@@ -61,8 +62,11 @@ fun DiaryDatabase.widgetSnapshot(now: Instant, cutoffHour: Int = DayCutoff.hour)
         val zone = day?.timeZoneID ?: tx.head.profile.timeZoneID
         val date = day?.localDate ?: diaryDateLabel(now, zone)
         val meals = day?.let { tx.dayMeals(it.id) }.orEmpty()
-        val eaten = day?.let { dayNutritionTotals(meals, it.completeness == DayCompleteness.complete).kcal }
-        WidgetSnapshot(date, eaten ?: 0.0, goalOn(date, tx.goals())?.targets?.kcal, hasDiary = true,
+        val progress = dailyProgress(listOfNotNull(day?.let { dayNutritionTotals(meals, it.completeness == DayCompleteness.complete) }),
+            goalOn(date, tx.goals()), day?.let { tx.dayWorkouts(it.id) }.orEmpty())
+        // iOS `creditedKcalTarget`: earned workout calories raise the target, matching Today.
+        val target = progress.goal?.targets?.kcal?.let { if (progress.goal.exerciseCreditEnabled) it + progress.credit.creditedKcal else it }
+        WidgetSnapshot(date, progress.foodTotals?.kcal ?: 0.0, target, hasDiary = true,
             rolloverAt = WidgetSnapshot.nextRollover((day?.startAt ?: now).toEpochMilli(), zone, cutoffHour), writtenAt = now.toEpochMilli(),
             lastLoggedAt = meals.filter { it.revision > 0 }.maxOfOrNull { it.capturedAt }?.toEpochMilli())
     }

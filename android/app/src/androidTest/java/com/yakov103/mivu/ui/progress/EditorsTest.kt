@@ -35,10 +35,12 @@ import com.yakov103.mivu.diary.Bootstrap
 import com.yakov103.mivu.diary.CalendarDayRule
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.GoalRecord
+import com.yakov103.mivu.diary.MealTimePrecision
 import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.WorkoutBurnSource
 import com.yakov103.mivu.diary.WorkoutExercise
 import com.yakov103.mivu.diary.WorkoutKind
+import com.yakov103.mivu.diary.WorkoutSession
 import com.yakov103.mivu.diary.WorkoutSet
 import com.yakov103.mivu.diary.setGoals
 import com.yakov103.mivu.diary.startDay
@@ -231,6 +233,23 @@ class EditorsTest {
         waitFor(hasTestTag("diaryDayPill"))
         compose.waitUntil(10_000) { repo().database(profileID!!).read { it.dayWorkouts(day) }.isEmpty() }
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("historyWorkout")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun removingAWorkoutThatHealthAlreadyHasAsksFirst() {
+        val own = WorkoutSession(UUID.randomUUID(), UUID.randomUUID(), Instant.EPOCH, MealTimePrecision.exact, 1, WorkoutKind.cardio, 45, emptyList(), 350.0)
+        var removed = 0
+        compose.setContent {
+            MivuTheme { WorkoutOverlapWarning(own, "2026-12-23", own.copy(burnSource = WorkoutBurnSource.health, healthSource = "Synthetic Watch"), true) { removed++ } }
+        }
+        compose.onNodeWithText("Synthetic Watch may have this workout already. Remove yours?").assertIsDisplayed()
+        compose.onNodeWithTag("workoutOverlapRemove").performClick()
+        compose.onNodeWithText("Delete cardio workout on 2026-12-23?").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(0, removed)
+        compose.onNodeWithTag("workoutOverlapRemove").performClick()
+        compose.onNodeWithTag("confirmDeleteWorkout").performClick()
+        compose.waitForIdle()
+        assertEquals(1, removed)
     }
 
     @Test fun setAGoalAppearsWithoutATargetAndSaves() {

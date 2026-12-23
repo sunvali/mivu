@@ -461,13 +461,17 @@ private fun LazyListScope.workoutList(model: ProgressDetailViewModel, onAdd: (St
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(
                 Modifier.weight(1f).heightIn(min = 48.dp).clickable { onOpen(session.id) }.testTag("workoutRow")
-                    .semantics(mergeDescendants = true) { customActions = listOf(CustomAccessibilityAction("Ask Pip") { ask(); true }) },
+                    .semantics(mergeDescendants = true) { if (!session.isFromHealth) customActions = listOf(CustomAccessibilityAction("Ask Pip") { ask(); true }) },
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(session.kind.title, style = MaterialTheme.typography.titleMedium)
                 Text("$date · ${session.durationMinutes} minutes", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                session.healthSource?.let {
+                    Text(stringResource(R.string.health_source, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            IconButton(ask, Modifier.testTag("askPipWorkout")) { Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = "Ask Pip") }
+            // Health workouts never go to Coach, so they offer no Ask Pip.
+            if (!session.isFromHealth) IconButton(ask, Modifier.testTag("askPipWorkout")) { Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = "Ask Pip") }
         }
     }
 }
