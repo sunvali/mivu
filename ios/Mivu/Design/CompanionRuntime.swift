@@ -5,8 +5,18 @@ import UIKit
 @MainActor @Observable final class CompanionRuntime {
     private(set) var isPaused = true
     private(set) var character = CharacterCatalog.bundled.resolve("pip")
-    private(set) var rig: PipRigView?
-    var isReady: Bool { rig != nil }
+    private var renderer: PipRenderer?
+    @ObservationIgnored private var builtRig: PipRigView?
+    /// Built on first use: SwiftUI makes and drops a runtime each time it re-creates the view that owns one.
+    var rig: PipRigView? {
+        guard let renderer else { return nil }
+        if let builtRig { return builtRig }
+        let rig = PipRigView(renderer: renderer)
+        rig.rest(on: latestSurface.stance)
+        builtRig = rig
+        return rig
+    }
+    var isReady: Bool { renderer != nil }
     private(set) var displayedPose: CompanionPose = .resting
     private(set) var triggerCount = 0
     /// Counts `stop()` calls, so a view that still shows him knows to start him again.
@@ -24,6 +34,8 @@ import UIKit
     @ObservationIgnored private var playbackGeneration = 0
     @ObservationIgnored private var gestureToken = 0
     @ObservationIgnored private var gestureActive = false
+    /// He is waking up to play a one-shot; settling back to rest must not cancel it.
+    @ObservationIgnored private var wakingToReact = false
     @ObservationIgnored private var live = false
     @ObservationIgnored private var eligible = false
     @ObservationIgnored private var selected = false
@@ -48,14 +60,14 @@ import UIKit
         self.load = load
         scheduler = PipIdleScheduler(random: random)
         lastInput = clock()
-        (latestSurface, rig) = (surface, renderer.map(PipRigView.init(renderer:)))
-        show(surface)
+        self.renderer = renderer
+        (latestSurface, displayedSurface) = (surface, surface)
     }
 
     func select(_ character: CharacterDescriptor) async {
         guard !selected || self.character.id != character.id else { return }
         stop()
-        if self.character.id != character.id { rig = nil }
+        if self.character.id != character.id { (builtRig, renderer) = (nil, nil) }
         self.character = character
         selected = true
         latestOutput = nil
@@ -68,11 +80,11 @@ import UIKit
         guard self.eligible != eligible else { return }
         self.eligible = eligible
         if eligible, let reaction = latestOutput?.reactionID { consumedReaction = reaction }
-        if rig == nil, eligible {
-            let renderer = await load()
+        if renderer == nil, eligible {
+            let loaded = await load()
             guard self.eligible else { return }
-            if rig == nil, let renderer {
-                rig = PipRigView(renderer: renderer)
+            if renderer == nil, let loaded {
+                renderer = loaded
                 show(latestSurface)
             }
             isPaused = false
@@ -121,8 +133,8 @@ import UIKit
                     guard let self, token == self.playbackGeneration else { return }
                     if oneShot { self.displayedPose = .resting }
                 }
-            } else if isAsleep {
-                // A quiet re-render does not wake a sleeping Pip.
+            } else if isAsleep || wakingToReact {
+                // A quiet re-render does not wake a sleeping Pip, or stop one who is waking to react.
             } else {
                 if freshReaction { rig.blink() }
                 play(Self.restGesture) { _ in }
@@ -215,6 +227,7 @@ import UIKit
         gestureStarts += 1
         lastGestureName = gesture.name
         let wake = isAsleep && gesture.wakes ? PipGestureLibrary.named("wake") : nil
+        wakingToReact = wake != nil && !gesture.loops
         playedGestures = Array((playedGestures + [wake?.name, gesture.name].compactMap(\.self)).suffix(8)) // a test probe; never grows for the session
         let finish: (Bool) -> Void = { [weak self] finished in
             if let self, token == self.gestureToken { self.gestureActive = false } // an interrupted gesture must not leave the idle loop waiting
@@ -227,6 +240,7 @@ import UIKit
         guard let wake else { perform(); return }
         rig.play(wake) { [weak self] finished in
             guard finished, let self, token == self.gestureToken else { finish(false); return }
+            self.wakingToReact = false
             perform()
         }
     }
@@ -275,6 +289,7 @@ import UIKit
         playbackGeneration += 1
         gestureToken += 1
         gestureActive = false
+        wakingToReact = false
         live = false
         isPaused = true
         idleTask?.cancel()

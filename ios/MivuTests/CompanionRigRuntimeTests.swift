@@ -172,6 +172,18 @@ import UIKit
                 "a sleeping Pip wakes before it reacts")
     }
 
+    @Test func settlingToRestDoesNotCancelTheReactionASleeperWakesFor() async throws {
+        let harness = IdleHarness()
+        harness.fast = true
+        let runtime = await ready(harness)
+        await runtime.apply(output(), darkMode: false)
+        #expect(await eventually(60) { runtime.rig?.motion.isAsleep == true })
+        harness.fast = false
+        await runtime.apply(output(.tapped, reaction: UUID()), darkMode: false)
+        await runtime.apply(output(), darkMode: false) // the tap's own timer ends before he is awake
+        #expect(runtime.lastGestureName != "rest" && runtime.playedGestures.dropLast().last == "wake")
+    }
+
     @Test func playedGesturesKeepOnlyTheLastEight() async {
         let runtime = await ready()
         for i in 0..<12 { await runtime.apply(output(.tapped, reaction: UUID(), tapLevel: i % 4), darkMode: false) }
