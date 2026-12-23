@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.FoodItem
+import com.yakov103.mivu.diary.Portions
 import com.yakov103.mivu.diary.shownUnit
 import com.yakov103.mivu.locale
 import com.yakov103.mivu.ui.CaptureDialog
@@ -264,7 +265,7 @@ private fun AmountCard(draft: ManualNutritionDraft, enabled: Boolean, onChange: 
                     val text = ManualNutritionDraft.text(value, 2)
                     val spoken = stringResource(R.string.amount_unit, text, resources.shownUnit(draft.unit, value))
                     FilterChip(draft.amount == value, { focus.clearFocus(); onChange(draft.withAmount(text)) },
-                        { Text(when (value) { 0.5 -> "½"; 1.5 -> "1½"; else -> text }) },
+                        { Text(if (value == 0.5 || value == 1.5) Portions.shown(value) else text) },
                         Modifier.heightIn(min = 48.dp).testTag("manualPreset-$text").semantics { contentDescription = spoken }, enabled)
                 }
             }

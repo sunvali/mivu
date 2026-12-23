@@ -104,7 +104,7 @@ object Portions {
         // Capped so a stored size from another build can never overflow the integer.
         val halves = Math.floor(minOf(abs(value), 100_000.0) * 2 + 0.5).toInt()
         val whole = java.text.NumberFormat.getIntegerInstance().format(halves / 2)
-        return if (halves % 2 == 0) whole else if (halves == 1) "½" else "$whole½"
+        return if (halves % 2 == 0) whole else if (halves == 1) "½" else "\u2066$whole½\u2069" // isolated, or Hebrew shows ½1
     }
 
     /** The budget shown minus the count shown, so "3 of 5" always reads "2 left"; negative when over. */

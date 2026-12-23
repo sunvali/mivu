@@ -46,7 +46,10 @@ class PortionsTest {
     }
 
     @Test fun portionsShowToTheNearestHalf() {
-        assertEquals(listOf("0", "½", "1½", "3"), listOf(0.24, 0.25, 1.5, 3.0).map { Portions.shown(it) })
+        assertEquals(listOf("0", "½", "1½", "3"), listOf(0.24, 0.25, 1.5, 3.0).map { Portions.shown(it).filterNot { c -> c in "\u2066\u2069" } })
+        val hebrew = "נותרו ${Portions.shown(6.5)}"
+        val order = java.text.Bidi(hebrew, java.text.Bidi.DIRECTION_RIGHT_TO_LEFT)
+        assertEquals("6½ must not read as ½6 in Hebrew", order.getLevelAt(hebrew.indexOf('6')), order.getLevelAt(hebrew.indexOf('½')))
         val small = food(carbs = 4.5, groups = listOf("carb"))
         assertEquals("totals add before rounding", listOf("½", "½"), listOf(used(small), used(small, small)).map { Portions.shown(it.carb!!) })
         assertEquals(listOf("0", "0"), listOf(Double.POSITIVE_INFINITY, Double.NaN).map { Portions.shown(it) })
