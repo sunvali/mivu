@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -238,6 +239,14 @@ private fun Readout(title: String, text: String, onTextChange: (String) -> Unit,
         else {
             var field by remember { mutableStateOf(TextFieldValue(text)) }
             LaunchedEffect(text) { if (field.text != text) field = TextFieldValue(text, TextRange(text.length)) }
+            var focused by remember { mutableStateOf(false) }
+            // Selecting the whole number on focus lets typing replace it, like a scale's display. A frame later, because
+            // the tap that focuses the field puts the cursor under the finger right after.
+            LaunchedEffect(focused) {
+                if (!focused) return@LaunchedEffect
+                withFrameNanos {}
+                field = field.copy(selection = TextRange(0, field.text.length))
+            }
             BasicTextField(
                 field, { value ->
                     val typed = value.text.filter { it.isDigit() || (decimal && (it == '.' || it == ',')) }.take(7)
@@ -246,8 +255,7 @@ private fun Readout(title: String, text: String, onTextChange: (String) -> Unit,
                 },
                 Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).width(IntrinsicSize.Min).testTag(tag)
                     .semantics { contentDescription = "$title, $unit".trimEnd(',', ' ') }
-                    // Selecting the whole number on focus lets typing replace it, like a scale's display.
-                    .onFocusChanged { if (it.isFocused) field = field.copy(selection = TextRange(0, field.text.length)) },
+                    .onFocusChanged { focused = it.isFocused },
                 enabled = enabled, singleLine = true, textStyle = numberStyle,
                 keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),

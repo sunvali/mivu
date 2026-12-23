@@ -19,18 +19,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -69,6 +68,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yakov103.mivu.R
@@ -213,7 +213,7 @@ private fun RecentFoods(foods: List<FoodItem>, name: String, enabled: Boolean, o
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         foods.forEach { food ->
             FilterChip(food.name == name, { onUse(food) }, { Text(food.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                Modifier.widthIn(max = 220.dp).heightIn(min = 48.dp).testTag("recentFood"), enabled)
+                Modifier.widthIn(max = if (isLargeText()) Dp.Infinity else 220.dp).heightIn(min = 48.dp).testTag("recentFood"), enabled)
         }
     }
 }
@@ -232,19 +232,25 @@ private fun AmountCard(draft: ManualNutritionDraft, enabled: Boolean, onChange: 
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // A fresh ruler per unit, so its marks start clean.
             key(draft.unit) {
-                MeasureRuler(stringResource(R.string.manual_amount), draft.quantity, { onChange(draft.withAmount(it)) }, 0.0..end, if (mass) 5.0 else 0.5,
+                MeasureRuler(stringResource(R.string.manual_amount), draft.quantity, { onChange(draft.withAmount(it.removeSuffix(".0"))) }, 0.0..end, if (mass) 5.0 else 0.5,
                     shownUnit(draft.unit), if (mass) 100.0 else 1.0, "manualAmount", feedbackEvery = if (mass) 10 else 2, enabled = enabled, decimal = true)
             }
             if (draft.amount == null) Text(stringResource(R.string.manual_amount_invalid), Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
             val units = ManualNutritionDraft.UNITS + listOfNotNull(draft.unit.takeIf { it !in ManualNutritionDraft.UNITS })
             val unitLabel = stringResource(R.string.manual_unit)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = unitLabel }) {
+            val choose = { unit: String -> if (unit != draft.unit) { focus.clearFocus(); onChange(draft.withUnit(unit)) } }
+            // Four labels no longer fit across at large text, so they wrap instead of clipping.
+            if (isLargeText()) FlowRow(Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = unitLabel },
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                units.forEach { unit ->
+                    FilterChip(unit == draft.unit, { choose(unit) }, { Text(shownUnit(unit)) }, Modifier.heightIn(min = 48.dp).testTag("manualUnit-$unit"), enabled)
+                }
+            } else SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = unitLabel }) {
                 units.forEachIndexed { i, unit ->
-                    SegmentedButton(unit == draft.unit, { if (unit != draft.unit) { focus.clearFocus(); onChange(draft.withUnit(unit)) } },
+                    SegmentedButton(unit == draft.unit, { choose(unit) },
                         SegmentedButtonDefaults.itemShape(i, units.size), Modifier.heightIn(min = 48.dp).testTag("manualUnit-$unit"), enabled, icon = {}) {
-                        // The units share one row: at 200% text they shrink to fit instead of clipping.
-                        Text(shownUnit(unit), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = LocalTextStyle.current.fontSize))
+                        Text(shownUnit(unit), maxLines = 1)
                     }
                 }
             }

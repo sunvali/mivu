@@ -619,11 +619,11 @@ private fun FoodRow(item: FoodItem, canDelete: Boolean, canRemove: Boolean, onEd
 private fun RecordHistory(meal: DiaryMeal, day: TrackingDay?, modifier: Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(modifier) {
-        MoreDetailsToggle(open, stringResource(R.string.meal_record_history), "recordHistory") { open = !open }
-        AnimatedVisibility(open) {
-            WhiteCard(Modifier.testTag("recordHistoryDetails")) {
-                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    WhiteCard(modifier) {
+        Column {
+            MoreDetailsToggle(open, stringResource(R.string.meal_record_history), "recordHistory", inset = 20.dp) { open = !open }
+            AnimatedVisibility(open) {
+                Column(Modifier.testTag("recordHistoryDetails").fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val zone = day?.let { runCatching { ZoneId.of(it.timeZoneID) }.getOrNull() } ?: ZoneId.systemDefault()
                     val skeleton = if (DateFormat.is24HourFormat(LocalContext.current)) "dMMMyHHmm" else "dMMMyhmm"
                     Fact(stringResource(R.string.meal_history_captured), meal.capturedAt.atZone(zone).format(pattern(skeleton)))
@@ -653,7 +653,7 @@ private fun Fact(label: String, value: String) = FlowRow(Modifier.fillMaxWidth()
 @Composable
 private fun StoredProposal(items: List<FoodItem>) {
     var open by rememberSaveable { mutableStateOf(false) }
-    MoreDetailsToggle(open, stringResource(R.string.meal_history_proposal), "storedProposal") { open = !open }
+    MoreDetailsToggle(open, stringResource(R.string.meal_history_proposal), "storedProposal", inset = 0.dp) { open = !open }
     AnimatedVisibility(open) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items.forEach { item ->
