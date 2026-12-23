@@ -168,4 +168,34 @@
     <string name="preferences_use_saved">Use latest saved settings</string>
     <string name="preferences_load_failed">Could not load the latest profile settings. Try again.</string>
     <string name="preferences_retry">Retry loading preferences</string>
+
+
+    <!-- Local profiles: separate diaries on one phone -->
+    <string name="profiles_title">Local profiles</string>
+    <string name="profiles_private_diary">Private diary on this phone</string>
+    <string name="profiles_about">Profiles are separate private diaries on this phone. Keep a backup folder or export before changing phones.</string>
+    <string name="profiles_keep_backup">Keep a backup or export before changing phones.</string>
+    <string name="profiles_create">Create local profile</string>
+    <string name="profiles_create_note">This profile is stored privately on this phone.</string>
+    <string name="profiles_name">Profile name</string>
+    <string name="profiles_create_confirm">Create</string>
+    <string name="profiles_create_failed">Could not create this profile. Your other diaries are unchanged.</string>
+    <string name="profiles_sign_out">Sign out of local profile</string>
+    <string name="profiles_delete">Delete profile</string>
+    <!-- Spoken label of the delete button in a profile's row. -->
+    <string name="profiles_delete_named">Delete %1$s</string>
+    <string name="profiles_delete_title">Delete %1$s?</string>
+    <string name="profiles_delete_message">This removes %1$s\'s meals, photos, weights and preferences from this phone. Export or save a backup first if you want to keep your records. Other profiles are preserved. Deleting your last profile also disconnects ChatGPT.</string>
+    <string name="profiles_delete_failed">Could not delete this profile. It is still on this phone.</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+
+    <!-- No diary is open: pick one, start one or restore one -->
+    <string name="choose_title">Welcome back</string>
+    <string name="choose_message">Choose a diary on this phone, or start a new one.</string>
+    <string name="choose_diaries">Your diaries</string>
+    <string name="choose_new">Start a new diary</string>
+    <!-- The name a new diary gets, with its number. -->
+    <string name="choose_new_name">Diary %1$d</string>
+    <string name="choose_backup">Have a backup?</string>
 </resources>

@@ -236,7 +236,10 @@ class CompanionPresentation(private val nowMs: () -> Long, private val zone: () 
 
 /** Remembers when each profile last used the app, so Pip can welcome them back after a day away. */
 class CompanionLastActive(private val prefs: SharedPreferences) {
-    private fun key(profileID: UUID) = "companion.lastActive.$profileID"
     fun at(profileID: UUID): Long? = key(profileID).let { if (prefs.contains(it)) prefs.getLong(it, 0) else null }
     fun record(profileID: UUID, at: Long) = prefs.edit { putLong(key(profileID), at) }
+
+    companion object {
+        fun key(profileID: UUID) = "companion.lastActive.$profileID"
+    }
 }

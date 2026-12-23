@@ -1,15 +1,9 @@
 package com.yakov103.mivu.ui
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -18,8 +12,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
@@ -34,6 +26,7 @@ import android.app.Activity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Row
@@ -74,7 +67,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.yakov103.mivu.ui.coach.AskPip
 import com.yakov103.mivu.ui.composer.preparePhoto
-import java.io.File
 import com.yakov103.mivu.ui.manual.ManualNutritionViewModel
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -105,6 +97,7 @@ import com.yakov103.mivu.coach.CoachActivity
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.onStart
 import com.yakov103.mivu.ui.diary.DiaryScreen
 import com.yakov103.mivu.ui.progress.GoalEditorScreen
 import com.yakov103.mivu.ui.progress.GoalEditorViewModel
@@ -132,12 +125,15 @@ import com.yakov103.mivu.connection.CoachProvider
 import com.yakov103.mivu.connection.ChatGPTConnection
 import com.yakov103.mivu.connection.ConnectionState
 import com.yakov103.mivu.ui.settings.BackupExportScreen
+import com.yakov103.mivu.ui.settings.ChooseDiaryScreen
 import com.yakov103.mivu.ui.settings.ConnectionScreen
+import com.yakov103.mivu.ui.settings.DeleteProfileDialog
 import com.yakov103.mivu.ui.settings.FeedbackContext
 import com.yakov103.mivu.ui.settings.FeedbackKind
 import com.yakov103.mivu.ui.settings.FeedbackScreen
 import com.yakov103.mivu.ui.settings.DiaryPreferencesScreen
 import com.yakov103.mivu.ui.settings.DiaryPreferencesViewModel
+import com.yakov103.mivu.ui.settings.ProfilesScreen
 import com.yakov103.mivu.ui.settings.SettingsScreen
 import com.yakov103.mivu.ui.settings.openCustomTab
 import com.yakov103.mivu.connection.SessionError
@@ -179,6 +175,7 @@ sealed interface Route {
     @Serializable data object Settings : Route
     @Serializable data object Connection : Route
     @Serializable data object BackupExport : Route
+    @Serializable data object Profiles : Route
     /** Send feedback: [kind] is a [FeedbackKind] name; [context] a [FeedbackContext] code from a failed Coach turn. */
     @Serializable data class Feedback(val kind: String = FeedbackKind.Bug.name, val context: String? = null) : Route
     /** "Add weight manually" (today, or [dayID]) or, with [weightID], "Edit weight". */
@@ -229,12 +226,15 @@ fun MivuApp(
     LaunchedEffect(repository) { if (repository.bootstrapState.value == null) repository.bootstrap() }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (state) {
-            is Bootstrap.Ready -> Shell(repository, (state as Bootstrap.Ready).profileID, onMealCaptured, coach, connection, appScope, setupNewDiary,
-                quickRequest, openedMeal, requestReview)
+            // Keyed by the diary: a switch closes every screen, form and dialog of the one before it.
+            is Bootstrap.Ready -> key((state as Bootstrap.Ready).profileID) {
+                Shell(repository, (state as Bootstrap.Ready).profileID, onMealCaptured, coach, connection, appScope, setupNewDiary, quickRequest,
+                    openedMeal, requestReview)
+            }
             Bootstrap.Failed -> SetupMessage("Couldn't open your diary") {
                 Button(onClick = { scope.launch { repository.bootstrap() } }) { Text("Try again") }
             }
-            is Bootstrap.Choose -> ChooseDiary((state as Bootstrap.Choose).profiles) { id -> scope.launch { repository.choose(id) } }
+            is Bootstrap.Choose -> ChooseDiaryScreen((state as Bootstrap.Choose).profiles, repository, appScope)
             null -> SetupMessage("Setting up your diary") { CircularProgressIndicator() }
         }
     }
@@ -252,24 +252,6 @@ private fun SetupMessage(text: String, action: @Composable () -> Unit) {
     }
 }
 
-/** The stored diary is gone: list the ones on this phone instead of opening one silently. */
-@Composable
-private fun ChooseDiary(profiles: List<DiaryProfile>, onChoose: (UUID) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = PaddingValues(vertical = 24.dp)) {
-        item {
-            Text("Choose a diary", Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        }
-        items(profiles, key = { it.id }) { profile ->
-            ListItem(
-                headlineContent = { Text(profile.name) },
-                modifier = Modifier.clickable { onChoose(profile.id) },
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: (UUID) -> Unit, hooks: CoachHooks, connection: ChatGPTConnection?,
@@ -282,7 +264,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
     val activityOwner = checkNotNull(LocalViewModelStoreOwner.current)
     val context = LocalContext.current.applicationContext
     val coach = viewModel(viewModelStoreOwner = activityOwner, key = "coach-$profileID") {
-        val photos = File(context.cacheDir, "coach/$profileID")
+        val photos = DiaryRepository.draftPhotos(context, profileID)
         CoachViewModel(repository, profileID, hooks.drain, hooks.connected, hooks.activity, createSavedStateHandle(),
             prepare = { preparePhoto(context.contentResolver, it, photos) }, tryAgain = hooks.tryAgain)
     }
@@ -312,6 +294,13 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
     val connect: () -> Unit = { connection?.connect { url ->
         context.mainExecutor.execute { (host.takeUnless { it.isDestroyed } ?: context).openCustomTab(url) }
     } }
+    // The ChatGPT connection is shared by every diary, so it goes with the last one.
+    val deleteProfile: suspend (UUID) -> Unit = { id ->
+        withContext(NonCancellable) {
+            val signedIn = connection?.state?.value?.let { it.registrationID != null || it.savedRegistration } == true
+            if (repository.deleteProfile(id) && signedIn) connection.disconnect()
+        }
+    }
     val entry by navController.currentBackStackEntryAsState()
     val root = Tab.entries.firstOrNull { tab -> entry?.destination?.hasRoute(tab.route::class) == true }
     val current = root ?: Tab.Today
@@ -513,13 +502,24 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     onClose = { navController.popBackStack() })
             }
             composable<Route.Settings> {
+                val profile by produceState<DiaryProfile?>(null) {
+                    repository.changes.onStart { emit(Unit) }.collect {
+                        value = withContext(Dispatchers.IO) { runCatching { repository.database(profileID).head().profile }.getOrNull() } ?: value
+                    }
+                }
+                var deleting by remember { mutableStateOf<DiaryProfile?>(null) }
+                DeleteProfileDialog(deleting, deleteProfile, appScope, onDone = { deleting = null })
                 SettingsScreen(connectionState, onOpenConnection = { navController.navigate(Route.Connection) },
                     onOpenGoals = { navController.navigate(Route.Goals) },
                     onOpenPreferences = { navController.navigate(Route.DiaryPreferences) },
                     onRedoSetup = { navController.navigate(Route.Onboarding) },
                     onOpenBackup = { navController.navigate(Route.BackupExport) },
                     onOpenFeedback = { navController.navigate(Route.Feedback()) },
+                    profileName = profile?.name, onOpenProfiles = { navController.navigate(Route.Profiles) }, onDeleteProfile = { deleting = profile },
                     onBack = { navController.popBackStack() })
+            }
+            composable<Route.Profiles> {
+                ProfilesScreen(profileID, repository, deleteProfile, onBack = { navController.popBackStack() }, workScope = appScope)
             }
             composable<Route.Feedback> { entry ->
                 val route = entry.toRoute<Route.Feedback>()
