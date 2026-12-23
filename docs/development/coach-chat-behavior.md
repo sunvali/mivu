@@ -173,7 +173,7 @@ They send "Remove it" / "Keep it" with the meal as reply target.
 
 ## Pip's picks
 
-Before a meal, `suggest_options` (sent only by iOS) carries 2 to 4 options: a
+Before a meal, `suggest_options` (each app adds it to the shared tool contract) carries 2 to 4 options: a
 name, a one-line reason with no number in it, estimated kcal, carbs,
 protein and fat for one typical serving, and the gluten check and portion
 groups when the person has them. When the person watches gluten (Celiac or
