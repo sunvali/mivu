@@ -1873,6 +1873,8 @@
     <string name="report_col_calorie_target">Calorie target (kcal)</string>
     <string name="report_col_protein_target">Protein target (g)</string>
     <!-- Names of the exported files; %1$s is the date range. Keep the extension. -->
+    <string name="report_file_range">%1$s to %2$s</string>
+    <string name="report_file_empty">empty</string>
     <string name="report_file_pdf">Mivu report %1$s.pdf</string>
     <string name="report_file_meals">Mivu meals %1$s.csv</string>
     <string name="report_file_days">Mivu days %1$s.csv</string>

@@ -1574,6 +1574,8 @@
     <string name="report_col_calories">Calorías (kcal)</string>
     <string name="report_col_calorie_target">Meta de calorías (kcal)</string>
     <string name="report_col_protein_target">Meta de proteínas (g)</string>
+    <string name="report_file_range">%1$s a %2$s</string>
+    <string name="report_file_empty">vacío</string>
     <string name="report_file_pdf">Informe de Mivu %1$s.pdf</string>
     <string name="report_file_meals">Comidas de Mivu %1$s.csv</string>
     <string name="report_file_days">Días de Mivu %1$s.csv</string>
@@ -1586,8 +1588,8 @@
     <string name="report_daily_totals">Totales diarios</string>
     <string name="report_day">Día</string>
     <string name="report_target">Meta</string>
-    <string name="report_protein_g">Proteínas g</string>
-    <string name="report_carbs_g">Carbohidratos g</string>
+    <string name="report_protein_g">Prot. g</string>
+    <string name="report_carbs_g">Carb. g</string>
     <string name="report_fat_g">Grasas g</string>
     <string name="report_red_note">Las calorías en rojo superan la meta de ese día. “—” significa desconocido.</string>
     <string name="report_no_meals">No hay comidas guardadas en este período.</string>
@@ -1602,7 +1604,7 @@
     <string name="report_no_days">No hay días en este período</string>
     <string name="report_date_range">%1$s – %2$s</string>
     <string name="widget_kcal_recorded">kcal registradas</string>
-    <string name="widget_set_target">Define una meta</string>
+    <string name="widget_set_target">Fijar meta</string>
     <string name="widget_setup_title">Configura Mivu</string>
     <string name="widget_setup_body">Pip seguirá tu día aquí.</string>
     <string name="widget_preview_goal">de 2000 kcal</string>

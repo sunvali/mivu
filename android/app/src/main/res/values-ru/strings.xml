@@ -1627,6 +1627,8 @@
     <string name="report_col_calories">Калории (ккал)</string>
     <string name="report_col_calorie_target">Норма калорий (ккал)</string>
     <string name="report_col_protein_target">Норма белка (г)</string>
+    <string name="report_file_range">%1$s – %2$s</string>
+    <string name="report_file_empty">пусто</string>
     <string name="report_file_pdf">Отчёт Mivu %1$s.pdf</string>
     <string name="report_file_meals">Приёмы пищи Mivu %1$s.csv</string>
     <string name="report_file_days">Дни Mivu %1$s.csv</string>
@@ -1650,7 +1652,7 @@
     <string name="report_no_target">нет нормы</string>
     <string name="report_days_logged">Дней с записями</string>
     <string name="report_days_logged_value">%1$d / %2$d</string>
-    <string name="report_days_logged_detail">дней с сохранёнными приёмами пищи</string>
+    <string name="report_days_logged_detail">дней с записями еды</string>
     <string name="report_no_weigh_ins">нет взвешиваний</string>
     <string name="report_no_days">Нет дней в этом периоде</string>
     <string name="report_date_range">%1$s – %2$s</string>

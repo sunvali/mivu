@@ -1,7 +1,10 @@
 package com.yakov103.mivu.report
 
+import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
+import androidx.core.graphics.createBitmap
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yakov103.mivu.diary.DayCompleteness
@@ -15,6 +18,7 @@ import com.yakov103.mivu.diary.TrackingDay
 import com.yakov103.mivu.diary.WeightEntry
 import java.io.File
 import java.time.Instant
+import java.util.Locale
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,6 +50,26 @@ class DiaryReportPdfTest {
         // 80 meal rows overflow one meal page: the summary plus at least two meal pages.
         assertTrue(pageCount(file) >= 3)
         folder.deleteRecursively()
+    }
+
+    @Test fun hebrewStartsAtTheRightEdge() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        /** The horizontal ink of the title block, as shares of the page. */
+        fun title(tag: String): ClosedFloatingPointRange<Float> {
+            val resources = context.createConfigurationContext(Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }).resources
+            val profile = DiaryProfile(UUID.randomUUID(), "Sample", "en", "UTC", "")
+            val file = DiaryReport(resources, DiarySnapshot(1, 1, profile, emptyList(), emptyList(), emptyList(), deletedMealIDs = emptyList()), null, null)
+                .write(DiaryReport.Format.PDF, folder).single()
+            val page = createBitmap(595, 842).apply { eraseColor(Color.WHITE) }
+            PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
+                renderer.openPage(0).use { it.render(page, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT) }
+            }
+            folder.deleteRecursively()
+            val ink = (0 until 595).filter { x -> (44 until 86).any { y -> Color.luminance(page.getPixel(x, y)) < 0.5f } }
+            return ink.first() / 595f..ink.last() / 595f
+        }
+        assertTrue("${title("en-US")}", title("en-US").let { it.start < 0.08f && it.endInclusive < 0.6f })
+        assertTrue("${title("he-IL")}", title("he-IL").let { it.start > 0.4f && it.endInclusive > 0.92f })
     }
 
     @Test fun emptyRangeStillMakesAReport() {

@@ -30,6 +30,13 @@ class DiaryReportTest {
     private fun snapshot(days: List<TrackingDay>, meals: List<DiaryMeal> = emptyList(), weights: List<WeightEntry> = emptyList()) =
         DiarySnapshot(1, 1, profile, days, meals, weights, deletedMealIDs = emptyList())
 
+    @Test fun onlyTextBeyondAsciiCarriesAByteOrderMark() {
+        val d = day("2026-10-20")
+        fun csv(name: String) = DiaryReport(TestResources.english, snapshot(listOf(d), listOf(meal(d, name, 1.0))), null, null).mealsCSV
+        assertEquals("Date", csv("Soup").substringBefore(','))
+        assertEquals("\uFEFFDate", csv("מרק").substringBefore(','))
+    }
+
     @Test fun csvNeutralisesFormulasAndQuotes() {
         val d = day("2026-10-20")
         val csv = DiaryReport(TestResources.english, snapshot(listOf(d), listOf(meal(d, "=SUM(A1)", 1.0), meal(d, "-5", 2.0), meal(d, "a \"b\", c", 3.0))), null, null)

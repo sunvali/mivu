@@ -1574,6 +1574,8 @@
     <string name="report_col_calories">קלוריות (קק״ל)</string>
     <string name="report_col_calorie_target">יעד קלוריות (קק״ל)</string>
     <string name="report_col_protein_target">יעד חלבון (גרם)</string>
+    <string name="report_file_range">%1$s to %2$s</string>
+    <string name="report_file_empty">empty</string>
     <string name="report_file_pdf">Mivu report %1$s.pdf</string>
     <string name="report_file_meals">Mivu meals %1$s.csv</string>
     <string name="report_file_days">Mivu days %1$s.csv</string>

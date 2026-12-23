@@ -73,7 +73,7 @@ class DiaryReport(internal val resources: Resources, snapshot: DiarySnapshot, fr
             val end = through?.let(::date) ?: return days.size
             return ChronoUnit.DAYS.between(start, end).toInt() + 1
         }
-    internal val label get() = if (from != null && through != null) "$from to $through" else "empty"
+    internal val label get() = if (from != null && through != null) resources.getString(R.string.report_file_range, from, through) else resources.getString(R.string.report_file_empty)
 
     val mealsCSV: String
         get() = csv(listOf(R.string.report_col_date, R.string.report_col_time, R.string.meal, R.string.report_col_calories, R.string.protein_g,
@@ -91,6 +91,8 @@ class DiaryReport(internal val resources: Resources, snapshot: DiarySnapshot, fr
 
     private fun csv(header: List<Int>, rows: List<List<String>>) =
         (listOf(header.map(resources::getString)) + rows).joinToString("") { row -> row.joinToString(",", transform = ::field) + "\r\n" }
+            // Excel reads a CSV without a byte order mark as the system code page, garbling Hebrew or "café".
+            .let { text -> if (text.all { it.code < 128 }) text else "\uFEFF$text" }
 
     fun number(value: Double?): String =
         value?.let { BigDecimal(it.toString()).setScale(1, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString() }.orEmpty()
