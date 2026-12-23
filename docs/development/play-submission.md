@@ -215,6 +215,13 @@ Mivu.
 | Device or other IDs | The random per-install `ext_agent_host_id` sent at sign-in (**owner to confirm** whether Play counts it) | Yes | Yes | No | Optional |
 | App info and performance › Diagnostics, and Device or other IDs (ML Kit) | Device information, app name and version, device and per-install identifiers, performance metrics, event types, error codes and configured languages that Google's ML Kit collects whenever the app runs, for every user. Purpose: Analytics (Google states diagnostics and usage analytics only). Not shared by Mivu (**owner to confirm** the exact rows against Google's ML Kit disclosure and the live form) | Yes | No | No | Required |
 
+**Health Connect** adds no row. Workouts read from it are stored only in the
+diary on the phone, and Play counts data as collected only when it leaves the
+device. Mivu's code keeps them out of every request to OpenAI, feedback, reports
+and folder backups; they leave the phone only in an export the person makes.
+**Owner to confirm** against the live form. The Fitness info row above stays as
+it is: it covers workouts the person logs by hand or through Coach.
+
 **Not collected:** location, contacts, financial info, calendar, files and docs,
 web browsing, app interactions, crash logs, advertising ID. Mivu itself collects
 no diagnostics; ML Kit's are in the row above and apply to every user.
@@ -264,8 +271,62 @@ fallback is sent by the person, from their own email app. **Owner task:**
   keeps weight steady instead of setting a deficit; minimum age 18. Those limits apply to the targets setup
   proposes; a person can later edit their own goal to any value, by hand or
   by asking Coach.
-- No Health Connect access and no sensor, activity or location permissions. The camera (meal photos) and
+- Health Connect: read only, two data types, off until the person turns it on. See
+  [Health Connect](#health-connect-draft).
+- No sensor, activity or location permissions. The camera (meal photos) and
   the microphone (voice logging through the system speech recognizer) are used only to log meals.
+
+## Health Connect (draft)
+
+Play asks for this in App content › Health apps, once a bundle that declares the
+permissions is uploaded. **Owner:** submit it with, or before, that release;
+Google reviews health permissions separately and the release waits for it.
+
+- **Use case:** Fitness, wellness and coaching.
+- **Permissions:** two, both read, both asked for together only when the person
+  turns on Settings › Health Connect. Mivu writes nothing, and does not ask for
+  background access, for history older than 30 days or for exercise routes.
+
+| Permission | Justification to paste |
+|---|---|
+| `android.permission.health.READ_EXERCISE` | Mivu is a food diary with an optional daily calorie budget. When the person turns this on, Mivu reads the exercise sessions of the last 8 days (type, start, end and the app that recorded them; the extra day covers time zones) and lists those of the last 7 in the diary on the day they happened, so workouts recorded on a watch do not have to be typed in. |
+| `android.permission.health.READ_ACTIVE_CALORIES_BURNED` | Mivu reads the active calorie records the same app wrote during each of those sessions or starting up to an hour before it, because some apps write hourly totals. It keeps only the part burned during the session. If the person chooses "Add workout calories to my budget", they are added to that day's food budget. Without this permission a workout could not earn back any budget. |
+
+- **Where the reason is shown in the app:** the sheet before the permission
+  request, and `HealthRationaleActivity`, which Android opens from the Health
+  Connect permission screens and which links to the privacy policy.
+- **Limited use:** the data is used only for the two features above. It is not
+  sold, shared, used for ads or credit, or read by people. It is not sent to
+  Coach (OpenAI) or to Mivu.
+- **Storage and deletion:** on the phone, in the diary. Turning the switch off or
+  removing the permission stops reading and keeps the workouts already in the
+  diary; each can be deleted there, and deleting the diary, Clear storage or
+  uninstalling removes them all. Android's cloud backup is off for the diary; a
+  direct phone-to-phone transfer includes it.
+- **If Play asks for a video:** Settings › Health Connect › turn on › Continue ›
+  allow both › the workout in Progress › Workouts and on Today.
+
+### Privacy policy paragraph (draft, for `mivuapp.com/privacy/android`)
+
+**Owner:** the live page must say this before the release that asks for the
+permissions.
+
+> **Workouts from Health Connect.** If you turn it on in Settings, Mivu reads
+> your exercise sessions and the active calories recorded around them from Health
+> Connect, for about the last week and again when you open the app. We keep the
+> workouts of the last 7 days and the calories burned during them, only to show your workouts in your diary and, if you choose, to add their calories
+> to your daily food budget. Mivu never writes to Health Connect.
+>
+> These workouts are stored in your diary on your phone. They are not sent to us,
+> to OpenAI or to anyone else, are not used for advertising, and are never sold.
+> They are left out of folder backups. They leave your phone only if you export
+> your diary yourself or move it to a new phone with Android's device transfer.
+>
+> You can turn this off in Mivu's Settings or remove access in Health Connect at
+> any time. Workouts already in your diary stay until you delete them there,
+> delete the diary or uninstall Mivu. Mivu's use of information received from
+> Health Connect follows the Health Connect Permissions policy, including the
+> Limited Use requirements.
 
 ## AI-generated content (draft)
 
