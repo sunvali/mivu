@@ -56,7 +56,8 @@ fun FolderBackupSection(profileID: UUID, backup: FolderBackup, workScope: Corout
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         WhiteCard {
             Column {
-                val savedAt = shown.savedAt
+                // Unlike iOS, an earlier save does not read as "Saved" once a later one failed.
+                val savedAt = shown.savedAt.takeIf { shown.problem == null && !shown.saving }
                 SettingsRow(
                     stringResource(if (!shown.configured) R.string.backup_none else if (savedAt != null) R.string.backup_saved else R.string.backup_pending),
                     if (savedAt != null) R.drawable.ic_check_circle else R.drawable.ic_schedule, modifier = Modifier.testTag("backupStatus"),
