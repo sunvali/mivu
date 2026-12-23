@@ -16,12 +16,15 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
@@ -29,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.yakov103.mivu.coach.CoachActivity
+import com.yakov103.mivu.connection.ModelNotice
 import com.yakov103.mivu.diary.CoachReply
 import com.yakov103.mivu.diary.CoachTurn
 import com.yakov103.mivu.diary.DiaryRepository
@@ -125,6 +129,8 @@ class CoachComposerTest {
         prepare = { preparePhoto(context.contentResolver, it, folder) })
 
     private var retaking: String? = null
+    private var cameraOpened = 0
+    private var onUndo = {}
 
     private fun launch(fontScale: Float? = null, saved: SavedStateHandle = SavedStateHandle(), hasCamera: Boolean = true, width: Int? = null) {
         model = model(saved)
@@ -133,9 +139,10 @@ class CoachComposerTest {
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale ?: density.fontScale)) {
                 MivuTheme {
                     Box(if (width != null) Modifier.requiredWidth(width.dp) else Modifier) {
-                        CoachScreen(model, onOpenMeal = {}, onSeeToday = { seeToday++ }, onSeeProgress = {}, onOpenCamera = { retaking = it },
+                        CoachScreen(model, onOpenMeal = {}, onSeeToday = { seeToday++ }, onOpenCamera = { retaking = it; cameraOpened++ },
                             hasCamera = hasCamera, connection = connection, onAgree = { agreed++ }, onConnect = { connects++ },
-                            onReportProblem = { reported += it })
+                            onReportProblem = { reported += it }, onUndoModel = { onUndo() },
+                            onDismissModelNotice = { connection = connection.copy(modelNotice = null) })
                     }
                 }
             }
@@ -154,10 +161,13 @@ class CoachComposerTest {
 
     private fun type(text: String) = compose.onNodeWithTag("coachInput").performTextReplacement(text)
 
+    /** By action, not by touch: the keyboard [type] opens slides the button away whenever it arrives, and a touch can miss it. */
+    private fun send() = compose.onNodeWithContentDescription("Send").assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+
     @Test fun sendSavesTurnAndClearsDraft() {
         launch()
         type("Synthetic toast")
-        compose.onNodeWithContentDescription("Send").performClick()
+        send()
         compose.waitUntil(10_000) { turns().size == 1 && model.draft.value.text.isEmpty() }
         assertEquals("Synthetic toast", turns().single().text)
         compose.waitUntil(10_000) { drains > 0 }
@@ -182,7 +192,7 @@ class CoachComposerTest {
         var thrown = false
         CoachViewModel.afterCaptureForTest = { if (!thrown) { thrown = true; throw IOException("synthetic lost acknowledgement") } }
         type("Synthetic soup")
-        compose.onNodeWithContentDescription("Send").performClick()
+        send()
         compose.waitUntil(10_000) { thrown && model.draft.value.text.isEmpty() }
         assertEquals(1, turns().size)
         assertNull(model.message.value)
@@ -265,10 +275,9 @@ class CoachComposerTest {
         val photos = importTwo()
         val broken = File(context.cacheDir, "synthetic-broken.jpg").apply { writeText("not an image") }
         compose.runOnUiThread { model.retakePhoto(photos[0], broken) }
-        compose.waitUntil(10_000) { model.message.value == PHOTO_NOT_TAKEN }
+        compose.waitUntil(10_000) { model.message.value == PHOTO_NOT_TAKEN && !broken.exists() }
         assertEquals(photos, model.draft.value.photos)
         assertTrue(File(photos[0]).exists())
-        assertFalse(broken.exists())
     }
 
     @Test fun noCameraHidesCameraAndRetake() {
@@ -291,14 +300,13 @@ class CoachComposerTest {
         }
         var failed = false
         CoachViewModel.beforeCaptureForTest = { if (!failed) { failed = true; throw IOException("synthetic write failure") } }
-        compose.onNodeWithContentDescription("Send").performClick()
+        send()
         compose.waitUntil(10_000) { failed && model.message.value != null && !model.sending.value }
         assertTrue(turns().isEmpty())
         compose.onNodeWithContentDescription("Remove photo 1").performClick()
         compose.waitUntil(5_000) { model.draft.value.photos.size == 1 }
-        compose.onNodeWithContentDescription("Send").performClick()
-        compose.waitUntil(10_000) { turns().size == 1 && model.draft.value.photos.isEmpty() }
-        assertNull(model.message.value)
+        send()
+        compose.waitUntil(10_000) { turns().size == 1 && model.draft.value.photos.isEmpty() && model.message.value == null }
         assertEquals(1, db().coachTurn(turns().single().id)!!.photos.size)
     }
 
@@ -317,10 +325,10 @@ class CoachComposerTest {
         CoachViewModel.afterCaptureForTest = {
             if (!lost) { lost = true; model.draft.value.photos.forEach { File(it).delete() }; throw IOException("synthetic lost acknowledgement") }
         }
-        compose.onNodeWithContentDescription("Send").performClick()
+        send()
         compose.waitUntil(10_000) { lost && model.message.value != null && !model.sending.value }
         assertEquals(1, turns().size)
-        compose.onNodeWithContentDescription("Send").performClick()
+        send()
         compose.waitUntil(10_000) { model.draft.value.text.isEmpty() && !model.sending.value }
         assertEquals(1, turns().size)
         assertTrue(model.draft.value.photos.isEmpty())
@@ -335,12 +343,77 @@ class CoachComposerTest {
         assertEquals(20_000, shown.length)
     }
 
-    @Test fun suggestionChipFillsDraftOnly() {
+    @Test fun fillChipsWriteTheDraftAndSendNothing() {
         launch()
-        compose.onNodeWithText("Log breakfast").performClick()
-        compose.waitUntil(5_000) { model.draft.value.text == "For breakfast I had " }
+        waitForText("Log weight…")
+        compose.onNodeWithTag("coachQuickPrompt-log.weight").assertHeightIsAtLeast(48.dp).performClick()
+        compose.waitUntil(5_000) { model.draft.value.text == "My weight this morning is " }
         assertTrue(turns().isEmpty())
-        compose.onNodeWithText("Log breakfast").assertDoesNotExist() // chips leave once a draft starts
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("coachQuickPrompt-log.weight").fetchSemanticsNodes().isEmpty() } // chips leave once a draft starts
+    }
+
+    @Test fun whatToOrderAsksBesideTheCamera() {
+        launch()
+        waitForTag("coachQuickPrompt-ask.order")
+        compose.onNodeWithTag("coachQuickPrompt-ask.order").performScrollTo().performClick()
+        assertEquals(1, cameraOpened)
+        assertEquals("What should I order?", model.draft.value.text)
+        assertTrue(turns().isEmpty())
+    }
+
+    @Test fun suggestionsCollapseHideAndComeBackFromSettings() {
+        launch()
+        waitForText("Log weight…")
+        compose.onNodeWithContentDescription("Hide suggestions").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("coachQuickPrompt-log.weight").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithContentDescription("Show suggestions").performClick()
+        waitForText("Log weight…")
+        compose.onNodeWithTag("coachQuickPrompt-log.weight").performTouchInput { longClick() }
+        waitForText("Hide this suggestion")
+        compose.onNodeWithText("Hide this suggestion").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("coachQuickPrompt-log.weight").fetchSemanticsNodes().isEmpty() }
+        val kept = CoachPreferences(repository.preferences)
+        assertEquals(setOf("log.weight"), kept.hidden)
+        kept.enableSuggestions(false)
+        kept.enableSuggestions(true)
+        assertTrue(CoachPreferences(repository.preferences).hidden.isEmpty())
+    }
+
+    @Test fun relogChipQuotesTheSavedMeal() {
+        launch()
+        val mealID = UUID.randomUUID()
+        compose.runOnUiThread { model.relog("For lunch I had rice 1 cup", CoachReply(CoachReply.Target.Meal(mealID), "Same lunch · 200 kcal")) }
+        compose.waitUntil(5_000) { model.draft.value.reply?.target == CoachReply.Target.Meal(mealID) }
+        send()
+        compose.waitUntil(10_000) { turns().size == 1 }
+        assertEquals("For lunch I had rice 1 cup", turns().single().text)
+        assertEquals(CoachReply.Target.Meal(mealID), turns().single().submissionManifest?.reply?.target)
+    }
+
+    @Test fun modelNoticeOffersUndoAndLeavesWithTheNextMessage() {
+        var undone = 0
+        connection = ConnectionState(modelNotice = ModelNotice(ModelNotice.Kind.Upgraded, "GPT-6.1 Sol", "GPT-6.2 Sol", "sol-1"))
+        onUndo = { undone++ }
+        launch()
+        waitForText("Now using GPT-6.2\u00A0Sol (was GPT-6.1\u00A0Sol)")
+        compose.onNodeWithTag("modelNoticeUndo").assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(1, undone)
+        type("Synthetic toast")
+        send()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("modelNotice").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun replyTipCountsOnlyVisitsItWasReadAndStopsAfterAReply() {
+        val prefs = repository.preferences
+        fun visit() = ReplyTip(prefs).apply { offer() }
+        assertTrue(visit().showing) // passed through: not counted
+        repeat(3) { visit().seen() }
+        assertFalse(visit().showing)
+        prefs.edit().remove("coachReplyTipLeft").commit()
+        val tip = visit()
+        tip.replied()
+        assertFalse(tip.showing)
+        assertFalse(visit().showing)
     }
 
     @Test fun askPipFromFoodQuotesAndPrefills() {
@@ -396,9 +469,9 @@ class CoachComposerTest {
         compose.waitUntil(30_000) { compose.onAllNodesWithTag("pipCompanion", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         val pip = compose.onNodeWithTag("pipCompanion", useUnmergedTree = true)
         val pipBounds = pip.getBoundsInRoot()
-        val field = compose.onNodeWithTag("coachField").getBoundsInRoot()
-        assertTrue("Pip $pipBounds stands on the field $field", kotlin.math.abs((pipBounds.bottom - field.top).value) <= 2f)
-        assertTrue("Pip sits at the field's left", pipBounds.left < field.left + 48.dp)
+        val tray = compose.onNodeWithTag("coachTray").getBoundsInRoot()
+        assertTrue("Pip $pipBounds stands on the tray $tray", kotlin.math.abs((pipBounds.bottom - tray.top).value) <= 2f)
+        assertTrue("Pip sits at the tray's left", pipBounds.left < tray.left + 48.dp)
         val node = pip.fetchSemanticsNode()
         assertFalse(SemanticsProperties.ContentDescription in node.config)
         assertFalse(SemanticsProperties.Text in node.config)
@@ -423,12 +496,11 @@ class CoachComposerTest {
         val root = compose.onRoot().getBoundsInRoot()
         assertTrue("Send $send fits $root", send.right <= root.right && send.bottom <= root.bottom)
         assertTrue(send.right - send.left >= 48.dp && send.bottom - send.top >= 48.dp)
-        compose.onNodeWithContentDescription("Send").performClick()
+        send()
         compose.waitUntil(10_000) { turns().size == 1 }
     }
 
-    private val greetings = listOf("Morning! What’s for breakfast?", "Ready for lunch?", "What have you had today?", "What’s for dinner?",
-        "Anything to log?")
+    private val greetings = listOf("Morning!", "Lunch time?", "Snack time?", "Dinner time?", "Hi again!")
 
     private fun goal(kcal: Double) = db().transaction(db().head().revision) {
         it.putGoal(GoalRecord(UUID.randomUUID(), "2026-01-01", ZoneId.systemDefault().id, 1, NutritionValues(kcal, 220.0, 120.0, 70.0), null, false))
@@ -474,6 +546,7 @@ class CoachComposerTest {
         connected.value = true
         goal(2100.0)
         meal(1935.0)
+        CoachPreferences(repository.preferences).enableSuggestions(false) // beside the chips he keeps it shorter
         launch(width = 360)
         val text = "Today · 1,935 / 2,100 kcal"
         waitForText(text)
@@ -503,7 +576,7 @@ class CoachComposerTest {
         // A failed send adds the explanation under Pip's line.
         CoachViewModel.beforeCaptureForTest = { throw IOException("synthetic write failure") }
         type("Synthetic tea")
-        compose.onNodeWithContentDescription("Send").performClick()
+        send()
         compose.waitUntil(10_000) { model.message.value != null && !model.sending.value }
         inBubble(model.message.value!!).assertIsDisplayed()
         inBubble("That one didn’t go through.").assertIsDisplayed()

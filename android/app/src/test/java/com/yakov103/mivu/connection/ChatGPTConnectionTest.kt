@@ -47,6 +47,7 @@ class ChatGPTConnectionTest {
     // Synthetic Responses host: two listed models; `/v1/responses` replies with [status] after [release] opens.
     private val apiPaths = CopyOnWriteArrayList<String>()
     @Volatile private var catalog = listOf("synthetic-model-a", "synthetic-model-b")
+    @Volatile private var names = emptyMap<String, String>()
     @Volatile private var status = 200
     @Volatile private var release = CountDownLatch(0)
     @Volatile private var errorBody = ""
@@ -62,7 +63,7 @@ class ChatGPTConnectionTest {
             if (!models && dropResponses) { ex.close(); return@createContext }
             val code = if (models) 200 else status
             val body = if (code != 200) errorBody else if (models) JSONObject().put("models", catalog.map {
-                mapOf("slug" to it, "display_name" to it, "visibility" to "list")
+                mapOf("slug" to it, "display_name" to (names[it] ?: it), "visibility" to "list")
             }).toString() else "data: $COMPLETED\n\n"
             val bytes = body.toByteArray()
             ex.sendResponseHeaders(code, if (bytes.isEmpty()) -1 else bytes.size.toLong())
@@ -212,6 +213,7 @@ class ChatGPTConnectionTest {
         assertEquals("the turn keeps its model", "synthetic-model-a", c.state.value.selectedModel)
         c.finishModelRequest(applied = true)
         assertEquals("synthetic-model-b", c.state.value.selectedModel)
+        assertEquals(ModelNotice(ModelNotice.Kind.Changed, "synthetic-model-a", "synthetic-model-b", "synthetic-model-a"), c.state.value.modelNotice)
         assertEquals("""{"available":["synthetic-model-a","synthetic-model-b"],"changed":false}""", c.requestModel("the smarter one"))
         c.requestModel("synthetic-model-a")
         c.finishModelRequest(applied = false) // a failed turn drops the request
@@ -621,5 +623,35 @@ class ChatGPTConnectionTest {
         const val NOT_ELIGIBLE = """{"error":{"code":"subscription_sharing_user_not_eligible"}}"""
         const val COMPLETED = """{"type":"response.completed","response":{"status":"completed","model":"synthetic-model-a","output":[""" +
             """{"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":"Synthetic reply"}]}]}}"""
+    }
+
+    @Test fun modelChoiceIsRememberedPerAccountAndAnUpgradeCanBeUndone() {
+        consent(); saved()
+        names = mapOf("sol-1" to "GPT-6.1 Sol", "sol-2" to "GPT-6.2 Sol", "astra" to "GPT-6.2 Astra")
+        catalog = listOf("astra", "sol-1")
+        val c = restored()
+        assertEquals("astra", c.state.value.selectedModel)
+        c.selectModel("sol-1")
+        assertNull("a pick from the menu needs no notice", c.state.value.modelNotice)
+        assertEquals("sol-1", restored().state.value.selectedModel)
+
+        catalog = listOf("astra", "sol-1", "sol-2")
+        val upgraded = restored()
+        assertEquals("sol-2", upgraded.state.value.selectedModel)
+        assertEquals(ModelNotice(ModelNotice.Kind.Upgraded, "GPT-6.1 Sol", "GPT-6.2 Sol", "sol-1"), upgraded.state.value.modelNotice)
+        upgraded.undoModelChange()
+        assertEquals("sol-1", upgraded.state.value.selectedModel)
+        assertNull(upgraded.state.value.modelNotice)
+        assertEquals("the declined version is not offered again", "sol-1", restored().state.value.selectedModel)
+    }
+
+    @Test fun aSwitchUnderAReplySaysItIsAnsweringAgain() {
+        consent(); saved()
+        val c = restored()
+        c.selectModel("synthetic-model-b")
+        c.noteReanswering()
+        assertEquals(ModelNotice(ModelNotice.Kind.Reanswering, "synthetic-model-b", "synthetic-model-b", null), c.state.value.modelNotice)
+        c.dismissModelNotice()
+        assertNull(c.state.value.modelNotice)
     }
 }

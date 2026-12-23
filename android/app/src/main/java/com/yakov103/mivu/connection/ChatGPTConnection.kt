@@ -5,6 +5,7 @@ import androidx.annotation.VisibleForTesting
 import com.yakov103.mivu.analysis.AvailableModel
 import com.yakov103.mivu.analysis.EligibilityCheck
 import com.yakov103.mivu.coach.CoachTools
+import com.yakov103.mivu.diary.SwiftJson
 import com.yakov103.mivu.analysis.FoodTable
 import com.yakov103.mivu.analysis.GeminiNano
 import com.yakov103.mivu.analysis.OnDeviceInference
@@ -58,6 +59,8 @@ data class ConnectionState(
     val registrationID: String? = null,
     val models: List<AvailableModel> = emptyList(),
     val selectedModel: String = "",
+    /** The last model change, until it is undone, dismissed or the next message goes. */
+    val modelNotice: ModelNotice? = null,
     val isConnecting: Boolean = false,
     val isDisconnecting: Boolean = false,
     val notice: ConnectionNotice? = null,
@@ -289,7 +292,42 @@ class ChatGPTConnection(
         _state.update { it.copy(isConnecting = false, notice = if (wasConnecting) ConnectionNotice.cancelled else it.notice) }
     }
 
-    fun selectModel(slug: String) = _state.update { s -> if (s.models.any { it.slug == slug }) s.copy(selectedModel = slug) else s }
+    /** iOS `choose`: uses [slug] and remembers it for this account. Only a switch asked for in chat is [announce]d. */
+    fun selectModel(slug: String, announce: Boolean = false): Unit = synchronized(lock) {
+        val s = _state.value
+        val model = s.models.firstOrNull { it.slug == slug } ?: return
+        val previous = s.models.firstOrNull { it.slug == s.selectedModel }?.takeIf { announce && it.slug != slug }
+        remember(ModelChoice(slug, ModelFamily.parse(model.displayName)?.first))
+        _state.update {
+            it.copy(selectedModel = slug,
+                modelNotice = previous?.let { old -> ModelNotice(ModelNotice.Kind.Changed, old.displayName, model.displayName, old.slug) })
+        }
+    }
+
+    /** After an upgrade, Undo holds the older version until a newer one than the declined appears. */
+    fun undoModelChange(): Unit = synchronized(lock) {
+        val s = _state.value
+        val notice = s.modelNotice
+        val model = s.models.firstOrNull { it.slug == notice?.undoSlug } ?: return dismissModelNotice()
+        remember(ModelChoice(model.slug, ModelFamily.parse(model.displayName)?.first,
+            s.selectedModel.takeIf { notice?.kind == ModelNotice.Kind.Upgraded }))
+        _state.update { it.copy(selectedModel = model.slug, modelNotice = null) }
+    }
+
+    /** The model was switched under a reply, which starts again with the new one. */
+    fun noteReanswering() = _state.update { s ->
+        val name = s.models.firstOrNull { it.slug == s.selectedModel }?.displayName ?: return@update s
+        s.copy(modelNotice = ModelNotice(ModelNotice.Kind.Reanswering, name, name, null))
+    }
+
+    fun dismissModelNotice() = _state.update { it.copy(modelNotice = null) }
+
+    private val choiceKey: String? get() = _state.value.registrationID?.let { "modelChoice.$it" }
+
+    private fun remember(choice: ModelChoice?) {
+        val key = choiceKey ?: return
+        prefs.edit().putString(key, choice?.let { SwiftJson.encodeToString(ModelChoice.serializer(), it) }).apply() // null removes
+    }
 
     // A switch asked for in chat: its slug and the account it was asked under, applied once that turn finishes.
     private var queuedModel: Pair<String, String?>? = null
@@ -311,7 +349,7 @@ class ChatGPTConnection(
     /** Applies the queued switch when the turn completed, and always forgets it. A switch asked under one account never lands on another. */
     fun finishModelRequest(applied: Boolean) {
         val queued = synchronized(lock) { queuedModel.also { queuedModel = null } } ?: return
-        if (applied && queued.second == _state.value.registrationID) selectModel(queued.first)
+        if (applied && queued.second == _state.value.registrationID) selectModel(queued.first, announce = true)
     }
 
     /** iOS `disconnect`: state clears first, then the session is deleted and revoked. */
@@ -322,7 +360,7 @@ class ChatGPTConnection(
             cancelConnection()
             _state.update {
                 it.copy(isDisconnecting = true, account = AccountState.disconnected, registrationID = null,
-                    models = emptyList(), selectedModel = "")
+                    models = emptyList(), selectedModel = "", modelNotice = null)
             }
             generation to previous
         }
@@ -416,9 +454,16 @@ class ChatGPTConnection(
 
     private fun adopt(fetched: List<AvailableModel>) {
         catalog = fetched
+        val saved = choiceKey?.let { prefs.getString(it, null) }
+            ?.let { runCatching { SwiftJson.decodeFromString(ModelChoice.serializer(), it) }.getOrNull() }
+        val result = ModelFamily.resolve(fetched, saved)
+        if (saved != null) remember(result.choice)
+        val from = fetched.firstOrNull { it.slug == result.upgradedFrom }
+        val to = fetched.firstOrNull { it.slug == result.slug }
         _state.update { s ->
-            s.copy(models = fetched, selectedModel = s.selectedModel.takeIf { m -> fetched.any { it.slug == m } }
-                ?: fetched.firstOrNull()?.slug.orEmpty())
+            s.copy(models = fetched, selectedModel = result.slug,
+                modelNotice = if (from != null && to != null && s.provider == CoachProvider.chatGPT)
+                    ModelNotice(ModelNotice.Kind.Upgraded, from.displayName, to.displayName, from.slug) else s.modelNotice)
         }
     }
 

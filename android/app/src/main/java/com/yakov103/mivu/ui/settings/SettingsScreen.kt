@@ -1,5 +1,9 @@
 package com.yakov103.mivu.ui.settings
 
+import com.yakov103.mivu.ui.coach.rememberCoachPreferences
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -96,6 +100,7 @@ fun SettingsScreen(
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val uri = LocalUriHandler.current
     val context = LocalContext.current
+    val coach = rememberCoachPreferences()
     var stickers by remember { mutableStateOf(false) }
     if (stickers) PipStickerSheet(onDismiss = { stickers = false })
     Scaffold(
@@ -132,6 +137,11 @@ fun SettingsScreen(
                     SettingsRow(stringResource(R.string.preferences_title), R.drawable.ic_eco, modifier = Modifier.testTag("diaryPreferences"), onClick = onOpenPreferences)
                     SettingsRow("Redo setup with Pip", R.drawable.ic_pets, onClick = onRedoSetup)
                     SettingsRow("Pip stickers", R.drawable.ic_sticker, modifier = Modifier.testTag("pipStickers"), onClick = { stickers = true })
+                    SettingsRow(stringResource(R.string.suggestions_show), R.drawable.ic_lightbulb,
+                        modifier = Modifier.toggleable(coach.suggestionsEnabled, role = Role.Switch, onValueChange = coach::enableSuggestions)
+                            .testTag("coachSuggestionsSetting"), detail = stringResource(R.string.suggestions_setting_detail)) {
+                        Switch(coach.suggestionsEnabled, onCheckedChange = null)
+                    }
                     SettingsRow("Backup & export", R.drawable.ic_ios_share, onClick = onOpenBackup)
                 }
             }
@@ -351,7 +361,7 @@ internal fun Footnote(text: String) {
 @Composable
 internal fun SettingsRow(
     title: String, @DrawableRes icon: Int, bold: Boolean = false, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
+    detail: String? = null, trailing: (@Composable () -> Unit)? = null,
 ) {
     val large = LocalDensity.current.fontScale >= 1.5f
     ListItem(
@@ -363,7 +373,12 @@ internal fun SettingsRow(
             }
         },
         // ListItem measures trailing content first, so at large text the title would wrap letter by letter beside it.
-        supportingContent = trailing.takeIf { large },
+        supportingContent = if (detail == null && !(large && trailing != null)) null else { {
+            Column {
+                detail?.let { Text(it) }
+                if (large) trailing?.invoke()
+            }
+        } },
         trailingContent = trailing.takeUnless { large },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )

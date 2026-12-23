@@ -95,4 +95,18 @@ class DiaryQueriesTest {
         addMeal(day, 1, items = (1..9).map { named("Food $it", 1.0) })
         assertEquals((1..8).map { "Food $it" }, db.recentFoods().map { it.name })
     }
+
+    @Test fun recentMealsAreSavedMealsOfThoseDatesNewestFirst() {
+        val before = addDay("2026-10-06")
+        val first = addDay("2026-10-07")
+        val last = addDay("2026-10-20")
+        val today = addDay("2026-10-21")
+        addMeal(before, 1, at, listOf(item(1.0)))
+        val older = addMeal(first, 1, at.minusSeconds(86_400), listOf(item(1.0)))
+        val newer = addMeal(last, 2, at, listOf(item(1.0)))
+        addMeal(last, 0, state = SubmissionState.analyzing)
+        addMeal(today, 1, at, listOf(item(1.0)))
+        assertEquals(listOf("2026-10-20" to newer.id, "2026-10-07" to older.id),
+            db.read { it.recentMeals("2026-10-07", "2026-10-20") }.map { it.localDate to it.meal.id })
+    }
 }

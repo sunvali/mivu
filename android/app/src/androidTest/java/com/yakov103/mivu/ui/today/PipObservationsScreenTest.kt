@@ -139,7 +139,7 @@ class PipObservationsScreenTest {
         val folder = File(context.cacheDir, "coach-test")
         val coach = CoachViewModel(repository, profileID, drain = {}, connected = MutableStateFlow(true),
             activity = MutableStateFlow<Pair<UUID, CoachActivity>?>(null), saved = SavedStateHandle(), prepare = { error("no photos") })
-        show { CoachScreen(coach, {}, {}, {}, hasCamera = true, checkIn = today()) }
+        show { CoachScreen(coach, {}, {}, hasCamera = true, checkIn = today()) }
         try {
             waitFor("coachPipOffer")
             compose.onNodeWithText(notice).assertIsDisplayed()

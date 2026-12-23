@@ -1,10 +1,16 @@
 package com.yakov103.mivu.ui.coach
 
+import kotlinx.coroutines.delay
+import java.time.ZoneId
+import java.text.NumberFormat
+import com.yakov103.mivu.diary.CoachReply
+import com.yakov103.mivu.connection.ModelNotice
+import androidx.compose.animation.AnimatedVisibility
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalResources
@@ -62,7 +68,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -136,17 +141,13 @@ import kotlinx.coroutines.withContext
 // Port of the iOS Coach composer (ios/Mivu/Coach/CoachView.swift: companionStrip :311, composer :343, composerInput :411,
 // starters :450, draftPhotos :529, replyBar :556) in the mockup's "Composer with drafts" layout.
 
-private val STARTERS = listOf("Log breakfast" to "For breakfast I had ", "Log my weight" to "My weight this morning is ",
-    "How am I doing today?" to "How am I doing today?")
-
 /**
- * The docked composer: suggestion chips (empty conversation only), draft photos, Pip peeking over the field with his
- * bubble and the day chip, the field with its quote and camera, one round action, and the footnote.
+ * The docked composer: a model notice, Pip peeking over the tray with his bubble and the day chip, the tray with quick
+ * prompts, the field (its quote, draft photos and camera) and one round action, and the footnote.
  */
 @Composable
 fun CoachComposer(
     model: CoachViewModel,
-    showStarters: Boolean,
     focusRequester: FocusRequester,
     /** Opens the camera, or retakes the draft photo at the given path. */
     onOpenCamera: (String?) -> Unit,
@@ -166,6 +167,10 @@ fun CoachComposer(
     /** What Pip noticed today: his bubble says it and its offer leads the chips. [onOfferTapped] runs once the offer is sent. */
     notice: PipNotice? = null,
     onOfferTapped: () -> Unit = {},
+    onUndoModel: () -> Unit = {},
+    onDismissModelNotice: () -> Unit = {},
+    preferences: CoachPreferences = rememberCoachPreferences(),
+    tip: ReplyTip = rememberReplyTip(),
 ) {
     val draft by model.draft.collectAsStateWithLifecycle()
     val sending by model.sending.collectAsStateWithLifecycle()
@@ -180,6 +185,8 @@ fun CoachComposer(
     val note by voice.note.collectAsStateWithLifecycle()
     var focused by remember { mutableStateOf(false) }
     val connected by model.connected.collectAsStateWithLifecycle()
+    val timeline by model.timeline.collectAsStateWithLifecycle()
+    val promptDiary by model.promptDiary.collectAsStateWithLifecycle()
     val large = isLargeText()
     val resources = LocalResources.current
     // Large text hides his greeting, so his observation stays on Today; without a connection the bubble asks for one.
@@ -187,8 +194,9 @@ fun CoachComposer(
     val offer = noticed?.offer(resources)
     val offerID = rememberSaveable(offer?.message) { UUID.randomUUID().toString() }
     val scope = rememberCoroutineScope()
+    val shortWindow = LocalConfiguration.current.screenHeightDp < 480
     // Waiting photos on a short screen or at large text leave no room for Pip above the note field.
-    val crowded = draft.photos.isNotEmpty() && (large || LocalConfiguration.current.screenHeightDp < 480)
+    val crowded = draft.photos.isNotEmpty() && (large || shortWindow)
 
     val focus = LocalFocusManager.current
     val context = LocalContext.current
@@ -206,47 +214,71 @@ fun CoachComposer(
         else if (phase == CoachVoiceInput.Phase.Idle && announced) view.announceForAccessibility("Stopped listening")
         announced = phase == CoachVoiceInput.Phase.Listening
     }
+    // The quick prompts step aside while the person composes, records, attaches, replies, sends, or answers Pip's question.
+    val prompts = promptDiary?.takeIf {
+        preferences.suggestionsEnabled && !draft.canSend && draft.text.isEmpty() && draft.reply == null &&
+            phase == CoachVoiceInput.Phase.Idle && !sending && !timeline.hasOpenQuestion
+    }?.let { diary ->
+        QuickPrompts.choose(QuickPromptInput(currentHour(diary.zone), diary, timeline.quickPromptLatest(diary.dayID), morningCardShowing = bubble != null,
+            limit = (if (shortWindow || LocalDensity.current.fontScale >= 2f) 2 else 4) - (if (offer != null) 1 else 0), hidden = preferences.hidden,
+            canSuggest = connection.provider != CoachProvider.onDevice))
+    }
+    val showsPrompts = prompts != null && (prompts.isNotEmpty() || offer != null)
+    val collapsed = preferences.suggestionsCollapsed
+    val pipLine = { tipping: Boolean ->
+        PipLine.current(LocalTime.now().hour, coachDay?.mealsLogged == true, focused, connected, pip.processing, pip.withPhotos, pip.recovery,
+            message ?: coachFailureDetail(pip.failureReason)?.takeIf { pip.turnState == CoachTurnState.needsRetry }?.let(resources::getString),
+            pip.turnState, connection.provider == CoachProvider.onDevice, connection.nanoMissing,
+            chips = showsPrompts && !collapsed, tip = tipping, notice = noticed?.text(resources))
+            // At large sizes the greeting would crowd the conversation; status and errors still show.
+            ?.takeUnless { large && (it is PipLine.Say || it is PipLine.Mood) }
+            // The connection offer returns once the photos are sent; what went wrong always shows.
+            ?.takeUnless { crowded && it !is PipLine.Problem }
+    }
+    // Taught once there are messages to reply to, never behind a status line. TalkBack replies from the message's actions instead.
+    val teachesReply = timeline.exchanges.size >= 3 &&
+        !context.getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled
+    val canTip = teachesReply && pipLine(true) == PipLine.replyTip
+    LaunchedEffect(canTip) { if (canTip) tip.offer() }
+    val line = pipLine(tip.showing && teachesReply)
+    // A visit counts once the tip was on screen long enough to read, not when Coach was only passed through.
+    var tipSeen by remember { mutableStateOf(false) }
+    LaunchedEffect(line == PipLine.replyTip) {
+        if (line != PipLine.replyTip || tipSeen) return@LaunchedEffect
+        delay(1_500)
+        tipSeen = true
+        tip.seen()
+    }
+    LaunchedEffect(sending) { if (sending) { tip.end(); onDismissModelNotice() } }
+    val addPhotos = { if (hasCamera) onOpenCamera(null) else picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+    val use: (QuickPrompt) -> Unit = { prompt ->
+        when (val action = prompt.action) {
+            is QuickPrompt.Action.Fill -> { model.updateText(resources.getString(action.text)); focusRequester.requestFocus() }
+            // The question waits in the box beside the photo; closing the camera without one leaves it to send as it is.
+            is QuickPrompt.Action.Camera -> { model.updateText(resources.getString(action.text)); addPhotos() }
+            is QuickPrompt.Action.Relog -> {
+                model.relog(resources.getString(action.text, action.foods), CoachReply(CoachReply.Target.Meal(action.meal.id),
+                    resources.getString(R.string.prompt_relog_quote, resources.getString(prompt.title), NumberFormat.getIntegerInstance().format(prompt.kcal))))
+                focusRequester.requestFocus()
+            }
+            QuickPrompt.Action.Send -> { focus.clearFocus(); model.updateText(resources.getString(prompt.title)); model.send() }
+        }
+    }
     val inset = Modifier.padding(horizontal = 16.dp)
     val background = MaterialTheme.colorScheme.background
     // As iOS: the chat fades out under a 56 dp band, then the screen's background; no pointer input, so drags reach the list.
     Column(modifier.fillMaxWidth().testTag("coachComposer").drawBehind {
         drawRect(Brush.verticalGradient(0f to background.copy(alpha = 0f), (56.dp.toPx() / size.height).coerceAtMost(1f) to background))
     }.padding(top = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        connection.modelNotice?.let { ModelNoticeBar(it, inset, onUndoModel, onDismissModelNotice) }
         if (bubble != null && !focused && phase == CoachVoiceInput.Phase.Idle) Box(inset) { bubble() }
-        // Each starter fills the draft for review; nothing is sent until Send. Pip's offer asks right away.
-        if ((showStarters || offer != null) && !draft.canSend && !focused && phase == CoachVoiceInput.Phase.Idle) Row(
-            // Scrolls under the side margins, so the last chip reads as more, not as clipped.
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            offer?.let {
-                SuggestionChip({ scope.launch { if (model.tell(it.message, UUID.fromString(offerID))) onOfferTapped() } }, { Text(it.title) },
-                    Modifier.heightIn(min = 48.dp).testTag("coachPipOffer").semantics { onClick(resources.getString(R.string.pip_offer_action), null) },
-                    enabled = !sending, shape = RoundedCornerShape(12.dp), border = null,
-                    // Tinted, so it reads as part of what he just said.
-                    colors = SuggestionChipDefaults.suggestionChipColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer))
-            }
-            if (showStarters) STARTERS.forEach { (title, text) ->
-                SuggestionChip({ model.updateText(text); focusRequester.requestFocus() }, { Text(title) },
-                    Modifier.heightIn(min = 48.dp).testTag("coachStarter"), shape = RoundedCornerShape(12.dp))
-            }
-        }
-        // Pip stands on the left of the field's flat top edge, never on the round button; his bubble and chip may run over
+        // Pip stands on the left of the tray's flat top edge, never on the round button; his bubble and chip may run over
         // the button's column so short lines do not wrap (iOS #70).
         // Weighted, so the field is measured first: Pip's strip gives way to it, never the other way round.
         Column(inset.weight(1f, fill = false)) {
             Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!crowded) CoachPip(model, companion, if (large) 76.dp else 112.dp)
                 Column(Modifier.weight(1f).then(if (crowded) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
-                    val line = PipLine.current(LocalTime.now().hour, coachDay?.mealsLogged == true, focused, connected, pip.processing,
-                        pip.withPhotos, pip.recovery,
-                        message ?: coachFailureDetail(pip.failureReason)?.takeIf { pip.turnState == CoachTurnState.needsRetry }?.let { stringResource(it) },
-                        pip.turnState, connection.provider == CoachProvider.onDevice,
-                        connection.nanoMissing, noticed?.text(resources))
-                        // At large sizes the greeting would crowd the conversation; status and errors still show.
-                        ?.takeUnless { large && it is PipLine.Say }
-                        // The connection offer returns once the photos are sent; what went wrong always shows.
-                        ?.takeUnless { crowded && it !is PipLine.Problem }
                     Crossfade(line, label = "pipLine") { shown ->
                         if (shown != null) PipBubble(shown, connection, onAgree, onConnect,
                             retry = pip.turnID?.let { id -> { model.retry(id) } }, working = activity != null,
@@ -255,29 +287,43 @@ fun CoachComposer(
                     coachDay?.takeUnless { crowded }?.let { DayChip(it.chip, onSeeToday) }
                 }
             }
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Typing stops listening, so later speech never overwrites typed words.
-                Box(Modifier.weight(1f)) {
-                    Field(model, draft, sending, focusRequester, phase == CoachVoiceInput.Phase.Listening, levels,
-                        onFocus = { focused = it; if (it) voice.stop() }, hasCamera = hasCamera, importing = importing,
-                        onRetake = onOpenCamera.takeIf { hasCamera },
-                        onAddPhotos = { if (hasCamera) onOpenCamera(null) else picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) })
+            // One tray holds the quick prompts and the field, so the shortcuts read as part of the input.
+            val tray = RoundedCornerShape(30.dp)
+            Column(Modifier.testTag("coachTray").background(MaterialTheme.colorScheme.surfaceContainerLow, tray)
+                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), tray).padding(8.dp)) {
+                AnimatedVisibility(showsPrompts && !collapsed) {
+                    // His offer goes with his sentence, so it leads the row and cannot be hidden on its own.
+                    val offerChip: (@Composable () -> Unit)? = offer?.let { { PipOfferChip(it.title) {
+                        scope.launch { if (model.tell(it.message, UUID.fromString(offerID))) onOfferTapped() }
+                    } } }
+                    QuickPromptRow(offerChip, prompts.orEmpty(), { preferences.collapseSuggestions(true) }, use, { preferences.hide(it.id) }, model::mealPhoto)
                 }
-                // One round action: Stop while voice runs, the mic while the draft is empty, Send once there is something to send.
-                if (phase != CoachVoiceInput.Phase.Idle) FilledIconButton(voice::stop, Modifier.size(48.dp).semantics { contentDescription = "Stop listening" },
-                    colors = IconButtonDefaults.filledIconButtonColors(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError)) {
-                    if (phase == CoachVoiceInput.Phase.Preparing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onError)
-                    else Icon(painterResource(R.drawable.ic_stop), contentDescription = null)
-                } else if (draft.canSend || sending) FilledIconButton({ focus.clearFocus(); model.send() },
-                    Modifier.size(48.dp).semantics { contentDescription = "Send" }, enabled = !sending && !importing) {
-                    if (sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                    else Icon(painterResource(R.drawable.ic_arrow_upward), contentDescription = null)
-                } else FilledTonalIconButton({
-                    focus.clearFocus()
-                    if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) listen()
-                    else microphone.launch(Manifest.permission.RECORD_AUDIO)
-                }, Modifier.size(48.dp), enabled = voice.available) {
-                    Icon(painterResource(R.drawable.ic_mic), contentDescription = "Speak your meal")
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Collapsed, the arrow sits beside the field so the tray shrinks to the field alone.
+                    if (showsPrompts && collapsed) SuggestionsToggle(collapsed = true) { preferences.collapseSuggestions(false) }
+                    // Typing stops listening, so later speech never overwrites typed words.
+                    Box(Modifier.weight(1f)) {
+                        Field(model, draft, sending, focusRequester, phase == CoachVoiceInput.Phase.Listening, levels,
+                            onFocus = { focused = it; if (it) voice.stop() }, hasCamera = hasCamera, importing = importing,
+                            onRetake = onOpenCamera.takeIf { hasCamera },
+                            onAddPhotos = addPhotos)
+                    }
+                    // One round action: Stop while voice runs, the mic while the draft is empty, Send once there is something to send.
+                    if (phase != CoachVoiceInput.Phase.Idle) FilledIconButton(voice::stop, Modifier.size(48.dp).semantics { contentDescription = "Stop listening" },
+                        colors = IconButtonDefaults.filledIconButtonColors(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError)) {
+                        if (phase == CoachVoiceInput.Phase.Preparing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onError)
+                        else Icon(painterResource(R.drawable.ic_stop), contentDescription = null)
+                    } else if (draft.canSend || sending) FilledIconButton({ focus.clearFocus(); model.send() },
+                        Modifier.size(48.dp).semantics { contentDescription = "Send" }, enabled = !sending && !importing) {
+                        if (sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                        else Icon(painterResource(R.drawable.ic_arrow_upward), contentDescription = null)
+                    } else FilledTonalIconButton({
+                        focus.clearFocus()
+                        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) listen()
+                        else microphone.launch(Manifest.permission.RECORD_AUDIO)
+                    }, Modifier.size(48.dp), enabled = voice.available) {
+                        Icon(painterResource(R.drawable.ic_mic), contentDescription = "Speak your meal")
+                    }
                 }
             }
         }
@@ -295,6 +341,33 @@ fun CoachComposer(
             "Gemini Nano on this phone only logs meals and changes amounts, with lower accuracy. Choose ChatGPT in Settings → Coach AI for more.",
             inset.padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else if (connected) Footnote(inset)
+    }
+}
+
+/** The hour on the diary's clock, re-read while the screen shows it. */
+@Composable
+private fun currentHour(zone: ZoneId): Int = produceState(LocalTime.now(zone).hour, zone) {
+    while (true) { value = LocalTime.now(zone).hour; delay(30_000) }
+}.value
+
+/** iOS `modelNoticeBar`: what Coach runs on now, with Undo when there is something to go back to. */
+@Composable
+private fun ModelNoticeBar(notice: ModelNotice, modifier: Modifier, onUndo: () -> Unit, onDismiss: () -> Unit) {
+    // A model's name never breaks across lines.
+    val (to, from) = listOf(notice.to, notice.from).map { it.replace(' ', '\u00A0') }
+    val text = if (notice.kind == ModelNotice.Kind.Reanswering) stringResource(R.string.model_notice_reanswering, to)
+        else stringResource(R.string.model_notice_changed, to, from)
+    val view = LocalView.current
+    // TalkBack skips a live region that arrives with its text already in place.
+    LaunchedEffect(text) { view.announceForAccessibility(text) }
+    Surface(modifier.testTag("modelNotice"), shape = RoundedCornerShape(24.dp), color = MivuTheme.colors.summarySurface) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(text, Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
+            if (notice.undoSlug != null) TextButton(onUndo, Modifier.heightIn(min = 48.dp).testTag("modelNoticeUndo")) { Text(stringResource(R.string.undo)) }
+            IconButton(onDismiss) {
+                Icon(painterResource(R.drawable.ic_close), stringResource(R.string.dismiss), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 
@@ -325,6 +398,7 @@ private fun PipBubble(line: PipLine, connection: ConnectionState, onAgree: () ->
             ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
                 when (line) {
                     is PipLine.Say -> Text(line.text)
+                    is PipLine.Mood -> Text(stringResource(line.text))
                     is PipLine.Working -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // Animations off: a still ring, as iOS's static circle.dotted.
                         if (ValueAnimator.areAnimatorsEnabled()) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)

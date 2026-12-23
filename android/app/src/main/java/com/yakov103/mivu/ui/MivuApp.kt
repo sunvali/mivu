@@ -384,7 +384,12 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(current.label, Modifier.semantics { heading() },
                             style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        if (root == Tab.Coach) CoachModelMenu(connectionState, Modifier.weight(1f, fill = false)) { connection?.selectModel(it) }
+                        if (root == Tab.Coach) CoachModelMenu(connectionState, Modifier.weight(1f, fill = false)) { pick ->
+                            // A reply under way is answered again with the new model.
+                            val reanswering = coach.activity.value != null && pick != connectionState.selectedModel
+                            connection?.selectModel(pick)
+                            if (reanswering) connection?.noteReanswering()
+                        }
                     }
                 },
                 actions = {
@@ -530,7 +535,6 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     coach,
                     onOpenMeal = { navController.navigate(Route.MealDetail(it.toString())) },
                     onSeeToday = { selectTab(Route.Today) },
-                    onSeeProgress = { selectTab(Route.Progress) },
                     focusRequested = focusCoach,
                     onFocusConsumed = { focusCoach = false },
                     onOpenCamera = { navController.navigate(Route.CoachCamera(it)) },
@@ -548,6 +552,8 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     checkIn = today, // the weigh-in bubble is Today's check-in
                     onOpenWorkout = { navController.navigate(Route.WorkoutDetail(it.toString())) },
                     onReportProblem = { navController.navigate(Route.Feedback(FeedbackKind.Bug.name, FeedbackContext.of(it).code)) },
+                    onUndoModel = { connection?.undoModelChange() },
+                    onDismissModelNotice = { connection?.dismissModelNotice() },
                 )
             }
             composable<Route.CoachHistory> {

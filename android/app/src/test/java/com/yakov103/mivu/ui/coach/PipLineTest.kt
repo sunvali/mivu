@@ -1,6 +1,7 @@
 package com.yakov103.mivu.ui.coach
 
 import com.yakov103.mivu.coach.CoachReplyLines
+import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.CoachTurnState
 import java.util.Locale
 import org.junit.After
@@ -18,8 +19,8 @@ class PipLineTest {
     private fun line(hour: Int = 12, mealsLogged: Boolean = false, typing: Boolean = false, connected: Boolean = true,
                      processing: Boolean = false, withPhotos: Boolean = false, recovery: Boolean = false,
                      error: String? = null, turnState: CoachTurnState? = null, onDevice: Boolean = false, nanoMissing: Boolean = false,
-                     notice: String? = null) =
-        PipLine.current(hour, mealsLogged, typing, connected, processing, withPhotos, recovery, error, turnState, onDevice, nanoMissing, notice)
+                     notice: String? = null, chips: Boolean = false, tip: Boolean = false) =
+        PipLine.current(hour, mealsLogged, typing, connected, processing, withPhotos, recovery, error, turnState, onDevice, nanoMissing, chips, tip, notice)
 
     @Test fun idleFollowsTheTimeOfDayUntilSomethingIsLogged() {
         assertEquals(PipLine.Say("Morning! What’s for breakfast?"), line(hour = 8))
@@ -85,5 +86,22 @@ class PipLineTest {
         val chip = coachDayChip("2026-10-24", "2026-10-24", kcal = 400.0, kcalPartial = true, mealsLogged = true, goal = 2000.0)
         assertEquals("Today · 400+ / 2,000 kcal", chip.text)
         assertEquals("Logging to today, at least 400 of 2,000 kcal", chip.spoken)
+    }
+
+    @Test fun besideTheChipsHeKeepsToAShortMoodLine() {
+        assertEquals(PipLine.Mood(R.string.pip_chips_morning), line(hour = 8, chips = true))
+        assertEquals(PipLine.Mood(R.string.pip_chips_lunch), line(hour = 12, chips = true))
+        assertEquals(PipLine.Mood(R.string.pip_chips_snack), line(hour = 16, chips = true))
+        assertEquals(PipLine.Mood(R.string.pip_chips_dinner), line(hour = 19, chips = true))
+        assertEquals(PipLine.Mood(R.string.pip_chips_other), line(hour = 2, chips = true))
+        assertEquals(PipLine.Mood(R.string.pip_chips_logged), line(hour = 8, mealsLogged = true, chips = true))
+        assertEquals(PipLine.Say("Noticed"), line(chips = true, notice = "Noticed"))
+    }
+
+    @Test fun theReplyTipWaitsBehindStatusAndTyping() {
+        assertEquals(PipLine.replyTip, line(tip = true, chips = true, notice = "Noticed"))
+        assertEquals(null, line(tip = true, typing = true))
+        assertEquals(PipLine.Connect, line(tip = true, connected = false))
+        assertEquals(PipLine.Working("Counting that up…"), line(tip = true, processing = true))
     }
 }

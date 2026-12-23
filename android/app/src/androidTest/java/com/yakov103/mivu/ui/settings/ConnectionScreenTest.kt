@@ -80,7 +80,7 @@ class ConnectionScreenTest {
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("Today") and isHeading()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("profileSettings").performClick()
         compose.onNode(hasText("Settings") and isHeading()).assertIsDisplayed()
-        compose.onNodeWithText("Coach AI").performClick()
+        compose.onNodeWithText("Coach AI").performScrollTo().performClick()
         compose.onNode(hasText("Coach AI") and isHeading()).assertIsDisplayed()
         compose.onNodeWithText("Continue with ChatGPT").assertIsDisplayed()
     }
@@ -88,13 +88,13 @@ class ConnectionScreenTest {
     @Test fun settingsRowShowsConnectionValue() {
         var state by mutableStateOf(ConnectionState())
         compose.setContent { MivuTheme { SettingsScreen(state, onOpenConnection = { calls += "open" }, onBack = {}) } }
-        compose.onNodeWithText("Connect ChatGPT").assertIsDisplayed()
-        compose.onNodeWithText("Privacy Policy").assertIsDisplayed()
+        compose.onNodeWithText("Connect ChatGPT").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Privacy Policy").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Calorie and nutrition figures are estimates, not medical advice. Check with a doctor or registered " +
             "dietitian before big changes to how you eat.").performScrollTo().assertIsDisplayed()
         state = connected
-        compose.onNodeWithText("ChatGPT").assertIsDisplayed()
-        compose.onNodeWithText("Coach AI").performClick()
+        compose.onNodeWithText("ChatGPT").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Coach AI").performScrollTo().performClick()
         assertEquals(listOf("open"), calls)
     }
 
