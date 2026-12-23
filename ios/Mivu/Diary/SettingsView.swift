@@ -450,6 +450,6 @@ private struct DeleteProfileDialog: ViewModifier {
                 }
             }
             Button("Cancel", role: .cancel) { pending = nil }
-        } message: { profile in Text("This removes \(profile.name)'s meals, photos, weights and preferences from this iPhone. Export or save a backup first if you want to keep your records. Other profiles are preserved. Deleting your last profile also disconnects ChatGPT.") }
+        } message: { profile in Text("This removes \(profile.name)'s meals, photos, weights and preferences from this iPhone, and any copy in the backup folder. Export first if you want to keep your records. Other profiles are preserved. Deleting your last profile also disconnects ChatGPT.") }
     }
 }

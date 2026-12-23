@@ -248,6 +248,21 @@ import Testing
         for fine in ["", "0", "6.5"] { values.budget[.carb] = fine; #expect(values.valid, "budget \(fine)") }
     }
 
+    @Test func switchingNeverLeavesAnUnsavableNumberInAHiddenField() {
+        var values = GoalEditorValues(goal: goal(portions), localDate: "2026-01-01")
+        values.budget[.carb] = "101"; values.budget[.protein] = "4"; values.sizes[.protein] = "0"
+        values.select("calories")
+        #expect(values.valid)
+        #expect(values.record(zone: "Asia/Jerusalem").plan == TrackingPlan(kind: "calories", budget: PortionValues(carb: 6, protein: 4, fat: nil), sizes: portions.sizes), "the saved number returns; a good edit stays")
+        values.carbs = "1.2.3"; values.fat = "20"
+        values.select("portions")
+        #expect(values.valid)
+        #expect(values.record(zone: "Asia/Jerusalem").targets == NutritionValues(kcal: 1800, carbs: 90, protein: 65, fat: 20))
+        values.kcal = "abc"
+        values.select("calories")
+        #expect(!values.valid && values.kcal == "abc", "a field still on screen keeps what was typed")
+    }
+
     @Test func aDateWithoutItsOwnGoalStartsFromThePortionsPlanInEffect() {
         let values = GoalEditorValues(goal: nil, localDate: "2026-02-01", inEffect: goal(portions))
         let record = values.record(zone: "Asia/Jerusalem")

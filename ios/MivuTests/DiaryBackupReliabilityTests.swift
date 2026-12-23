@@ -107,6 +107,26 @@ import Testing
         #expect(status.savedAt != nil && status.pendingError == nil)
     }
 
+    @Test func aConflictIsNeverShownAsSaved() async throws {
+        let root = try temporaryDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+        let destination = try folder(root, "Shared")
+        let store = DiaryStore(directory: root.appending(path: "Diary")), profile = DiaryProfile(name: "Synthetic conflict")
+        _ = try await store.createProfile(profile)
+        let backup = FolderBackup(directory: root.appending(path: "Metadata"))
+        await backup.selectProfile(profile.id)
+        try await backup.selectFolder(destination, profileID: profile.id)
+        let generation = try await backup.generation(profileID: profile.id)
+        try await backup.save(try await store.snapshotForExport(), generation: generation)
+        #expect(await backup.status(profileID: profile.id).shownSavedAt != nil)
+        // Another phone moved the same diary's copy on.
+        var other = try await store.snapshotForExport(); other.revision += 5; other.lineage = other.lineage.map { $0 + [UUID()] }
+        try DiaryArchive.encode(other).write(to: destination.appending(path: FolderBackup.filename(profileID: profile.id)))
+        try await edit(store, profile.id, times: 1)
+        await #expect(throws: DiaryError.staleArchive) { try await backup.save(try await store.snapshotForExport(), generation: generation) }
+        let status = await backup.status(profileID: profile.id)
+        #expect(status.pendingError == DiaryError.staleArchive.localizedDescription && status.shownSavedAt == nil)
+    }
+
     @Test func missingFolderIsNotReportedAsSaved() async throws {
         let root = try temporaryDirectory(); defer { try? FileManager.default.removeItem(at: root) }
         let destination = try folder(root, "Shared")

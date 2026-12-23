@@ -199,14 +199,13 @@ struct CoachPortions: Codable, Equatable, Sendable {
     var dayLeft: PortionValues
 
     init(meal: PortionValues?, used: PortionValues, budget: PortionValues) {
-        func half(_ value: Double) -> Double { (value * 2).rounded() / 2 }
         func rounded(_ values: PortionValues) -> PortionValues {
             var result = PortionValues()
-            for group in FoodGroup.allCases { result[group] = values[group].map(half) }
+            for group in FoodGroup.allCases { result[group] = values[group].map(Portions.half) }
             return result
         }
         self.meal = meal.map(rounded); dayUsed = rounded(used); dayLeft = PortionValues()
-        for group in FoodGroup.allCases { dayLeft[group] = budget[group].map { $0 - (dayUsed[group] ?? 0) } }
+        for group in FoodGroup.allCases { dayLeft[group] = budget[group].map { Portions.gap(used: used[group] ?? 0, budget: $0) } }
     }
 }
 

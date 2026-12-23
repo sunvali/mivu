@@ -30515,24 +30515,24 @@
         }
       }
     },
-    "This removes %@'s meals, photos, weights and preferences from this iPhone. Export or save a backup first if you want to keep your records. Other profiles are preserved. Deleting your last profile also disconnects ChatGPT." : {
+    "This removes %@'s meals, photos, weights and preferences from this iPhone, and any copy in the backup folder. Export first if you want to keep your records. Other profiles are preserved. Deleting your last profile also disconnects ChatGPT." : {
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "הפעולה מסירה את הארוחות, התמונות, המשקלים וההעדפות של %@ מהאייפון הזה. כדי לשמור את הרישומים, כדאי לייצא או לשמור גיבוי קודם. פרופילים אחרים נשמרים. מחיקת הפרופיל האחרון מנתקת גם את ChatGPT."
+            "value" : "הפעולה מסירה את הארוחות, התמונות, המשקלים וההעדפות של %@ מהאייפון הזה, וגם כל עותק בתיקיית הגיבוי. כדי לשמור את הרישומים, כדאי לייצא אותם קודם. פרופילים אחרים נשמרים. מחיקת הפרופיל האחרון מנתקת גם את ChatGPT."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esto quita las comidas, fotos, registros de peso y preferencias de %@ de este iPhone. Exporta o guarda un respaldo antes si quieres conservar tus registros. Los demás perfiles se conservan. Si eliminas tu último perfil, también se desconecta ChatGPT."
+            "value" : "Esto quita las comidas, fotos, registros de peso y preferencias de %@ de este iPhone, y cualquier copia en la carpeta de respaldo. Exporta antes si quieres conservar tus registros. Los demás perfiles se conservan. Si eliminas tu último perfil, también se desconecta ChatGPT."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Это удалит с этого iPhone приёмы пищи, фото, записи веса и настройки профиля %@. Чтобы сохранить свои записи, сначала экспортируй их или сделай резервную копию. Другие профили сохраняются. Удаление последнего профиля также отключает ChatGPT."
+            "value" : "Это удалит с этого iPhone приёмы пищи, фото, записи веса и настройки профиля %@, а также любую копию в папке резервной копии. Чтобы сохранить свои записи, сначала экспортируй их. Другие профили сохраняются. Удаление последнего профиля также отключает ChatGPT."
           }
         }
       }

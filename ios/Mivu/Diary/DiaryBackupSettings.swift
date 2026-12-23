@@ -23,7 +23,7 @@ struct DiaryBackupSettings: View {
         Group {
             if model.readModel != nil {
             if model.backupStatus.configured {
-                if let date = model.backupStatus.savedAt {
+                if let date = model.backupStatus.shownSavedAt {
                     VStack(alignment: .leading, spacing: 8) {
                         Label("Saved to backup folder", systemImage: "checkmark.circle").font(.headline)
                         Text(date, format: .dateTime.day().month().hour().minute()).font(.subheadline).foregroundStyle(Color.diarySecondary)

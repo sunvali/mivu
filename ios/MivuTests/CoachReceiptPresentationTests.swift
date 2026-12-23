@@ -170,6 +170,35 @@ import UIKit
         #expect(CoachReceiptPresentation(receipt: receipt, target: .loading).itemRows[0].checks.compactMap(\.label) == ["No gluten expected"])
     }
 
+    @Test func aDeletedFoodLosesItsMarkAndPortionsWhileFoodsAwaitingReviewKeepTheirs() {
+        let sizes = TrackingPlan.defaultSizes, mark = FoodCheck(about: "gluten", level: .notExpected, reason: "Plain rice.")
+        let logged = CoachCommittedItem(itemID: UUID(), name: "Rice", quantity: 1, unit: "cup", nutrition: NutritionValues(kcal: 200, carbs: 45), checks: [mark], groups: ["carb"])
+        let receipt = CoachCommittedReceipt(operationKey: "meal", turnID: UUID(), mealID: UUID(), committedRevision: 1, items: [logged], submissionState: .saved)
+        func shown(_ target: CoachReceiptTarget) -> (marks: [String], pills: [Portions.Pill]) {
+            let card = CoachReceiptPresentation(receipt: receipt, target: target)
+            return (card.itemRows[0].checks.compactMap(\.label), Portions.pills(groups: card.itemGroups[0].groups, nutrition: card.itemGroups[0].nutrition, sizes: sizes))
+        }
+        func meal(_ items: [FoodItem], review: [FoodItem]? = nil) -> CoachReceiptTarget {
+            let submissions: [MealSubmission] = review.map { items in
+                var submission = MealSubmission(baseRevision: 1, text: "Synthetic review", photoIDs: [], reviewFirst: true, state: .awaitingReview)
+                submission.proposal = AnalysisOutput(profileID: UUID(), mealID: receipt.mealID!, submissionID: submission.id, baseRevision: 1, items: items)
+                return [submission]
+            } ?? []
+            return .meal(MealReadModel(id: receipt.mealID!, dayID: UUID(), capturedAt: Date(), eatenAt: Date(), revision: 2, items: items, submissions: submissions, photos: []), localDate: "2026-10-18")
+        }
+        var rice = FoodItem(id: logged.itemID, name: "Rice", quantity: 1, unit: "cup", nutrition: logged.nutrition!)
+        rice.checks = [mark]; rice.groups = ["carb"]
+        let egg = FoodItem(name: "Egg", nutrition: NutritionValues(kcal: 70))
+
+        #expect(shown(meal([egg])).marks.isEmpty && shown(meal([egg])).pills.isEmpty, "deleted from the meal")
+        #expect(shown(.unavailable).marks.isEmpty && shown(.unavailable).pills.isEmpty, "the whole meal is gone")
+        for target in [meal([rice]), meal([], review: [rice]), meal([rice], review: [egg]), .loading, .failed] {
+            #expect(shown(target).marks == ["No gluten expected"] && shown(target).pills == [.counted(.carb, "3")])
+        }
+        rice.groups = nil
+        #expect(CoachReceiptPresentation(receipt: receipt, target: meal([rice])).itemGroups[0].groups == nil, "the meal's own grouping, never the receipt's")
+    }
+
     @Test func itemRowsShowEveryDishWithItsCalories() {
         let names = ["Chicken", "Rice", "Hummus", "Salad", "Pita", "Tahini", "Pickles"]
         var items = names.map { CoachCommittedItem(itemID: UUID(), name: $0, quantity: 1, unit: "serving", nutrition: NutritionValues(kcal: 100)) }

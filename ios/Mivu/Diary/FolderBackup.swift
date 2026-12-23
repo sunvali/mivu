@@ -4,6 +4,8 @@ struct FolderBackupStatus: Equatable, Sendable {
     var configured = false
     var savedAt: Date? = nil
     var pendingError: String? = nil
+    /// An earlier save never reads as "Saved" once a later one failed.
+    var shownSavedAt: Date? { pendingError == nil ? savedAt : nil }
 }
 
 /// The lock covers metadata eligibility and persistence, never provider access or an await.

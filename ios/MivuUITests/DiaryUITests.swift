@@ -464,6 +464,7 @@ import XCTest
         let swipe = XCTAttachment(screenshot: app.screenshot()); swipe.name = "Profile swipe delete"; swipe.lifetime = .keepAlways; add(swipe)
         delete.tap()
         XCTAssertTrue(app.staticTexts["Delete Synthetic removable?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "and any copy in the backup folder")).firstMatch.exists, "The backup copy goes too, so the message must say it")
         let dialog = XCTAttachment(screenshot: app.screenshot()); dialog.name = "Profile delete confirmation"; dialog.lifetime = .keepAlways; add(dialog)
         app.buttons["Delete profile"].firstMatch.tap()
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: removable)

@@ -132,18 +132,26 @@ struct CoachReceiptPresentation: Equatable {
         }
         return String(localized: "Carbs \(grams(carbs)) · Protein \(grams(protein)) · Fat \(grams(fat))")
     }
-    var itemRows: [(name: String, amount: String, kcal: String, checks: [FoodCheck])] {
-        // The meal's marks as they are now: a corrected mark must never linger on the card.
-        var live: [UUID: [FoodCheck]] = [:]
-        if case .meal(let meal, _) = target { for item in meal.items { live[item.id] = item.checks ?? [] } }
-        return receipt.items.map { ($0.name, "\($0.quantity.formatted(.number.grouping(.never))) \(FoodItem.shownUnit($0.unit))", $0.nutrition?.kcal.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—",
-                             (live[$0.itemID] ?? $0.checks ?? []).filter { $0.label != nil }) }
+    /// The meal's foods as they are now, with the ones waiting for review; empty once the record is gone and nil while it is not known.
+    private var liveItems: [UUID: FoodItem]? {
+        switch target {
+        case .meal(let meal, _):
+            let proposed = meal.state == .awaitingReview ? meal.submissions.last?.proposal?.items ?? [] : []
+            return Dictionary((meal.items + proposed).map { ($0.id, $0) }, uniquingKeysWith: { _, proposed in proposed })
+        case .unavailable: return [:]
+        default: return nil
+        }
     }
-    /// What each food row counts in for portions, as the meal has it now: a corrected count must never linger on the card.
+    var itemRows: [(name: String, amount: String, kcal: String, checks: [FoodCheck])] {
+        // The meal's marks as they are now: a corrected mark must never linger on the card, nor an old one return once the food is deleted.
+        let live = liveItems
+        return receipt.items.map { ($0.name, "\($0.quantity.formatted(.number.grouping(.never))) \(FoodItem.shownUnit($0.unit))", $0.nutrition?.kcal.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—",
+                             ((live == nil ? $0.checks : live?[$0.itemID]?.checks) ?? []).filter { $0.label != nil }) }
+    }
+    /// What each food row counts in for portions, as the meal has it now: a corrected count must never linger on the card, and a deleted food counts nothing.
     var itemGroups: [(groups: [String]?, nutrition: NutritionValues)] {
-        var live: [UUID: FoodItem] = [:]
-        if case .meal(let meal, _) = target { for item in meal.items { live[item.id] = item } }
-        return receipt.items.map { (live[$0.itemID]?.groups ?? $0.groups, live[$0.itemID]?.nutrition ?? $0.nutrition ?? NutritionValues()) }
+        guard let live = liveItems else { return receipt.items.map { ($0.groups, $0.nutrition ?? NutritionValues()) } }
+        return receipt.items.map { (live[$0.itemID]?.groups, live[$0.itemID]?.nutrition ?? NutritionValues()) }
     }
     /// What VoiceOver reads for one food row, its check marks included.
     static func spoken(_ row: (name: String, amount: String, kcal: String, checks: [FoodCheck])) -> String {
