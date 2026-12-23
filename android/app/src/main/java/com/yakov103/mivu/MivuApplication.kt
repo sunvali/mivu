@@ -15,6 +15,8 @@ import com.yakov103.mivu.analysis.NutritionTable
 import com.yakov103.mivu.analysis.OnDeviceFailure
 import com.yakov103.mivu.analysis.ResponsesClient
 import com.yakov103.mivu.analysis.SampleAnalyzer
+import com.yakov103.mivu.backup.DocumentFolder
+import com.yakov103.mivu.backup.FolderBackup
 import com.yakov103.mivu.coach.CoachInferenceInput
 import com.yakov103.mivu.coach.CoachInferenceResult
 import com.yakov103.mivu.coach.CoachJobService
@@ -37,6 +39,7 @@ import com.yakov103.mivu.quick.QuickAction
 import com.yakov103.mivu.widget.CaloriesWidget
 import com.yakov103.mivu.widget.WidgetSnapshot
 import com.yakov103.mivu.widget.widgetSnapshot
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
@@ -47,6 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
@@ -70,6 +74,7 @@ class MivuApplication : Application() {
     val quickRequest = MutableStateFlow<QuickAction?>(null)
     /** The meal of a [QuickAction.Meal] request; null when its notification carried none. */
     @Volatile var openedMeal: UUID? = null
+    val folderBackup by lazy { FolderBackup(File(noBackupFilesDir, "folder-backup"), cacheDir, repository) { DocumentFolder.open(this, it) } }
     val analysisWorker by lazy { MealAnalysisWorker(repository, SampleAnalyzer::analyze) }
 
     /** Finishes captured meals once the diary is ready; live analysis (milestone 5) replaces this. A failure stays needsRetry. */
@@ -110,6 +115,16 @@ class MivuApplication : Application() {
             }
     }
 
+    /**
+     * iOS `queueBackup`: writes the open diary to its backup folder after it changes, and at launch if the last write never
+     * finished. The pause lets a burst of writes, such as one Coach reply, make one backup.
+     */
+    private fun keepFolderBackup() = scope.launch(Dispatchers.IO) {
+        combine(repository.bootstrapState, repository.changes.onStart { emit(Unit) }) { state, _ -> state }.conflate().collect { state ->
+            if (state is Bootstrap.Ready) { delay(2_000); folderBackup.save(state.profileID) }
+        }
+    }
+
     // The one ChatGPT connection for the process; the debug proof screen shares it so refresh rotation has one owner.
     val chatGPT by lazy {
         val store = CredentialStore(this)
@@ -148,8 +163,10 @@ class MivuApplication : Application() {
         restored = scope.launch(Dispatchers.IO) { chatGPT.restore() }
         nanoChecked = chatGPT.refreshNano()
         publishWidget()
-        // Restore spools (`cacheDir/archive-*`) left by a process that died mid-restore; none can be in use this early.
-        scope.launch(Dispatchers.IO) { cacheDir.listFiles().orEmpty().filter { it.name.startsWith("archive-") }.forEach { it.deleteRecursively() } }
+        // Spools (`cacheDir/archive-*`, `backup-*`) left by a process that died mid-restore or mid-backup; none can be in use this early.
+        cacheDir.listFiles().orEmpty().filter { it.name.startsWith("archive-") || it.name.startsWith("backup-") }
+            .let { left -> scope.launch(Dispatchers.IO) { left.forEach { it.deleteRecursively() } } }
+        keepFolderBackup()
         // As iOS, turns waiting for a connection run once the connection can infer.
         scope.launch { chatGPT.state.map { it.canInfer }.distinctUntilChanged().collect { if (it) drainCoach(retryWaiting = true) } }
     }

@@ -252,7 +252,7 @@ fun DiaryArchiveSection(
 }
 
 @Composable
-private fun Progress(label: String) {
+internal fun Progress(label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
         Text(label, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium)

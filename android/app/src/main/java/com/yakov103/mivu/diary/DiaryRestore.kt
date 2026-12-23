@@ -8,7 +8,7 @@ import java.util.UUID
 // Port of DiaryArchive.replacement and DiarySnapshot.isVerifiedSuccessor in ios/Mivu/Diary.
 
 /** True when this snapshot's lineage passes through [prior]'s head and has moved on from it. */
-private fun DiarySnapshot.isVerifiedSuccessor(prior: DiarySnapshot): Boolean {
+internal fun DiarySnapshot.isVerifiedSuccessor(prior: DiarySnapshot): Boolean {
     val head = prior.lineage?.lastOrNull() ?: return false
     val lineage = lineage ?: return false
     return lineage.lastOrNull() != head && head in lineage.dropLast(1)

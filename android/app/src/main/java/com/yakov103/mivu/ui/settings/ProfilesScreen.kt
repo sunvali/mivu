@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yakov103.mivu.R
+import com.yakov103.mivu.diary.DiaryError
 import com.yakov103.mivu.diary.DiaryProfile
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.ui.today.WhiteCard
@@ -157,12 +158,12 @@ private fun CreateProfileDialog(onDismiss: () -> Unit, onCreate: (String) -> Uni
 /** Asks before deleting [profile], for Settings and its Local profiles page, and says so when it could not be deleted. */
 @Composable
 fun DeleteProfileDialog(profile: DiaryProfile?, delete: suspend (UUID) -> Unit, scope: CoroutineScope, onDone: () -> Unit) {
-    var failed by remember { mutableStateOf(false) }
-    if (failed) AlertDialog(
-        onDismissRequest = { failed = false },
-        text = { Text(stringResource(R.string.profiles_delete_failed)) },
-        confirmButton = { TextButton({ failed = false }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ok)) } },
-    )
+    var failure by remember { mutableStateOf<Int?>(null) }
+    failure?.let { message -> AlertDialog(
+        onDismissRequest = { failure = null },
+        text = { Text(stringResource(message)) },
+        confirmButton = { TextButton({ failure = null }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ok)) } },
+    ) }
     if (profile != null) AlertDialog(
         onDismissRequest = onDone,
         title = { Text(stringResource(R.string.profiles_delete_title, profile.name)) },
@@ -170,7 +171,9 @@ fun DeleteProfileDialog(profile: DiaryProfile?, delete: suspend (UUID) -> Unit, 
         confirmButton = {
             TextButton({
                 scope.launch {
-                    try { delete(profile.id) } catch (e: CancellationException) { throw e } catch (_: Exception) { failed = true }
+                    try { delete(profile.id) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                        failure = if (e is DiaryError.StaleArchive) R.string.profiles_delete_conflict else R.string.profiles_delete_failed
+                    }
                     onDone()
                 }
             }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.profiles_delete), color = MaterialTheme.colorScheme.error) }
