@@ -20,8 +20,9 @@
         android:id="@+id/widget_setup_body"
         style="@style/Widget.Mivu.SetupLine"
         android:layout_marginTop="4dp"
-        android:autoSizeMaxTextSize="12sp"
+        android:autoSizeTextType="none"
         android:maxLines="2"
         android:text="Pip will track your day here."
-        android:textColor="@color/widget_secondary" />
+        android:textColor="@color/widget_secondary"
+        android:textSize="12dp" />
 </LinearLayout>

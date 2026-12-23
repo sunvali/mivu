@@ -7,6 +7,18 @@
     <string name="shortcut_coach_long">Opens Mivu Coach, ready for a question.</string>
     <string name="widget_calories_label">Calories</string>
     <string name="widget_calories_description">Today\'s calories, with Snap It and Coach one tap away.</string>
+    <string name="widget_calories_spoken">%1$s of %2$s calories eaten</string>
+    <string name="widget_calories_spoken_no_target">%1$s calories eaten</string>
+    <string name="widget_kcal">kcal</string>
+    <string name="widget_pip_label">Pip</string>
+    <string name="widget_pip_description">Pip reacts to your day, from good morning to good night.</string>
+    <!-- What Pip says on the widgets: short, kind and never about an amount. -->
+    <string name="pip_mood_hello">Good morning!</string>
+    <string name="pip_mood_hungry">Time for a bite?</string>
+    <string name="pip_mood_yum">Yum! Meal saved.</string>
+    <string name="pip_mood_proud">Proud of you today!</string>
+    <string name="pip_mood_good_night">Good night!</string>
+    <string name="pip_mood_content">Here when you need me.</string>
 
     <!-- Manual food entry -->
     <string name="manual_recent_foods">Recent foods</string>

@@ -6,13 +6,15 @@ import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.dayNutritionTotals
 import com.yakov103.mivu.diary.diaryDateLabel
 import com.yakov103.mivu.diary.goalOn
+import com.yakov103.mivu.diary.recentMeals
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.serialization.Serializable
 
 // Port of ios/Shared/WidgetSnapshot.swift and ios/Mivu/WidgetSnapshotWriter.swift.
 
-/** Today's calories for the home-screen widget, written by the app; the widget never opens the diary. Times are epoch ms. */
+/** Today's calories for the home-screen widgets, written by the app; the widget never opens the diary. Times are epoch ms. */
 @Serializable
 data class WidgetSnapshot(
     val day: String,
@@ -21,9 +23,17 @@ data class WidgetSnapshot(
     val hasDiary: Boolean,
     val rolloverAt: Long,
     val writtenAt: Long,
+    // With defaults, so a snapshot stored by an older app still reads.
+    /** When today's latest saved meal was logged; Pip reacts to the logging, whenever the meal was eaten. */
+    val lastLoggedAt: Long? = null,
+    /** Clock times the person usually eats at, in minutes after midnight; null until the diary shows a habit. */
+    val usualMealMinutes: List<Int>? = null,
 ) {
     /** The new waking day has started: nothing eaten yet, same target. */
-    fun afterRollover(): WidgetSnapshot = copy(eaten = 0.0)
+    fun afterRollover(): WidgetSnapshot = copy(eaten = 0.0, lastLoggedAt = null)
+
+    /** This snapshot as it stands at [now]. */
+    fun at(now: Long): WidgetSnapshot = if (now >= rolloverAt) afterRollover() else this
 
     val ringFraction: Double get() = if (target == null || target <= 0) 0.0 else minOf(eaten / target, 1.0)
 
@@ -42,14 +52,24 @@ data class WidgetSnapshot(
 }
 
 /**
- * One bounded read, as Today's: the head, the active day's meals and the goal for that date. The rollover counts from the
+ * Bounded reads, as Today's: the head, the active day's meals, the goal for that date and a week of meal times. The rollover counts from the
  * day's start, so a day left open past the cutoff reads as over instead of lasting until tomorrow.
  */
-fun DiaryDatabase.widgetSnapshot(now: Instant, cutoffHour: Int = DayCutoff.hour): WidgetSnapshot = read { tx ->
-    val day = tx.head.activeDayID?.let(tx::day)
-    val zone = day?.timeZoneID ?: tx.head.profile.timeZoneID
-    val date = day?.localDate ?: diaryDateLabel(now, zone)
-    val eaten = day?.let { dayNutritionTotals(tx.dayMeals(it.id), it.completeness == DayCompleteness.complete).kcal }
-    WidgetSnapshot(date, eaten ?: 0.0, goalOn(date, tx.goals())?.targets?.kcal, hasDiary = true,
-        rolloverAt = WidgetSnapshot.nextRollover((day?.startAt ?: now).toEpochMilli(), zone, cutoffHour), writtenAt = now.toEpochMilli())
+fun DiaryDatabase.widgetSnapshot(now: Instant, cutoffHour: Int = DayCutoff.hour): WidgetSnapshot {
+    val snapshot = read { tx ->
+        val day = tx.head.activeDayID?.let(tx::day)
+        val zone = day?.timeZoneID ?: tx.head.profile.timeZoneID
+        val date = day?.localDate ?: diaryDateLabel(now, zone)
+        val meals = day?.let { tx.dayMeals(it.id) }.orEmpty()
+        val eaten = day?.let { dayNutritionTotals(meals, it.completeness == DayCompleteness.complete).kcal }
+        WidgetSnapshot(date, eaten ?: 0.0, goalOn(date, tx.goals())?.targets?.kcal, hasDiary = true,
+            rolloverAt = WidgetSnapshot.nextRollover((day?.startAt ?: now).toEpochMilli(), zone, cutoffHour), writtenAt = now.toEpochMilli(),
+            lastLoggedAt = meals.filter { it.revision > 0 }.maxOfOrNull { it.capturedAt }?.toEpochMilli())
+    }
+    // The seven days before this one; a failed read leaves the default meal times and never stops the calories.
+    val usual = runCatching {
+        val today = LocalDate.parse(snapshot.day)
+        usualMealMinutes(recentMeals(today.minusDays(7).toString(), today.minusDays(1).toString()), ZoneId.of(head().profile.timeZoneID, ZoneId.SHORT_IDS))
+    }.getOrNull()
+    return snapshot.copy(usualMealMinutes = usual?.ifEmpty { null })
 }

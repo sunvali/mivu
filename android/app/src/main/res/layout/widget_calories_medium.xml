@@ -8,16 +8,53 @@
     android:clipToOutline="true"
     android:theme="@android:style/Theme.DeviceDefault.DayNight">
 
-    <ImageView
-        android:id="@+id/widget_pip"
+    <!-- The bubble stands on Pip's head, so his line reads as his and not as a third button. -->
+    <LinearLayout
         android:layout_width="wrap_content"
-        android:layout_height="120dp"
+        android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
-        android:layout_margin="10dp"
-        android:adjustViewBounds="true"
-        android:importantForAccessibility="no"
-        android:scaleType="fitEnd"
-        android:src="@drawable/pip_wave" />
+        android:layout_margin="6dp"
+        android:gravity="end"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/widget_bubble"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:gravity="end"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/widget_line"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/widget_bubble"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="5dp"
+                android:textColor="@color/widget_text"
+                android:textSize="12dp" />
+
+            <ImageView
+                android:layout_width="12dp"
+                android:layout_height="6dp"
+                android:layout_marginEnd="40dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_bubble_tail" />
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/widget_pip"
+            android:layout_width="wrap_content"
+            android:layout_height="112dp"
+            android:adjustViewBounds="true"
+            android:importantForAccessibility="no"
+            android:scaleType="fitEnd"
+            android:src="@drawable/pip_hello" />
+    </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"

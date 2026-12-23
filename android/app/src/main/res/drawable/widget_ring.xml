@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Pip widget's calorie ring: an accent arc over a 16% accent track. The bar that draws it is turned to start at the top. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:innerRadius="17dp" android:shape="ring" android:thickness="5dp" android:useLevel="false">
+            <solid android:color="@color/widget_accent_track" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <shape android:innerRadius="17dp" android:shape="ring" android:thickness="5dp" android:useLevel="true">
+            <solid android:color="@color/widget_accent" />
+        </shape>
+    </item>
+</layer-list>

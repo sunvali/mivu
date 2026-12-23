@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iOS PipWidgetView: Pip's line, the calorie ring and Pip in the corner. Starts as the setup text: the launcher may draw
+     this initial layout before the first update, so it carries no numbers. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:clipToOutline="true"
+    android:theme="@android:style/Theme.DeviceDefault.DayNight">
+
+    <ImageView
+        android:id="@+id/widget_pip"
+        android:layout_width="wrap_content"
+        android:layout_height="92dp"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="4dp"
+        android:adjustViewBounds="true"
+        android:importantForAccessibility="no"
+        android:scaleType="fitEnd"
+        android:src="@drawable/pip_hello" />
+
+    <TextView
+        android:id="@+id/widget_line"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="16dp"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="2"
+        android:textColor="@color/widget_text"
+        android:textSize="15dp"
+        android:visibility="gone" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="16dp">
+
+        <include
+            layout="@layout/widget_calories_setup"
+            android:visibility="visible" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/widget_ring"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="16dp"
+        android:importantForAccessibility="yes"
+        android:visibility="gone">
+
+        <ProgressBar
+            android:id="@+id/widget_ring_bar"
+            style="@android:style/Widget.DeviceDefault.ProgressBar.Horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:indeterminate="false"
+            android:max="1000"
+            android:progressDrawable="@drawable/widget_ring"
+            android:rotation="-90" />
+
+        <TextView
+            android:id="@+id/widget_ring_eaten"
+            style="@style/Widget.Mivu.Figure"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="6dp"
+            android:autoSizeMaxTextSize="12dp"
+            android:autoSizeMinTextSize="8dp"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:letterSpacing="0" />
+    </FrameLayout>
+
+    <!-- Without a target the figure stands alone with its unit. -->
+    <LinearLayout
+        android:id="@+id/widget_figure"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="16dp"
+        android:importantForAccessibility="yes"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/widget_eaten"
+            style="@style/Widget.Mivu.Figure"
+            android:layout_width="56dp"
+            android:layout_height="22dp"
+            android:autoSizeMaxTextSize="17dp"
+            android:autoSizeMinTextSize="12dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/widget_kcal"
+            android:textColor="@color/widget_secondary"
+            android:textSize="11dp" />
+    </LinearLayout>
+</FrameLayout>

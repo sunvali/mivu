@@ -8,4 +8,5 @@
     <color name="widget_accent_track">#2963D5CD</color>
     <color name="widget_action_text">#092126</color>
     <color name="widget_summary_surface">#142D2D</color>
+    <color name="widget_bubble">#1FF4F7F6</color>
 </resources>

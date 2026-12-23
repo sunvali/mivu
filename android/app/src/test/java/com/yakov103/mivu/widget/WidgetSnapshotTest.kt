@@ -3,6 +3,7 @@ package com.yakov103.mivu.widget
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.TimeZone
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -33,7 +34,12 @@ class WidgetSnapshotTest {
     }
 
     @Test fun afterRolloverZeroesEatenAndKeepsTarget() {
-        assertEquals(sample.copy(eaten = 0.0), sample.afterRollover())
+        assertEquals(sample.copy(eaten = 0.0, usualMealMinutes = listOf(780)), sample.copy(lastLoggedAt = 500, usualMealMinutes = listOf(780)).afterRollover())
+    }
+
+    @Test fun aSnapshotStoredByAnOlderAppStillReads() {
+        val old = """{"day":"2026-10-20","eaten":1359.6,"target":2000.0,"hasDiary":true,"rolloverAt":1000000,"writtenAt":0}"""
+        assertEquals(sample, Json.decodeFromString(WidgetSnapshot.serializer(), old))
     }
 
     @Test fun ringFractionCapsAtOne() {

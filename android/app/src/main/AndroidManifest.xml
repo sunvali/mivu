@@ -107,17 +107,31 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-        <!-- The Calories home-screen widget; the system delivers its updates, and the rollover alarm targets it by class. -->
+        <!-- The Calories home-screen widget; the system delivers its updates, and the booked redraw targets it by class.
+             Pip's day follows the phone's clock, so a new time or zone redraws both widgets. -->
         <receiver
             android:name=".widget.CaloriesWidgetProvider"
             android:exported="false"
             android:label="@string/widget_calories_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_calories" />
+        </receiver>
+        <receiver
+            android:name=".widget.PipWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_pip_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_pip" />
         </receiver>
     </application>
 </manifest>
