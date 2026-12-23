@@ -42,7 +42,11 @@ import com.yakov103.mivu.R
 import com.yakov103.mivu.coach.CoachCommittedReceipt
 import com.yakov103.mivu.diary.CoachReceiptTarget
 import com.yakov103.mivu.diary.CoachUndoState
+import com.yakov103.mivu.diary.Portions
 import com.yakov103.mivu.ui.meal.FoodCheckMark
+import com.yakov103.mivu.ui.meal.LocalPortions
+import com.yakov103.mivu.ui.meal.PortionPills
+import com.yakov103.mivu.ui.meal.portionTexts
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.isLargeText
 import com.yakov103.mivu.ui.today.tabular
@@ -134,11 +138,14 @@ fun CoachReceiptCard(
 /** The receipt's foods, or "Meal" when it has none. */
 private fun title(receipt: CoachCommittedReceipt) = receipt.items.take(3).joinToString(", ") { it.name }.ifEmpty { "Meal" }
 
-/** iOS CoachReceiptDisclosureStyle: the whole row toggles each dish's amount and calories. Marked foods always show, as on iOS. */
+/** iOS CoachReceiptDisclosureStyle: the whole row toggles each dish's amount and calories. Marked foods and portions always show, as on iOS. */
 @Composable
 private fun Details(presentation: CoachReceiptPresentation) {
     val rows = presentation.itemRows
-    val marked = rows.any { it.checks.isNotEmpty() }
+    // Today's plan only for a card of today's records; an earlier day's card stays in grams.
+    val display = LocalPortions.current
+    val plan = display.shown.takeIf { presentation.receipt.dayID.let { it != null && it == display.dayID } }
+    val marked = plan != null || rows.any { it.checks.isNotEmpty() }
     var opened by rememberSaveable(presentation.receipt.operationKey) { mutableStateOf(false) }
     val open = opened || marked
     Column(Modifier.animateContentSize()) {
@@ -154,7 +161,8 @@ private fun Details(presentation: CoachReceiptPresentation) {
                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (open) rows.forEach { row ->
-            val spoken = (listOf(row.name, row.amount, if (row.kcal == "—") "calories unknown" else row.kcal + " calories") +
+            val counts = plan?.let { Portions.counts(row.groups, row.nutrition, it.sizes) }
+            val spoken = (listOf(row.name, row.amount, if (row.kcal == "—") "calories unknown" else row.kcal + " calories") + portionTexts(counts) +
                 row.checks.mapNotNull { check -> check.label?.let { stringResource(it) } }).joinToString(", ")
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).clearAndSetSemantics { contentDescription = spoken }.testTag("coachReceiptFood"),
                 verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -166,6 +174,7 @@ private fun Details(presentation: CoachReceiptPresentation) {
                     }
                     Text(row.kcal, style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                PortionPills(counts)
                 row.checks.forEach { FoodCheckMark(it) }
             }
         }

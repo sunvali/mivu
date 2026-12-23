@@ -61,7 +61,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -90,7 +93,14 @@ import com.yakov103.mivu.connection.ConnectionState
 import com.yakov103.mivu.connection.CoachProvider
 import com.yakov103.mivu.connection.NanoStatus
 import com.yakov103.mivu.diary.DiaryRepository
+import com.yakov103.mivu.diary.FoodGroup
 import com.yakov103.mivu.diary.GoalRecord
+import com.yakov103.mivu.diary.PortionValues
+import com.yakov103.mivu.diary.TrackingPlan
+import com.yakov103.mivu.ui.meal.color
+import com.yakov103.mivu.ui.meal.portionsTitle
+import com.yakov103.mivu.ui.meal.title
+import com.yakov103.mivu.ui.progress.GoalEditorValues
 import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.ProfileAbout
 import com.yakov103.mivu.diary.ProfileAbout.Activity
@@ -212,12 +222,16 @@ class OnboardingViewModel(
     var notes by saved("notes", ""); private set
     var metricHeight by saved("metricHeight", true); private set
     var metricWeight by saved("metricWeight", true); private set
-    var kcalText by saved("kcal", "")
+    var kcalText by saved("kcal", ""); private set
     var proteinText by saved("protein", "")
     var carbsText by saved("carbs", "")
     var fatText by saved("fat", "")
     /** The checked ChatGPT reply's explanation; null while the targets are the estimate. */
     var explanation by saved<String?>("explanation", null); private set
+    /** Track in portions: the switch on the targets step, its three numbers, and whether the person typed one. */
+    var portionsOn by saved("portions", false); private set
+    private var budget by saved("budget", ArrayList(FoodGroup.entries.map { "" }))
+    private var budgetEdited by saved("budgetEdited", false)
     private var prefilled by saved("prefilled", false)
 
     var asking by mutableStateOf(false); private set
@@ -225,6 +239,7 @@ class OnboardingViewModel(
     var saving by mutableStateOf(false); private set
     var saveError by mutableStateOf<String?>(null)
     var saved by mutableStateOf(false); private set
+    var sendingPlan by mutableStateOf(false); private set
     var reaction by mutableStateOf<PipReaction?>(PipReaction(CompanionPose.Greeting)); private set
     private var ask: Job? = null
 
@@ -253,6 +268,18 @@ class OnboardingViewModel(
         return OnboardingAnswers(ProfileAbout(height, year, sex, pace, dietTags, notes, activity), weight, targetKg ?: weight)
     }
 
+    fun portionText(group: FoodGroup) = budget[group.ordinal]
+    fun editPortion(group: FoodGroup, text: String) { budget = ArrayList(budget).also { it[group.ordinal] = text }; budgetEdited = true }
+    fun editKcal(text: String) { kcalText = text; suggestBudget() }
+    fun trackPortions(on: Boolean) { portionsOn = on; suggestBudget() }
+
+    /** Fills the portion numbers from the targets until the person types one of their own. */
+    private fun suggestBudget() {
+        if (!portionsOn || budgetEdited) return
+        val suggested = TrackingPlan.suggestedBudget(targets, TrackingPlan.DEFAULT_SIZES)
+        budget = ArrayList(FoodGroup.entries.map { fieldText(suggested[it]) })
+    }
+
     val targets get() = NutritionValues(progressNumber(kcalText), progressNumber(carbsText), progressNumber(proteinText), progressNumber(fatText))
 
     val canContinue: Boolean get() = when (step) {
@@ -261,7 +288,8 @@ class OnboardingViewModel(
         Step.birthYear -> birthYearValid
         Step.goal -> targetValid && answers?.targetIsHealthy == true
         // The age rule again: a saved profile can prefill a birth year after its step was passed.
-        Step.results -> birthYearValid && !asking && !saving && targets.let { t -> listOf(t.kcal, t.protein, t.carbs, t.fat).all { (it ?: -1.0) >= 0 } }
+        Step.results -> birthYearValid && !asking && !saving && targets.let { t -> listOf(t.kcal, t.protein, t.carbs, t.fat).all { (it ?: -1.0) >= 0 } } &&
+            (!portionsOn || budget.all(GoalEditorValues::validBudget))
         else -> true
     }
 
@@ -280,10 +308,11 @@ class OnboardingViewModel(
                 val db = repository.database(profileID)
                 val (profile, weight) = db.read { tx -> tx.head.profile to tx.head.activeDayID?.let(tx::dayWeight) }
                 val today = LocalDate.now(ZoneId.of(profile.timeZoneID, ZoneId.SHORT_IDS)).toString()
-                Triple(profile, weight, db.goal(today)?.goalWeightKg)
+                Triple(profile, weight, db.goal(today))
             }.getOrNull()
         } ?: return@launch
-        val (profile, weight, target) = loaded
+        val (profile, weight, goal) = loaded
+        val target = goal?.goalWeightKg
         // Only what has not been answered yet, so a slow load never replaces an answer.
         if (heightText == DEFAULT_HEIGHT && birthYearText == defaultBirthYear && !sexChosen && activity == null && tags.isEmpty() && notes.isEmpty()) {
             // Chips chosen in Settings or through Pip before any setup carry into the answers.
@@ -298,6 +327,11 @@ class OnboardingViewModel(
             weightText = shownWeight(if (weight.unit == "lb") weight.value * KG_PER_LB else weight.value, metricWeight)
         }
         if (target != null && targetText.isEmpty()) targetText = shownWeight(target, metricWeight)
+        // Redoing setup starts from the plan the person already has: a budget kept while switched off is not re-suggested.
+        goal?.plan?.takeIf { !portionsOn && !budgetEdited }?.let { plan ->
+            portionsOn = plan.isPortions
+            budget = ArrayList(FoodGroup.entries.map { fieldText(plan.budget[it]) }); budgetEdited = plan.budget != PortionValues()
+        }
         prefilled = true
     }
 
@@ -350,6 +384,7 @@ class OnboardingViewModel(
     private fun show(values: NutritionValues) {
         kcalText = fieldText(values.kcal); proteinText = fieldText(values.protein)
         carbsText = fieldText(values.carbs); fatText = fieldText(values.fat)
+        suggestBudget()
     }
 
     private fun showEstimate() {
@@ -382,11 +417,13 @@ class OnboardingViewModel(
         }
     }
 
-    /** iOS `save()`: the stored profile's answers, the weight when it changed, and today's exact goal. */
-    fun save() {
+    /** iOS `save()`: the stored profile's answers, the weight when it changed, and today's exact goal. [sendPlan] then asks Pip for the dietitian's plan. */
+    fun save(sendPlan: Boolean = false) {
         val answers = answers ?: return
         if (!canContinue) return
         val targets = targets
+        val portions = if (portionsOn) PortionValues.of { progressNumber(portionText(it)) } else null
+        sendingPlan = sendPlan
         saving = true; saveError = null
         viewModelScope.launch {
             try {
@@ -403,8 +440,11 @@ class OnboardingViewModel(
                     val existing = db.goal(today, exact = true)
                     db.setGoals(GoalRecord(existing?.id ?: UUID.randomUUID(), today, latest.timeZoneID, existing?.revision ?: 0, targets,
                         tenth(answers.targetKg), existing?.exerciseCreditEnabled ?: false,
-                        // An iOS portion plan sits beside the gram targets; Android has no switch for it yet, so it stays as it was.
-                        existing?.plan ?: db.goal(today)?.plan), existing?.revision)
+                        // The plan sits beside the gram targets. The switch decides its kind; the budget and sizes stay for the next time.
+                        (existing?.plan ?: db.goal(today)?.plan).let { plan ->
+                            if (portions != null) TrackingPlan(TrackingPlan.PORTIONS, portions, plan?.sizes ?: TrackingPlan.DEFAULT_SIZES)
+                            else if (plan?.isPortions == true) plan.copy(kind = TrackingPlan.CALORIES) else plan
+                        }), existing?.revision)
                 }
                 saved = true
             } catch (e: CancellationException) {
@@ -422,12 +462,12 @@ class OnboardingViewModel(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingScreen(
-    model: OnboardingViewModel, onAgree: () -> Unit, onConnect: () -> Unit, onFinish: () -> Unit,
+    model: OnboardingViewModel, onAgree: () -> Unit, onConnect: () -> Unit, onFinish: () -> Unit, onSendPlan: () -> Unit = {},
     onChooseNano: () -> Unit = {}, onDownloadNano: () -> Unit = {},
 ) {
     val connection by model.connection.collectAsStateWithLifecycle()
     val step = model.step
-    LaunchedEffect(model.saved) { if (model.saved) onFinish() }
+    LaunchedEffect(model.saved) { if (model.saved) { onFinish(); if (model.sendingPlan) onSendPlan() } }
     BackHandler { if (step == OnboardingViewModel.Step.hello) onFinish() else model.back() } // Back on the first step is "Later"
     val pip = rememberSetupPip(model)
     DialogSystemBarIcons()
@@ -718,16 +758,36 @@ private fun Results(
             Column {
                 Text("Calories", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumberField(model.kcalText, { model.kcalText = it }, "Calories per day", "onboardingKcal", width = 150.dp,
+                    NumberField(model.kcalText, { model.editKcal(it) }, "Calories per day", "onboardingKcal", width = 150.dp,
                         style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold), align = TextAlign.Start,
                         keyboardType = KeyboardType.Number, enabled = !model.asking, onNext = null)
                     Text("kcal a day", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             HorizontalDivider()
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("onboardingPortions").toggleable(model.portionsOn, role = Role.Switch) { model.trackPortions(it) },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.setup_portions), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.setup_portions_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(model.portionsOn, onCheckedChange = null)
+            }
+            if (model.portionsOn) {
+                FoodGroup.entries.forEach { group ->
+                    Macro(stringResource(group.title), group.color, model.portionText(group), "onboardingPortions-${group.name}", !model.asking,
+                        stringResource(group.portionsTitle), stringResource(R.string.setup_portions_unit), KeyboardType.Decimal) { model.editPortion(group, it) }
+                }
+                OutlinedButton({ model.save(sendPlan = true) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("onboardingDietitianPlan"), enabled = model.canContinue) {
+                    Text(stringResource(R.string.setup_have_plan), textAlign = TextAlign.Center)
+                }
+                Text(stringResource(R.string.setup_have_plan_note), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            } else {
             Macro("Protein", MivuTheme.colors.protein, model.proteinText, "onboardingProtein", !model.asking) { model.proteinText = it }
             Macro("Carbs", MivuTheme.colors.carbs, model.carbsText, "onboardingCarbs", !model.asking) { model.carbsText = it }
             Macro("Fat", MivuTheme.colors.fat, model.fatText, "onboardingFat", !model.asking) { model.fatText = it }
+            }
         }
     }
     val answers = model.answers
@@ -777,13 +837,14 @@ private fun Tune(connection: ConnectionState, onAgree: () -> Unit, onConnect: ()
 }
 
 @Composable
-private fun Macro(name: String, color: Color, value: String, tag: String, enabled: Boolean, onChange: (String) -> Unit) {
+private fun Macro(name: String, color: Color, value: String, tag: String, enabled: Boolean, label: String = "$name grams", unit: String = "g",
+    keyboardType: KeyboardType = KeyboardType.Number, onChange: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.size(8.dp).background(color, CircleShape))
         Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        NumberField(value, onChange, "$name grams", tag, keyboardType = KeyboardType.Number, enabled = enabled, onNext = null,
+        NumberField(value, onChange, label, tag, keyboardType = keyboardType, enabled = enabled, onNext = null,
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold))
-        Text("g", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(unit, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

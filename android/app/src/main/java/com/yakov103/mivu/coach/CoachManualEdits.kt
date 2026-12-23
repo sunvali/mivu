@@ -3,12 +3,14 @@ package com.yakov103.mivu.coach
 import com.yakov103.mivu.diary.CoachDestination
 import com.yakov103.mivu.diary.CoachReceipt
 import com.yakov103.mivu.diary.DayCompleteness
+import com.yakov103.mivu.diary.FoodGroup
 import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.PhotoRole
 import com.yakov103.mivu.diary.ProfileAbout
 import com.yakov103.mivu.diary.atMost
 import com.yakov103.mivu.diary.blankLikeSwift
+import com.yakov103.mivu.diary.TrackingPlan
 import com.yakov103.mivu.diary.droppingChecks
 import com.yakov103.mivu.diary.fingerprint
 import com.yakov103.mivu.diary.swift
@@ -27,6 +29,11 @@ import kotlinx.serialization.json.JsonPrimitive
 
 data class CoachNutrientEdit(val nutrient: String, val value: Double?)
 
+data class CoachPortionEdit(val group: FoodGroup, val value: Double?)
+
+/** A patch to the goal's tracking plan: only what is named changes, and a null budget clears that group's number. */
+data class CoachPlanEdit(val kind: String? = null, val budget: List<CoachPortionEdit> = emptyList(), val sizes: List<CoachPortionEdit> = emptyList())
+
 sealed interface CoachManualEdit {
     data class Item(override val mealID: UUID, val item: FoodItem, val revision: Int, val submissionID: UUID?, val explicitNutrients: Set<String>, val original: FoodItem, val title: String? = null) : CoachManualEdit
     data class Append(override val mealID: UUID, val items: List<FoodItem>, val revision: Int, val title: String? = null) : CoachManualEdit
@@ -38,7 +45,7 @@ sealed interface CoachManualEdit {
     data class Attach(override val mealID: UUID, val photoIDs: List<UUID>, val role: PhotoRole, val revision: Int) : CoachManualEdit
     data class DeletePhoto(override val mealID: UUID, val photoID: UUID, val revision: Int) : CoachManualEdit
     data class Retry(override val mealID: UUID, val revision: Int) : CoachManualEdit
-    data class Goals(val date: String, val targets: List<CoachNutrientEdit>, val weight: Double?, val clearWeight: Boolean, val exerciseCredit: Boolean?, val revision: Int?) : CoachManualEdit
+    data class Goals(val date: String, val targets: List<CoachNutrientEdit>, val weight: Double?, val clearWeight: Boolean, val exerciseCredit: Boolean?, val revision: Int?, val plan: CoachPlanEdit? = null) : CoachManualEdit
     data class Preferences(val timezone: String?, val text: String?, val revision: Int, val dietOn: List<String> = emptyList(), val dietOff: List<String> = emptyList()) : CoachManualEdit
     data class StartDay(val revision: Int) : CoachManualEdit
     data class Coverage(val date: String, val completeness: DayCompleteness) : CoachManualEdit
@@ -75,7 +82,8 @@ fun NutritionValues.set(edit: CoachNutrientEdit): NutritionValues = when (edit.n
     else -> this
 }
 
-internal fun manualSchemas(food: Map<String, Any?>, mealTitle: Map<String, Any?>, checks: Map<String, Any?> = emptyMap(), dietChips: Boolean = false): List<Triple<String, String, Map<String, Any?>>> {
+/** [labels] are the food's optional check and group fields; [dietChips] is the engine's own contract, which also adds the tracking plan. */
+internal fun manualSchemas(food: Map<String, Any?>, mealTitle: Map<String, Any?>, labels: Map<String, Any?> = emptyMap(), dietChips: Boolean = false): List<Triple<String, String, Map<String, Any?>>> {
     val obj = CoachTools::obj
     val string = mapOf("type" to "string")
     val integer = mapOf("type" to "integer")
@@ -86,9 +94,16 @@ internal fun manualSchemas(food: Map<String, Any?>, mealTitle: Map<String, Any?>
         "value" to mapOf("type" to listOf("number", "null"))), listOf("nutrient", "value")))
     val meal = mapOf("meal_id" to string, "expected_revision" to integer)
     fun mealObject(extra: Map<String, Any?>, required: List<String>) = obj(meal + extra, listOf("meal_id", "expected_revision") + required)
+    val portion = mapOf("type" to "array", "items" to obj(mapOf(
+        "group" to mapOf("type" to "string", "enum" to FoodGroup.entries.map { it.name }),
+        "value" to mapOf("type" to listOf("number", "null"))), listOf("group", "value")))
+    val plan = obj(mapOf(
+        "kind" to mapOf("type" to "string", "enum" to TrackingPlan.kinds, "description" to "portions counts protein, carb and fat portions; calories goes back to calories and grams and keeps the budget and sizes for later."),
+        "budget" to portion + ("description" to "Portions a day for the named groups only; a null value clears that number. Omit to keep the budget, or to let the app suggest one the first time."),
+        "sizes" to portion + ("description" to "Grams of the group's nutrient in one portion, for the named groups only.")), emptyList())
     val diet = mapOf("type" to "array", "description" to "Switches only the named diet chips and keeps the others.", "items" to mapOf("type" to "string", "enum" to ProfileAbout.dietChoices))
     return listOf(
-        Triple("edit_item", "Patch only named fields on a retrieved saved or review item. Null name/quantity/unit means unchanged. nutrients lists only changed nutrient totals; a null value clears that nutrient. Preserve other items. Use review_submission_id for an unaccepted proposal; this does not accept it.", mealObject(checks + mapOf("item_id" to string, "review_submission_id" to string, "name" to string, "quantity" to number, "unit" to string, "nutrients" to nutrients, "meal_title" to mealTitle), listOf("item_id"))),
+        Triple("edit_item", "Patch only named fields on a retrieved saved or review item. Null name/quantity/unit means unchanged. nutrients lists only changed nutrient totals; a null value clears that nutrient. Preserve other items. Use review_submission_id for an unaccepted proposal; this does not accept it.", mealObject(labels + mapOf("item_id" to string, "review_submission_id" to string, "name" to string, "quantity" to number, "unit" to string, "nutrients" to nutrients, "meal_title" to mealTitle), listOf("item_id"))),
         Triple("append_food", "Append only new foods to an explicitly retrieved existing saved meal; never repeat its current foods. Group all additions to this meal into one call per turn; retries replay that first addition. Returns the committed meal. Use log_food for a new meal.", mealObject(mapOf("items" to mapOf("type" to "array", "items" to food), "meal_title" to mealTitle), listOf("items"))),
         Triple("accept_review", "Save an explicitly accepted retrieved meal proposal into totals. Use its submission ID and current meal revision. Never accept an estimate just because the user requests an edit.", mealObject(mapOf("submission_id" to string), listOf("submission_id"))),
         Triple("move_meal", "Move an existing retrieved meal's tracking date to target_local_date (yyyy-MM-dd), preserving active waking day and its original capture/eating time and precision. A 04:00 meal can belong to the previous waking day.", mealObject(mapOf("target_local_date" to string), listOf("target_local_date"))),
@@ -100,7 +115,7 @@ internal fun manualSchemas(food: Map<String, Any?>, mealTitle: Map<String, Any?>
         Triple("retry_meal", "Requeue an existing paused meal capture without creating a new meal or food record. Uses original saved input. Only the later successful analysis can confirm food saved.", mealObject(emptyMap(), emptyList())),
         Triple("get_goals", "Read exact dated goal settings and the goal effective on local_date (yyyy-MM-dd), plus diary revision. Exact goal null means use null expected_revision to create a setting for that date.", obj(mapOf("local_date" to string), listOf("local_date"))),
         Triple("get_preferences", "Read complete saved dietary preferences and timezone plus diary revision before editing. Context preferences may be truncated; do not replace omitted text.", obj(emptyMap(), emptyList())),
-        Triple("set_goals", "Apply only explicit user-requested target changes, never an inferred prescription. First get_goals for this effective_local_date. targets is a patch: omitted nutrients remain; null value unsets a target. Null goal_weight_kg keeps it; clear_goal_weight true unsets it. Unspecified exercise credit remains unchanged. Existing exact date requires expected_revision; new date uses null. Returns saved settings; creates no intake day.", obj(mapOf("effective_local_date" to string, "expected_revision" to integer, "targets" to nutrients, "goal_weight_kg" to number, "clear_goal_weight" to boolean, "exercise_credit_enabled" to boolean), listOf("effective_local_date", "targets"))),
+        Triple("set_goals", "Apply only explicit user-requested target changes, never an inferred prescription. First get_goals for this effective_local_date. targets is a patch: omitted nutrients remain; null value unsets a target. Null goal_weight_kg keeps it; clear_goal_weight true unsets it. Unspecified exercise credit remains unchanged. Existing exact date requires expected_revision; new date uses null. Returns saved settings; creates no intake day.", obj(mapOf("effective_local_date" to string, "expected_revision" to integer, "targets" to nutrients, "goal_weight_kg" to number, "clear_goal_weight" to boolean, "exercise_credit_enabled" to boolean) + if (dietChips) mapOf("plan" to plan) else emptyMap(), listOf("effective_local_date", "targets"))),
         Triple("update_preferences", "Update explicitly requested preferences/timezone after reading complete get_preferences. Null fields preserve saved values; empty preferences clears them. expected_diary_revision protects unseen concurrent changes. Does not change historical day labels, credentials, or language.", obj(mapOf("expected_diary_revision" to integer, "timezone" to string, "preferences" to string) + if (dietChips) mapOf("diet_on" to diet, "diet_off" to diet) else emptyMap(), listOf("expected_diary_revision"))),
         Triple("start_day", "Explicitly start the current waking day from the persisted capture clock. Read fresh context for expected_diary_revision. Delayed captures cannot reverse a newer waking-day choice.", obj(mapOf("expected_diary_revision" to integer), listOf("expected_diary_revision"))),
         Triple("set_day_coverage", "Mark a local date skipped so it stays out of statistics, or count it again. Days close on their own at the waking-day rollover; this never closes or activates a day.", obj(mapOf("local_date" to string, "skipped" to boolean), listOf("local_date", "skipped"))),
@@ -110,6 +125,28 @@ internal fun manualSchemas(food: Map<String, Any?>, mealTitle: Map<String, Any?>
 }
 
 private fun invalid(): Nothing = throw CoachError.InvalidArguments
+
+/** A plan patch that names something and stays inside the stored limits; anything else is a bad argument. */
+private fun planEdit(raw: JsonElement?): CoachPlanEdit {
+    val row = CoachTools.Args(raw as? JsonObject ?: invalid())
+    row.keys(setOf("kind", "budget", "sizes"), emptySet())
+    fun portions(key: String, valid: (Double?) -> Boolean): List<CoachPortionEdit> {
+        if (!row.present(key)) return emptyList()
+        val edits = ((row[key] as? JsonArray)?.takeIf { it.size <= FoodGroup.entries.size } ?: invalid()).map { element ->
+            val entry = CoachTools.Args(element as? JsonObject ?: invalid())
+            val group = FoodGroup.entries.firstOrNull { it.name == entry.text("group") }
+            if (entry.keys != setOf("group", "value") || group == null) invalid()
+            val value = if (entry["value"] is JsonNull) null else CoachTools.number(entry["value"]) ?: invalid()
+            if (!valid(value)) invalid()
+            CoachPortionEdit(group, value)
+        }
+        if (edits.map { it.group }.toSet().size != edits.size) invalid()
+        return edits
+    }
+    val kind = if (row.present("kind")) row.text("kind")?.takeIf { it in TrackingPlan.kinds } ?: invalid() else null
+    val edit = CoachPlanEdit(kind, portions("budget") { it == null || it in TrackingPlan.budgetRange }, portions("sizes") { it != null && it in TrackingPlan.sizeRange })
+    return if (edit == CoachPlanEdit()) invalid() else edit
+}
 
 internal fun parseManual(call: CoachToolCall, args: CoachTools.Args, meals: List<CoachContext.Meal>, receipts: List<CoachReceipt>): CoachCommand {
     fun string(key: String, maximum: Int = 500, allowEmpty: Boolean = false): String =
@@ -140,7 +177,7 @@ internal fun parseManual(call: CoachToolCall, args: CoachTools.Args, meals: List
         "get_goals" -> { args.keys(setOf("local_date"), setOf("local_date")); return CoachCommand.Goals(date("local_date")) }
         "get_preferences" -> { args.keys(emptySet(), emptySet()); return CoachCommand.Preferences }
         "edit_item" -> {
-            args.keys(mealFields + setOf("item_id", "review_submission_id", "name", "quantity", "unit", "nutrients", "meal_title", "checks"), mealFields + "item_id")
+            args.keys(mealFields + setOf("item_id", "review_submission_id", "name", "quantity", "unit", "nutrients", "meal_title", "checks", "groups"), mealFields + "item_id")
             val mealID = id("meal_id")
             val itemID = id("item_id")
             val expected = revision(allowZero = true)
@@ -157,7 +194,9 @@ internal fun parseManual(call: CoachToolCall, args: CoachTools.Args, meals: List
             val nutrients = edits("nutrients")
             // Checks sent with the edit stand, even unchanged; a rename without them leaves the food unchecked.
             item = CoachTools.checks(args["checks"])?.let { item.copy(checks = it) } ?: item.droppingChecks(original)
-            if (listOf("name", "unit", "quantity").none(::optional) && nutrients.isEmpty() && item.checks == original.checks) invalid()
+            // Groups sent with the edit replace the food's; a bad value changes nothing.
+            CoachTools.groups(args["groups"])?.let { item = item.copy(groups = it) }
+            if (listOf("name", "unit", "quantity").none(::optional) && nutrients.isEmpty() && item.checks == original.checks && item.groups == original.groups) invalid()
             item = item.copy(nutrition = nutrients.fold(item.nutrition) { values, edit -> values.set(edit) })
             validateItems(listOf(item))
             CoachManualEdit.Item(mealID, item, expected, submission, nutrients.map { it.nutrient }.toSet(), original, CoachTools.mealTitle(args))
@@ -209,15 +248,16 @@ internal fun parseManual(call: CoachToolCall, args: CoachTools.Args, meals: List
             CoachManualEdit.DeletePhoto(id("meal_id"), id("photo_id"), revision(allowZero = true))
         }
         "set_goals" -> {
-            args.keys(setOf("effective_local_date", "expected_revision", "targets", "goal_weight_kg", "clear_goal_weight", "exercise_credit_enabled"), setOf("effective_local_date", "targets"))
+            args.keys(setOf("effective_local_date", "expected_revision", "targets", "goal_weight_kg", "clear_goal_weight", "exercise_credit_enabled", "plan"), setOf("effective_local_date", "targets"))
             val targets = edits("targets")
             val clear = bool("clear_goal_weight") ?: false
             val weight = if (optional("goal_weight_kg")) {
                 CoachTools.number(args["goal_weight_kg"])?.takeIf { it > 0 && it <= 10_000_000 && !clear } ?: invalid()
             } else null
             val credit = bool("exercise_credit_enabled")
-            if (targets.isEmpty() && weight == null && !clear && credit == null) invalid()
-            CoachManualEdit.Goals(date("effective_local_date"), targets, weight, clear, credit, if (optional("expected_revision")) revision() else null)
+            val plan = if (optional("plan")) planEdit(args["plan"]) else null
+            if (targets.isEmpty() && weight == null && !clear && credit == null && plan == null) invalid()
+            CoachManualEdit.Goals(date("effective_local_date"), targets, weight, clear, credit, if (optional("expected_revision")) revision() else null, plan)
         }
         "update_preferences" -> {
             args.keys(setOf("expected_diary_revision", "timezone", "preferences", "diet_on", "diet_off"), setOf("expected_diary_revision"))

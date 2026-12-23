@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,7 +49,10 @@ import com.yakov103.mivu.diary.MealPhoto
 import com.yakov103.mivu.diary.MealTimePrecision
 import com.yakov103.mivu.diary.NutritionProvenance
 import com.yakov103.mivu.diary.SubmissionState
+import com.yakov103.mivu.diary.Portions
 import com.yakov103.mivu.diary.nutritionTotals
+import com.yakov103.mivu.ui.meal.LocalPortions
+import com.yakov103.mivu.ui.meal.portionLine
 import com.yakov103.mivu.ui.theme.MivuTheme
 import java.text.NumberFormat
 import java.util.Date
@@ -171,7 +175,11 @@ fun MealRow(meal: DiaryMeal, loadPhoto: suspend (mealID: UUID, photoID: UUID) ->
                 thumbnail(); text(Modifier.weight(1f)); calories()
             }
         }
-        MacroBar(totals.protein, totals.carbs, totals.fat, Modifier.padding(start = if (large) 0.dp else THUMBNAIL + 12.dp))
+        val inset = Modifier.padding(start = if (large) 0.dp else THUMBNAIL + 12.dp)
+        MacroBar(totals.protein, totals.carbs, totals.fat, inset)
+        if (meal.revision > 0) LocalPortions.current.shown?.let { portionLine(Portions.used(meal.items, it.sizes)) }?.let {
+            Text(it, inset.testTag("mealPortions"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

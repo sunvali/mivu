@@ -13,6 +13,10 @@ import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.FoodCheck
 import com.yakov103.mivu.diary.FoodItem
+import com.yakov103.mivu.diary.GoalRecord
+import com.yakov103.mivu.diary.PortionValues
+import com.yakov103.mivu.diary.TrackingPlan
+import com.yakov103.mivu.diary.setGoals
 import com.yakov103.mivu.diary.NutritionProvenance
 import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.applyCoachWrites
@@ -78,6 +82,25 @@ object CoachFixture {
         val receipt = db.applyCoachWrites(logged.id, listOf(CoachWrite.Food(LocalDate.now(ZoneId.systemDefault()).toString(), foods, null)),
             at = now.minus(20, ChronoUnit.MINUTES)).single()
         db.transaction(null) { it.finishCoachTurn(logged.id, "Saved — about **795** kcal. I marked the pasta as containing gluten. If it was gluten-free, tell me and I'll remember.") }
+        db.close()
+        return receipt.mealID!!
+    }
+
+    /** A portions goal of 5 protein, 6 carb and 3 fat, and a Pip-logged breakfast: eggs (protein), toast (carb) and a free salad; returns the meal's ID. */
+    fun portions(context: Context): UUID {
+        val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+        val db = DiaryRepository(context).database(TodayFixture.diary(context))
+        db.startDay(now.minus(3, ChronoUnit.HOURS), db.head().revision)
+        db.setGoals(GoalRecord(UUID.randomUUID(), "2026-01-01", ZoneId.systemDefault().id, 0, NutritionValues(1800.0, 90.0, 65.0, 15.0), null, false,
+            TrackingPlan(TrackingPlan.PORTIONS, PortionValues(6.0, 5.0, 3.0))), null)
+        val logged = turn(db, "Two eggs, toast and a salad", now.minus(20, ChronoUnit.MINUTES))
+        fun food(name: String, quantity: Double, unit: String, nutrition: NutritionValues, vararg groups: String) = FoodItem(UUID.randomUUID(), name, quantity, unit,
+            nutrition, NutritionProvenance.estimate, "Synthetic", false, emptyMap(), groups = groups.toList())
+        val foods = listOf(food("Synthetic eggs", 2.0, "piece", NutritionValues(143.0, 1.0, 13.0, 10.0), "protein"),
+            food("Synthetic toast", 1.0, "slice", NutritionValues(80.0, 15.0, 3.0, 1.0), "carb"), food("Synthetic salad", 1.0, "bowl", NutritionValues(40.0, 8.0, 1.0, 0.0)))
+        val receipt = db.applyCoachWrites(logged.id, listOf(CoachWrite.Food(LocalDate.now(ZoneId.systemDefault()).toString(), foods, null)),
+            at = now.minus(20, ChronoUnit.MINUTES)).single()
+        db.transaction(null) { it.finishCoachTurn(logged.id, "Saved. 1 protein and 1 carb. 4 protein, 5 carb and 3 fat left today.") }
         db.close()
         return receipt.mealID!!
     }

@@ -103,6 +103,9 @@ import com.yakov103.mivu.ui.update.WhatsNewCard
 import com.yakov103.mivu.update.AppUpdate
 import com.yakov103.mivu.update.WhatsNew
 import com.yakov103.mivu.ui.meal.ConfirmDelete
+import com.yakov103.mivu.ui.meal.LocalPortions
+import com.yakov103.mivu.ui.meal.PortionSwitch
+import com.yakov103.mivu.ui.meal.PortionTiles
 import kotlinx.coroutines.launch
 import com.yakov103.mivu.diary.DiaryMeal
 import androidx.compose.runtime.DisposableEffect
@@ -257,7 +260,9 @@ private fun SummaryCard(state: TodayUiState, onStartNewDay: () -> Unit, pip: Tod
             }
             val macros = listOf(Triple("Protein", state.protein, MivuTheme.colors.protein),
                 Triple("Carbs", state.carbs, MivuTheme.colors.carbs), Triple("Fat", state.fat, MivuTheme.colors.fat))
-            if (large) {
+            if (state.plan != null) PortionSwitch()
+            if (state.portions != null && !LocalPortions.current.showGrams) PortionTiles(state.portions, state.plan?.budget)
+            else if (large) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     macros.forEach { (title, value, color) -> MacroChip(title, value, color, Modifier.fillMaxWidth(), inline = true) }
                 }

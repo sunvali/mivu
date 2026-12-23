@@ -207,6 +207,7 @@ class TodayFixtureSeed {
             "empty" -> com.yakov103.mivu.ui.coach.CoachFixture.empty(context)
             "timeline" -> com.yakov103.mivu.ui.coach.CoachFixture.timeline(context)
             "gluten" -> com.yakov103.mivu.ui.coach.CoachFixture.gluten(context)
+            "portions" -> com.yakov103.mivu.ui.coach.CoachFixture.portions(context)
             "history" -> com.yakov103.mivu.ui.coach.CoachFixture.history(context)
             "conversations" -> com.yakov103.mivu.ui.coach.CoachFixture.conversations(context)
             else -> error("unknown seedCoach $which")

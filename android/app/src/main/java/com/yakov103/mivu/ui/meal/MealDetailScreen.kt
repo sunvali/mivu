@@ -93,7 +93,10 @@ import com.yakov103.mivu.R
 import com.yakov103.mivu.analysis.OnDeviceInference
 import com.yakov103.mivu.connection.AccountState
 import com.yakov103.mivu.diary.DiaryMeal
+import com.yakov103.mivu.diary.FoodGroup
 import com.yakov103.mivu.diary.FoodItem
+import com.yakov103.mivu.diary.Portions
+import com.yakov103.mivu.diary.TrackingPlan
 import com.yakov103.mivu.diary.MealPhoto
 import com.yakov103.mivu.diary.MealSubmission
 import com.yakov103.mivu.diary.MealTimePrecision
@@ -192,6 +195,7 @@ fun MealDetailScreen(
     val movedDayID by viewModel.movedDayID.collectAsStateWithLifecycle()
     val editing = viewModel.editing
     val busy = viewModel.busy
+    val plan = state?.plan.takeUnless { LocalPortions.current.showGrams }
 
     val meal = state?.meal?.takeUnless { deleted }
     val hero = meal?.photos?.firstOrNull()
@@ -247,14 +251,14 @@ fun MealDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item(key = "summary") {
-                    val summary = @Composable { m: Modifier -> Summary(meal, state.day, viewModel.sampleMode, busy, account, { scaleRevision = meal.revision }, m) }
+                    val summary = @Composable { m: Modifier -> Summary(meal, state.day, plan, viewModel.sampleMode, busy, account, { scaleRevision = meal.revision }, m) }
                     if (hero != null) Box {
                         Hero(hero, HeroHeight + statusBar, viewModel::photoBytes) { viewing = hero.id.toString() }
                         summary(Modifier.padding(start = Gutter, end = Gutter, top = HeroHeight + statusBar - CardOverlap))
                     } else summary(Modifier.padding(horizontal = Gutter, vertical = 4.dp))
                 }
                 meal.pendingReview?.let { review ->
-                    item(key = "review") { ReviewSection(review.proposal!!.items, { viewModel.edit(it, meal.revision, review.id) }, Modifier.padding(horizontal = Gutter)) }
+                    item(key = "review") { ReviewSection(review.proposal!!.items, plan, { viewModel.edit(it, meal.revision, review.id) }, Modifier.padding(horizontal = Gutter)) }
                 }
                 if (meal.photos.size > 1) {
                     item(key = "photosHeader") { SectionHeader("Attached photos") }
@@ -264,7 +268,7 @@ fun MealDetailScreen(
                 }
                 item(key = "foodsHeader") { SectionHeader("Foods") }
                 item(key = "foods") {
-                    FoodsCard(meal, busy, onEdit = { viewModel.edit(it, meal.revision, null) }, onAskPip = { onAskPip(askFood(meal, it, state.day)) }, onCheck = { checking = it.id.toString() }, onDelete = {
+                    FoodsCard(meal, plan, busy, onEdit = { viewModel.edit(it, meal.revision, null) }, onAskPip = { onAskPip(askFood(meal, it, state.day)) }, onCheck = { checking = it.id.toString() }, onDelete = {
                         // A meal's only food deletes the meal, as the food editor does.
                         deletion = if (meal.items.size > 1) Deletion.Food(it, meal.revision)
                         else Deletion.Meal(meal.revision, mealTitle(meal, spoken = true), state.day?.localDate.orEmpty())
@@ -291,7 +295,7 @@ fun MealDetailScreen(
         val saved = editing.submissionID == null && meal.state == SubmissionState.saved
         val several = meal.items.size > 1
         FoodItemEditor(
-            editing, viewModel.busy, snackbar, canDeleteFood = saved && several, canDeleteMeal = saved && !several,
+            editing, state.plan, viewModel.busy, snackbar, canDeleteFood = saved && several, canDeleteMeal = saved && !several,
             onChange = viewModel::updateEdit, onClose = { viewModel.updateEdit(null) }, onSave = viewModel::saveEdit,
             onAskPip = { viewModel.updateEdit(null); onAskPip(askFood(meal, editing.item, state.day)) },
             onDelete = {
@@ -397,7 +401,7 @@ private fun Hero(photo: MealPhoto, height: Dp, load: suspend (UUID) -> ByteArray
 }
 
 @Composable
-private fun Summary(meal: DiaryMeal, day: TrackingDay?, sampleMode: Boolean, busy: Boolean, account: AccountState, onAdjust: () -> Unit, modifier: Modifier) {
+private fun Summary(meal: DiaryMeal, day: TrackingDay?, plan: TrackingPlan?, sampleMode: Boolean, busy: Boolean, account: AccountState, onAdjust: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     val zone = day?.let { runCatching { ZoneId.of(it.timeZoneID) }.getOrNull() } ?: ZoneId.systemDefault()
@@ -430,7 +434,7 @@ private fun Summary(meal: DiaryMeal, day: TrackingDay?, sampleMode: Boolean, bus
                         .semantics { onClick(label = "Resizes every food in this meal to reach a calorie total") { onAdjust(); true } },
                         enabled = !busy) { Text("Adjust total") }
                 }
-                NutritionSummary(totals.kcal, totals.protein, totals.carbs, totals.fat, totals.unknownItemCount > 0, title = null,
+                NutritionSummary(totals.kcal, totals.protein, totals.carbs, totals.fat, totals.unknownItemCount > 0, title = null, used = plan?.let { Portions.used(meal.items, it.sizes) },
                     trailing = adjust.takeIf { state == SubmissionState.saved && (totals.kcal ?: 0.0) > 0 })
             } else if (state != SubmissionState.awaitingReview) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -468,7 +472,7 @@ private fun SectionHeader(text: String) {
 
 /** iOS "Review estimate": the proposal's totals and foods; it counts only once marked reviewed (bottom bar). */
 @Composable
-private fun ReviewSection(items: List<FoodItem>, onEdit: (FoodItem) -> Unit, modifier: Modifier) {
+private fun ReviewSection(items: List<FoodItem>, plan: TrackingPlan?, onEdit: (FoodItem) -> Unit, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Review estimate", Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold)
@@ -479,7 +483,8 @@ private fun ReviewSection(items: List<FoodItem>, onEdit: (FoodItem) -> Unit, mod
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val totals = nutritionTotals(items)
                 Box(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-                    NutritionSummary(totals.kcal, totals.protein, totals.carbs, totals.fat, totals.unknownItemCount > 0, title = "Estimated totals")
+                    NutritionSummary(totals.kcal, totals.protein, totals.carbs, totals.fat, totals.unknownItemCount > 0, title = "Estimated totals",
+                        used = plan?.let { Portions.used(items, it.sizes) })
                 }
                 items.forEach { item ->
                     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
@@ -497,6 +502,7 @@ private fun ReviewSection(items: List<FoodItem>, onEdit: (FoodItem) -> Unit, mod
                         if (item.uncertain) Text("Portion or nutrients are uncertain", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    PortionPills(plan?.let { Portions.counts(item.groups, item.nutrition, it.sizes) }, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp))
                     if (item.reference.isNotEmpty()) SourceDetails(item.reference, Modifier.padding(horizontal = 12.dp))
                 }
             }
@@ -540,7 +546,7 @@ private fun AttachedPhoto(photo: MealPhoto, busy: Boolean, load: suspend (UUID) 
  * right to Ask Pip.
  */
 @Composable
-private fun FoodsCard(meal: DiaryMeal, busy: Boolean, onEdit: (FoodItem) -> Unit, onAskPip: (FoodItem) -> Unit, onCheck: (FoodItem) -> Unit, onDelete: (FoodItem) -> Unit) {
+private fun FoodsCard(meal: DiaryMeal, plan: TrackingPlan?, busy: Boolean, onEdit: (FoodItem) -> Unit, onAskPip: (FoodItem) -> Unit, onCheck: (FoodItem) -> Unit, onDelete: (FoodItem) -> Unit) {
     WhiteCard(Modifier.padding(horizontal = Gutter)) {
         Column {
             if (meal.items.isEmpty()) Text("No saved items yet", Modifier.padding(20.dp), style = MaterialTheme.typography.bodyLarge,
@@ -550,7 +556,7 @@ private fun FoodsCard(meal: DiaryMeal, busy: Boolean, onEdit: (FoodItem) -> Unit
             meal.items.forEachIndexed { index, item ->
                 key(item.id) {
                     if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                    FoodRow(item, canSwipe, saved && !busy, { onEdit(item) }, { onAskPip(item) }, { onDelete(item) })
+                    FoodRow(item, plan?.let { Portions.counts(item.groups, item.nutrition, it.sizes) }, canSwipe, saved && !busy, { onEdit(item) }, { onAskPip(item) }, { onDelete(item) })
                     FoodCheckButton(item, { onCheck(item) }, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
                 }
             }
@@ -559,7 +565,7 @@ private fun FoodsCard(meal: DiaryMeal, busy: Boolean, onEdit: (FoodItem) -> Unit
 }
 
 @Composable
-private fun FoodRow(item: FoodItem, canDelete: Boolean, canRemove: Boolean, onEdit: () -> Unit, onAskPip: () -> Unit, onDelete: () -> Unit) {
+private fun FoodRow(item: FoodItem, counts: Map<FoodGroup, String>?, canDelete: Boolean, canRemove: Boolean, onEdit: () -> Unit, onAskPip: () -> Unit, onDelete: () -> Unit) {
     val swipe = rememberSwipeToDismissBoxState()
     val scope = rememberCoroutineScope()
     SwipeToDismissBox(
@@ -609,6 +615,7 @@ private fun FoodRow(item: FoodItem, canDelete: Boolean, canRemove: Boolean, onEd
                     "Portion or nutrients are uncertain".takeIf { item.uncertain },
                 )
                 Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium.tabular(), color = secondary)
+                PortionPills(counts, Modifier.padding(top = 4.dp))
             }
             Text(item.kcalText(), style = MaterialTheme.typography.titleMedium.tabular(), fontWeight = FontWeight.Medium)
             FilledTonalIconButton(onAskPip, Modifier.size(48.dp).testTag("askPipFood"),
