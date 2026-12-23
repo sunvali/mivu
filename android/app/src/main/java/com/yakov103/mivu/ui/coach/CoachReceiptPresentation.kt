@@ -92,7 +92,7 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
             val meal = target.meal
             stateChanged = receipt.submissionState?.let { it != meal.state } ?: false
             if (receipt.items.isNotEmpty()) {
-                val current = if (meal.state == SubmissionState.awaitingReview) meal.submissions.lastOrNull()?.proposal?.items ?: meal.items else meal.items
+                val current = current(meal)
                 edited = receipt.itemID == null && receipt.items.size != current.size
                 edited = edited || receipt.items.any { original ->
                     val item = current.firstOrNull { it.id == original.itemID } ?: return@any true
@@ -109,13 +109,21 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
     }
 
     val itemRows: List<ItemRow> get() {
-        // The meal's marks as they are now: a corrected mark must never linger on the card.
-        val live = (target as? CoachReceiptTarget.Meal)?.meal?.items.orEmpty().associateBy { it.id }
+        // The meal's marks as they are now: a corrected mark must never linger on the card, nor come back once the food is deleted.
+        val live = when (target) {
+            is CoachReceiptTarget.Meal -> current(target.meal)
+            CoachReceiptTarget.Unavailable -> emptyList()
+            else -> null
+        }?.associateBy { it.id }
         return receipt.items.map {
             ItemRow(it.name, "${plain(it.quantity)} ${it.unit}", it.nutrition?.kcal?.let(::whole) ?: "—",
-                (live[it.itemID]?.run { checks.orEmpty() } ?: it.checks.orEmpty()).filter { c -> c.label != null })
+                (if (live == null) it.checks else live[it.itemID]?.checks).orEmpty().filter { c -> c.label != null })
         }
     }
+
+    /** The meal's foods, or the proposed ones while it waits for review. */
+    private fun current(meal: DiaryMeal) =
+        if (meal.state == SubmissionState.awaitingReview) meal.submissions.lastOrNull()?.proposal?.items ?: meal.items else meal.items
 
     val weightLabel: String? get() {
         if (receipt.weightID == null || "/delete_weight/" in receipt.operationKey) return null

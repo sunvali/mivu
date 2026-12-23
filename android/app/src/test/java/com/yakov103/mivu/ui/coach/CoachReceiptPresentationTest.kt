@@ -135,5 +135,8 @@ class CoachReceiptPresentationTest {
         assertEquals("Edited later", now.changeNotice)
         val dropped = CoachReceiptPresentation(receipt, CoachReceiptTarget.Meal(meal(listOf(item)), "2026-10-24"))
         assertTrue(dropped.itemRows.single().checks.isEmpty())
+        val deletedFood = CoachReceiptPresentation(receipt, CoachReceiptTarget.Meal(meal(emptyList()), "2026-10-24"))
+        assertTrue("a deleted food must not get Pip's old mark back", deletedFood.itemRows.single().checks.isEmpty())
+        assertTrue(CoachReceiptPresentation(receipt, CoachReceiptTarget.Unavailable).itemRows.single().checks.isEmpty())
     }
 }
