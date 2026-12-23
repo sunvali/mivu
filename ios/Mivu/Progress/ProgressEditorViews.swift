@@ -107,9 +107,20 @@ struct GoalEditorValues: Equatable {
     var hasEditedTargets: Bool { self != GoalEditorValues(goal: original, localDate: localDate, inEffect: inEffect) }
 
     /// Switches how the person tracks. Portions suggests a budget the first time, and never drops targets the date has not saved yet.
+    /// A number that cannot be saved goes back to the saved one as its field leaves the screen, or it would block Save unseen.
     mutating func select(_ newKind: String) {
         kind = newKind
-        guard newKind == "portions" else { return }
+        let saved = original ?? inEffect
+        guard newKind == "portions" else {
+            let savedSizes = Self.texts(saved?.plan?.sizes ?? TrackingPlan.defaultSizes)
+            for group in FoodGroup.allCases where !Self.validSize(sizes[group] ?? "") { sizes[group] = savedSizes[group] }
+            // Without a saved plan the fields held the suggestion.
+            let budgets = Self.texts(saved?.plan?.budget ?? TrackingPlan.suggestedBudget(targets, sizes: Self.numbers(sizes)))
+            for group in FoodGroup.allCases where !Self.validBudget(budget[group] ?? "") { budget[group] = budgets[group] }
+            return
+        }
+        for (field, value) in [(\Self.carbs, saved?.targets.carbs), (\Self.protein, saved?.targets.protein), (\Self.fat, saved?.targets.fat)]
+        where !ProgressDate.validOptional(self[keyPath: field]) { self[keyPath: field] = value.map { String($0) } ?? "" }
         if original == nil, let targets = inEffect?.targets {
             if kcal.isEmpty { kcal = targets.kcal.map { String($0) } ?? "" }
             if carbs.isEmpty { carbs = targets.carbs.map { String($0) } ?? "" }

@@ -235,6 +235,14 @@ import Testing
         #expect(Portions.isOver(used: 3.5, budget: 3) && !Portions.isOver(used: 3, budget: 3) && !Portions.isOver(used: 9, budget: nil))
     }
 
+    @Test func whatIsLeftFollowsTheBudgetShown() {
+        #expect(Portions.spoken(.carb, used: 8, budget: 1.25) == "Carb portions, 8 of 1½, 6½ over")
+        #expect(Portions.caption(used: 1.5, budget: 1.25) == "0 left" && !Portions.isOver(used: 1.5, budget: 1.25), "1½ of 1½ is not over")
+        #expect(Portions.caption(used: 1, budget: 1.2) == "0 left")
+        let pip = CoachPortions(meal: nil, used: PortionValues(carb: 8, protein: 1, fat: 3), budget: PortionValues(carb: 1.25, protein: 5, fat: nil))
+        #expect(pip.dayLeft == PortionValues(carb: -6.5, protein: 4, fat: nil), "Pip reads the numbers on screen")
+    }
+
     @Test func tileReadsAsOneSentence() {
         #expect(Portions.spoken(.fat, used: 3.5, budget: 3) == "Fat portions, 3½ of 3, ½ over")
         #expect(Portions.spoken(.protein, used: 1, budget: nil) == "Protein portions, 1", "no plural to get wrong for one or a half")

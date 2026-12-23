@@ -372,6 +372,7 @@ struct CoachView: View {
     private func timelineRows(_ timeline: CoachTimelineViewModel) -> [CoachTimelineRow] {
         var result: [CoachTimelineRow] = []
         var segment = timeline.window.pages.first?.earlierSegment?.segmentID
+        let watching = !FoodWatch.active(coach.diary.readModel?.profile.dietTags ?? []).isEmpty
         for turn in timeline.exchanges {
             if segment != turn.segmentID {
                 result.append(CoachTimelineRow(id: .segment(turn.segmentID), date: turn.displayLocalDate))
@@ -380,7 +381,8 @@ struct CoachView: View {
             result.append(CoachTimelineRow(id: .exchange(turn.id), exchange: turn,
                 targets: turn.receipts.map(coach.receiptTarget), undo: turn.receipts.map(coach.undoState), questionMeals: coach.linkedMeals(turn), activity: coach.activityTurnID == turn.id ? coach.activity : nil,
                 fixtureBanner: DiaryLaunch.isCoachInferenceFixture && turn.id == timeline.exchanges.first?.id,
-                isHighlighted: coach.highlightedTurnID == turn.id, isLatest: timeline.window.isLatest(turn.id)))
+                isHighlighted: coach.highlightedTurnID == turn.id, isLatest: timeline.window.isLatest(turn.id),
+                watching: turn.picks != nil && watching))
         }
         if let empty = timeline.window.latestEmptySegment {
             result.append(CoachTimelineRow(id: .segment(empty.segmentID), date: empty.displayLocalDate))
@@ -403,7 +405,7 @@ struct CoachView: View {
                             .accessibilityAction(named: "Report Reply") { openURL(MivuLinks.reportReply(CoachReplyLines.plain(answer))) }
                             .accessibilityIdentifier("coachReply")
                     }
-                    turnActions(turn)
+                    turnActions(turn, watching: row.watching)
                 }
             }
             .padding(.vertical, 12)
@@ -1205,7 +1207,7 @@ struct CoachView: View {
             .accessibilityHint("Logs this food").accessibilityIdentifier("coachOptionChip")
         }
     }
-    private func turnActions(_ turn: CoachExchangeSummary) -> some View {
+    private func turnActions(_ turn: CoachExchangeSummary, watching: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             if let question = turn.question, question.picksRecord, coach.timeline?.window.isLatest(turn.id) == true {
                 CoachQuestionChips(question: question, meals: coach.linkedMeals(turn), model: coach.diary) { target, label, excerpt in
@@ -1238,7 +1240,7 @@ struct CoachView: View {
             if let picks = turn.picks {
                 // Logging goes through Coach as a reply to this message, so the option's numbers stay in context.
                 // Never disabled while Coach works: a row is not redrawn when that ends, and a tap then only queues the message.
-                CoachPicksView(picks: picks, dayID: turn.trackingDayID, watching: !FoodWatch.active(coach.diary.readModel?.profile.dietTags ?? []).isEmpty,
+                CoachPicksView(picks: picks, dayID: turn.trackingDayID, watching: watching,
                                had: coach.timeline?.window.isLatest(turn.id) != true ? nil : { pick in
                     Task { await coach.answer(.message(turnID: turn.id, fromPip: true), label: String(localized: "I had \(pick.name)", comment: "Message sent when the person taps I had this on a dish Pip suggested; the placeholder is the dish"), excerpt: turn.assistantText)
                            // The first card can sit a screen above the end, so show what the tap logged.

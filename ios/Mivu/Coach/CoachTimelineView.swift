@@ -14,6 +14,8 @@ struct CoachTimelineRow: Equatable, Identifiable {
     var isHighlighted = false
     /// Latest-only controls (question chips, follow-ups) must leave a row once a newer exchange arrives.
     var isLatest = false
+    /// Picks under a food check: turning a diet chip on must redraw them with the ask-the-kitchen line.
+    var watching = false
 }
 
 /// One renderer: SwiftUI content in native self-sizing cells. It owns geometry only.

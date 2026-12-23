@@ -148,8 +148,10 @@ enum Portions {
         }
     }
 
-    /// Budget minus the number shown, so "3 of 5" always reads "2 left".
-    private static func gap(used: Double, budget: Double) -> Double { budget - (used * 2).rounded() / 2 }
+    /// To the nearest half, as every count is shown.
+    static func half(_ value: Double) -> Double { (value * 2).rounded() / 2 }
+    /// The budget shown minus the count shown, so "3 of 5" always reads "2 left".
+    static func gap(used: Double, budget: Double) -> Double { half(budget) - half(used) }
     static func isOver(used: Double, budget: Double?) -> Bool { budget.map { gap(used: used, budget: $0) < 0 } ?? false }
 
     /// "2 left" or "½ over"; nil for a group without a budget.

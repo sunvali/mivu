@@ -34,6 +34,31 @@ import XCTest
         XCTAssertEqual(had.count, 0, "The button leaves once a newer exchange arrives")
     }
 
+    /// Picks from before the chip carry no marks, so the line that says to ask the kitchen must appear with it.
+    func testTurningOnCeliacWarnsUnderPicksAlreadyOnScreen() {
+        let app = launch()
+        func tab(_ name: String) -> XCUIElement { app.tabBars.buttons[name].exists ? app.tabBars.buttons[name] : app.buttons[name].firstMatch }
+        /// On the Duo a sheet's bar scrolls away with the page.
+        func tapInBar(_ button: XCUIElement) { for _ in 0..<6 where !(button.exists && button.isHittable) { app.swipeDown() }; button.tap() }
+        let input = app.textFields["coachInput"]; XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap(); input.typeText("What should I order?"); app.buttons["coachSend"].tap()
+        XCTAssertTrue(cards(in: app).firstMatch.waitForExistence(timeout: 20))
+        let kitchen = app.descendants(matching: .any)["coachPicksKitchen"].firstMatch
+        XCTAssertFalse(kitchen.exists, "Nobody watches gluten yet")
+        tab("Today").tap()
+        app.buttons["profileSettings"].tap()
+        let preferences = app.buttons["Diary preferences"]; XCTAssertTrue(app.buttons["doneSettings"].waitForExistence(timeout: 5))
+        for _ in 0..<12 where !(preferences.exists && preferences.isHittable) { app.swipeUp(velocity: .slow) }
+        preferences.tap()
+        let celiac = app.buttons["dietChip-Celiac"]; XCTAssertTrue(celiac.waitForExistence(timeout: 5)); celiac.tap()
+        let save = app.buttons["Save preferences"]
+        for _ in 0..<4 where !save.isHittable { app.swipeUp() }
+        save.tap()
+        tapInBar(app.buttons["BackButton"].firstMatch); tapInBar(app.buttons["doneSettings"])
+        tab("Coach").tap()
+        XCTAssertTrue(kitchen.waitForExistence(timeout: 10))
+    }
+
     func testOrderChipFillsTheQuestionAndOpensTheCamera() throws {
         let app = launch(["--quick-prompts-hour", "13"])
         let window = app.windows.firstMatch.frame
