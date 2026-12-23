@@ -2,6 +2,7 @@ package com.yakov103.mivu.coach
 
 import com.yakov103.mivu.diary.CoachClarification
 import com.yakov103.mivu.diary.CoachMealCandidate
+import com.yakov103.mivu.diary.CoachPick
 import com.yakov103.mivu.diary.CoachReceipt
 import com.yakov103.mivu.diary.CoachReply
 import com.yakov103.mivu.diary.DayCompleteness
@@ -76,6 +77,8 @@ sealed interface CoachWrite {
 sealed interface CoachCommand {
     data class Clarification(val kind: CoachClarification, val candidates: List<CoachReply.Target>, val about: String? = null, val options: List<String> = emptyList()) : CoachCommand
     data class SetModel(val name: String) : CoachCommand
+    /** Options to show as cards; nothing is saved. */
+    data class Suggest(val picks: List<CoachPick>) : CoachCommand
     data class Goals(val date: String) : CoachCommand
     object Preferences : CoachCommand
     object Context : CoachCommand
@@ -131,9 +134,10 @@ object CoachTools {
     /**
      * With no argument, the base contract shared with iOS (`fixtures/coach/tools.json`). The engine passes the subjects the
      * person's diet chips make Pip check: that adds the chip switch to update_preferences, and `checks` on foods when there
-     * is a subject. [portions] adds `groups` on foods, for a person whose goal counts in portions.
+     * is a subject. [portions] adds `groups` on foods, for a person whose goal counts in portions. [picks] adds
+     * suggest_options, which only the engine sends.
      */
-    fun declarations(checking: List<String>? = null, portions: Boolean = false): JsonObject {
+    fun declarations(checking: List<String>? = null, portions: Boolean = false, picks: Boolean = false): JsonObject {
         val string = mapOf("type" to "string")
         val number = mapOf("type" to listOf("number", "null"))
         val checks = if (checking.isNullOrEmpty()) emptyMap() else mapOf("checks" to mapOf("type" to "array", "description" to "One entry per watched subject for this food, following the food check rules.",
@@ -169,7 +173,10 @@ object CoachTools {
             Triple("log_food", "Log all new foods for this turn/date once, keeping new intake distinct from earlier reviews. For a clear repeat, reuse the most recent matching committed quantity/unit as an uncertain estimate, never an unaccepted proposal. Explicit current amounts or labels and visible changed food or serving override history; a same-food photo without a measurable amount keeps a clear matching committed portion. Interpret photos with their description. For photo-only intake, estimate the visible serving first, then a labelled typical serving when identified but unmeasurable, without claiming unseen mixture ratios are verified. On a saved manual meal append only newly named foods, preserving every existing item; correct existing foods with correct_item. Nutrition numbers are portion totals; for a photographed nutrition label set from_label true. Only retrieved evidence_id with grams replaces estimates. Without eaten_at, food for today's date is stamped with the send time and other dates stay date-only. Set review_first true when the user wants a proposal before totals.", obj(mapOf("target_local_date" to string, "items" to mapOf("type" to "array", "items" to food), "eaten_at" to mapOf("type" to "string", "description" to "Local wall clock yyyy-MM-dd HH:mm (24-hour, real calendar date) of eating, only when the user stated a time (\"at 8\", \"yesterday at noon\") or a relative one (\"an hour ago\"), worked out from the captured local clock; otherwise null. Never guess a time from a meal name."), "review_first" to mapOf("type" to "boolean"), "meal_title" to mealTitle), listOf("target_local_date", "items"))),
             Triple("copy_meal", "Log again, unchanged, a saved meal the user quoted to repeat when their message keeps the same foods and amounts. Call get_meal on it first. Copies its items and nutrition exactly as a new meal on target_local_date. If they changed foods or amounts, or get_meal fails, use log_food instead.", obj(mapOf("source_meal_id" to string, "expected_revision" to integer, "target_local_date" to string, "eaten_at" to mapOf("type" to "string", "description" to "Same rules as log_food eaten_at; otherwise null.")), listOf("source_meal_id", "expected_revision", "target_local_date"))),
             Triple("correct_item", "Correct only quantity on a retrieved actual item, preserving its nutrition basis and sources.", obj(mapOf("meal_id" to string, "item_id" to string, "expected_revision" to mapOf("type" to "integer"), "quantity" to mapOf("type" to "number")), listOf("meal_id", "item_id", "expected_revision", "quantity"))),
-        ) + manualSchemas(food, mealTitle, checks + groups, dietChips = checking != null)
+        ) + manualSchemas(food, mealTitle, checks + groups, dietChips = checking != null) + (if (!picks) emptyList() else listOf(
+            Triple("suggest_options", CoachPicks.TOOL_DESCRIPTION, obj(mapOf("options" to mapOf("type" to "array", "maxItems" to 4, "items" to obj(
+                checks + groups + mapOf("name" to string, "reason" to string, "kcal" to number, "carbs" to number, "protein" to number, "fat" to number),
+                listOf("name", "reason", "kcal", "carbs", "protein", "fat")))), listOf("options")))))
         val tools = schemas.map { (name, description, parameters) ->
             mapOf("type" to "function", "name" to name, "description" to description, "parameters" to parameters, "strict" to true)
         }
@@ -224,6 +231,7 @@ object CoachTools {
         workouts: List<WorkoutSession> = emptyList(),
         found: List<CoachMealCandidate> = emptyList(),
         zone: String? = null,
+        watched: List<String> = emptyList(),
     ): CoachCommand {
         if (call.namespace != NAMESPACE || utf8(call.arguments) > 65_536) throw CoachError.InvalidTool
         // kotlinx parsing is lenient (True, 7d, +7); refuse what JSONSerialization refuses, including lone surrogates.
@@ -312,6 +320,7 @@ object CoachTools {
                 args.keys(setOf("model"), setOf("model"))
                 CoachCommand.SetModel(string("model").takeIf { utf8(it) <= 100 } ?: invalid())
             }
+            "suggest_options" -> { args.keys(setOf("options"), setOf("options")); CoachCommand.Suggest(CoachPicks.parse(args["options"], watched)) }
             "get_progress" -> {
                 args.keys(setOf("ending_on", "days"), setOf("ending_on", "days"))
                 val days = integer("days", 1..30).takeIf { it in setOf(1, 7, 30) } ?: invalid()

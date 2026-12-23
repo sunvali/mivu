@@ -114,6 +114,7 @@ fun CoachScreen(
     val twoDp = with(LocalDensity.current) { 2.dp.toPx() }
     fun LazyListState.atLatest() = firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset < twoDp
     val atLatest by remember { derivedStateOf { listState.atLatest() } }
+    val scope = rememberCoroutineScope()
     val rows = state.exchanges.asReversed()
     val focusRequester = remember { FocusRequester() }
     // A failed weigh-in save from the bubble, as Today's snackbar.
@@ -127,6 +128,11 @@ fun CoachScreen(
             openQuote = { reply -> openQuote(reply, model, onOpenMeal, onOpenWorkout) },
             openDestination = onOpenDestination,
             reportProblem = onReportProblem,
+            // The first card can sit a screen above the end: go there, so the new exchange is followed and seen.
+            had = { turn, message ->
+                model.answer(CoachReply.Target.Message(turn.id, fromPip = true), message, turn.assistantText.orEmpty())
+                scope.launch { model.jumpToLatest().join(); listState.scrollToItem(0) }
+            },
         )
     }
 
@@ -181,7 +187,7 @@ fun CoachScreen(
             ) {
                 items(rows, key = { it.turn.id }) { exchange ->
                     CoachExchangeRow(exchange, isLatest = exchange.turn.id == state.latestID,
-                        activity = activity?.takeIf { it.first == exchange.turn.id }?.second, days = state.days, actions = actions, undoing = undoing,
+                        activity = activity?.takeIf { it.first == exchange.turn.id }?.second, days = state.days, watching = state.watching, actions = actions, undoing = undoing,
                         highlighted = exchange.turn.id == state.highlighted, provider = connection.provider, account = connection.account)
                 }
             }

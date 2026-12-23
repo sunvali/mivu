@@ -8,7 +8,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
 import java.util.TimeZone
 import java.util.UUID
-import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.builtins.ListSerializer
 
 // One-to-one port of ios/Mivu/Diary/DiaryModels.swift (DiarySnapshot.validate and the validate* helpers) and the
 // manifest checks in DiaryArchive.validate, with the same numeric limits.
@@ -193,14 +193,18 @@ private fun validateReceipt(r: CoachReceipt, turnId: UUID, revision: Int, dayIds
     ok(r.dayID == null || r.dayID in dayIds, "receipt day")
 }
 
+/** iOS `CoachPicks.isValid`: a card stays bounded however it arrived. */
+internal fun isValidPicks(picks: List<CoachPick>, spare: Int = 0): Boolean =
+    picks.size in 2..4 && SwiftJson.encodeToString(ListSerializer(CoachPick.serializer()), picks).utf8Size() <= 4096 + spare
+
 private fun validateTurn(turn: CoachTurn, s: DiarySnapshot, dayIds: Set<UUID>): Int {
     ok(
         turn.text.atMost(20_000) && validZone(turn.captureTimeZoneID) && turn.photoIDs.unique() && turn.photoIDs.size <= 30 &&
             (turn.assistantText?.let { it.utf8Size() <= 65_536 } ?: true) &&
             turn.receipts.size <= 16 && turn.receipts.map { it.operationKey }.toSet().size == turn.receipts.size &&
             (turn.pendingMealRevision?.let { it >= 0 } ?: true) && (turn.failureReason?.let { it.utf8Size() <= 200 } ?: true) &&
-            // A picks card stays bounded however it arrived (iOS CoachPicks.isValid).
-            (turn.picks?.let { it is JsonArray && it.size in 2..4 && it.toString().utf8Size() <= 4096 } ?: true) &&
+            // The spare 32 bytes: Kotlin writes 520.0 where iOS wrote 520, and an iOS card at its limit must still import.
+            (turn.picks?.let { isValidPicks(it, spare = 32) } ?: true) &&
             (turn.submissionManifest?.reply?.let { it.excerpt.atMost(280) && !it.excerpt.blankLikeSwift() } ?: true),
         "coach turn",
     )

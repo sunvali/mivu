@@ -272,4 +272,16 @@
     <string name="setup_portions_unit">portions</string>
     <string name="setup_have_plan">I have a plan from my dietitian</string>
     <string name="setup_have_plan_note">Pip asks for it next, before your first day.</string>
+
+    <!-- Pip's picks: dishes Pip suggests before a meal. Never say that a dish is safe. -->
+    <string name="picks_title">Pip\'s picks</string>
+    <string name="picks_estimates">Estimates for a typical serving.</string>
+    <string name="picks_kitchen">Gluten marks are estimates, not medical advice. Ask the kitchen how each dish is made.</string>
+    <string name="picks_about_kcal">About %s kcal</string>
+    <string name="picks_about_calories">About %s calories</string>
+    <string name="picks_energy_unknown">Energy unknown</string>
+    <string name="picks_had">I had this</string>
+    <!-- The message sent, and what the button says to TalkBack; the placeholder is the dish. -->
+    <string name="picks_had_dish">I had %s</string>
+    <string name="picks_had_hint">log this food</string>
 </resources>

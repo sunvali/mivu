@@ -129,6 +129,8 @@ class CoachRowActions(
     val openDestination: (CoachDestination) -> Unit = {},
     /** Report this problem under a turn that needs a retry. */
     val reportProblem: (CoachTurnState) -> Unit = {},
+    /** "I had this" on one of Pip's picks: sends the message as a reply to that turn. */
+    val had: (CoachTurn, String) -> Unit = { _, _ -> },
 )
 
 /** One exchange: the person's message on the right, then Pip's reply, status, receipts and the latest exchange's choices. */
@@ -139,6 +141,7 @@ fun CoachExchangeRow(
     activity: CoachActivity?,
     days: Map<UUID, String>,
     actions: CoachRowActions,
+    watching: Boolean = false,
     undoing: Set<String> = emptySet(),
     highlighted: Boolean = false,
     provider: CoachProvider = CoachProvider.chatGPT,
@@ -181,6 +184,8 @@ fun CoachExchangeRow(
                 exchange.receipts.filter { it.weightID != null }.forEach { receipt ->
                     CoachReceiptPresentation(receipt, CoachReceiptTarget.Loading).weightLabel?.let { WeightChip(it) }
                 }
+                // Logging goes through Coach as a reply to this message, so the option's numbers stay in context.
+                turn.picks?.let { picks -> CoachPicksCards(picks, turn.resolvedDayID ?: turn.activeDayID, watching, if (isLatest) ({ actions.had(turn, it) }) else null) }
                 if (options != null) OptionAnswers(turn, parts.second, options, isLatest, actions)
                 // iOS turnActions: one link per handoff destination, in CoachDestination order.
                 LINKS.filterKeys { d -> exchange.receipts.any { it.destination == d } }.forEach { (destination, title) ->

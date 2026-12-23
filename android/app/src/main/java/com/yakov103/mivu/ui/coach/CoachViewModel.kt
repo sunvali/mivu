@@ -57,6 +57,7 @@ import com.yakov103.mivu.diary.CoachSubmissionPayload
 import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryError
 import com.yakov103.mivu.diary.DiaryRepository
+import com.yakov103.mivu.diary.FoodWatch
 import com.yakov103.mivu.diary.captureCoachSubmission
 import com.yakov103.mivu.diary.chooseCoachDay
 import com.yakov103.mivu.diary.coachPage
@@ -103,6 +104,8 @@ data class CoachTimelineState(
     val error: String? = null,
     /** Local dates of the days turns were captured on, by day ID, for "Log to <date>". */
     val days: Map<UUID, String> = emptyMap(),
+    /** A diet chip makes Pip check foods now, so Pip's picks tell the person to ask the kitchen. */
+    val watching: Boolean = false,
     /** The exchange a seek opened at, until Jump to latest, the next send, or the reader scrolls it off screen. */
     val highlighted: UUID? = null,
 )
@@ -222,6 +225,7 @@ class CoachViewModel(
     private var following = true
     private var generation = 0
     private var days = emptyMap<UUID, String>()
+    private var watching = false
     private val _undoing = MutableStateFlow(emptySet<String>())
 
     val timeline: StateFlow<CoachTimelineState> = _timeline.asStateFlow()
@@ -804,6 +808,13 @@ class CoachViewModel(
     }
 
     private suspend fun readDays() {
+        if (window.exchanges.any { it.turn.picks != null }) watching = try {
+            read { FoodWatch.active(head().profile.dietTags).isNotEmpty() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            watching
+        }
         val missing = window.exchanges.filter { it.turn.needsDayChoice == true }.mapNotNull { it.turn.activeDayID }.filter { it !in days }.toSet()
         if (missing.isEmpty()) return
         days = days + try {
@@ -819,7 +830,7 @@ class CoachViewModel(
         if (!loaded) return
         val exchanges = window.exchanges
         _timeline.value = CoachTimelineState(exchanges, window.edgeState(Direction.earlier), window.edgeState(Direction.later),
-            exchanges.lastOrNull()?.turn?.id?.takeIf(window::isLatest), loaded = true, error, days, highlighted)
+            exchanges.lastOrNull()?.turn?.id?.takeIf(window::isLatest), loaded = true, error, days, watching, highlighted)
     }
 
     companion object {

@@ -310,10 +310,14 @@ class DiaryDatabase private constructor(private val db: SQLiteDatabase, private 
         fun updateCoachTurn(
             turnID: UUID, state: CoachTurnState, assistantText: String?, question: CoachQuestion? = null,
             incomplete: Boolean? = null, needsDayChoice: Boolean = false, failureReason: String? = null,
+            picks: List<CoachPick>? = null,
         ) {
-            val turn = (coachTurnWithoutPhotos(turnID) ?: throw DiaryError.NotFound).copy(state = state, assistantText = assistantText,
+            val stored = coachTurnWithoutPhotos(turnID) ?: throw DiaryError.NotFound
+            val turn = stored.copy(state = state, assistantText = assistantText,
                 question = question, incomplete = incomplete, failureReason = failureReason?.utf8Prefix(200),
-                needsDayChoice = if (state == CoachTurnState.needsClarification && needsDayChoice) true else null)
+                needsDayChoice = if (state == CoachTurnState.needsClarification && needsDayChoice) true else null,
+                // A completed reply's cards are history: no caller drops them by leaving them out. Any other state starts clean.
+                picks = if (state == CoachTurnState.completed) picks ?: stored.picks else null)
             verify(pending, turns = listOf(turn.copy(photoIDs = emptyList())))
             put("coach_turn", turn.id.key, turn, CoachTurn.serializer())
             changed = true

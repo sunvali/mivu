@@ -13,6 +13,7 @@ import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DayCutoff
 import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryError
+import com.yakov103.mivu.diary.CoachPick
 import com.yakov103.mivu.diary.FoodWatch
 import com.yakov103.mivu.diary.TrackingPlan
 import com.yakov103.mivu.diary.GoalRecord
@@ -144,7 +145,7 @@ class CoachEngine(
         // screen that shows it, so it is a note, never "as I told you".
         val noticed = pipNotice()
         val pipSaid = noticed?.let { "Pip's note for the person today: \"$it\" The app computed it from their diary; they may not have seen it. " }.orEmpty()
-        val input = (listOf(CoachInferenceInput.Message(CoachInferenceInput.Role.developer, STABLE_RULES)) +
+        val input = (listOf(CoachInferenceInput.Message(CoachInferenceInput.Role.developer, STABLE_RULES + CoachPicks.INSTRUCTION)) +
             // Food check rules follow the stable rules, so both stay a cacheable prefix for this person.
             listOfNotNull(FoodWatch.instruction(context.profile.dietTags)?.let { CoachInferenceInput.Message(CoachInferenceInput.Role.developer, it) }) +
             listOfNotNull(TrackingPlan.instruction(context.goal)?.let { CoachInferenceInput.Message(CoachInferenceInput.Role.developer, it) }) +
@@ -161,7 +162,10 @@ class CoachEngine(
         var requestedPreferences = false
         // Every tool result this turn, except progress, which is re-read at the end.
         val toolOutputs = mutableListOf<String>()
-        val tools = CoachTools.declarations(checking = FoodWatch.active(context.profile.dietTags).map { it.subject }, portions = context.goal?.portionPlan != null)
+        val watched = FoodWatch.active(context.profile.dietTags).map { it.subject }
+        val tools = CoachTools.declarations(checking = watched, portions = context.goal?.portionPlan != null, picks = true)
+        // Options Pip suggested this turn; they are stored with the reply and never saved as food.
+        var picks: List<CoachPick>? = null
         var callCount = 0
         var rephrased = false
         repeat(8) { round ->
@@ -225,7 +229,7 @@ class CoachEngine(
                         CoachReplyLines.factLine(progress, goals, workouts, requestedPreferences, today)
                     }
                 }
-                db.transaction(null) { it.finishCoachTurn(turnID, text) }
+                db.transaction(null) { it.finishCoachTurn(turnID, text, picks = picks) }
                 return stored(turnID)
             }
             if (response.calls.map { it.callID }.toSet().size != response.calls.size ||
@@ -237,7 +241,7 @@ class CoachEngine(
             val clarification: CoachCommand.Clarification?
             try {
                 commands = response.calls.map {
-                    CoachTools.parse(it, knownMeals, currentTurn.receipts, knownWorkouts, foundMeals, context.captureTimeZoneID).estimatedBy(response.model)
+                    CoachTools.parse(it, knownMeals, currentTurn.receipts, knownWorkouts, foundMeals, context.captureTimeZoneID, watched).estimatedBy(response.model)
                 }
                 writes = commands.mapNotNull { (it as? CoachCommand.Write)?.write }
                 clarification = commands.firstNotNullOfOrNull { it as? CoachCommand.Clarification }
@@ -280,6 +284,7 @@ class CoachEngine(
             commands.forEachIndexed { index, command ->
                 if (command is CoachCommand.Write) return@forEachIndexed
                 if (command is CoachCommand.SetModel) { outputs[index] = chooseModel(command.name); return@forEachIndexed }
+                if (command is CoachCommand.Suggest) { picks = command.picks; outputs[index] = CoachPicks.output(command.picks); return@forEachIndexed }
                 onActivity(CoachActivity.reading)
                 val output = try {
                     db.executeCoachRead(turnID, command).toString()
