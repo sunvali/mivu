@@ -56,9 +56,12 @@ class CredentialStore(context: Context, private val key: () -> SecretKey = ::key
             .put("scopes", JSONArray(credentials.scopes.sorted())).put("expiresAt", credentials.expiresAtEpochSec).toString().toByteArray())
     }
 
-    // Like iOS, the registration record stays so the account can be re-listed after sign-out.
+    /** Ends the account here, tokens first: a later sign-in starts fresh and may choose any ChatGPT account. */
     @Synchronized override fun delete(registrationID: String) {
-        if (!File(dir, "credentials-$registrationID.bin").delete() && File(dir, "credentials-$registrationID.bin").exists()) throw CredentialStoreException("delete failed")
+        for (name in listOf("credentials-$registrationID", "registration-$registrationID")) {
+            val file = File(dir, "$name.bin")
+            if (!file.delete() && file.exists()) throw CredentialStoreException("delete failed")
+        }
     }
 
     private fun encode(r: AccountRegistration) =

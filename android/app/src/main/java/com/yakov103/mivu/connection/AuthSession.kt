@@ -77,11 +77,16 @@ class AuthSession(private val store: CredentialStoring, private val http: Endpoi
         val receivedAt = nowSec ?: epochNow()
         checkCurrent()
         val idToken = reply.idToken?.takeIf { it.isNotEmpty() } ?: throw SessionError.InvalidResponse
+        var keys = trustedKeys ?: fetchKeys()
         val identity = try {
-            IdTokenValidator.validate(idToken, keys(refetch = false), clientID, nonce, receivedAt)
-        } catch (_: IdTokenError.UnknownKey) {
-            IdTokenValidator.validate(idToken, keys(refetch = true), clientID, nonce, receivedAt)
+            IdTokenValidator.validate(idToken, keys, clientID, nonce, receivedAt)
+        } catch (e: IdTokenError) {
+            if (e != IdTokenError.UnknownKey && e != IdTokenError.InvalidKey) throw e
+            // Rotated keys, or a portal page in place of keys: fetch once more.
+            keys = fetchKeys()
+            IdTokenValidator.validate(idToken, keys, clientID, nonce, receivedAt)
         }
+        trustedKeys = keys // kept only once they verified a token
         checkCurrent()
         if (expected != null && expected.identity != identity) throw SessionError.IdentityMismatch
         val scopes = scopes(reply.scope.orEmpty())
@@ -190,11 +195,10 @@ class AuthSession(private val store: CredentialStoring, private val http: Endpoi
 
     private fun invalidate() { generation++; attempt++ }
 
-    private suspend fun keys(refetch: Boolean): String {
-        trustedKeys?.takeUnless { refetch }?.let { return it }
+    private suspend fun fetchKeys(): String {
         val reply = send(http.jwks, form = null)
         if (reply.status != 200) throw SessionError.ProviderFailure(reply.status)
-        return reply.body.also { trustedKeys = it }
+        return reply.body
     }
 
     private class TokenReply(
