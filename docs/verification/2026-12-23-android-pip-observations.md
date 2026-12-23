@@ -3,7 +3,7 @@
 Milestone M9a of the Android catch-up plan: iOS #196 (notices) and #205 (weekly letter) on Android.
 
 ## Source and environment
-- **Source:** `fbfe5e5e0be35d7aecb917abb6207ffb8c0d8bcc` on branch `feat/android-pip-observations` (base `1cc88212`). The commit after it adds only this record, its pictures and the parity rows.
+- **Source:** `fbfe5e5e0be35d7aecb917abb6207ffb8c0d8bcc` (base `1cc88212`), then rebased onto `86072e23` as `6415b8e564615efe453c3e1ccc90526d6cd0a6db`; the only conflict was both sides adding strings. The checks below ran before the rebase unless they say otherwise. The commit after it adds only this record, its pictures and the parity rows.
 - **Emulator:** AVD `Mivu_LaneD`, Android 17, API 37, arm64-v8a. Gradle with Android Studio's JBR.
 - **Data:** synthetic diaries only (`PipObservationFixture`, 21 days).
 
