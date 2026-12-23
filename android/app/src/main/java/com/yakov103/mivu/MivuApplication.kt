@@ -30,6 +30,8 @@ import com.yakov103.mivu.diary.DayCutoff
 import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.rollOverDay
+import com.yakov103.mivu.progress.PipObservations
+import com.yakov103.mivu.progress.text
 import com.yakov103.mivu.quick.QuickAction
 import com.yakov103.mivu.widget.CaloriesWidget
 import com.yakov103.mivu.widget.WidgetSnapshot
@@ -155,7 +157,9 @@ class MivuApplication : Application() {
         CoachWorker(repository, {
             if (onDevice && !isForeground) throw OnDeviceFailure.Paused // never bind Nano in a job: the turn stays captured
             coachInferenceForTest?.invoke() ?: chatGPT.inference()
-        }, scope = scope, chooseModel = chatGPT::requestModel, onTurnEnd = chatGPT::finishModelRequest)
+        }, scope = scope, chooseModel = chatGPT::requestModel, pipNotice = { db, id ->
+            db.read { tx -> tx.head.activeDayID?.let(tx::day) }?.let { PipObservations(repository, id).saved(it.localDate)?.notice?.text(resources) }
+        }, onTurnEnd = chatGPT::finishModelRequest)
     }
     private val watchingNetwork = AtomicBoolean(false)
 

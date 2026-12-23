@@ -312,6 +312,9 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
             restoreState = true
         }
     }
+    // iOS `todayAskPip`: saves the message, then opens Coach; only when a model can answer it.
+    val tellCoach: (suspend (String, UUID) -> Boolean)? =
+        if (connectionState.canInfer) { text, id -> coach.tell(text, id).also { if (it) selectTab(Route.Coach) } } else null
     // iOS QuickLogRequest: Snap It opens the Coach camera over Coach, so back returns to Coach; nothing is captured here.
     val quick by quickRequest.collectAsState()
     val settingUp = entry?.destination?.hasRoute(Route.Onboarding::class) == true
@@ -386,6 +389,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     onLogMeal = { navController.navigate(Route.Composer) },
                     onAddWeight = { navController.navigate(Route.WeightEditor()) },
                     onEditGoals = { navController.navigate(Route.Goals) },
+                    onPipOffer = tellCoach,
                 )
             }
             composable<Route.Diary> { entry ->
@@ -552,7 +556,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     navController.previousBackStackEntry?.savedStateHandle?.set(SAVED_MEAL_ID, id.toString())
                     leave()
                 },
-                    askPip = if (describe) { text, id -> coach.tell(text, id).also { if (it) selectTab(Route.Coach) } } else null,
+                    askPip = tellCoach.takeIf { describe },
                     // The camera opens once the form has gone, so the two never stack.
                     onSnapIt = if (describe) { { leave(); quickRequest.value = QuickAction.SnapIt } } else null)
             }

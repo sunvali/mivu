@@ -17,8 +17,9 @@ class PipLineTest {
 
     private fun line(hour: Int = 12, mealsLogged: Boolean = false, typing: Boolean = false, connected: Boolean = true,
                      processing: Boolean = false, withPhotos: Boolean = false, recovery: Boolean = false,
-                     error: String? = null, turnState: CoachTurnState? = null, onDevice: Boolean = false, nanoMissing: Boolean = false) =
-        PipLine.current(hour, mealsLogged, typing, connected, processing, withPhotos, recovery, error, turnState, onDevice, nanoMissing)
+                     error: String? = null, turnState: CoachTurnState? = null, onDevice: Boolean = false, nanoMissing: Boolean = false,
+                     notice: String? = null) =
+        PipLine.current(hour, mealsLogged, typing, connected, processing, withPhotos, recovery, error, turnState, onDevice, nanoMissing, notice)
 
     @Test fun idleFollowsTheTimeOfDayUntilSomethingIsLogged() {
         assertEquals(PipLine.Say("Morning! What’s for breakfast?"), line(hour = 8))
@@ -26,6 +27,15 @@ class PipLineTest {
         assertEquals(PipLine.Say("What’s for dinner?"), line(hour = 19))
         assertEquals(PipLine.Say("Anything to log?"), line(hour = 2))
         assertEquals(PipLine.Say("Anything else to log?"), line(hour = 8, mealsLogged = true))
+    }
+
+    @Test fun pipsNoticeTakesTheGreetingsPlaceUntilTheFirstMeal() {
+        val notice = "Weekends tend to run over for you."
+        assertEquals(PipLine.Say(notice), line(notice = notice))
+        assertEquals(PipLine.Say("Anything else to log?"), line(mealsLogged = true, notice = notice))
+        assertNull(line(typing = true, notice = notice))
+        assertEquals(PipLine.Working("Counting that up…"), line(processing = true, notice = notice))
+        assertEquals(PipLine.Connect, line(connected = false, notice = notice))
     }
 
     @Test fun typingHidesOnlyTheIdleLine() {

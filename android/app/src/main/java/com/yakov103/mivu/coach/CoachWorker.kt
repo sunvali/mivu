@@ -45,6 +45,8 @@ class CoachWorker(
     private val settle: (DiaryDatabase, UUID, Throwable) -> Unit = DiaryDatabase::settleCoachTurn,
     /** Queues a model switch the person asked for in chat (the engine's `set_model` tool) and returns its result. */
     private val chooseModel: suspend (String) -> String = { """{"changed":false,"reason":"unavailable"}""" },
+    /** What Pip noticed today in one profile's diary, already in words. */
+    private val pipNotice: (DiaryDatabase, UUID) -> String? = { _, _ -> null },
     /** Called once a turn ends: true when it completed, so a queued switch applies; false drops it. */
     private val onTurnEnd: (completed: Boolean) -> Unit = {},
 ) {
@@ -122,7 +124,7 @@ class CoachWorker(
                 try {
                     val infer = bind()
                     started = true
-                    CoachEngine(db, { input, tools -> resilient(infer, input, tools) }, prepareImages, chooseModel) { _activity.value = turnID to it }.run(turnID)
+                    CoachEngine(db, { input, tools -> resilient(infer, input, tools) }, prepareImages, chooseModel, { pipNotice(db, profileID) }) { _activity.value = turnID to it }.run(turnID)
                     completed = true
                 } catch (e: CancellationException) {
                     throw e

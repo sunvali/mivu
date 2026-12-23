@@ -32,7 +32,7 @@ class DiaryRepository(
     context: Context,
     private val create: (Context, DiaryProfile) -> DiaryDatabase = DiaryDatabase::create,
 ) {
-    private val context = context.applicationContext
+    internal val context: Context = context.applicationContext
     /** App preferences ([preferences]): the selection, the day cutoff and the morning check-in state. */
     val preferences: SharedPreferences = preferences(context)
     private val databases = mutableMapOf<UUID, DiaryDatabase>()

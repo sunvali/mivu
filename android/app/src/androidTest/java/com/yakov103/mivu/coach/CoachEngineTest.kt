@@ -127,6 +127,22 @@ class CoachEngineTest {
         assertEquals(CoachInferenceInput.FunctionOutput("call_log_food", done.receipts[0].resultJSON), second.last())
     }
 
+    /** Pip's note rides in the tail message, and its app-computed numbers may be repeated in the reply. */
+    @Test fun pipsNoteReachesCoachAsVerifiedContext() {
+        val note = "Protein came in short on 9 of your last 12 logged days."
+        val t = turn("What did you notice?")
+        val script = Script(result(text = "Protein was short on 9 of your last 12 logged days."))
+        val done = runBlocking { CoachEngine(db, script::infer, pipNotice = { note }).run(t.id) }
+        assertEquals("Protein was short on 9 of your last 12 logged days.", done.assistantText)
+        val messages = script.inputs[0].filterIsInstance<CoachInferenceInput.Message>()
+        assertEquals("The leading rules stay cacheable", CoachEngine.STABLE_RULES, messages[0].text)
+        assertTrue(messages[1].text.contains("Pip's note for the person today: \"$note\" The app computed it from their diary; they may not have seen it. Context: "))
+        // Without one the message is exactly what it was.
+        val plain = Script(result(text = "Nothing yet."))
+        run(plain, turn("And now?").id)
+        assertTrue(plain.inputs[0].filterIsInstance<CoachInferenceInput.Message>().none { "Pip's note" in it.text })
+    }
+
     @Test fun replayModeSendsNoPhotosAndNoDuplicateWrites() {
         val jpeg = byteArrayOf(-1, -40, -1, -32, 1, 2, 3)
         val t = turn(photos = listOf(MealPhoto(UUID.randomUUID(), jpeg, at, PhotoRole.unspecified)))

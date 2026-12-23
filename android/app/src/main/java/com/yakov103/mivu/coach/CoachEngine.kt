@@ -67,6 +67,8 @@ class CoachEngine(
     private val prepareImages: suspend (List<ByteArray>) -> List<ByteArray> = { it },
     /** Queues a model switch for after this turn and returns the tool result; the turn keeps its own model. */
     private val chooseModel: suspend (String) -> String = { """{"changed":false,"reason":"unavailable"}""" },
+    /** What Pip noticed for the person today, so "yes, let's do that" has something to refer to. */
+    private val pipNotice: () -> String? = { null },
     private val onActivity: suspend (CoachActivity) -> Unit = {},
 ) {
     suspend fun run(turnID: UUID): CoachTurn = try {
@@ -132,10 +134,14 @@ class CoachEngine(
         // Per-turn values live only in the tail message so the leading rules stay a cacheable prefix.
         val bare = context.copy(recentTurns = emptyList())
         val reply = if (context.replyTo == null) "" else "The user's message replies to replyTo, a quoted message or record: act on its real IDs rather than another record, and ask if it is unavailable. "
+        // The app computed Pip's notice from the diary, so its numbers count as verified below. They may not have opened the
+        // screen that shows it, so it is a note, never "as I told you".
+        val noticed = pipNotice()
+        val pipSaid = noticed?.let { "Pip's note for the person today: \"$it\" The app computed it from their diary; they may not have seen it. " }.orEmpty()
         val input = (listOf(CoachInferenceInput.Message(CoachInferenceInput.Role.developer, STABLE_RULES)) +
             coachHistoryMessages(context.recentTurns) +
             CoachInferenceInput.Message(CoachInferenceInput.Role.developer,
-                "The app language is ${appLanguage()}. The captured local clock is ${diaryLocalClock(context.capturedAt, context.captureTimeZoneID)}. ${wakingDayInstruction(context.capturedAt, context.captureTimeZoneID)} ${reply}Context: " + coachJSON(CoachContext.serializer(), bare)) +
+                "The app language is ${appLanguage()}. The captured local clock is ${diaryLocalClock(context.capturedAt, context.captureTimeZoneID)}. ${wakingDayInstruction(context.capturedAt, context.captureTimeZoneID)} ${reply}${pipSaid}Context: " + coachJSON(CoachContext.serializer(), bare)) +
             capturedInput(turn.text, images)).toMutableList()
         val knownMeals = context.meals.toMutableList()
         val foundMeals = mutableListOf<CoachMealCandidate>()
@@ -171,7 +177,7 @@ class CoachEngine(
                     if (size(WorkoutSession.serializer(), w) > 48_000) throw CoachError.LimitExceeded } }
                 val goals = requestedGoals.mapNotNull { date -> db.read { it.effectiveGoal(date) } }
                 val receipts = stored.receipts.map(::coachCommittedReceipt)
-                val sources = mutableListOf(turn.text, coachJSON(CoachContext.serializer(), context)) + toolOutputs +
+                val sources = mutableListOf(turn.text, coachJSON(CoachContext.serializer(), context)) + listOfNotNull(noticed) + toolOutputs +
                     progress.map { coachJSON(CoachProgress.serializer(), it) } + workouts.map { coachJSON(WorkoutSession.serializer(), it) } +
                     goals.map { coachJSON(GoalRecord.serializer(), it) }
                 // After a save, prose may say how each saved day now stands.

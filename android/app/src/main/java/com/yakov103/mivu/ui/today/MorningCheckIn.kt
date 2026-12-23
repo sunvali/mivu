@@ -1,6 +1,7 @@
 package com.yakov103.mivu.ui.today
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,11 +37,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -51,6 +56,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.wakingDayTitle
+import com.yakov103.mivu.progress.PipNotice
+import com.yakov103.mivu.progress.WeeklyLetter
+import com.yakov103.mivu.progress.offer
+import com.yakov103.mivu.progress.text
+import com.yakov103.mivu.ui.progress.PipBesideText
+import com.yakov103.mivu.ui.progress.WeeklyLetterRow
 import com.yakov103.mivu.ui.progress.progressNumber
 import com.yakov103.mivu.ui.theme.MivuTheme
 import java.text.NumberFormat
@@ -74,6 +85,13 @@ fun MorningCheckInCard(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     onTellCoach: (() -> Unit)? = null,
+    /** What Pip noticed in the diary; the full card only, since in Coach his bubble says it. */
+    notice: PipNotice? = null,
+    /** Sends the offer's message to Coach; null when nothing can answer it, so no link shows. */
+    onOffer: ((message: String) -> Unit)? = null,
+    /** Pip's unread letter about last week; that morning it takes the notice's place, so the card holds one thing from Pip. */
+    letter: WeeklyLetter? = null,
+    onLetter: (WeeklyLetter) -> Unit = {},
 ) {
     var weight by rememberSaveable(state.dayID) { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
@@ -149,6 +167,8 @@ fun MorningCheckInCard(
                     }
                 }
             }
+            if (letter != null) WeeklyLetterRow(letter, Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { onLetter(letter) })
+            else if (notice != null) NoticeRow(notice, onOffer)
             if (state.asking) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     WeightLabel("Morning weight")
@@ -176,6 +196,29 @@ fun MorningCheckInCard(
                     Text("You're set for today", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
                         color = MivuTheme.colors.success)
                 }
+            }
+        }
+    }
+}
+
+/** Pip's one observation for the day, with at most one next step. */
+@Composable
+private fun NoticeRow(notice: PipNotice, onOffer: ((String) -> Unit)?) {
+    val resources = LocalResources.current
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        PipBesideText()
+        Column(Modifier.weight(1f).heightIn(min = 44.dp), verticalArrangement = Arrangement.Center) {
+            Text(notice.text(resources), Modifier.testTag("morningPipNotice"), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            // A quiet text link under his sentence, so the weigh-in stays the card's one real job.
+            val offer = notice.offer(resources)
+            if (offer != null && onOffer != null) Row(
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                    .clickable(onClickLabel = stringResource(R.string.pip_offer_action), role = Role.Button) { onOffer(offer.message) }
+                    .testTag("morningPipOffer"),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(offer.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary)
+                Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
             }
         }
     }

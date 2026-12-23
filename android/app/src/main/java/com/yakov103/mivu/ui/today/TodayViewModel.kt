@@ -24,6 +24,9 @@ import com.yakov103.mivu.pip.CompanionPresentation
 import com.yakov103.mivu.pip.CompanionSurface
 import com.yakov103.mivu.pip.CompanionTouch
 import com.yakov103.mivu.pip.MotionPolicy.Playback
+import com.yakov103.mivu.progress.PipNotice
+import com.yakov103.mivu.progress.PipObservations
+import com.yakov103.mivu.progress.WeeklyLetter
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.GoalRecord
@@ -100,6 +103,10 @@ data class TodayUiState(
     val hasGoal: Boolean = false,
     /** The morning check-in, on Today and as Coach's weigh-in bubble; null once hidden. */
     val morning: MorningState? = null,
+    /** What Pip noticed, until its offer is used or the day's first meal is captured. */
+    val notice: PipNotice? = null,
+    /** Pip's unread letter, while the morning card carries it instead of [notice]. */
+    val letter: WeeklyLetter? = null,
 ) {
     val hasDay get() = activeDayID != null
 }
@@ -134,10 +141,13 @@ internal const val KG_PER_LB = 0.45359237
 
 private class TodayData(
     val day: TrackingDay?, val meals: List<DiaryMeal>, val goals: List<GoalRecord>, val workouts: List<WorkoutSession>, val weight: WeightEntry?,
-    val morning: MorningState? = null,
+    val morning: MorningState? = null, val notice: PipNotice? = null, val letter: WeeklyLetter? = null,
 )
 
-class TodayViewModel(private val repository: DiaryRepository, val profileID: UUID, sampleMode: Boolean) : ViewModel() {
+class TodayViewModel(
+    private val repository: DiaryRepository, val profileID: UUID, sampleMode: Boolean,
+    private val pip: PipObservations = PipObservations(repository, profileID),
+) : ViewModel() {
     private val _saves = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** A meal was saved by the person (composer, manual entry, Coach send): the moment a rating may be asked for. */
@@ -167,7 +177,7 @@ class TodayViewModel(private val repository: DiaryRepository, val profileID: UUI
     }
 
     val state: StateFlow<TodayUiState?> = combine(
-        merge(repository.changes, retries, preferenceChanges).onStart { emit(Unit) }.mapNotNull {
+        merge(repository.changes, retries, preferenceChanges, pip.changes).onStart { emit(Unit) }.mapNotNull {
             try { load().also { _loadFailed.value = false } } catch (_: Exception) { _loadFailed.value = true; null }
         }.flowOn(Dispatchers.IO),
         receipt,
@@ -175,7 +185,7 @@ class TodayViewModel(private val repository: DiaryRepository, val profileID: UUI
         // Coach and Diary own other days' receipts; Today shows one only while its meal is on this day.
         todayUiState(data.day, data.meals, data.goals, data.workouts, sampleMode, saved?.takeIf { id -> data.meals.any { it.id == id } },
             Locale.getDefault(), DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEMMMMd"), Instant.now(), data.weight)
-            .copy(morning = data.morning)
+            .copy(morning = data.morning, notice = data.notice, letter = data.letter)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Reads the day again after a failed read. */
@@ -316,20 +326,39 @@ class TodayViewModel(private val repository: DiaryRepository, val profileID: UUI
     /** Hides the check-in on Today and Coach for this waking day only. */
     fun dismissMorning() { state.value?.morning?.let { m -> preferences.edit { putString(MorningKeys.DISMISSED, m.dayID.toString()) } } }
 
+    /** Pip's offer reached Coach, so his observation is done for the day. */
+    fun markPipOfferTapped() = onActiveDay(pip::markOfferTapped)
+
+    fun markLetterOpened(letter: WeeklyLetter) = pip.markLetterOpened(letter)
+
+    /** The full morning card is on screen with [letter]: it carries it that day only. */
+    fun letterShown(letter: WeeklyLetter) = onActiveDay { pip.markLetterShown(letter, it) }
+
+    private fun onActiveDay(mark: (localDate: String) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.database(profileID).read { tx -> tx.head.activeDayID?.let(tx::day) }?.let { mark(it.localDate) }
+        }
+    }
+
     fun setWeightUnit(unit: String) = preferences.edit { putString(MorningKeys.UNIT, unit) }
 
     /** The first photo's bytes for a meal thumbnail, read off the main thread. */
     suspend fun photoBytes(mealID: UUID, photoID: UUID): ByteArray? =
         withContext(Dispatchers.IO) { runCatching { repository.database(profileID).photoBytes(mealID, photoID) }.getOrNull() }
 
-    private fun load(): TodayData = repository.database(profileID).read { tx ->
-        val day = tx.head.activeDayID?.let(tx::day)
-        if (day == null) TodayData(null, emptyList(), emptyList(), emptyList(), null)
-        else {
+    private fun load(): TodayData {
+        val db = repository.database(profileID)
+        val data = db.read { tx ->
+            val day = tx.head.activeDayID?.let(tx::day) ?: return@read TodayData(null, emptyList(), emptyList(), emptyList(), null)
             val meals = tx.dayMealsWithCoachState(day.id)
             val weight = tx.dayWeight(day.id)
             TodayData(day, meals, tx.goals(), tx.dayWorkouts(day.id), weight, if (meals.isEmpty()) tx.morning(day, weight) else null)
         }
+        // Scanned on days with meals too: Coach knows the notice after it leaves the screen. Pip's extras never fail Today's read.
+        val notice = runCatching { pip.notice(db) }.getOrNull()?.takeIf { !it.offerTapped && data.meals.isEmpty() }?.notice
+        val letter = if (data.morning == null) null else runCatching { pip.letter(db) }.getOrNull()
+            ?.takeIf { (_, mark) -> !mark.opened && (mark.morningDay == null || mark.morningDay == data.day?.localDate) }?.first
+        return TodayData(data.day, data.meals, data.goals, data.workouts, data.weight, data.morning, notice, letter)
     }
 
     private fun DiaryDatabase.Tx.morning(day: TrackingDay, weight: WeightEntry?): MorningState? {

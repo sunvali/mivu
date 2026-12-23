@@ -80,6 +80,22 @@ fun DiaryDatabase.Tx.morningRecap(activeDayID: UUID): MorningRecap? {
     return MorningRecap(daySummary(date, days), effectiveGoal(date)?.targets?.kcal)
 }
 
+/** A saved meal from an earlier day, with the day it was logged to. */
+data class RecentMeal(val localDate: String, val meal: DiaryMeal)
+
+/** The newest 60 saved meals of [from] through [through], newest first (iOS `recentMeals`). */
+fun DiaryDatabase.recentMeals(from: String, through: String): List<RecentMeal> {
+    if (!validLocalDate(from) || !validLocalDate(through)) throw DiaryError.InvalidData("date")
+    val date = "json_extract(CAST(d.payload AS TEXT), '$.localDate')"
+    return read { tx ->
+        tx.query("SELECT m.id, $date FROM meal m JOIN day d ON m.parent = d.id WHERE $date BETWEEN ? AND ? " +
+            "AND json_extract(CAST(m.payload AS TEXT), '$.revision') > 0 " +
+            "ORDER BY json_extract(CAST(m.payload AS TEXT), '$.eatenAt') DESC, m.ordinal DESC, m.id LIMIT 60", listOf(from, through)) { c ->
+            buildList { while (c.moveToNext()) add(UUID.fromString(c.getString(0)) to c.getString(1)) }
+        }.map { (id, day) -> RecentMeal(day, tx.mealWithoutPhotoBytes(id) ?: throw DiaryError.NotFound) }
+    }
+}
+
 fun DiaryDatabase.dayDetail(dayID: UUID): DayDetail = read { it.dayDetail(dayID) }
 
 fun DiaryDatabase.Tx.dayDetail(dayID: UUID): DayDetail {
