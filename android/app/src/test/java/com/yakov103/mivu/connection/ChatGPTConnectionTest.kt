@@ -248,6 +248,21 @@ class ChatGPTConnectionTest {
         assertNull(c.state.value.notice)
     }
 
+    @Test fun anExpiredSessionLetsAnyAccountSignIn() {
+        consent(); saved(expiresAt = 0)
+        prefs.edit().putString("notEligibleRegistrationID", registration.id).putString("notEligibleNoticeSeenRegistrationID", registration.id).commit()
+        auth.respond = { if (it.path == tokenPath) 400 to """{"error":"invalid_grant"}""" else 200 to identity.jwks }
+        val c = restored()
+        assertEquals(AccountState.disconnected, c.state.value.account)
+        assertEquals(ConnectionNotice.revoked, c.state.value.notice)
+        assertFalse(c.state.value.savedRegistration)
+        for (key in listOf("selectedRegistrationID", "notEligibleRegistrationID", "notEligibleNoticeSeenRegistrationID")) assertNull(key, prefs.getString(key, null))
+        auth.respond = { if (it.path == "/.well-known/jwks.json") 200 to identity.jwks else 200 to tokenReply() }
+        subject = "another-account"
+        connect(c)
+        assertEquals(AccountState.connected, c.state.value.account)
+    }
+
     @Test fun deniedShowsDeniedNotice() {
         consent()
         val c = connection()

@@ -479,6 +479,11 @@ class ChatGPTConnection(
                 error == ResponsesClient.Failure.Forbidden -> { pause(snapshot); if (snapshot == null) ConnectionNotice.revoked else ConnectionNotice.permission }
                 error == ResponsesClient.Failure.Unauthorized -> { pause(snapshot); ConnectionNotice.revoked }
                 error == SessionError.InvalidRefresh || snapshot == null -> {
+                    // The expired session is gone, so the next sign-in may choose any ChatGPT account.
+                    if (error == SessionError.InvalidRefresh) {
+                        prefs.edit().remove(SELECTED).remove(NOT_ELIGIBLE).remove(NOT_ELIGIBLE_SEEN).apply()
+                        _state.update { it.copy(savedRegistration = false) }
+                    }
                     _state.update { it.copy(account = AccountState.disconnected, models = emptyList(), selectedModel = "") }
                     ConnectionNotice.revoked
                 }

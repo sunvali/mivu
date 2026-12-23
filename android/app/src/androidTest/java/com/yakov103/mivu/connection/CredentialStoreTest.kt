@@ -41,12 +41,12 @@ class CredentialStoreTest {
         }
     }
 
-    @Test fun deleteRemovesCredentialsButKeepsRegistration() {
+    @Test fun deleteEndsTheAccountHere() {
         val c = credentials()
         store.replace(c)
         store.delete(c.registration.id)
         assertNull(store.load(c.registration.id))
-        assertEquals(1, store.registrations().size)
+        assertTrue(store.registrations().isEmpty())
     }
 
     @Test fun filesAreEncryptedUnderNoBackupDirWithoutIdentityInNames() {

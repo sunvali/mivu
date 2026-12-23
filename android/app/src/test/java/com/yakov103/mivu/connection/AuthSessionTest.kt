@@ -107,6 +107,26 @@ class AuthSessionTest {
         assertEquals("9f21ff3ab5d3efc4b4d9b84fb3cbeab1153d259b699e25e65229d54dfe37a40d", escaped.id)
     }
 
+    @Test fun aPortalPageInPlaceOfKeysIsFetchedAgainAndNeverKept() {
+        // One bad page: the same sign-in recovers.
+        var pages = 1
+        server.respond = { if (it.path == "/.well-known/jwks.json") 200 to (if (pages-- > 0) "<html>Sign in to Wi-Fi</html>" else identity.jwks) else 200 to reply() }
+        assertEquals(registration, establish().registration)
+        assertEquals(2, server.hits("/.well-known/jwks.json"))
+        // The verified keys are kept.
+        establish()
+        assertEquals(2, server.hits("/.well-known/jwks.json"))
+    }
+
+    @Test fun keysThatVerifiedNothingAreNotKept() {
+        server.respond = { if (it.path == "/.well-known/jwks.json") 200 to "<html></html>" else 200 to reply() }
+        assertTrue(runCatching { establish() }.exceptionOrNull() is IdTokenError)
+        val fetched = server.hits("/.well-known/jwks.json")
+        serve { 200 to reply() }
+        establish()
+        assertEquals(fetched + 1, server.hits("/.well-known/jwks.json"))
+    }
+
     private fun awaitTokenRequest() {
         val deadline = System.currentTimeMillis() + 2_000
         while (server.hits(tokenPath) == 0) {

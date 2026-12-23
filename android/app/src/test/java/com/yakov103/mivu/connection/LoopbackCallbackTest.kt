@@ -58,6 +58,9 @@ class LoopbackCallbackTest {
                 send(base) { h -> "POST /auth/callback HTTP/1.1\r\nHost: $h\r\n\r\n" },
                 send(base) { h -> "GET /auth/callback HTTP/1.0\r\nHost: $h\r\n\r\n" },
                 send(base) { "garbage\r\n\r\n" },
+                send(base) { "GET /auth/callback HTTP/1.1\r\nHost: attacker.example\r\n\r\n" },
+                send(base) { "GET /auth/callback HTTP/1.1\r\n\r\n" },
+                send(base) { h -> "GET /auth/callback HTTP/1.1\r\nX: Host: $h\r\n\r\n" },
                 send(base) { h -> "GET /auth/callback HTTP/1.1\r\nHost: $h\r\nX: ${"a".repeat(16400)}\r\n\r\n" },
             )
             bad.forEach { r ->
@@ -67,6 +70,25 @@ class LoopbackCallbackTest {
             assertFalse(waiting.isCompleted)
             get(base, "/auth/callback?code=ok")
             assertEquals("$base?code=ok", withTimeout(5000) { waiting.await() })
+        }
+    }
+
+    @Test fun aSlowClientCannotHoldTheListener() = slowClient("")
+
+    @Test fun aRefusedClientCannotHoldTheListener() = slowClient("garbage\r\n\r\n")
+
+    private fun slowClient(first: String) = runBlocking {
+        LoopbackCallback(readMs = 300).use {
+            val base = it.start()
+            val waiting = async(start = CoroutineStart.UNDISPATCHED) { it.await() }
+            Socket(InetAddress.getByName("127.0.0.1"), URI(base).port).use { slow ->
+                slow.getOutputStream().write(first.toByteArray())
+                val drip = Thread { runCatching { while (true) { slow.getOutputStream().write('a'.code); Thread.sleep(50) } } }.apply { isDaemon = true; start() }
+                Thread.sleep(100)
+                get(base, "/auth/callback?code=ok")
+                assertEquals("$base?code=ok", withTimeout(3000) { waiting.await() })
+                drip.interrupt()
+            }
         }
     }
 
