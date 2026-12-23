@@ -57,6 +57,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -509,8 +512,15 @@ fun OnboardingScreen(
                     },
                 )
             }
+            val scroll = rememberScrollState()
+            val background = MaterialTheme.colorScheme.background
             Column(
-                Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                // Content that runs under the button fades out, so it reads as scrollable.
+                Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth().drawWithContent {
+                    drawContent()
+                    val top = size.height - 32.dp.toPx()
+                    if (scroll.canScrollForward) drawRect(Brush.verticalGradient(listOf(Color.Transparent, background), top), Offset(0f, top))
+                }.verticalScroll(scroll)
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {

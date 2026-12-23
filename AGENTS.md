@@ -21,8 +21,8 @@ for this native app. No web frontend is required.
 - Preserve durable local capture: save acknowledgement and backup-folder write
   acknowledgement are separate. Never claim remote sync from a file-provider
   write; retain pending errors and never restore stale data over deletions.
-- Mivu follows the system language and layout direction. It ships English and
-  Hebrew; a new language ships only once it is complete on every surface. All text a
+- Mivu follows the system language and layout direction. It ships English,
+  Hebrew, Spanish and Russian; a new language ships only once it is complete on every surface. All text a
   person reads goes through the string catalogs; stored and model-facing values
   never localize. Follow [adding a language](docs/development/adding-a-language.md)
   and, to add or review a translation, the

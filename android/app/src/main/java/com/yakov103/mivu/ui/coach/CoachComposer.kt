@@ -290,7 +290,8 @@ fun CoachComposer(
                 val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
                 if (!crowded && !mirrored) CoachPip(model, companion, if (large) 76.dp else 112.dp)
                 Column(Modifier.weight(1f).then(if (crowded) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
-                    Crossfade(line, label = "pipLine") { shown ->
+                    // Weighted, so the chip keeps its lines and a long problem scrolls above it.
+                    Crossfade(line, if (crowded) Modifier else Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), label = "pipLine") { shown ->
                         if (shown != null) PipBubble(shown, connection, onAgree, onConnect,
                             retry = pip.turnID?.let { id -> { model.retry(id) } }, working = activity != null,
                             report = pip.turnState?.let { state -> { onReportProblem(state) } })
@@ -423,10 +424,10 @@ private fun PipBubble(line: PipLine, connection: ConnectionState, onAgree: () ->
                         Text(line.text, Modifier.testTag("coachError"))
                         line.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         if (line.canRetry && retry != null) TextButton(retry, Modifier.heightIn(min = 48.dp), enabled = !working,
-                            contentPadding = PaddingValues(horizontal = 4.dp)) { Text(stringResource(R.string.try_again), style = action) }
+                            shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 4.dp)) { Text(stringResource(R.string.try_again), style = action) }
                         // Only Problem lines that offer a retry are needsRetry; waiting for the network or a sign-in is not a bug to report.
                         if (line.canRetry && report != null) TextButton(report, Modifier.heightIn(min = 48.dp).testTag("coachReportProblem"),
-                            contentPadding = PaddingValues(horizontal = 4.dp)) { Text(stringResource(R.string.coach_report_problem), style = action) }
+                            shape = RoundedCornerShape(8.dp), contentPadding = PaddingValues(horizontal = 4.dp)) { Text(stringResource(R.string.coach_report_problem), style = action) }
                     }
                     PipLine.Connect -> if (connection.account == AccountState.planNotEligible) {
                         Text(stringResource(PlanCopy.SHORT))
