@@ -68,7 +68,9 @@ fun CoachWrite.commandFingerprint(): String {
                 is CoachManualEdit.Goals -> mapOf(
                     "targets" to edit.targets.sortedBy { it.nutrient }.map { mapOf("nutrient" to it.nutrient, "value" to nullable(it.value)) },
                     "weight" to nullable(edit.weight), "clear" to edit.clearWeight, "credit" to nullable(edit.exerciseCredit), "revision" to nullable(edit.revision))
-                is CoachManualEdit.Preferences -> mapOf("timezone" to nullable(edit.timezone), "text" to nullable(edit.text), "revision" to edit.revision)
+                is CoachManualEdit.Preferences -> mapOf("timezone" to nullable(edit.timezone), "text" to nullable(edit.text), "revision" to edit.revision) +
+                    (if (edit.dietOn.isEmpty()) emptyMap() else mapOf("dietOn" to edit.dietOn.sorted())) +
+                    (if (edit.dietOff.isEmpty()) emptyMap() else mapOf("dietOff" to edit.dietOff.sorted()))
                 is CoachManualEdit.Coverage -> mapOf("coverage" to edit.completeness.name)
                 is CoachManualEdit.Undo, is CoachManualEdit.Open -> emptyMap()
             }

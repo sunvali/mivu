@@ -5,7 +5,9 @@ import com.yakov103.mivu.diary.CoachMealCandidate
 import com.yakov103.mivu.diary.CoachReceipt
 import com.yakov103.mivu.diary.CoachReply
 import com.yakov103.mivu.diary.DayCompleteness
+import com.yakov103.mivu.diary.FoodCheck
 import com.yakov103.mivu.diary.FoodItem
+import com.yakov103.mivu.diary.FoodWatch
 import com.yakov103.mivu.diary.NutritionProvenance
 import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.WorkoutBurnSource
@@ -19,6 +21,7 @@ import com.yakov103.mivu.diary.blankLikeSwift
 import com.yakov103.mivu.diary.diaryDateLabel
 import com.yakov103.mivu.diary.diaryLocalInstant
 import com.yakov103.mivu.diary.hasNewlineLikeSwift
+import com.yakov103.mivu.diary.prefixLikeSwift
 import com.yakov103.mivu.diary.trimmedLikeSwift
 import com.yakov103.mivu.diary.wakingDateLabel
 import com.yakov103.mivu.diary.swift
@@ -124,10 +127,18 @@ object CoachTools {
         return mapOf("type" to "object", "properties" to normalized, "required" to properties.keys.sorted(), "additionalProperties" to false)
     }
 
-    fun declarations(): JsonObject {
+    /**
+     * With no argument, the base contract shared with iOS (`fixtures/coach/tools.json`). The engine passes the subjects the
+     * person's diet chips make Pip check: that adds the chip switch to update_preferences, and `checks` on foods when there
+     * is a subject.
+     */
+    fun declarations(checking: List<String>? = null): JsonObject {
         val string = mapOf("type" to "string")
         val number = mapOf("type" to listOf("number", "null"))
-        val food = obj(mapOf("name" to string, "quantity" to mapOf("type" to "number"), "unit" to string,
+        val checks = if (checking.isNullOrEmpty()) emptyMap() else mapOf("checks" to mapOf("type" to "array", "description" to "One entry per watched subject for this food, following the food check rules.",
+            "items" to obj(mapOf("about" to mapOf("type" to "string", "enum" to checking), "level" to mapOf("type" to "string", "enum" to FoodCheck.Level.entries.map { it.raw }),
+                "reason" to mapOf("type" to "string", "description" to "One short sentence, at most ${FoodCheck.MAXIMUM_REASON} characters.")), listOf("about", "level", "reason"))))
+        val food = obj(checks + mapOf("name" to string, "quantity" to mapOf("type" to "number"), "unit" to string,
             "kcal" to number, "carbs" to number, "protein" to number, "fat" to number,
             "evidence_id" to mapOf("type" to listOf("integer", "null")),
             "from_label" to mapOf("type" to "boolean", "description" to "True only when kcal and macros were read from a nutrition label visible in this turn's photos and scaled to the eaten amount.")), listOf("name", "quantity", "unit", "kcal", "carbs", "protein", "fat"))
@@ -155,7 +166,7 @@ object CoachTools {
             Triple("log_food", "Log all new foods for this turn/date once, keeping new intake distinct from earlier reviews. For a clear repeat, reuse the most recent matching committed quantity/unit as an uncertain estimate, never an unaccepted proposal. Explicit current amounts or labels and visible changed food or serving override history; a same-food photo without a measurable amount keeps a clear matching committed portion. Interpret photos with their description. For photo-only intake, estimate the visible serving first, then a labelled typical serving when identified but unmeasurable, without claiming unseen mixture ratios are verified. On a saved manual meal append only newly named foods, preserving every existing item; correct existing foods with correct_item. Nutrition numbers are portion totals; for a photographed nutrition label set from_label true. Only retrieved evidence_id with grams replaces estimates. Without eaten_at, food for today's date is stamped with the send time and other dates stay date-only. Set review_first true when the user wants a proposal before totals.", obj(mapOf("target_local_date" to string, "items" to mapOf("type" to "array", "items" to food), "eaten_at" to mapOf("type" to "string", "description" to "Local wall clock yyyy-MM-dd HH:mm (24-hour, real calendar date) of eating, only when the user stated a time (\"at 8\", \"yesterday at noon\") or a relative one (\"an hour ago\"), worked out from the captured local clock; otherwise null. Never guess a time from a meal name."), "review_first" to mapOf("type" to "boolean"), "meal_title" to mealTitle), listOf("target_local_date", "items"))),
             Triple("copy_meal", "Log again, unchanged, a saved meal the user quoted to repeat when their message keeps the same foods and amounts. Call get_meal on it first. Copies its items and nutrition exactly as a new meal on target_local_date. If they changed foods or amounts, or get_meal fails, use log_food instead.", obj(mapOf("source_meal_id" to string, "expected_revision" to integer, "target_local_date" to string, "eaten_at" to mapOf("type" to "string", "description" to "Same rules as log_food eaten_at; otherwise null.")), listOf("source_meal_id", "expected_revision", "target_local_date"))),
             Triple("correct_item", "Correct only quantity on a retrieved actual item, preserving its nutrition basis and sources.", obj(mapOf("meal_id" to string, "item_id" to string, "expected_revision" to mapOf("type" to "integer"), "quantity" to mapOf("type" to "number")), listOf("meal_id", "item_id", "expected_revision", "quantity"))),
-        ) + manualSchemas(food, mealTitle)
+        ) + manualSchemas(food, mealTitle, checks, dietChips = checking != null)
         val tools = schemas.map { (name, description, parameters) ->
             mapOf("type" to "function", "name" to name, "description" to description, "parameters" to parameters, "strict" to true)
         }
@@ -388,6 +399,19 @@ object CoachTools {
     /** An optional model-named meal title; a missing, blank or oversized one is dropped so it never blocks logging. */
     internal fun mealTitle(args: Args): String? = args.text("meal_title")?.trimmedLikeSwift()?.takeIf { it.isNotEmpty() && it.atMost(80) }
 
+    /** The usable checks, one per known subject. A bad one is dropped so it never blocks logging the food. */
+    internal fun checks(raw: JsonElement?): List<FoodCheck>? {
+        val seen = mutableSetOf<String>()
+        return (raw as? JsonArray)?.take(8)?.mapNotNull { element ->
+            val row = Args(element as? JsonObject ?: return@mapNotNull null)
+            val about = row.text("about")?.takeIf { a -> FoodWatch.all.any { it.subject == a } } ?: return@mapNotNull null
+            val level = FoodCheck.Level.entries.firstOrNull { it.raw == row.text("level") } ?: return@mapNotNull null
+            val reason = row.text("reason")?.trimmedLikeSwift()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            // A long reason is cut, not refused: losing a gluten mark is worse than losing the end of a sentence.
+            if (seen.add(about)) FoodCheck(about, level, reason.prefixLikeSwift(FoodCheck.MAXIMUM_REASON)) else null
+        }?.ifEmpty { null }
+    }
+
     // shortcut: Android has no nutrition evidence source yet, so any evidence_id is refused as iOS refuses an unknown one.
     internal fun foodItems(raw: JsonElement?): List<FoodItem> {
         val list = rows(raw)?.takeIf { it.isNotEmpty() && it.size <= 200 } ?: invalid()
@@ -395,7 +419,7 @@ object CoachTools {
             val name = row.text("name")
             val quantity = number(row["quantity"])
             val unit = row.text("unit")
-            if (!setOf("name", "quantity", "unit", "kcal", "carbs", "protein", "fat", "evidence_id", "from_label").containsAll(row.keys) ||
+            if (!setOf("name", "quantity", "unit", "kcal", "carbs", "protein", "fat", "evidence_id", "from_label", "checks").containsAll(row.keys) ||
                 name == null || quantity == null || unit == null) invalid()
             fun nutrient(key: String): Double? = if (!row.present(key)) null else number(row[key]) ?: invalid()
             if (row.present("evidence_id")) invalid()
@@ -403,7 +427,7 @@ object CoachTools {
             val fromLabel = row["from_label"]?.let(::bool) == true
             FoodItem(UUID.randomUUID(), name, quantity, unit, NutritionValues(nutrient("kcal"), nutrient("carbs"), nutrient("protein"), nutrient("fat")),
                 if (fromLabel) NutritionProvenance.confirmedLabel else NutritionProvenance.estimate,
-                if (fromLabel) "Read from package label" else "Unverified portion estimate", true, emptyMap()).also { validateItems(listOf(it)) }
+                if (fromLabel) "Read from package label" else "Unverified portion estimate", true, emptyMap(), checks = checks(row["checks"])).also { validateItems(listOf(it)) }
         }
     }
 }

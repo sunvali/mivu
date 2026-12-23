@@ -41,6 +41,12 @@ private fun String.graphemes(): Int {
 }
 
 internal fun String.atMost(limit: Int) = length <= limit || graphemes() <= limit
+/** Swift `prefix(limit)`: whole characters, never half an emoji. */
+internal fun String.prefixLikeSwift(limit: Int): String {
+    if (length <= limit) return this
+    val end = BreakIterator.getCharacterInstance().also { it.setText(this) }.next(limit)
+    return if (end == BreakIterator.DONE) this else substring(0, end)
+}
 // Swift .whitespacesAndNewlines: Unicode Z* separators, U+0009-U+000D and U+0085 (not U+001C-U+001F).
 private fun Char.swiftSpace() = code in 9..13 || code == 0x85 || Character.getType(this).toByte().let {
     it == Character.SPACE_SEPARATOR || it == Character.LINE_SEPARATOR || it == Character.PARAGRAPH_SEPARATOR
@@ -95,7 +101,9 @@ internal fun validateItems(items: List<FoodItem>) {
                 !item.name.blankLikeSwift() && item.name.atMost(500) &&
                 item.quantity.finite() && item.quantity >= 0 && item.quantity <= 100_000 &&
                 item.unit.isNotEmpty() && item.unit.atMost(100) && item.reference.atMost(2000) &&
-                (item.checks?.let { it is JsonArray && it.size <= 8 } ?: true) &&
+                item.checks.orEmpty().let { c -> c.size <= 8 && c.all {
+                    it.about.isNotEmpty() && it.about.atMost(40) && (it.reason.isNotEmpty() || it.confirmed == true) && it.reason.atMost(FoodCheck.MAXIMUM_REASON)
+                } } &&
                 (item.groups ?: emptyList()).let { g -> g.size <= 8 && g.all { it.isNotEmpty() && it.atMost(40) } } &&
                 values.all { v -> listOf(v.kcal, v.carbs, v.protein, v.fat).all { it.inRange(0.0, 10_000_000.0, true) } },
             "item",

@@ -11,6 +11,7 @@ import com.yakov103.mivu.diary.CoachTurn
 import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryRepository
+import com.yakov103.mivu.diary.FoodCheck
 import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.NutritionProvenance
 import com.yakov103.mivu.diary.NutritionValues
@@ -18,6 +19,7 @@ import com.yakov103.mivu.diary.applyCoachWrites
 import com.yakov103.mivu.diary.captureCoachSubmission
 import com.yakov103.mivu.diary.finishCoachTurn
 import com.yakov103.mivu.diary.startDay
+import com.yakov103.mivu.diary.updateProfile
 import com.yakov103.mivu.ui.today.TodayFixture
 import java.time.Instant
 import java.time.LocalDate
@@ -58,6 +60,26 @@ object CoachFixture {
                 CoachQuestion(CoachClarification.meal, listOf(CoachReply.Target.Meal(receipt.mealID!!)), "Make that a smaller bowl"))
         }
         db.close()
+    }
+
+    /** The Celiac chip on, and a Pip-logged meal with one food at each gluten level; returns the meal's ID. */
+    fun gluten(context: Context): UUID {
+        val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+        val db = DiaryRepository(context).database(TodayFixture.diary(context))
+        db.startDay(now.minus(3, ChronoUnit.HOURS), db.head().revision)
+        db.head().profile.let { db.updateProfile(it.withDietTags(listOf("Celiac")), it) }
+        val logged = turn(db, "Pasta with tomato sauce, chicken in soy sauce and a fruit salad", now.minus(20, ChronoUnit.MINUTES))
+        fun food(name: String, quantity: Double, unit: String, nutrition: NutritionValues, level: FoodCheck.Level, reason: String) = FoodItem(UUID.randomUUID(), name,
+            quantity, unit, nutrition, NutritionProvenance.estimate, "Synthetic", false, emptyMap(), checks = listOf(FoodCheck("gluten", level, reason)))
+        val foods = listOf(
+            food("Pasta with tomato sauce", 1.0, "bowl", NutritionValues(420.0, 74.0, 14.0, 8.0), FoodCheck.Level.contains, "Pasta is usually made with wheat."),
+            food("Chicken in soy sauce", 150.0, "g", NutritionValues(280.0, 6.0, 38.0, 11.0), FoodCheck.Level.may, "Soy sauce is often brewed with wheat."),
+            food("Fruit salad", 1.0, "cup", NutritionValues(95.0, 24.0, 1.0, 0.3), FoodCheck.Level.notExpected, "Plain fruit has no gluten grain."))
+        val receipt = db.applyCoachWrites(logged.id, listOf(CoachWrite.Food(LocalDate.now(ZoneId.systemDefault()).toString(), foods, null)),
+            at = now.minus(20, ChronoUnit.MINUTES)).single()
+        db.transaction(null) { it.finishCoachTurn(logged.id, "Saved — about **795** kcal. I marked the pasta as containing gluten. If it was gluten-free, tell me and I'll remember.") }
+        db.close()
+        return receipt.mealID!!
     }
 
     /** Thirty finished exchanges to browse, for Jump to latest. */

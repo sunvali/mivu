@@ -27,7 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +42,7 @@ import com.yakov103.mivu.R
 import com.yakov103.mivu.coach.CoachCommittedReceipt
 import com.yakov103.mivu.diary.CoachReceiptTarget
 import com.yakov103.mivu.diary.CoachUndoState
+import com.yakov103.mivu.ui.meal.FoodCheckMark
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.isLargeText
 import com.yakov103.mivu.ui.today.tabular
@@ -131,14 +134,18 @@ fun CoachReceiptCard(
 /** The receipt's foods, or "Meal" when it has none. */
 private fun title(receipt: CoachCommittedReceipt) = receipt.items.take(3).joinToString(", ") { it.name }.ifEmpty { "Meal" }
 
-/** iOS CoachReceiptDisclosureStyle: the whole row toggles each dish's amount and calories. */
+/** iOS CoachReceiptDisclosureStyle: the whole row toggles each dish's amount and calories. Marked foods always show, as on iOS. */
 @Composable
 private fun Details(presentation: CoachReceiptPresentation) {
-    var open by rememberSaveable(presentation.receipt.operationKey) { mutableStateOf(false) }
+    val rows = presentation.itemRows
+    val marked = rows.any { it.checks.isNotEmpty() }
+    var opened by rememberSaveable(presentation.receipt.operationKey) { mutableStateOf(false) }
+    val open = opened || marked
     Column(Modifier.animateContentSize()) {
-        Row(
+        if (marked) Text(presentation.estimateLabel ?: "Nutrition details", Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium)
+        else Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .clickable(role = Role.Button) { open = !open }
+                .clickable(role = Role.Button) { opened = !opened }
                 .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -146,17 +153,20 @@ private fun Details(presentation: CoachReceiptPresentation) {
             Icon(painterResource(R.drawable.ic_arrow_drop_down), null, Modifier.rotate(if (open) 0f else -90f),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (open) presentation.itemRows.forEach { row ->
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 2.dp).semantics(mergeDescendants = true) {
-                    contentDescription = "${row.name}, ${row.amount}, ${if (row.kcal == "—") "calories unknown" else row.kcal + " calories"}"
-                },
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(row.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium)
-                Text(row.amount, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.weight(1f))
-                Text(row.kcal, style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (open) rows.forEach { row ->
+            val spoken = (listOf(row.name, row.amount, if (row.kcal == "—") "calories unknown" else row.kcal + " calories") +
+                row.checks.mapNotNull { check -> check.label?.let { stringResource(it) } }).joinToString(", ")
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clearAndSetSemantics { contentDescription = spoken }.testTag("coachReceiptFood"),
+                verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Name and amount share what the calories leave, so a long name gets the whole row.
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(row.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium)
+                        Text(row.amount, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(row.kcal, style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                row.checks.forEach { FoodCheckMark(it) }
             }
         }
     }

@@ -5,6 +5,7 @@ import com.yakov103.mivu.diary.CoachMealCandidate
 import com.yakov103.mivu.diary.CoachReceipt
 import com.yakov103.mivu.diary.CoachReply
 import com.yakov103.mivu.diary.DayCompleteness
+import com.yakov103.mivu.diary.FoodCheck
 import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.MealTimePrecision
 import com.yakov103.mivu.diary.NutritionProvenance
@@ -311,7 +312,7 @@ class CoachToolsTest {
     // As on iOS: gluten checks and portion groups are labels, so a retry that lacks them still matches its receipt.
     @Test fun checksAndGroupsNeverChangeTheCommandFingerprint() {
         val plain = write("log_food", """{"target_local_date":"2026-10-24","items":[$oneRow]}""") as CoachWrite.Food
-        val marked = plain.copy(items = plain.items.map { it.copy(checks = JsonArray(emptyList()), groups = listOf("carb")) })
+        val marked = plain.copy(items = plain.items.map { it.copy(checks = listOf(FoodCheck("gluten", FoodCheck.Level.may, "Synthetic.")), groups = listOf("carb")) })
         assertEquals(plain.commandFingerprint(), marked.commandFingerprint())
     }
 

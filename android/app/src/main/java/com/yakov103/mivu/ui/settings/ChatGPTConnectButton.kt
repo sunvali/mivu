@@ -134,7 +134,7 @@ private fun OpenAIConsent(onAgree: () -> Unit, onDismiss: () -> Unit) {
         // The iOS USDA sentence is dropped until Android has a nutrition source.
         text = {
             Text("To estimate nutrition and answer Coach, Mivu sends OpenAI, through your ChatGPT account, what you record: meals, " +
-                "photos, messages, weights, workouts, goals and profile details. Your diary stays on this phone, and you can " +
+                "photos, messages, weights, workouts, goals and profile details, including the diet and health conditions you choose. Your diary stays on this phone, and you can " +
                 "disconnect any time in Settings.")
         },
         confirmButton = { TextButton(onAgree, Modifier.heightIn(min = 48.dp)) { Text("Agree and Continue") } },

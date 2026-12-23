@@ -32,9 +32,15 @@ data class DiaryProfile(
     val timeZoneID: String,
     val preferences: String,
     val about: ProfileAbout? = null,
-    /** Diet chips of a profile without setup answers (iOS Settings); kept for iOS, not shown here yet. */
+    /** Diet chips of a profile without setup answers, which cannot exist without a height and birth year. */
     val looseDietTags: List<String>? = null,
-)
+) {
+    /** The diet chips, wherever they are stored. */
+    val dietTags: List<String> get() = about?.dietTags ?: looseDietTags ?: emptyList()
+
+    fun withDietTags(tags: List<String>) = if (about != null) copy(about = about.copy(dietTags = tags), looseDietTags = null)
+        else copy(looseDietTags = tags.ifEmpty { null })
+}
 
 @Serializable
 data class ProfileAbout(
@@ -50,6 +56,11 @@ data class ProfileAbout(
     enum class Sex { female, male, unspecified }
     enum class Pace { gentle, steady, faster }
     enum class Activity(val factor: Double) { sitting(1.2), some(1.375), active(1.55) }
+
+    companion object {
+        /** The diet chips offered in setup and Settings. Stored and sent to the model in English. */
+        val dietChoices = listOf("Celiac", "Gluten-free", "Lactose-free", "Vegetarian", "Vegan", "Type 1 diabetes", "Type 2 diabetes", "Crohn's", "IBS", "Nut allergy")
+    }
 }
 
 enum class DayCompleteness { unknown, complete, partial, untracked }
@@ -83,9 +94,9 @@ data class FoodItem(
     val nutrientSources: Map<String, NutritionProvenance>,
     val nutritionBasis: NutritionValues? = null,
     val estimatedBy: String? = null,
-    // shortcut: opaque until the milestone that ports the feature types it (M6 checks, M7 groups and plan, M8 picks).
-    /** Pip's checks for what the person watches, such as gluten; dropped when the food is renamed, as on iOS. */
-    val checks: JsonElement? = null,
+    // shortcut: opaque until the milestone that ports the feature types it (M7 groups and plan, M8 picks).
+    /** Pip's checks for what the person watches, such as gluten; null when the food was never checked. */
+    val checks: List<FoodCheck>? = null,
     /** The portion groups the food counts in: null when never grouped, empty when free. */
     val groups: List<String>? = null,
 )

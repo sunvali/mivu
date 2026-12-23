@@ -549,7 +549,11 @@ private fun DiaryDatabase.Tx.applyManual(edit: CoachManualEdit, batch: CoachBatc
             receipt.copy(goalID = saved.id, resultJSON = coachJSON(GoalRecord.serializer(), saved))
         }
         is CoachManualEdit.Preferences -> {
-            val profile = head.profile.copy(timeZoneID = edit.timezone ?: head.profile.timeZoneID, preferences = edit.text ?: head.profile.preferences)
+            var profile = head.profile.copy(timeZoneID = edit.timezone ?: head.profile.timeZoneID, preferences = edit.text ?: head.profile.preferences)
+            if (edit.dietOn.isNotEmpty() || edit.dietOff.isNotEmpty()) {
+                val kept = profile.dietTags - edit.dietOff.toSet()
+                profile = profile.withDietTags((kept + edit.dietOn).distinct())
+            }
             updateProfile(profile, null)
             receipt.copy(resultJSON = coachJSON(PreferencesResult.serializer(), PreferencesResult(profile, (head.revision + 1).toInt())))
         }

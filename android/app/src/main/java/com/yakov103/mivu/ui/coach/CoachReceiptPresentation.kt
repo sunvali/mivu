@@ -4,6 +4,7 @@ import com.yakov103.mivu.coach.CoachCommittedReceipt
 import com.yakov103.mivu.coach.CoachReplyLines
 import com.yakov103.mivu.diary.CoachReceiptTarget
 import com.yakov103.mivu.diary.DiaryMeal
+import com.yakov103.mivu.diary.FoodCheck
 import com.yakov103.mivu.diary.NutritionProvenance
 import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.SubmissionState
@@ -17,7 +18,7 @@ import java.util.Locale
 // receipt recorded, and how the record it points at stands now.
 
 data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val target: CoachReceiptTarget) {
-    data class ItemRow(val name: String, val amount: String, val kcal: String)
+    data class ItemRow(val name: String, val amount: String, val kcal: String, val checks: List<FoodCheck> = emptyList())
 
     /** A whole record the Coach deleted; its card only offers Undo. */
     val isRemoval: Boolean get() = REMOVALS.keys.any { write(receipt).startsWith(it) }
@@ -97,7 +98,8 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
                     val item = current.firstOrNull { it.id == original.itemID } ?: return@any true
                     original.name != item.name || original.quantity != item.quantity || original.unit != item.unit ||
                         original.nutrition?.let { it != item.nutrition } == true || original.provenance?.let { it != item.provenance } == true ||
-                        original.uncertain?.let { it != item.uncertain } == true
+                        original.uncertain?.let { it != item.uncertain } == true ||
+                        original.checks.orEmpty() != item.checks.orEmpty()
                 }
             }
         }
@@ -106,8 +108,13 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
         return if (stateChanged) "Status changed later" else null
     }
 
-    val itemRows: List<ItemRow> get() = receipt.items.map {
-        ItemRow(it.name, "${plain(it.quantity)} ${it.unit}", it.nutrition?.kcal?.let(::whole) ?: "—")
+    val itemRows: List<ItemRow> get() {
+        // The meal's marks as they are now: a corrected mark must never linger on the card.
+        val live = (target as? CoachReceiptTarget.Meal)?.meal?.items.orEmpty().associateBy { it.id }
+        return receipt.items.map {
+            ItemRow(it.name, "${plain(it.quantity)} ${it.unit}", it.nutrition?.kcal?.let(::whole) ?: "—",
+                (live[it.itemID]?.run { checks.orEmpty() } ?: it.checks.orEmpty()).filter { c -> c.label != null })
+        }
     }
 
     val weightLabel: String? get() {
