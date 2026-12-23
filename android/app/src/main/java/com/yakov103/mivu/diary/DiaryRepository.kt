@@ -3,7 +3,6 @@ package com.yakov103.mivu.diary
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import com.yakov103.mivu.pip.CompanionLastActive
 import java.io.File
 import java.io.IOException
 import java.time.ZoneId
@@ -111,10 +110,9 @@ class DiaryRepository(
                     deleted += profileID
                     doomed.deleteRecursively()
                 }
-                preferences.edit(commit = true) {
-                    remove(setupKey(profileID))
-                    remove(CompanionLastActive.key(profileID))
-                }
+                // Whatever is kept per profile, such as Pip's notices, has the ID in its key; the selection has it as a value.
+                val kept = preferences.all.keys.filter { it.contains(profileID.toString(), ignoreCase = true) }
+                preferences.edit(commit = true) { kept.forEach(::remove) }
                 draftPhotos(context, profileID).deleteRecursively()
                 !hasDiary()
             }

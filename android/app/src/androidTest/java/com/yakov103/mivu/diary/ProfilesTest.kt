@@ -3,13 +3,13 @@ package com.yakov103.mivu.diary
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.yakov103.mivu.pip.CompanionLastActive
+import com.yakov103.mivu.progress.PipNoticeStore
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -38,6 +38,7 @@ class ProfilesTest {
         val before = repository.database(kept).snapshot()
         val active = CompanionLastActive(repository.preferences)
         active.record(doomed, 1); active.record(kept, 2)
+        repository.preferences.edit().putString(PipNoticeStore.KEY + doomed, "{}").putString(PipNoticeStore.KEY + kept, "{}").commit()
         fun photo(id: UUID) = File(DiaryRepository.draftPhotos(context, id).apply { mkdirs() }, "p.jpg").apply { writeText("x") }
         val (doomedPhoto, keptPhoto) = photo(doomed) to photo(kept)
 
@@ -46,7 +47,8 @@ class ProfilesTest {
         assertEquals("the open diary stays open", kept, open)
         assertEquals(before, repository.database(kept).snapshot())
         assertEquals(listOf(kept.toString().uppercase()), folder.list()!!.toList())
-        assertNull(active.at(doomed)); assertEquals(2L, active.at(kept))
+        val keys = repository.preferences.all.keys
+        assertTrue(keys.none { doomed.toString() in it }); assertEquals(2L, active.at(kept)); assertTrue(PipNoticeStore.KEY + kept in keys)
         assertFalse(doomedPhoto.exists()); assertTrue(keptPhoto.exists())
         assertThrows("late work never starts an empty diary in its place", DiaryError.WrongOwner::class.java) { repository.database(doomed) }
         assertFalse(repository.hasDiary(doomed))
