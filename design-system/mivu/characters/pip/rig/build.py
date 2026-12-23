@@ -1,4 +1,4 @@
-"""Convert rig/pip.svg into pip-rig.json for iOS (ios/Mivu/Resources/Characters/pip/) and Android (android/app/src/main/assets/pip/).
+"""Convert rig/pip.svg into pip-rig.json for Android (android/app/src/main/assets/pip/). iOS uses ../model.
 
 Usage: python3 build.py [--png OUT_DIR]   (--png needs cairosvg, see README)
 """
@@ -12,12 +12,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE / "pip.svg"
-OUTPUT = HERE.parents[4] / "ios/Mivu/Resources/Characters/pip/pip-rig.json"
-ANDROID_OUTPUT = HERE.parents[4] / "android/app/src/main/assets/pip/pip-rig.json"  # Android keeps its own copy
+OUTPUT = HERE.parents[4] / "android/app/src/main/assets/pip/pip-rig.json"
 SVG = "{http://www.w3.org/2000/svg}"
 SETS = ("standing", "seated", "curled", "upright")
 IDENTITY = (1, 0, 0, 1, 0, 0)
-FALLBACKS = {"PipResting": "standing", "PipPreview": "standing", "PipCoach": "seated"}  # imageset -> set
 PARALLAX_SCALE = 20  # artboard units a parallax-1.0 part slides at a full in-view turn
 
 
@@ -180,27 +178,15 @@ def build():
     rig = {"version": 2, "artboard": 512, "ground": 472, "parallaxScale": PARALLAX_SCALE,
            "frames": {"today": frame(set_bounds(parts, "standing"), 8), "coach": coach_frame(root, parts)},
            "parts": sorted(parts, key=lambda p: p["z"])}
-    for output in (OUTPUT, ANDROID_OUTPUT):
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(json.dumps(rig, separators=(",", ":")) + "\n")
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT.write_text(json.dumps(rig, separators=(",", ":")) + "\n")
     return rig
 
 
-def set_svg(name, dark=False, crop=None):
-    """The SVG showing one body set at rest, with the head views mounted on its body.
-
-    `crop` ([x, y, w, h]) clips to that frame and centres it in a square canvas of the usual size, the way the app
-    centres a square fallback over the rig's crop."""
+def set_svg(name, dark=False):
+    """The SVG showing one body set at rest, with the head views mounted on its body."""
     ET.register_namespace("", SVG[1:-1])
     root = ET.parse(SOURCE).getroot()
-    if crop:
-        x, y, w, h = crop
-        side = max(w, h)
-        root.set("viewBox", " ".join(number(v) for v in (x - (side - w) / 2, y - (side - h) / 2, side, side)))
-        clip = ET.SubElement(ET.SubElement(root, f"{SVG}defs"), f"{SVG}clipPath", id="crop")
-        ET.SubElement(clip, f"{SVG}rect", x=number(x), y=number(y), width=number(w), height=number(h))
-        for g in root.findall(f"{SVG}g"):
-            g.set("clip-path", "url(#crop)")
     mounts = (g.get("data-mount") for s in root.iter(f"{SVG}g") if s.get("data-set") == name
               for g in s.iter(f"{SVG}g") if g.get("data-mount"))
     k, tx, ty = next(mounts, "1 0 0").split()
@@ -216,7 +202,7 @@ def set_svg(name, dark=False, crop=None):
     return ET.tostring(root)
 
 
-def render_sets(out_dir, rig):
+def render_sets(out_dir):
     import cairosvg
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -224,19 +210,13 @@ def render_sets(out_dir, rig):
         for dark in (False, True):
             target = out_dir / f"pip-{name}{'-dark' if dark else ''}.png"
             cairosvg.svg2png(bytestring=set_svg(name, dark), write_to=str(target))
-    for imageset, name in FALLBACKS.items():
-        folder = OUTPUT.parents[3] / f"Assets.xcassets/Companion/Pip/{imageset}.imageset"
-        for entry in json.loads((folder / "Contents.json").read_text())["images"]:
-            dark = any(a.get("value") == "dark" for a in entry.get("appearances", []))
-            crop = rig["frames"]["coach"] if imageset == "PipCoach" else None  # Coach's fallback is the same bust
-            cairosvg.svg2png(bytestring=set_svg(name, dark, crop), write_to=str(folder / entry["filename"]))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--png", type=Path, help="also render each set (light, dark) to OUT_DIR and the fallback imagesets")
+    parser.add_argument("--png", type=Path, help="also render each set (light, dark) to OUT_DIR")
     args = parser.parse_args()
     rig = build()
-    print(f"wrote {len(rig['parts'])} parts to {OUTPUT} and {ANDROID_OUTPUT}")
+    print(f"wrote {len(rig['parts'])} parts to {OUTPUT}")
     if args.png:
-        render_sets(args.png, rig)
+        render_sets(args.png)

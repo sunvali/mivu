@@ -1,21 +1,19 @@
 # Pip layered rig
 
-`pip.svg` is the editable source of truth for Pip's vector rig. `build.py`
-converts it to `pip-rig.json` in both `ios/Mivu/Resources/Characters/pip/` and
-`android/app/src/main/assets/pip/`, which each app bundles. Never hand-edit the JSON.
+Android only: iOS draws the 3D model in [`../model`](../model/README.md). The Swift names below (`PipGesture.swift`,
+`uprightLimbsMatchTheRig`) belong to the retired iOS rig and live in git history.
+
+`pip.svg` is the editable source of truth. `build.py` converts it to `android/app/src/main/assets/pip/pip-rig.json`. Never
+hand-edit the JSON.
 
 ## Commands
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install cairosvg pillow   # once, at repo root
+python3 -m venv .venv && .venv/bin/pip install cairosvg   # once, at repo root
 .venv/bin/python design-system/mivu/characters/pip/rig/build.py              # write pip-rig.json
-.venv/bin/python design-system/mivu/characters/pip/rig/build.py --png OUT    # also render each set + fallbacks
+.venv/bin/python design-system/mivu/characters/pip/rig/build.py --png OUT    # also render each set
 .venv/bin/python design-system/mivu/characters/pip/rig/test_rig.py           # asset checks
 ```
-
-`build.py` itself needs only the standard library; `--png` needs `cairosvg`. `--png` also
-rewrites the fallback images named in each imageset's `Contents.json`: `PipResting` and
-`PipPreview` (standing, light + dark) and `PipCoach` (seated, light only).
 
 ## SVG conventions
 

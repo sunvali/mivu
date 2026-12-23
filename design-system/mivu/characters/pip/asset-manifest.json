@@ -2,9 +2,9 @@
   "characterID": "pip",
   "displayName": "Pip",
   "schemaVersion": 2,
-  "status": "Native layered rig (pip.svg -> build.py -> pip-rig.json); Lottie and painted atlas removed",
+  "status": "iOS: live 3D model (model.py -> pip.mesh) on our own Metal renderer. Android: layered vector rig (pip.svg -> pip-rig.json)",
   "created": "2026-10-17",
-  "source": "Layered vector Pip drawn by us from the approved paintings (reference.png, storyboard.png). Editable source rig/pip.svg; pip-rig.json is generated. No imported third-party artwork.",
+  "source": "Modelled by us from the approved paintings (reference.png, storyboard.png). No imported third-party artwork.",
   "assets": [
     {
       "file": "reference.png",
@@ -33,47 +33,77 @@
     }
   ],
   "runtimeAsset": {
-    "path": "ios/Mivu/Resources/Characters/pip/pip-rig.json",
-    "sha256": "3c793634b986104db1b9338a6e00ae0c86434415b9c26dc363dd28158cbab1ac",
-    "bytes": 355491,
-    "formatVersion": 2,
-    "canvas": [
-      512,
-      512
-    ],
-    "parts": 421,
-    "sizeCapBytes": 1048576,
-    "generatedBy": "design-system/mivu/characters/pip/rig/build.py"
+    "path": "ios/Mivu/Resources/Characters/pip/pip.mesh",
+    "sha256": "1210f06da85e6531fc264233bb2c677a22bf58da8b84495a479a5df5f2e732d3",
+    "bytes": 2267544,
+    "vertices": 33897,
+    "triangles": 65738,
+    "joints": 35,
+    "generatedBy": "design-system/mivu/characters/pip/model/build.sh"
   },
   "editableSource": {
-    "directory": "design-system/mivu/characters/pip/rig",
-    "svg": "design-system/mivu/characters/pip/rig/pip.svg",
-    "builder": "design-system/mivu/characters/pip/rig/build.py",
-    "tests": "design-system/mivu/characters/pip/rig/test_rig.py",
-    "instructions": "design-system/mivu/characters/pip/rig/README.md"
+    "directory": "design-system/mivu/characters/pip/model",
+    "model": "design-system/mivu/characters/pip/model/model.py",
+    "builder": "design-system/mivu/characters/pip/model/build.sh",
+    "instructions": "design-system/mivu/characters/pip/model/README.md"
   },
-  "targetRuntime": "Native Core Animation (CAShapeLayer rig, CASpringAnimation, baked CAKeyframeAnimation tracks); no third-party runtime",
+  "targetRuntime": "iOS: native Metal and spring physics, no third-party runtime. Android: see rig/README.md",
   "fallbacks": [
     {
       "name": "PipResting",
+      "appearance": "light",
       "path": "ios/Mivu/Assets.xcassets/Companion/Pip/PipResting.imageset/pip.png",
-      "sha256": "03f6eedf064e9f6919846276e978c6608c4a2d31e4e6f900281900d16eec9ca8",
-      "bytes": 41422,
-      "appearances": "same original artwork for light and dark"
+      "sha256": "5bdf73d944ca540aaf6580f18227f910386b1c0e94a955d4acc7f684438bfb28",
+      "bytes": 163835
     },
     {
-      "name": "PipCoach",
-      "path": "ios/Mivu/Assets.xcassets/Companion/Pip/PipCoach.imageset/pip.png",
-      "sha256": "e37c72e4c94d03d93fa1cf7a1943832f29b23980d72a58cf5236b109cd9a263f",
-      "bytes": 51383,
-      "appearances": "original context-matched seated art"
+      "name": "PipResting",
+      "appearance": "dark",
+      "path": "ios/Mivu/Assets.xcassets/Companion/Pip/PipResting.imageset/pip-dark.png",
+      "sha256": "8a0621ded47d95a75aae10fdb7cbefa8fbf4f690479e9e2120ef0b826ebcef62",
+      "bytes": 164016
     },
     {
       "name": "PipPreview",
+      "appearance": "light",
       "path": "ios/Mivu/Assets.xcassets/Companion/Pip/PipPreview.imageset/pip.png",
-      "sha256": "03f6eedf064e9f6919846276e978c6608c4a2d31e4e6f900281900d16eec9ca8",
-      "bytes": 41422,
-      "appearances": "same original artwork for light and dark"
+      "sha256": "f180fe55d669ac2d6faf4d6cd8553a425d379f54ca4aab82d62f867fc2243f9e",
+      "bytes": 168966
+    },
+    {
+      "name": "PipPreview",
+      "appearance": "dark",
+      "path": "ios/Mivu/Assets.xcassets/Companion/Pip/PipPreview.imageset/pip-dark.png",
+      "sha256": "49423e75caba1c60ea8e014fa9f02b8a6c209c5c86e27ee9a013cf0ce9a22e8c",
+      "bytes": 169131
+    },
+    {
+      "name": "PipCoach",
+      "appearance": "light",
+      "path": "ios/Mivu/Assets.xcassets/Companion/Pip/PipCoach.imageset/pip.png",
+      "sha256": "6c727856da1f69a98a749f2ae21e2197d9cd3fa92bdd3ba40d7697fea3f7bfb1",
+      "bytes": 155374
+    },
+    {
+      "name": "PipCoach",
+      "appearance": "dark",
+      "path": "ios/Mivu/Assets.xcassets/Companion/Pip/PipCoach.imageset/pip-dark.png",
+      "sha256": "6c727856da1f69a98a749f2ae21e2197d9cd3fa92bdd3ba40d7697fea3f7bfb1",
+      "bytes": 155374
+    },
+    {
+      "name": "PipProgress",
+      "appearance": "light",
+      "path": "ios/Mivu/Assets.xcassets/Companion/Pip/PipProgress.imageset/pip.png",
+      "sha256": "1491317f7b5bb42d7965e1e8a4e03c58c3b1904890ede88e69a3699d40fab1fb",
+      "bytes": 142945
+    },
+    {
+      "name": "PipProgress",
+      "appearance": "dark",
+      "path": "ios/Mivu/Assets.xcassets/Companion/Pip/PipProgress.imageset/pip-dark.png",
+      "sha256": "a8725e5e3d4a628ee3516fc5807184eeaa03fd1f094770b99b53b93329b22010",
+      "bytes": 143107
     }
   ],
   "historicalValidation": {
@@ -109,28 +139,40 @@
   },
   "authoringSources": [
     {
+      "path": "design-system/mivu/characters/pip/model/model.py",
+      "sha256": "a3ac93319a77fe5c1883d8d30ae55c4b11adf3a4ebdcc73affd936ab315fd380",
+      "bytes": 29019,
+      "role": "Shapes, paint and skeleton"
+    },
+    {
+      "path": "design-system/mivu/characters/pip/model/main.swift",
+      "sha256": "83540c74afba36d4edd8fe8fd4258160d104ebfd05564e87d862733fe9c6a836",
+      "bytes": 3647,
+      "role": "Runs the app renderer on the Mac: bones, still pictures, gesture strips"
+    },
+    {
+      "path": "design-system/mivu/characters/pip/model/build.sh",
+      "sha256": "2b9b1c664f83f564d44caed91f857366c94b9f968710205e614e5ef5413a9d25",
+      "bytes": 505,
+      "role": "Builds the mesh and still pictures"
+    },
+    {
       "path": "design-system/mivu/characters/pip/rig/pip.svg",
       "sha256": "a9ceaa2989bca319785aa9dc7d8a59283526088e9ff057d27f0aca9a366fe1ce",
       "bytes": 258396,
-      "role": "Editable layered vector Pip"
+      "role": "Android: editable layered vector Pip"
     },
     {
       "path": "design-system/mivu/characters/pip/rig/build.py",
-      "sha256": "f52291272bed78ff0ece414b7f409db1e1e3a841d50a48f1f19f1664f1ac0424",
-      "bytes": 11200,
-      "role": "SVG to pip-rig.json converter; --png renders fallbacks"
+      "sha256": "8953174f08500419371721bd9518a069cf1d427b3747b4efc90596ffb4b9880a",
+      "bytes": 9679,
+      "role": "Android: SVG to pip-rig.json"
     },
     {
       "path": "design-system/mivu/characters/pip/rig/test_rig.py",
-      "sha256": "2d0dd0a54f84703119390acaad28dfd00abfeb2948bd9b4cb8f18fa28f98e00e",
-      "bytes": 10342,
-      "role": "Rig asset regression checks"
-    },
-    {
-      "path": "design-system/mivu/characters/pip/rig/README.md",
-      "sha256": "2dede7a4d3fe5ca74ee3144bee3c37a8314778d20c2cb26089bca36ba70463fb",
-      "bytes": 8587,
-      "role": "Rig authoring and conventions"
+      "sha256": "db0c9df166df8137bbbe7ac7d424664a625ddda26e15965958dae98f11af3a1d",
+      "bytes": 10340,
+      "role": "Android: rig asset checks"
     }
   ],
   "retiredLottiePipeline": {
@@ -169,7 +211,7 @@
   },
   "stickers": {
     "directory": "design-system/mivu/stickers",
-    "source": "Poses in ios/MivuTests/PipStickerCatalog.swift rendered by the app's PipRigView (MivuTests/PipStickerExportTests/exportFrames), outlined and encoded by stickers/pack.py; no new imported artwork",
+    "source": "Drawn with the retired iOS vector rig. Poses in ios/MivuTests/PipStickerCatalog.swift rendered by the app's PipRigView (MivuTests/PipStickerExportTests/exportFrames), both now only in git history, outlined and encoded by stickers/pack.py; no new imported artwork",
     "widgetMoods": "ios/MivuWidgets/Assets.xcassets/Pip{Hello,Hungry,Yum,Proud,GoodNight,Content}.imageset: the iMessage exports of hi (frame 4), hungry, yum, you-got-it (frame 0), good-night (frame 0) and ok, copied by stickers/widget.py",
     "newRigParts": [
       "fx-z-1@curled",
@@ -178,5 +220,11 @@
     ],
     "check": "design-system/mivu/stickers/check.py",
     "instructions": "design-system/mivu/stickers/README.md"
+  },
+  "androidRuntimeAsset": {
+    "path": "android/app/src/main/assets/pip/pip-rig.json",
+    "sha256": "3c793634b986104db1b9338a6e00ae0c86434415b9c26dc363dd28158cbab1ac",
+    "bytes": 355491,
+    "generatedBy": "design-system/mivu/characters/pip/rig/build.py"
   }
 }

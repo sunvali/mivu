@@ -1,90 +1,64 @@
 # Pip: character and motion bible
 
-Status: native layered-rig motion contract, 19 October 2026. Pip is the only
-launch companion. Identity is the original orange fox in `reference.png` (cream
-muzzle, chest and tail tip, brown eyes and paws, teal scarf, big pointed ears);
-the character sheet remains the visual authority for acting, with the motion caps
-loosened below. Source is `rig/pip.svg`; see [`rig/README.md`](rig/README.md).
-
-## Identity and composition
-
-Pip is a layered vector drawn by us, traced from the paintings and checked by
-overlay. Artboard 512x512, ground line y 472, content inside x 40-472 / y 32-472;
-it must read at 40, 64, 88 and 200 pt in light and dark. Today shows the standing
-set; Coach peeks over the composer (character sheet p. 2): the seated set cropped at the
-`data-peek` bar line (y 318, just under the scarf), paws together under the chin and tail
-curling up on the left as on the sheet; paws resting on the bar and on the field's top edge; long idle on
-Today the curled set. Native text, keyboard, controls and navigation remain SwiftUI-owned,
-and feet stay on the ground line. Pip is decorative: `accessibilityHidden(true)`.
+Status: live 3D motion contract for iOS, 22 December 2026. Android still runs the layered vector rig (see
+[`rig/README.md`](rig/README.md)). Identity is the orange fox in `reference.png` and `storyboard.png`: cream muzzle, chest
+and tail tip, brown eyes and paws, teal scarf, big pointed ears.
 
 ## Runtime
 
-`PipRigAsset` decodes `pip-rig.json` (under 512 KiB; the loader rejects more than
-1,048,576 bytes) and `PipRigView` builds a `CAShapeLayer` tree. A pose is data (joint
-rotation/offset/scale plus eye, mouth and gaze). Joints move with
-`CASpringAnimation` started from the presentation layer, so any gesture interrupts
-any other without a jump. Body springs settle with little wobble; ears, tail and
-scarf follow 60 ms later on softer, bouncier springs. A head view swap lands inside
-a blink, so a turn never reads as a cut. Ears are rooted under the head and front
-legs under the chest, so no joint opens a gap: lifted legs bend at the elbow and
-uncover plain body, never hidden layer edges. The lower leg and paw trail the upper
-leg, and lifting one paw shifts the weight back a touch. The neck is hidden by every
-head view, so a turn never shows a seam.
-A gesture is a list of timed poses (`PipGesture`); `PipGestureLibrary` holds them
-all and `gesture(for:)` is the only moment-to-gesture mapping. Adding one:
-[adding-a-gesture](../../../../.agents/skills/mivu-animation/references/adding-a-gesture.md).
+Pip is one skinned mesh drawn by the app's own Metal shaders, posed live. There are no recorded clips.
 
-## Motion limits (loosened by the owner, 19 October 2026)
+| Piece | Job |
+| --- | --- |
+| `PipFigure.swift` | `PipControls`, every number he can be posed with, and `PipSkeleton`, which turns them into bones |
+| `PipGesture.swift` | the words poses are written in, and the whole poses `.standing`, `.sitting`, `.peeking`, `.presenting`, `.asleep` |
+| `PipGestureLibrary.swift` | every gesture, and the only mapping from app moments to gestures |
+| `PipMotion.swift` | springs between the poses, plus breath, balance, eyes, ears, tail, scarf, hops and particles |
+| `PipRenderer.swift`, `PipShaders.metal` | the drawing |
+| `PipRigView.swift` | the view, its display link and frame rate |
 
-Pip may nod, tilt, bounce and hop (up to about 14 pt), squash up to 10%, and
-breathe gently at rest. Feet always land back on y 472 and he stays inside the
-artboard. Warm and affectionate beats are welcome. Never celebrate or comment on
-food amounts; no confetti, points or streak counters. Recovery is never cheerful.
+A gesture lists key poses. `PipMotion` draws one smooth curve through them and every control chases it on its own spring, so
+parts arrive one after another and a new gesture picks up the momentum of the old one. Never key ears, tail or scarf to
+follow the body: they do so by themselves.
 
-## Moments
+## Stances
 
-Durations come from `MivuMotion` and the gesture library.
+- **Today and setup:** sitting up, front paws together, looking at you. He waves from where he sits and stands up when a
+  gesture uses both arms. His tail stays on the viewer's left, because the numbers are on his right.
+- **Coach:** leaning on the composer with both paws on its edge.
+- **Progress:** upright, reading glasses on, a chart card in his paw.
+- **Long idle on Today:** hugs his tail, stretches on all fours, then curls up asleep.
 
-| Moment | Duration | Gesture |
+## Performance
+
+One draw call and no textures. 60 frames a second only while a one-shot plays, 30 at rest and in loops, 20 asleep, and
+none at all when he is hidden, covered or still. The renderer loads once, away from the main thread, when the app starts;
+after that every new surface shows the live Pip in its first frame.
+
+## Acting rules
+
+Warm and affectionate beats are welcome. Never celebrate or comment on food amounts; no confetti, points or streak
+counters. Recovery is never cheerful. Eyelids do not rest half shut: over a smile that reads as sly.
+
+| Moment | Seconds | Gesture |
 | --- | ---: | --- |
-| Resting | continuous | Gentle breathing plus living eyes and idle beats (below) |
-| Greeting | 0.9 s | Ears pop, small hop, wave; morning adds a stretch and yawn (0.9 s), evening a softer wave (0.9 s) |
-| Welcome back (a day or more away) | 1.6 s | Ears droop with puppy eyes, then a joyful wave |
-| Attentive (typing) | holds | Leans in, ears forward, then holds the pose (1.6 s loop); eyes sweep with draft length |
-| Submitted | 0.8 s | Anticipation dip, nod, paw lift; first visible response within 100 ms |
-| Thinking (processing) | 1.4 s loop | Paw to chin, eyes look side to side, tail swish |
-| Saved | 0.45 s | Happy closed eyes, nod, open paw, little bounce |
-| Reviewed | 0.65 s | Grounded stretch, both paws up, smile |
-| First meal today | 1.0 s | Heart eyes, wiggle, one heart rises |
-| Day complete | 1.4 s | Both-paws cheer, hop, blush, two hearts |
-| Curious (photo added) | 1.0 s | Eyes wide, leans toward the photo |
-| Recovery | 1.8 s | Ears droop, head tilt, open palm over heart, calm mouth; then holds still |
-| Tap | 0.8 s | Rotating giggle, ear wiggle, wink, tail flick; rapid taps escalate once to a shake-off; light haptic |
-| Pat (long press) | 1.3 s | Leans into the hand, closed eyes, blush, tail wag, a heart drifts up |
+| Greeting | 1.8 to 2.8 | A wave; a stretch first in the morning; sitting and soft in the evening |
+| Welcome back | 2.8 | Excited steps, a leap, a wave |
+| Attentive (typing) | loop | Leans in, eyes follow the text |
+| Submitted | 1.0 | A quick nod |
+| Thinking | loop | Paw to chin, looks up |
+| Saved | 1.4 | Happy eyes and a small bounce |
+| Reviewed | 1.9 | A wiggling play bow, then a cheer |
+| First meal today | 2.3 | Heart eyes, three hearts |
+| Day complete | 2.6 | Leap with a spin, then a cheer |
+| Curious (photo added) | 1.8 | Nose out, one paw held up |
+| Recovery | 2.4 | Ears down, paw on heart, calm mouth |
+| Tap | 1.3 to 1.4 | Giggle, ear wiggle, wink, tail flick; quick taps end in a shake-off |
+| Pat (long press) | 2.1 | Leans into the hand, tail wags, hearts |
+| Progress | 1.4 to 2.2 | Opening the tab, switching range, and six silly taps |
 
-A head turn between views is a morph, on every body set: the new view's shapes start on the old view's outlines (`PipMorph`) and flow to their own over 0.3 s, while joints carry on from their twins in the old view, the head dips through the middle and the ears drag. The usual blink still lands inside it.
-
-Upright gestures are authored but not yet tied to an app moment; review them with the preview's **Food and workouts** button.
-Each plays between `rise-up` (0.70 s) and `drop-down` (0.80 s), which swap to the two-legged `upright` body inside a crouch, tipped so the head stays where it was.
-They are not sprung key to key: beats describe hips, spine, head and wrists, `PipBake` draws one 60 fps curve through them and solves the limbs on every frame, and the render server plays it. Feet stay planted, paws swing on arcs around the shoulder, and head, ears, tail, scarf and chest fluff are damped springs trailing the hips, so their lag, overshoot and the squash and stretch come from the motion itself. Author anticipation and overshoot in the beats; never key follow-through by hand.
-Ears, scarf ends, the tail tip and the torso also bend along their length (`Joint.curl`, baked into path keyframes), so soft parts flex rather than hinge. Keep ear bends small: past about 14 degrees they read as cloth. Shoulders lift with raised paws, brows carry effort and surprise, and small bursts (`fx-crumb`, `fx-drop`, `fx-dust`) fly on baked arcs from the beat that throws them.
-
-| Gesture | Duration | Acting |
-| --- | ---: | --- |
-| `eat-apple` | 2.0 s | Two bites with chewing, then a content blush |
-| `eat-bowl` | 2.0 s | Bowl in the far paw, two spoonfuls |
-| `sip-water` | 1.9 s | Cup to the mouth, head back, a satisfied breath |
-| `eat-yum` | 1.4 s | Pats the belly, blush, one heart |
-| `workout-squat` | 1.7 s loop | Sinks with feet planted, paws to the chest |
-| `workout-jumping-jack` | 1.08 s loop | Hop out, arms up; hop in, arms down |
-| `workout-side-bend` | 2.8 s loop | Leans left, then right, the far arm high |
-| `workout-breather` | 1.8 s | Paws on knees, panting, wipes the brow |
-| `stretch-reach` | 1.98 s | Slow reach out and up, eyes closed |
-| `yoga-tree` | 1.92 s | One leg, sole to knee, paws at the heart, a small wobble |
-
-During recovery or processing a tap gives only an ear twitch. Surface changes use
-the native tab transition; the 350 ms native focus and keyboard sizing animation is
-separate from rendering. Saving and navigation never wait for animation.
+A reaction's lifetime in `MivuMotion` must cover its gesture (tested). During recovery or processing a tap gives only an
+ear twitch.
 
 ## Priority and presentation rules
 
@@ -100,24 +74,19 @@ hidden/background and policy cancel stale feedback; expired reactions do not rep
 
 ## Policy and accessibility
 
-`MotionPolicy` allows animation only for an eligible visible root. Reduce Motion,
-Low Power Mode, serious or critical thermal state, and hidden, covered or
-background state show the same rig as a static pose with zero animations and zero
-timers (the idle scheduler stops). VoiceOver ignores the art; native status text
-carries meaning and never relies on color or motion alone.
+`MotionPolicy` allows animation only for an eligible visible root. Reduce Motion, Low Power Mode and serious or critical
+thermal state show the moment's telling pose, held still, with no display link and no timers. Pip is decorative:
+`accessibilityHidden(true)`. Native text carries every status.
 
-## Living eyes and idle
+## Idle
 
-Eyes blink on their own (a drawn blink: half-shut, shut, half-shut, open in 160 ms) and follow `look(at:)`;
-with no gesture playing the head follows a beat later inside its view (face slide plus a nod up to 3 degrees, never a
-view swap), as the sheet's "tiny gaze changes" ask (gaze leads, then the head turns for
-a larger glance or a head view swap). `PipIdleScheduler` picks a beat every 2-6 s:
-blink, double blink, glance, ear flick, weight shift; yawn and stretch after 30 s
-of quiet; on Today a tail hug and then curl-up after 90 s. A curled Pip only
-blinks and flicks an ear until the next input; any tap or app event wakes him.
-Beats never repeat back to back and are skipped by anything higher in priority.
+He blinks and glances on his own. `PipIdleScheduler` picks a beat every 2 to 6 seconds: blink, double blink, glance, ear
+flick, weight shift; yawn and stretch after 30 seconds of quiet; on Today a tail hug and then sleep after 90. Any input wakes
+him.
 
 ## History
+
+The layered Core Animation rig (October to December 2026, `pip-rig.json`) was replaced on iOS by the 3D model; git history has it.
 
 The Lottie player and its painted-atlas pipeline (October 2026, `pip.json`, atlas,
 matte and eyelid PNGs, `lottie-source/`) were removed in favour of the native rig.

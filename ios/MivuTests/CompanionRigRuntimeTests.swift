@@ -37,10 +37,6 @@ import UIKit
     }
 }
 
-func animationKeys(in layer: CALayer) -> [String] {
-    (layer.animationKeys() ?? []) + (layer.sublayers ?? []).flatMap(animationKeys(in:))
-}
-
 @Suite(.serialized) @MainActor struct CompanionRigRuntimeTests {
     private let pip = CharacterCatalog.bundled.resolve("pip")
 
@@ -74,40 +70,27 @@ func animationKeys(in layer: CALayer) -> [String] {
         return done()
     }
 
-    @Test func catalogResolvesPipRigSchemaTwo() {
-        let descriptor = CharacterCatalog.bundled.resolve("pip")
-        #expect(descriptor.schemaVersion == 2)
-        #expect(descriptor.animationResourcePath == "Characters/pip/pip-rig.json")
-        #expect(Bundle.main.url(forResource: descriptor.animationResourcePath, withExtension: nil) != nil)
-    }
-
     @Test func policyChangeMidGestureLeavesNoAnimationsOrTimers() async throws {
         let runtime = await ready()
         let rig = try #require(runtime.rig)
         let window = try mount(rig)
         defer { window.isHidden = true }
         await runtime.apply(output(.dayComplete, reaction: UUID()), darkMode: false)
-        #expect(!animationKeys(in: rig.layer).isEmpty && runtime.isIdleScheduled)
+        #expect(rig.isLive && rig.motion.isPlaying && runtime.isIdleScheduled)
         await runtime.apply(output(.dayComplete, playback: .staticPose), darkMode: false)
-        #expect(animationKeys(in: rig.layer).isEmpty)
-        try await Task.sleep(for: .milliseconds(700)) // the cancelled gesture's later keys must never fire
-        #expect(animationKeys(in: rig.layer).isEmpty)
+        let held = rig.motion.controls
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(!rig.isLive && rig.motion.controls == held, "nothing moves once motion is off")
         #expect(!runtime.isIdleScheduled && runtime.isPaused)
         #expect(runtime.displayedPose == .resting)
-        let asset = try PipRigAsset.load(PipRigAssetTests.bundledData())
-        #expect(rig.visibleRect == asset.frames["today"])
-        #expect(rig.layer(named: "mouth.smallOpen@right")?.isHidden == false, "the static pose holds the semantic moment, not rest")
+        #expect(held == PipGestureLibrary.stillPose(for: .dayComplete).resolved(on: .sitting), "the static pose holds the semantic moment, not rest")
     }
 
-    @Test func staticPoseShowsTheSeatedRestOnCoach() async throws {
+    @Test func staticPoseLeansOnTheComposerOnCoach() async throws {
         let runtime = await ready()
         let rig = try #require(runtime.rig)
         await runtime.apply(output(playback: .staticPose), darkMode: false, surface: .coach)
-        let asset = try PipRigAsset.load(PipRigAssetTests.bundledData())
-        #expect(rig.visibleRect == asset.frames["coach"])
-        let seated = try #require(asset.parts.first { $0.set == "seated" })
-        #expect(rig.layer(named: seated.id)?.isHidden == false)
-        #expect(animationKeys(in: rig.layer).isEmpty)
+        #expect(rig.motion.stance == .peeking && rig.motion.controls == .peeking && !rig.isLive)
     }
 
     @Test func hiddenRuntimeSchedulesNoIdleBeats() async {
@@ -139,7 +122,7 @@ func animationKeys(in layer: CALayer) -> [String] {
         #expect(runtime.displayedPose == .saved)
 
         #expect(await eventually { runtime.displayedPose == .resting })
-        #expect(animationKeys(in: rig.layer).contains("breath"))
+        #expect(rig.isLive && !rig.motion.isPerforming)
         #expect(runtime.triggerCount == 1)
     }
 
@@ -182,10 +165,10 @@ func animationKeys(in layer: CALayer) -> [String] {
         harness.fast = true
         let runtime = await ready(harness)
         await runtime.apply(output(), darkMode: false)
-        #expect(await eventually(60) { runtime.curled }, "a quiet Pip eventually curls up")
+        #expect(await eventually(60) { (runtime.rig?.motion.isAsleep == true) }, "a quiet Pip eventually curls up")
         harness.fast = false
         await runtime.apply(output(.attentive, typing: 0.1), darkMode: false)
-        #expect(await eventually { runtime.playedGestures.suffix(2) == ["wake", "attentive"] && !runtime.curled },
+        #expect(await eventually { runtime.playedGestures.suffix(2) == ["wake", "attentive"] && runtime.rig?.motion.isAsleep == false },
                 "a sleeping Pip wakes before it reacts")
     }
 
@@ -212,7 +195,7 @@ func animationKeys(in layer: CALayer) -> [String] {
         let window = try mount(rig)
         defer { runtime.stop(); window.isHidden = true }
         await runtime.apply(output(.saved, reaction: UUID()), darkMode: false)
-        rig.removeAllMotion() // the rig is interrupted with no policy change, as when a view leaves the window
+        rig.stop() // the rig is interrupted with no policy change, as when a view leaves the window
         let before = runtime.idleBeatCount
         #expect(await eventually { runtime.displayedPose == .resting })
         #expect(await eventually { runtime.idleBeatCount > before }, "idle resumes after the interruption")
@@ -231,14 +214,18 @@ func animationKeys(in layer: CALayer) -> [String] {
         for (moment, lifetime) in cases {
             let gesture = PipGestureLibrary.gesture(for: moment).duration
             #expect(lifetime >= gesture, "\(moment) is cut off: \(lifetime) < \(gesture)")
-            #expect(lifetime - gesture <= 0.3, "\(moment) lingers: \(lifetime) vs \(gesture)")
+        }
+        // One lifetime covers every variant of a moment, so it follows the longest.
+        for (lifetime, variants) in Dictionary(grouping: cases, by: \.1) {
+            let longest = variants.map { PipGestureLibrary.gesture(for: $0.0).duration }.max() ?? 0
+            #expect(lifetime - longest <= 0.3, "\(variants.map(\.0)) linger: \(lifetime) vs \(longest)")
         }
     }
 
     @Test func runtimeUpdateChangesWhenOnlyTheDraftGrows() {
         func update(_ typing: Double) -> DiaryRootView.RuntimeUpdate {
             DiaryRootView.RuntimeUpdate(output: output(.attentive, typing: typing), surface: .coach, characterID: "pip",
-                                        darkMode: false, loaded: true, ready: true)
+                                        darkMode: false, loaded: true, ready: true, stops: 0)
         }
         #expect(update(0.1) != update(0.5), "the root task must re-apply as the text grows, or the eyes freeze")
         #expect(update(0.5) == update(0.5))
@@ -247,17 +234,9 @@ func animationKeys(in layer: CALayer) -> [String] {
     @Test func runtimeUpdateChangesBetweenHiddenAndStill() {
         func update(_ playback: MotionPolicy.Playback) -> DiaryRootView.RuntimeUpdate {
             DiaryRootView.RuntimeUpdate(output: output(playback: playback), surface: .today, characterID: "pip",
-                                        darkMode: false, loaded: true, ready: true)
+                                        darkMode: false, loaded: true, ready: true, stops: 0)
         }
         #expect(update(.hidden) != update(.staticPose), "uncovering a still Pip must re-attach the rig")
-    }
-
-    /// Everything the rig shows: which parts are visible, where they are and how opaque.
-    private func look(of rig: PipRigView, _ asset: PipRigAsset) -> [String] {
-        asset.parts.map { part in
-            let layer = rig.layer(named: part.id)
-            return "\(part.id) \(layer?.isHidden == true) \(layer?.opacity ?? 0) \(String(describing: layer?.transform))"
-        }
     }
 
     @Test func staticPlaybackShowsEachSemanticPoseWithoutMotion() async throws {
@@ -269,20 +248,20 @@ func animationKeys(in layer: CALayer) -> [String] {
         let rig = try #require(runtime.rig)
         let window = try mount(rig)
         defer { runtime.stop(); window.isHidden = true }
-        let asset = try PipRigAsset.load(PipRigAssetTests.bundledData())
         await runtime.apply(output(playback: .staticPose), darkMode: false, surface: surface)
-        let rest = look(of: rig, asset)
-        var seen: [[String]] = [rest]
-        for pose in CompanionPose.allCases where pose != .resting {
+        let rest = rig.motion.controls
+        var seen = [rest]
+        // A still entrance on Progress shows him already reading, as `presentingCheer` and `presentingCalm` do.
+        for pose in CompanionPose.allCases where ![.resting, .progressEntrance, .progressEntranceCheer].contains(pose) {
             await runtime.apply(output(pose, playback: .staticPose), darkMode: false, surface: surface)
-            let shown = look(of: rig, asset)
-            #expect(animationKeys(in: rig.layer).isEmpty, "\(pose) must not animate")
+            let shown = rig.motion.controls
+            #expect(!rig.isLive, "\(pose) must not animate")
             #expect(!runtime.isIdleScheduled && runtime.isPaused)
             #expect(!seen.contains(shown), "\(pose) must look different from rest and from every other pose")
             seen.append(shown)
         }
         await runtime.apply(output(playback: .staticPose), darkMode: false, surface: surface)
-        #expect(look(of: rig, asset) == rest, "back to rest")
+        #expect(rig.motion.controls == rest, "back to rest")
     }
 
     @Test func staleIdleBeatIsDroppedWhenInputArrivedAfterItWasChosen() async throws {
@@ -334,25 +313,20 @@ func animationKeys(in layer: CALayer) -> [String] {
         let awake: Set = ["idle-weight-shift", "idle-yawn", "idle-stretch", "idle-hug-tail"]
         #expect(await eventually(30) { runtime.playedGestures.last.map(awake.contains) == true },
                 "Pip never curled, so the scheduler must not keep him to sleepy beats")
-        #expect(!runtime.curled)
+        #expect(runtime.rig?.motion.isAsleep == false)
     }
 
-    @Test func wakeEndsInTheSurfacesRestingSet() async throws {
-        #expect(PipGestureLibrary.wake(endingIn: .seated).endSet == .seated)
-        #expect(PipGestureLibrary.wake(endingIn: .standing).endSet == .standing)
+    @Test func wakeEndsInTheSurfacesStance() async throws {
         let harness = IdleHarness()
         harness.fast = true
         let runtime = await ready(harness)
         let rig = try #require(runtime.rig)
         await runtime.apply(output(), darkMode: false)
-        #expect(await eventually(60) { runtime.curled })
+        #expect(await eventually(60) { (runtime.rig?.motion.isAsleep == true) })
         harness.fast = false
         await runtime.apply(output(.attentive), darkMode: false)
-        #expect(await eventually { !runtime.curled && runtime.playedGestures.last == "attentive" })
-        let asset = try PipRigAsset.load(PipRigAssetTests.bundledData())
-        let standing = try #require(asset.parts.first { $0.set == "standing" })
-        let curledBody = try #require(asset.parts.first { $0.set == "curled" })
-        #expect(rig.layer(named: standing.id)?.isHidden == false && rig.layer(named: curledBody.id)?.isHidden == true)
+        #expect(await eventually { runtime.rig?.motion.isAsleep == false && runtime.playedGestures.last == "attentive" })
+        #expect(await eventually { rig.motion.controls.curled < 0.05 && rig.motion.controls.seated > 0.95 }, "he sits up again")
         runtime.stop()
     }
 }

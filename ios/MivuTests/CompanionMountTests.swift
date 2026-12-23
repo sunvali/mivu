@@ -20,23 +20,24 @@ import UIKit
             window.isHidden = false
             defer { runtime.stop(); window.isHidden = true }
             await runtime.apply(output, darkMode: false)
-            try await Task.sleep(for: .milliseconds(60))
             let rig = try #require(runtime.rig)
-            #expect(rig.window != nil && !animationKeys(in: rig.layer).isEmpty)
+            for _ in 0..<200 where rig.window == nil { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(rig.window != nil)
+            #expect(rig.isLive)
             host.rootView = AnyView(Color.clear)
-            try await Task.sleep(for: .milliseconds(60))
+            for _ in 0..<200 where rig.window != nil { try await Task.sleep(for: .milliseconds(10)) }
             #expect(rig.window == nil)
             host.rootView = AnyView(view)
-            try await Task.sleep(for: .milliseconds(100))
+            for _ in 0..<200 where rig.window == nil { try await Task.sleep(for: .milliseconds(10)) }
             #expect(rig.window != nil)
             if pose == .thinking {
                 #expect(runtime.displayedPose == .thinking && runtime.lastGestureName == "thinking",
                         "A remounted current surface must keep its still-current thinking loop")
             } else {
                 #expect(runtime.triggerCount == 1, "Remount must never replay a consumed success")
-                try await Task.sleep(for: .milliseconds(1000))
+                for _ in 0..<500 where runtime.displayedPose != .resting { try await Task.sleep(for: .milliseconds(10)) }
                 #expect(runtime.displayedPose == .resting && runtime.triggerCount == 1)
-                #expect(animationKeys(in: rig.layer).contains("breath"), "A canceled success returns to gentle breathing")
+                #expect(rig.isLive, "A canceled success returns to gentle breathing")
             }
         }
     }

@@ -5,7 +5,7 @@ struct MivuApp: App {
     @UIApplicationDelegateAdaptor private var appDelegate: MivuAppDelegate
     var body: some Scene {
         WindowGroup {
-            root
+            root.task { _ = await PipRenderer.load() } // so no screen has to wait for Pip
         }
     }
 

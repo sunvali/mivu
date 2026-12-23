@@ -129,18 +129,14 @@ struct DiaryRootView: View {
             // Test-only alias validates switching with the production rig; never a shipping character.
             let pip = catalog.resolve("pip")
             catalog = CharacterCatalog(characters: [pip, CharacterDescriptor(
-                id: "pip-test-alias", displayName: "Pip test fixture", schemaVersion: pip.schemaVersion,
-                animationResourcePath: pip.animationResourcePath, fallbackAssetPrefix: pip.fallbackAssetPrefix,
+                id: "pip-test-alias", displayName: "Pip test fixture", fallbackAssetPrefix: pip.fallbackAssetPrefix,
                 previewAssetName: pip.previewAssetName)])
         }
         if DiaryLaunch.isUITest && ProcessInfo.processInfo.arguments.contains("--companion-unknown-selection") {
             DiaryLaunch.defaults.set("unavailable-test-character", forKey: "selectedCharacterID")
         }
-        if DiaryLaunch.isUITest && ProcessInfo.processInfo.arguments.contains("--companion-load-failure") {
-            _companionRuntime = State(initialValue: CompanionRuntime(load: { _ in throw CocoaError(.fileReadCorruptFile) }))
-        } else {
-            _companionRuntime = State(initialValue: CompanionRuntime())
-        }
+        let pipFails = DiaryLaunch.isUITest && ProcessInfo.processInfo.arguments.contains("--companion-load-failure")
+        _companionRuntime = State(initialValue: pipFails ? CompanionRuntime(renderer: nil, load: { nil }) : CompanionRuntime())
         #else
         _companionRuntime = State(initialValue: CompanionRuntime())
         #endif
@@ -152,7 +148,7 @@ struct DiaryRootView: View {
         _selectedTab = State(initialValue: DiaryLaunch.isUITest && !DiaryLaunch.isSampleMode && !startToday ? "coach" : "today")
     }
     #if DEBUG
-    // Hosted integration tests exercise the actual root task with an intentionally delayed asset.
+    // Hosted integration tests exercise the actual root task on a synthetic diary.
     init(testDiary: DiaryViewModel, testCoach: CoachViewModel, testRuntime: CompanionRuntime, testTab: String, testDefaults: UserDefaults,
          observeCompanionApplication: ((CompanionOutput) -> Void)? = nil,
          observeCompanionOutput: @escaping (CompanionOutput) -> Void) {
@@ -667,16 +663,18 @@ struct DiaryRootView: View {
         let loaded: Bool
         // Loading can outlive its requesting task; readiness reconciles the latest output.
         let ready: Bool
+        // Covered and uncovered within one update, he is stopped while the output looks unchanged.
+        let stops: Int
 
-        init(output: CompanionOutput, surface: CompanionSurface?, characterID: String, darkMode: Bool, loaded: Bool, ready: Bool) {
+        init(output: CompanionOutput, surface: CompanionSurface?, characterID: String, darkMode: Bool, loaded: Bool, ready: Bool, stops: Int) {
             self.surface = surface; self.characterID = characterID; pose = output.pose.rawValue
             playback = output.playback; reactionID = output.reactionID; typing = output.typingProgress
-            self.darkMode = darkMode; self.loaded = loaded; self.ready = ready
+            self.darkMode = darkMode; self.loaded = loaded; self.ready = ready; self.stops = stops
         }
     }
     private var runtimeUpdate: RuntimeUpdate {
         RuntimeUpdate(output: companionOutput, surface: selectedCompanionSurface, characterID: companionSelection.selectedCharacterID,
-                      darkMode: colorScheme == .dark, loaded: hasLoaded, ready: companionRuntime.isReady)
+                      darkMode: colorScheme == .dark, loaded: hasLoaded, ready: companionRuntime.isReady, stops: companionRuntime.stopCount)
     }
     private var profileControl: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {

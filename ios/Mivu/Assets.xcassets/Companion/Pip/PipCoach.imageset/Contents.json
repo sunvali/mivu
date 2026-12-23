@@ -1,1 +1,22 @@
-{"images": [{"filename": "pip.png", "idiom": "universal"}], "info": {"author": "xcode", "version": 1}}
+{
+  "images": [
+    {
+      "filename": "pip.png",
+      "idiom": "universal"
+    },
+    {
+      "filename": "pip-dark.png",
+      "idiom": "universal",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ]
+    }
+  ],
+  "info": {
+    "author": "Mivu",
+    "version": 1
+  }
+}

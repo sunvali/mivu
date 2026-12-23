@@ -4,29 +4,11 @@ import UIKit
 @testable import Mivu
 
 @Suite(.serialized) @MainActor struct CompanionAssetTests {
-    @Test func bundledRigLoadsWithTheTodayCrop() async throws {
-        let runtime = try await ready()
-        let rig = try #require(runtime.rig)
-        let asset = try PipRigAsset.load(PipRigAssetTests.bundledData())
-        #expect(rig.visibleRect == asset.frames["today"])
-        #expect(runtime.displayedPose == .resting)
-    }
-}
-
-extension CompanionAssetTests {
     private var pip: CharacterDescriptor { CharacterCatalog.bundled.resolve("pip") }
     private var second: CharacterDescriptor {
-        CharacterDescriptor(id: "test-second", displayName: "Test Second", schemaVersion: 2,
-                            animationResourcePath: pip.animationResourcePath, fallbackAssetPrefix: "Second",
+        CharacterDescriptor(id: "test-second", displayName: "Test Second",
+                            fallbackAssetPrefix: "Second",
                             previewAssetName: "TestPreview")
-    }
-
-    private func bytes() throws -> Data {
-        let url = try #require(Bundle.main.url(forResource: pip.animationResourcePath, withExtension: nil))
-        let data = try Data(contentsOf: url)
-        #expect(data.count > 32 && data.count <= 1_048_576)
-        #expect(data.first == Character("{").asciiValue)
-        return data
     }
 
     private func output(_ pose: CompanionPose = .resting, reaction: UUID? = nil,
@@ -35,7 +17,6 @@ extension CompanionAssetTests {
     }
 
     private func ready() async throws -> CompanionRuntime {
-        _ = try bytes()
         let runtime = CompanionRuntime()
         await runtime.select(pip)
         await runtime.attach(eligible: true)
@@ -71,31 +52,27 @@ extension CompanionAssetTests {
         #expect(runtime.triggerCount == before + 2)
     }
 
-    @Test func corruptAssetAndWrongSchemaSelectFallback() async throws {
-        for data in [Data(), Data("RIVEinvalid".utf8), Data([1, 2, 3])] {
-            let runtime = CompanionRuntime(load: { _ in data })
-            await runtime.select(pip)
-            await runtime.attach(eligible: true)
-            #expect(runtime.loadFailed && !runtime.isReady)
-            #expect(runtime.rig == nil)
-            #expect(runtime.fallbackAssetName(for: .today) == "PipResting" && runtime.fallbackAssetName(for: .coach) == "PipCoach")
-        }
-        let wrongVersion = Data(try #require(String(data: bytes(), encoding: .utf8))
-            .replacingOccurrences(of: "\"version\":2", with: "\"version\":1").utf8)
-        let wrongModel = CompanionRuntime(load: { _ in wrongVersion })
-        await wrongModel.select(pip)
-        await wrongModel.attach(eligible: true)
-        #expect(wrongModel.loadFailed && wrongModel.rig == nil)
-
-        var calls = 0
-        let runtime = CompanionRuntime(load: { _ in calls += 1; return try bytes() })
-        let incompatible = CharacterDescriptor(id: "bad-schema", displayName: "Bad Schema", schemaVersion: 1,
-                                             animationResourcePath: pip.animationResourcePath,
-                                             fallbackAssetPrefix: "Bad", previewAssetName: "BadPreview")
-        await runtime.select(incompatible)
+    @Test func withoutARendererTheStillPictureStays() async throws {
+        let runtime = CompanionRuntime(renderer: nil, load: { nil })
+        await runtime.select(pip)
         await runtime.attach(eligible: true)
-        #expect(runtime.loadFailed && calls == 0)
-        #expect(runtime.fallbackAssetName(for: .today) == "BadResting")
+        await runtime.apply(output(.saved, reaction: UUID()), darkMode: false)
+        #expect(!runtime.isReady && runtime.isPaused && !runtime.isIdleScheduled)
+        #expect(runtime.fallbackAssetName(for: .today) == "PipResting" && runtime.fallbackAssetName(for: .coach) == "PipCoach"
+                && runtime.fallbackAssetName(for: .progress) == "PipProgress")
+        await runtime.select(second)
+        #expect(runtime.fallbackAssetName(for: .coach) == "SecondCoach")
+    }
+
+    /// Switching tabs must never flash the still picture: a new surface has the live Pip in its first frame.
+    @Test func onceLoadedANewSurfaceStartsWithTheLivePip() async throws {
+        _ = try #require(await PipRenderer.load())
+        let progress = CompanionRuntime(surface: .progress)
+        #expect(progress.isReady && progress.rig?.motion.stance == .presenting)
+        let rig = progress.rig
+        await progress.select(pip)
+        await progress.attach(eligible: true)
+        #expect(progress.rig === rig && rig?.motion.stance == .presenting)
     }
 
     @Test func hiddenOutputPausesAndCancelsReaction() async throws {
@@ -105,32 +82,30 @@ extension CompanionAssetTests {
         #expect(runtime.isPaused)
         #expect(runtime.displayedPose == .resting)
         await runtime.apply(output(.thinking, playback: .hidden), darkMode: false)
-        #expect(runtime.rig.map { animationKeys(in: $0.layer).isEmpty } == true && !runtime.isIdleScheduled)
+        #expect(runtime.rig?.isLive == false && !runtime.isIdleScheduled)
     }
 
     @Test func rapidLoadCancellationCannotAttachStalePlayer() async throws {
-        let data = try bytes()
         let gate = SuspendedAssetLoad()
-        let runtime = CompanionRuntime(load: { _ in try await gate.load() })
+        let runtime = CompanionRuntime(renderer: nil, load: { await gate.load() })
         await runtime.select(pip)
         let old = Task { await runtime.attach(eligible: true) }
         try await gate.waitForCalls(1)
         await runtime.attach(eligible: false)
         let latest = Task { await runtime.attach(eligible: true) }
         try await gate.waitForCalls(2)
-        gate.complete(1, with: data)
+        gate.complete(1)
         await latest.value
         let rig = try #require(runtime.rig)
-        gate.complete(0, with: data)
+        gate.complete(0)
         await old.value
         #expect(runtime.rig === rig)
         #expect(runtime.isReady && !runtime.isPaused)
     }
 
     @Test func switchReleasesOldPlayerAndDropsLateLoad() async throws {
-        let data = try bytes()
         let gate = SuspendedAssetLoad()
-        let runtime = CompanionRuntime(load: { _ in try await gate.load() })
+        let runtime = CompanionRuntime(renderer: nil, load: { await gate.load() })
         await runtime.select(pip)
         let old = Task { await runtime.attach(eligible: true) }
         try await gate.waitForCalls(1)
@@ -138,10 +113,10 @@ extension CompanionAssetTests {
         #expect(runtime.rig == nil && !runtime.isReady)
         let latest = Task { await runtime.attach(eligible: true) }
         try await gate.waitForCalls(2)
-        gate.complete(1, with: data)
+        gate.complete(1)
         await latest.value
         let rig = try #require(runtime.rig)
-        gate.complete(0, with: data)
+        gate.complete(0)
         await old.value
         #expect(runtime.character.id == second.id && runtime.rig === rig)
     }
@@ -158,67 +133,14 @@ extension CompanionAssetTests {
         #expect(runtime.displayedPose == .resting)
     }
 
-    @Test func failedSecondFixtureUsesSelectedStaticFallbackWithoutResurrectingOldPlayer() async throws {
-        let data = try bytes()
-        let runtime = CompanionRuntime(load: { character in
-            character.id == "pip" ? data : Data("broken".utf8)
-        })
-        await runtime.select(pip)
-        await runtime.attach(eligible: true)
-        #expect(runtime.isReady)
-        await runtime.select(second)
-        await runtime.attach(eligible: true)
-        #expect(runtime.loadFailed && runtime.rig == nil)
-        #expect(runtime.fallbackAssetName(for: .coach) == "SecondCoach")
-    }
-
-    @Test func failedLoadRetriesOnceOnNextEligibleAttachmentOnly() async throws {
-        let data = try bytes()
-        var calls = 0
-        let runtime = CompanionRuntime(load: { _ in
-            calls += 1
-            if calls == 1 { throw TestAssetError.missing }
-            return data
-        })
-        await runtime.select(pip)
-        await runtime.attach(eligible: true)
-        for _ in 0..<3 {
-            await runtime.attach(eligible: true)
-            await runtime.apply(output(.thinking), darkMode: false)
-            await runtime.select(pip)
-        }
-        #expect(calls == 1 && runtime.loadFailed)
-        await runtime.attach(eligible: false)
-        await runtime.attach(eligible: true)
-        #expect(calls == 2 && runtime.isReady)
-        await runtime.attach(eligible: true)
-        await runtime.attach(eligible: false)
-        await runtime.attach(eligible: true)
-        #expect(calls == 2)
-    }
-
-    @Test func repeatedTrueAttachmentAndSameIDSelectionNeverRetry() async {
-        var calls = 0
-        let runtime = CompanionRuntime(load: { _ in calls += 1; throw TestAssetError.missing })
-        await runtime.select(pip)
-        await runtime.attach(eligible: true)
-        for _ in 0..<4 {
-            await runtime.select(pip)
-            await runtime.attach(eligible: true)
-            await runtime.apply(output(), darkMode: true)
-        }
-        #expect(calls == 1)
-    }
-
     @Test func hiddenLoadCompletionCannotAttachOrPlay() async throws {
-        let data = try bytes()
         let gate = SuspendedAssetLoad()
-        let runtime = CompanionRuntime(load: { _ in try await gate.load() })
+        let runtime = CompanionRuntime(renderer: nil, load: { await gate.load() })
         await runtime.select(pip)
         let pending = Task { await runtime.attach(eligible: true) }
         try await gate.waitForCalls(1)
         await runtime.attach(eligible: false)
-        gate.complete(0, with: data)
+        gate.complete(0)
         await pending.value
         #expect(runtime.rig == nil && !runtime.isReady && runtime.isPaused)
     }
@@ -236,13 +158,13 @@ extension CompanionAssetTests {
             let began = ContinuousClock.now
             await runtime.apply(output(pose, reaction: UUID()), darkMode: false)
             #expect(runtime.displayedPose == pose)
-            #expect(!animationKeys(in: rig.layer).isEmpty)
-            while runtime.displayedPose != .resting, began.duration(to: .now) < .seconds(3.5) {
+            #expect(rig.isLive && rig.motion.isPlaying)
+            while runtime.displayedPose != .resting, began.duration(to: .now) < .seconds(duration + 10) {
                 try await Task.sleep(for: .milliseconds(10))
             }
             #expect(runtime.displayedPose == .resting)
             #expect(began.duration(to: .now) >= .seconds(duration - 0.04))
-            #expect(animationKeys(in: rig.layer).contains("breath"), "Completed gestures settle into gentle breathing")
+            #expect(rig.isLive, "Completed gestures settle into gentle breathing")
         }
         #expect(runtime.triggerCount == 5)
     }
@@ -275,7 +197,7 @@ extension CompanionAssetTests {
         let window = try mount(rig)
         defer { runtime.stop(); window.isHidden = true }
         try await Task.sleep(for: .milliseconds(80))
-        #expect(animationKeys(in: rig.layer).contains("breath"), "Reattachment resumes breathing without replaying the consumed reaction")
+        #expect(rig.isLive, "Reattachment resumes breathing without replaying the consumed reaction")
         #expect(runtime.displayedPose == .resting)
     }
 
@@ -301,7 +223,7 @@ extension CompanionAssetTests {
         #expect(rig.superview === newContainer)
         await runtime.apply(output(.saved, reaction: UUID()), darkMode: false)
         try await Task.sleep(for: .milliseconds(50))
-        #expect(!animationKeys(in: rig.layer).isEmpty)
+        #expect(rig.isLive && rig.motion.isPlaying)
         #expect(rig.superview === newContainer)
     }
 
@@ -315,13 +237,13 @@ extension CompanionAssetTests {
         try await Task.sleep(for: .milliseconds(500))
         #expect(runtime.displayedPose == .attentive)
         await runtime.reconcileMount(rig)
-        #expect(animationKeys(in: rig.layer).contains("breath"), "Quiet typing keeps gentle breathing instead of freezing")
+        #expect(rig.isLive, "Quiet typing keeps gentle breathing instead of freezing")
     }
 
     @Test func allFallbacksHaveBothAppearanceVariantsWithIdenticalBounds() throws {
         let runtime = CompanionRuntime()
         var size: CGSize?
-        for surface in [CompanionSurface.today, .coach] {
+        for surface in [CompanionSurface.today, .coach, .progress] {
             for style in [UIUserInterfaceStyle.light, .dark] {
                 let image = try #require(UIImage(named: runtime.fallbackAssetName(for: surface), in: .main,
                                                compatibleWith: UITraitCollection(userInterfaceStyle: style)))
@@ -333,17 +255,16 @@ extension CompanionAssetTests {
     }
 }
 
-private enum TestAssetError: Error { case missing }
-
 @MainActor private final class SuspendedAssetLoad {
-    private var continuations: [CheckedContinuation<Data, Error>] = []
-    func load() async throws -> Data {
-        try await withCheckedThrowingContinuation { continuations.append($0) }
+    private var continuations: [CheckedContinuation<Void, Never>] = []
+    func load() async -> PipRenderer? {
+        await withCheckedContinuation { continuations.append($0) }
+        return await PipRenderer.load()
     }
     func waitForCalls(_ count: Int) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(2))
         while continuations.count < count, ContinuousClock.now < deadline { await Task.yield() }
         try #require(continuations.count >= count)
     }
-    func complete(_ index: Int, with data: Data) { continuations[index].resume(returning: data) }
+    func complete(_ index: Int) { continuations[index].resume() }
 }

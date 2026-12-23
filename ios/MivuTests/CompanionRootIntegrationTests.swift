@@ -205,13 +205,10 @@ import UIKit
         await diary.load(createDefaultProfile: false)
         let connection = ChatGPTConnection(auth: AuthSession(store: CredentialStore(service: "CompanionRoot-" + UUID().uuidString)))
         let coach = CoachViewModel(diary: diary, connection: connection)
-        let pip = CharacterCatalog.bundled.resolve("pip")
-        let url = try #require(Bundle.main.url(forResource: pip.animationResourcePath, withExtension: nil))
-        let bytes = try Data(contentsOf: url)
         let suiteName = "CompanionRoot-" + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         let gate = CompanionRootLoadGate()
-        let runtime = CompanionRuntime(load: { _ in await gate.pause(); return bytes })
+        let runtime = CompanionRuntime(renderer: nil, load: { await gate.pause(); return await PipRenderer.load() })
         var latest: CompanionOutput?
         var appliedWhileLoading = false
         let root = DiaryRootView(testDiary: diary, testCoach: coach, testRuntime: runtime, testTab: "coach", testDefaults: defaults,
@@ -243,6 +240,8 @@ import UIKit
         #expect(await eventually { runtime.displayedPose == .recovery },
                 "Load completion must apply the latest recovery output even after the first root task was canceled")
         #expect(runtime.triggerCount == 0, "Canceled loading greetings must not replay on the recovery surface")
+        runtime.stop() // as when he is covered and uncovered before the screen updates, which leaves the output as it was
+        #expect(await eventually { runtime.displayedPose == .recovery }, "A stopped Pip must not stay frozen on a visible surface")
     }
     @Test(arguments: [false, true])
     func saveDuringInitialLoadPlaysOnlyWhileItsPresentationIsCurrent(expired: Bool) async throws {
@@ -254,11 +253,8 @@ import UIKit
         await diary.load(createDefaultProfile: false)
         let connection = ChatGPTConnection(auth: AuthSession(store: CredentialStore(service: "PipColdSave-" + UUID().uuidString)))
         let coach = CoachViewModel(diary: diary, connection: connection)
-        let pip = CharacterCatalog.bundled.resolve("pip")
-        let url = try #require(Bundle.main.url(forResource: pip.animationResourcePath, withExtension: nil))
-        let bytes = try Data(contentsOf: url)
         let gate = CompanionRootLoadGate()
-        let runtime = CompanionRuntime(load: { _ in await gate.pause(); return bytes })
+        let runtime = CompanionRuntime(renderer: nil, load: { await gate.pause(); return await PipRenderer.load() })
         let suite = "PipColdSave-" + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         var latest: CompanionOutput?
@@ -377,7 +373,7 @@ import UIKit
         }, timeout: 0.25)
         #expect(!changedPose, "A background check with no input must not make untouched Today flash another pose")
         #expect(outputs.last?.pose == .resting && outputs.last?.reactionID == nil)
-        #expect(animationKeys(in: rig.layer).contains("breath"), "The warm production rig must keep breathing")
+        #expect(rig.isLive, "The warm production rig must keep breathing")
 
         gate.release()
         await coach.waitForWorker()
@@ -394,11 +390,8 @@ import UIKit
         await diary.load(createDefaultProfile: false)
         let connection = ChatGPTConnection(auth: AuthSession(store: CredentialStore(service: "PipSubmit-" + UUID().uuidString)))
         let coach = CoachViewModel(diary: diary, connection: connection)
-        let path = CharacterCatalog.bundled.resolve("pip").animationResourcePath
-        let url = try #require(Bundle.main.url(forResource: path, withExtension: nil))
-        let bytes = try Data(contentsOf: url)
         let gate = CompanionRootLoadGate()
-        let runtime = CompanionRuntime(load: { _ in if cold { await gate.pause() }; return bytes })
+        let runtime = CompanionRuntime(renderer: nil, load: { if cold { await gate.pause() }; return await PipRenderer.load() })
         let suite = "PipSubmit-" + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         var outputs: [CompanionOutput] = []

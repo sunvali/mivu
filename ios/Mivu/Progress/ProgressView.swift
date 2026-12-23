@@ -22,7 +22,7 @@ struct DiaryProgressView: View {
     /// The day picked on the calorie chart; it stays picked as the phone turns or folds.
     @State private var selectedDay: Date?
     @State private var scrollMemory = DuoScrollMemory()
-    @State private var companionRuntime = CompanionRuntime()
+    @State private var companionRuntime = CompanionRuntime(surface: .progress)
     @State private var companionVisible = false
     @State private var pipEntered = false
     @State private var pipReaction: PipReaction?
@@ -213,20 +213,19 @@ struct DiaryProgressView: View {
             guard companionVisible, let snapshot else { return }
             await companionRuntime.select(CharacterCatalog.bundled.resolve("pip"))
             await companionRuntime.attach(eligible: true)
-            companionRuntime.rig?.showsProgressProps = true
             // A one-shot first (entrance, range switch, tap), then back to holding the chart.
             let reaction = pipReaction?.pose ?? (pipEntered ? nil : (snapshot.headline.celebrates ? .progressEntranceCheer : .progressEntrance))
             pipEntered = true
             if let reaction, !reduceMotion {
                 var output = CompanionOutput(pose: reaction, playback: .animated, reactionID: UUID(), nextDeadline: nil)
                 output.tapLevel = pipReaction?.level ?? 0
-                await companionRuntime.apply(output, darkMode: colorScheme == .dark)
+                await companionRuntime.apply(output, darkMode: colorScheme == .dark, surface: .progress)
                 try? await Task.sleep(for: .seconds(Self.lifetime(of: reaction)))
                 guard !Task.isCancelled else { return }
                 // Clearing the request reruns this task, which settles Pip back into holding the chart.
                 if pipReaction != nil { pipReaction = nil; return }
             }
-            await companionRuntime.apply(companionOutput(snapshot.headline), darkMode: colorScheme == .dark)
+            await companionRuntime.apply(companionOutput(snapshot.headline), darkMode: colorScheme == .dark, surface: .progress)
         }
         .onChange(of: splitAxis) { scrollMemory.layoutChanged(order: ["headline", "day", "weight", "macros", "more"]) }
         .onChange(of: range) { _, _ in pipReaction = PipReaction(pose: .progressRange); selectedDay = nil }
@@ -321,7 +320,7 @@ struct DiaryProgressView: View {
     }
     private func companion(_ headline: ProgressHeadline) -> CompanionView {
         CompanionView(presentation: companionOutput(headline), darkMode: colorScheme == .dark, size: typeSize.isAccessibilitySize ? 120 : 150,
-                      runtime: companionRuntime) { _ in
+                      runtime: companionRuntime, surface: .progress) { _ in
             // Each tap plays the next silly gesture.
             pipReaction = PipReaction(pose: .progressTap, level: pipTaps); pipTaps += 1
         }

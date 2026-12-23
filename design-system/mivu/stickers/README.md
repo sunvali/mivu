@@ -3,17 +3,13 @@
 Twelve text-free Pip stickers (nine still, three animated) for WhatsApp, iMessage and
 anywhere else. Design: [spec](../../../docs/superpowers/specs/2026-11-15-pip-stickers-design.md).
 
-The poses live in `ios/MivuTests/PipStickerCatalog.swift` and are drawn by the app's own
-rig (`PipRigView`), so a sticker always matches the Pip in the app. The z's for *Good night*
-are `fx-z-*@curled` parts in `../characters/pip/rig/pip.svg`.
+The stickers show the layered vector Pip the iOS app used until December 2026. The exporter that drew their frames
+(`PipStickerCatalog.swift`, `PipStickerExportTests.swift`) went with that rig and is in git history. `pack.py` still takes any
+folder of frames, `<id>/0000.png` onwards.
 
-## Rebuild
+## Rebuild from frames
 
 ```sh
-mkdir -p build/pip-stickers/frames                      # turns the frame export on
-xcodebuild test -project ios/Mivu.xcodeproj -scheme Mivu -testPlan Mivu \
-  -destination 'platform=iOS Simulator,name=iPhone Air' \
-  -only-testing:MivuTests/PipStickerExportTests         # writes build/pip-stickers/frames/<id>/
 .venv/bin/python design-system/mivu/stickers/pack.py build/pip-stickers/frames design-system/mivu/stickers/exports
 .venv/bin/python design-system/mivu/stickers/check.py design-system/mivu/stickers/exports
 .venv/bin/python design-system/mivu/stickers/sync.py   # copies the exports into both apps and the Messages pack; --check reports drift
