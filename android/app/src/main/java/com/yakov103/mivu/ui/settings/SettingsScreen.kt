@@ -90,6 +90,8 @@ fun SettingsScreen(
     profileName: String? = null,
     onOpenProfiles: () -> Unit = {},
     onDeleteProfile: () -> Unit = {},
+    /** Opens Google Play; set only while it has a newer version. */
+    onUpdate: (() -> Unit)? = null,
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val uri = LocalUriHandler.current
@@ -143,6 +145,8 @@ fun SettingsScreen(
             GroupHeader("Support")
             WhiteCard {
                 Column {
+                    if (onUpdate != null) SettingsRow(stringResource(R.string.update_available), R.drawable.ic_arrow_upward,
+                        modifier = Modifier.testTag("updateAvailable"), onClick = onUpdate)
                     SettingsRow("Send feedback", R.drawable.ic_feedback, modifier = Modifier.testTag("sendFeedback"), onClick = onOpenFeedback)
                     SettingsRow("Privacy Policy", R.drawable.ic_shield, onClick = { uri.openUri(MivuLinks.PRIVACY) }) {
                         Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, Modifier.size(20.dp))

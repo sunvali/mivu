@@ -125,6 +125,9 @@ import kotlinx.serialization.Serializable
 import com.yakov103.mivu.connection.CoachProvider
 import com.yakov103.mivu.backup.FolderBackup
 import com.yakov103.mivu.connection.ChatGPTConnection
+import com.yakov103.mivu.ui.update.UpdateRequiredScreen
+import com.yakov103.mivu.update.AppUpdate
+import com.yakov103.mivu.update.WhatsNew
 import com.yakov103.mivu.connection.ConnectionState
 import com.yakov103.mivu.ui.settings.BackupExportScreen
 import com.yakov103.mivu.ui.settings.ChooseDiaryScreen
@@ -138,6 +141,8 @@ import com.yakov103.mivu.ui.settings.DiaryPreferencesViewModel
 import com.yakov103.mivu.ui.settings.ProfilesScreen
 import com.yakov103.mivu.ui.settings.SettingsScreen
 import com.yakov103.mivu.ui.settings.openCustomTab
+import com.yakov103.mivu.ui.settings.rateMivu
+import com.yakov103.mivu.ui.settings.tryStart
 import com.yakov103.mivu.connection.SessionError
 import com.yakov103.mivu.ui.onboarding.OnboardingScreen
 import com.yakov103.mivu.ui.onboarding.OnboardingViewModel
@@ -214,6 +219,8 @@ fun MivuApp(
     coach: CoachHooks = CoachHooks(),
     connection: ChatGPTConnection? = null,
     backup: FolderBackup? = null,
+    update: AppUpdate? = null,
+    whatsNew: WhatsNew? = null,
     /** Outlives screens and configuration changes; a disconnect runs here. */
     appScope: CoroutineScope = rememberCoroutineScope(),
     setupNewDiary: Boolean = false,
@@ -228,11 +235,14 @@ fun MivuApp(
     // A finished result survives activity recreation in the repository, so only the first composition starts one.
     LaunchedEffect(repository) { if (repository.bootstrapState.value == null) repository.bootstrap() }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        when (state) {
+        // iOS covers the app instead; here its place in the tree is taken, so open dialogs close too. A sent draft is not lost.
+        if (update?.blocked?.collectAsState()?.value == true) {
+            UpdateRequiredScreen((state as? Bootstrap.Ready)?.profileID, repository, appScope)
+        } else when (state) {
             // Keyed by the diary: a switch closes every screen, form and dialog of the one before it.
             is Bootstrap.Ready -> key((state as Bootstrap.Ready).profileID) {
-                Shell(repository, (state as Bootstrap.Ready).profileID, onMealCaptured, coach, connection, backup, appScope, setupNewDiary, quickRequest,
-                    openedMeal, requestReview)
+                Shell(repository, (state as Bootstrap.Ready).profileID, onMealCaptured, coach, connection, backup, update, whatsNew, appScope, setupNewDiary,
+                    quickRequest, openedMeal, requestReview)
             }
             Bootstrap.Failed -> SetupMessage("Couldn't open your diary") {
                 Button(onClick = { scope.launch { repository.bootstrap() } }) { Text("Try again") }
@@ -258,7 +268,8 @@ private fun SetupMessage(text: String, action: @Composable () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: (UUID) -> Unit, hooks: CoachHooks, connection: ChatGPTConnection?,
-    backup: FolderBackup?, appScope: CoroutineScope, setupNewDiary: Boolean, quickRequest: MutableStateFlow<QuickAction?>,
+    backup: FolderBackup?, update: AppUpdate?, whatsNew: WhatsNew?, appScope: CoroutineScope, setupNewDiary: Boolean,
+    quickRequest: MutableStateFlow<QuickAction?>,
     openedMeal: () -> UUID?, requestReview: (Activity) -> Unit) {
     val navController = rememberNavController()
     // Single top: after a system kill the restored back stack may already show setup.
@@ -398,6 +409,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     onAddWeight = { navController.navigate(Route.WeightEditor()) },
                     onEditGoals = { navController.navigate(Route.Goals) },
                     onPipOffer = tellCoach,
+                    update = update, whatsNew = whatsNew, onUpdate = { rateMivu(host::tryStart) },
                 )
             }
             composable<Route.Diary> { entry ->
@@ -526,6 +538,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     onOpenBackup = { navController.navigate(Route.BackupExport) },
                     onOpenFeedback = { navController.navigate(Route.Feedback()) },
                     profileName = profile?.name, onOpenProfiles = { navController.navigate(Route.Profiles) }, onDeleteProfile = { deleting = profile },
+                    onUpdate = if (update?.available?.collectAsStateWithLifecycle()?.value == null) null else { { rateMivu(host::tryStart) } },
                     onBack = { navController.popBackStack() })
             }
             composable<Route.Profiles> {

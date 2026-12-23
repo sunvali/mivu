@@ -218,4 +218,19 @@
     <string name="backup_problem">Backup pending. Check that the folder is available, then retry. Your local diary is saved.</string>
     <string name="backup_conflict">Backup copies conflict. Your local diary and existing backup are preserved. Export a copy and resolve the folder copy in Files before retrying.</string>
     <string name="backup_choose_failed">Could not choose this backup folder. Your local diary is preserved.</string>
+
+    <!-- A newer version is on Google Play -->
+    <string name="update_card_title">A new version of Mivu is available</string>
+    <string name="update_card_message">A newer version is ready in Google Play.</string>
+    <string name="update_hide">Hide update</string>
+    <string name="update_open_store">Update in Google Play</string>
+    <string name="update_available">Update available</string>
+    <!-- This version is too old to keep working -->
+    <string name="update_required_title">Please update Mivu</string>
+    <string name="update_required_message">This version of Mivu needs an update to keep working. Your diary stays on this phone.</string>
+    <string name="update_required_export">Export my diary</string>
+    <string name="update_required_export_note">Saves a copy to Files</string>
+    <!-- Highlights after an update, with the version. -->
+    <string name="whats_new_title">New in Mivu %1$s</string>
+    <string name="whats_new_done">Got it</string>
 </resources>

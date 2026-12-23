@@ -116,6 +116,7 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.compose)
     implementation(libs.google.mlkit.genai.prompt)
+    implementation(libs.google.play.app.update) // the only source of whether Play has a newer version for this phone
     implementation(libs.google.play.review) // In-App Review: the only way to show the system rating sheet
     testImplementation(libs.junit)
     testImplementation(libs.org.json)

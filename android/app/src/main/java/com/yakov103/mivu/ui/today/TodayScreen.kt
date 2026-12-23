@@ -98,6 +98,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yakov103.mivu.R
+import com.yakov103.mivu.ui.update.UpdateCard
+import com.yakov103.mivu.ui.update.WhatsNewCard
+import com.yakov103.mivu.update.AppUpdate
+import com.yakov103.mivu.update.WhatsNew
 import com.yakov103.mivu.ui.meal.ConfirmDelete
 import kotlinx.coroutines.launch
 import com.yakov103.mivu.diary.DiaryMeal
@@ -135,6 +139,9 @@ fun TodayScreen(
     onEditGoals: () -> Unit = {},
     /** Sends Pip's offer to Coach under one ID per offer, so a retry cannot send it twice; null when nothing can answer. */
     onPipOffer: (suspend (message: String, id: UUID) -> Boolean)? = null,
+    update: AppUpdate? = null,
+    whatsNew: WhatsNew? = null,
+    onUpdate: () -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(it, withDismissAction = true) } }
@@ -142,6 +149,9 @@ fun TodayScreen(
     val state = viewModel.state.collectAsStateWithLifecycle().value
         ?: return Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { if (loadFailed) LoadFailure(viewModel::retry) }
     val unit by viewModel.weightUnit.collectAsStateWithLifecycle()
+    val notes = whatsNew?.pending?.collectAsStateWithLifecycle()?.value
+    val newVersion = update?.available?.collectAsStateWithLifecycle()?.value
+    var updateHidden by remember(newVersion) { mutableStateOf(update?.showsCard() != true) }
     val list = rememberLazyListState()
     val viewport = remember { LayoutBoundsHolder() }
     val pip = rememberTodayPip(viewModel, viewport)
@@ -179,7 +189,14 @@ fun TodayScreen(
                         letter = state.letter, onLetter = { openLetter = it; viewModel.markLetterOpened(it) })
                 }
             }
+            // One prompt at a time, as iOS: the morning check-in, then What's New, then the update card.
+            if (state.morning == null && notes != null) item(key = "whatsNew") {
+                WhatsNewCard(whatsNew.version, notes, whatsNew::markSeen, Modifier.animateItem())
+            }
             item(key = "summary") { SummaryCard(state, viewModel::startNewDay, pip, onEditGoals) }
+            if (state.morning == null && notes == null && newVersion != null && !updateHidden) item(key = "update") {
+                UpdateCard(onUpdate, { update.dismissCard(); updateHidden = true }, Modifier.animateItem())
+            }
             item(key = "mealsHeader") {
                 Text("Meals", Modifier.padding(top = 12.dp).semantics { heading() },
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
