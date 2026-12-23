@@ -16,7 +16,7 @@ import kotlinx.serialization.builtins.ListSerializer
 sealed class DiaryError(message: String? = null) : Exception(message) {
     class InvalidData(val reason: String) : DiaryError(reason)
     object WrongOwner : DiaryError("wrong owner")
-    object InvalidAmountUnitChange : DiaryError("Enter or clear each known nutrient when changing to an unrelated unit.")
+    object InvalidAmountUnitChange : DiaryError("invalid amount unit change")
     object StaleRevision : DiaryError("stale revision")
     object UndoExpired : DiaryError("undo expired") // a Coach delete held for Undo past its window
     object StaleArchive : DiaryError("stale archive")

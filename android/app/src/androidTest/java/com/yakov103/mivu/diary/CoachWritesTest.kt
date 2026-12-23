@@ -229,7 +229,7 @@ class CoachWritesTest {
     }
 
     @Test fun coachTitlesMealsAndFoodChangesWithoutATitleFallBackToNames() {
-        fun shown(id: UUID) = meal(id).let { mealTitle(it.items, it.title, "") }
+        fun shown(id: UUID) = meal(id).let { mealTitle(context.resources, it.items, it.title, "") }
         val id = apply(CoachWrite.Food(today, listOf(food("Rice"), food("Chicken")), null, title = "Chicken and rice")).single().mealID!!
         assertEquals("Chicken and rice", shown(id))
         val rice = meal(id).items[0]

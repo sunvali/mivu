@@ -1,20 +1,23 @@
 package com.yakov103.mivu.ui.progress
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.DiaryError
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.ExerciseCredit
 import com.yakov103.mivu.diary.FoodGroup
 import com.yakov103.mivu.diary.GoalRecord
-import com.yakov103.mivu.diary.PortionValues
-import com.yakov103.mivu.diary.TrackingPlan
 import com.yakov103.mivu.diary.NutritionValues
+import com.yakov103.mivu.diary.PortionValues
 import com.yakov103.mivu.diary.RecordPage
 import com.yakov103.mivu.diary.TrackingDay
+import com.yakov103.mivu.diary.TrackingPlan
 import com.yakov103.mivu.diary.WeightEntry
 import com.yakov103.mivu.diary.WorkoutBurnSource
 import com.yakov103.mivu.diary.WorkoutDraft
@@ -35,14 +38,14 @@ import com.yakov103.mivu.diary.updateWorkout
 import com.yakov103.mivu.diary.weight
 import com.yakov103.mivu.diary.workout
 import com.yakov103.mivu.ui.today.failureMessage
-import java.time.LocalDate
-import java.time.ZoneId
-import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.UUID
 
 // The Progress editors' state and saves (iOS ProgressEditorViews.swift). Each save is one of the store writes Coach's
 // weight, workout and goal tools use; the revision the editor loaded guards it, so a change made elsewhere while the
@@ -70,10 +73,10 @@ internal fun fieldText(value: Double?): String = when {
 }
 
 /** The alert message for a failed editor save; [preserved] says the draft is kept. */
-internal fun editorFailure(e: Throwable, preserved: String): String = when (e) {
-    DiaryError.StaleRevision -> "This changed elsewhere, such as in Coach. $preserved"
-    is DiaryError.InvalidData, DiaryError.WrongOwner, DiaryError.NotFound -> failureMessage(e)
-    else -> "Could not save on this phone. $preserved"
+internal fun editorFailure(resources: Resources, e: Throwable, @StringRes preserved: Int): String = when (e) {
+    DiaryError.StaleRevision -> resources.getString(R.string.progress_changed_elsewhere, resources.getString(preserved))
+    is DiaryError.InvalidData, DiaryError.WrongOwner, DiaryError.NotFound -> failureMessage(resources, e)
+    else -> resources.getString(R.string.progress_save_failed, resources.getString(preserved))
 }
 
 /** iOS `GoalEditorValues`: the goal editor's fields for [localDate]; blank means no target. */
@@ -186,7 +189,7 @@ class WeightEditorViewModel(
         loadError = null
         viewModelScope.launch {
             val draft = value
-            val (weight, date) = attempt({ loadError = "Could not load this day's saved weight. Your entry is preserved." }) {
+            val (weight, date) = attempt({ loadError = repository.context.resources.getString(R.string.weight_day_load_failed) }) {
                 repository.database(profileID).read { tx ->
                     if (weightID != null) tx.weight(weightID).let { it to it.dayID?.let(tx::day)?.localDate }
                     else tx.dayWeight(dayID!!) to tx.trackingDay(dayID).localDate
@@ -202,7 +205,7 @@ class WeightEditorViewModel(
         val number = progressNumber(value)?.takeIf { valid && loaded && !saving } ?: return
         saving = true
         viewModelScope.launch {
-            attempt({ saveError = editorFailure(it, "Your entry is preserved.") }) {
+            attempt({ saveError = editorFailure(repository.context.resources, it, R.string.weight_entry_preserved) }) {
                 val db = repository.database(profileID)
                 val existing = initial
                 when {
@@ -276,7 +279,7 @@ class GoalEditorViewModel(
                 db.goal(date, exact = true).let { it to if (it == null) db.goal(date) else null }
             } ?: (null to null)
             loading = false
-            if (failed) { loadError = "Could not load saved goals. Your draft is preserved."; return@launch }
+            if (failed) { loadError = repository.context.resources.getString(R.string.goal_load_failed); return@launch }
             if (values == draft) values = GoalEditorValues.of(goal, date, inEffect).also { original = it }
             goalLoaded = true
         }
@@ -289,7 +292,7 @@ class GoalEditorViewModel(
         historyError = null
         val before = historyBefore
         historyJob = viewModelScope.launch {
-            attempt({ historyError = "Could not load goal history. Your draft is preserved." }) {
+            attempt({ historyError = repository.context.resources.getString(R.string.goal_history_load_failed) }) {
                 repository.database(profileID).goalHistory(before)
             }?.let { history = it }
         }
@@ -302,7 +305,7 @@ class GoalEditorViewModel(
         sendingPlan = sendPlan
         saving = true
         viewModelScope.launch {
-            attempt({ saveError = editorFailure(it, "Your entries are preserved.") }) {
+            attempt({ saveError = editorFailure(repository.context.resources, it, R.string.goal_entries_preserved) }) {
                 repository.database(profileID).setGoals(goal, expected)
             }?.let { saved = true }
             saving = false
@@ -385,7 +388,7 @@ class WorkoutEditorViewModel(
     private fun load(id: UUID) {
         loadError = null
         viewModelScope.launch {
-            val value = attempt({ loadError = "Could not load this workout. It may have been removed." }) {
+            val value = attempt({ loadError = repository.context.resources.getString(R.string.workout_load_failed) }) {
                 repository.database(profileID).read { it.workout(id) }
             } ?: return@launch
             session = value
@@ -400,7 +403,7 @@ class WorkoutEditorViewModel(
         val draft = form.draft(current)
         saving = true
         viewModelScope.launch {
-            attempt({ saveError = editorFailure(it, "Your entries are preserved.") }) {
+            attempt({ saveError = editorFailure(repository.context.resources, it, R.string.goal_entries_preserved) }) {
                 val db = repository.database(profileID)
                 when {
                     current != null -> db.updateWorkout(current.copy(kind = draft.kind, durationMinutes = draft.durationMinutes,
@@ -446,7 +449,7 @@ class WorkoutDetailViewModel(private val repository: DiaryRepository, private va
         loading = false
         detail = value?.first
         coveredBy = value?.second
-        if (failed) loadError = "Could not load this workout. It may have been removed."
+        if (failed) loadError = repository.context.resources.getString(R.string.workout_load_failed)
     }
 
     /** Deletes the revision on screen; a change made since then fails rather than deleting what the person did not see. */
@@ -454,7 +457,10 @@ class WorkoutDetailViewModel(private val repository: DiaryRepository, private va
         if (deleting) return
         deleting = true; deleteError = null
         viewModelScope.launch {
-            attempt({ deleteError = "Could not complete action. ${editorFailure(it, "The workout is unchanged.")}" }) {
+            attempt({
+                val resources = repository.context.resources
+                deleteError = resources.getString(R.string.could_not_complete_action, editorFailure(resources, it, R.string.workout_unchanged))
+            }) {
                 repository.database(profileID).deleteWorkout(session.id, session.revision)
             }?.let { deleted = true }
             deleting = false

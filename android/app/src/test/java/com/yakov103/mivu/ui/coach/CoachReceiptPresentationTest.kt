@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.coach
 
+import com.yakov103.mivu.TestResources
 import com.yakov103.mivu.coach.CoachCommittedItem
 import com.yakov103.mivu.coach.CoachCommittedReceipt
 import com.yakov103.mivu.diary.AnalysisOutput
@@ -38,7 +39,7 @@ class CoachReceiptPresentationTest {
         emptyList(), listOf(MealSubmission(UUID.randomUUID(), 0, "", emptyList(), false, SubmissionState.saved)))
 
     @Test fun savedFoodHeaderAndMacros() {
-        val p = CoachReceiptPresentation(receipt(), CoachReceiptTarget.Meal(meal(listOf(item)), "2026-10-24"))
+        val p = CoachReceiptPresentation(TestResources.english, receipt(), CoachReceiptTarget.Meal(meal(listOf(item)), "2026-10-24"))
         assertEquals("Saved food", p.committedStatus)
         assertEquals("160 kcal", p.committedNutrition)
         assertEquals("Carbs 28 g · Protein 6 g · Fat 2.5 g", p.committedMacros)
@@ -51,25 +52,25 @@ class CoachReceiptPresentationTest {
 
     @Test fun labelOnlyMealsSayTheyCameFromThePackage() {
         val label = committed(item.copy(provenance = NutritionProvenance.confirmedLabel))
-        assertEquals("From package label", CoachReceiptPresentation(receipt(listOf(label)), CoachReceiptTarget.Loading).estimateLabel)
+        assertEquals("From package label", CoachReceiptPresentation(TestResources.english, receipt(listOf(label)), CoachReceiptTarget.Loading).estimateLabel)
         val mixed = receipt(listOf(label, committed(item.copy(id = UUID.randomUUID()))))
-        assertEquals("Estimated nutrition", CoachReceiptPresentation(mixed, CoachReceiptTarget.Loading).estimateLabel)
+        assertEquals("Estimated nutrition", CoachReceiptPresentation(TestResources.english, mixed, CoachReceiptTarget.Loading).estimateLabel)
     }
 
     @Test fun unknownNutrientLabelled() {
         val partial = item.copy(nutrition = NutritionValues(kcal = 160.0))
-        val p = CoachReceiptPresentation(receipt(listOf(committed(partial))), CoachReceiptTarget.Loading)
+        val p = CoachReceiptPresentation(TestResources.english, receipt(listOf(committed(partial))), CoachReceiptTarget.Loading)
         assertEquals("Carbs unknown · Protein unknown · Fat unknown", p.committedMacros)
         assertEquals("Some nutrients unknown", p.nutritionCompleteness)
         assertEquals("Loading current record", p.targetNotice)
-        assertEquals("Energy unknown", CoachReceiptPresentation(receipt(listOf(committed(item.copy(nutrition = NutritionValues())))),
+        assertEquals("Energy unknown", CoachReceiptPresentation(TestResources.english, receipt(listOf(committed(item.copy(nutrition = NutritionValues())))),
             CoachReceiptTarget.Unavailable).committedNutrition)
     }
 
     @Test fun committedMacrosAddOnlyKnownValues() {
         val first = committed(item.copy(nutrition = NutritionValues(100.0, 0.0, 10.5, 2.0)))
         val second = committed(item.copy(id = UUID.randomUUID(), nutrition = NutritionValues(50.0, 0.0, 4.5, 3.0)))
-        fun present(vararg items: CoachCommittedItem) = CoachReceiptPresentation(receipt(items.toList()), CoachReceiptTarget.Loading)
+        fun present(vararg items: CoachCommittedItem) = CoachReceiptPresentation(TestResources.english, receipt(items.toList()), CoachReceiptTarget.Loading)
         val noProtein = second.copy(nutrition = second.nutrition!!.copy(protein = null))
         var p = present(first, noProtein)
         assertEquals("150 kcal", p.committedNutrition)
@@ -84,20 +85,20 @@ class CoachReceiptPresentationTest {
     }
 
     @Test fun editedAndMovedNotice() {
-        val moved = CoachReceiptPresentation(receipt(), CoachReceiptTarget.Meal(meal(listOf(item)), "2026-10-23"))
+        val moved = CoachReceiptPresentation(TestResources.english, receipt(), CoachReceiptTarget.Meal(meal(listOf(item)), "2026-10-23"))
         assertEquals("Moved to Oct 23", moved.changeNotice)
         val edited = meal(listOf(item.copy(quantity = 3.0)))
-        assertEquals("Edited · moved to Oct 23", CoachReceiptPresentation(receipt(), CoachReceiptTarget.Meal(edited, "2026-10-23")).changeNotice)
-        assertEquals("Edited later", CoachReceiptPresentation(receipt(), CoachReceiptTarget.Meal(edited, "2026-10-24")).changeNotice)
+        assertEquals("Edited · moved to Oct 23", CoachReceiptPresentation(TestResources.english, receipt(), CoachReceiptTarget.Meal(edited, "2026-10-23")).changeNotice)
+        assertEquals("Edited later", CoachReceiptPresentation(TestResources.english, receipt(), CoachReceiptTarget.Meal(edited, "2026-10-24")).changeNotice)
     }
 
     @Test fun weightLabel() {
         val weight = CoachCommittedReceipt("${turnID}/weight/2026-10-24", turnID, weightID = UUID.randomUUID(), committedRevision = 3,
             weightValue = 71.5, weightUnit = "kg")
-        assertEquals("Weight saved · 71.5 kg", CoachReceiptPresentation(weight, CoachReceiptTarget.Unavailable).weightLabel)
-        assertEquals("Weight saved", CoachReceiptPresentation(weight.copy(weightValue = null), CoachReceiptTarget.Unavailable).weightLabel)
-        assertNull(CoachReceiptPresentation(weight.copy(operationKey = "${turnID}/delete_weight/x"), CoachReceiptTarget.Unavailable).weightLabel)
-        assertNull(CoachReceiptPresentation(receipt(), CoachReceiptTarget.Unavailable).weightLabel)
+        assertEquals("Weight saved · 71.5 kg", CoachReceiptPresentation(TestResources.english, weight, CoachReceiptTarget.Unavailable).weightLabel)
+        assertEquals("Weight saved", CoachReceiptPresentation(TestResources.english, weight.copy(weightValue = null), CoachReceiptTarget.Unavailable).weightLabel)
+        assertNull(CoachReceiptPresentation(TestResources.english, weight.copy(operationKey = "${turnID}/delete_weight/x"), CoachReceiptTarget.Unavailable).weightLabel)
+        assertNull(CoachReceiptPresentation(TestResources.english, receipt(), CoachReceiptTarget.Unavailable).weightLabel)
     }
 
     private fun removal(write: String, mealID: UUID? = null, weightID: UUID? = null, workoutID: UUID? = null) =
@@ -108,18 +109,18 @@ class CoachReceiptPresentationTest {
         val weight = removal("delete_weight/${UUID.randomUUID()}", weightID = UUID.randomUUID())
         val workout = removal("delete_workout/${UUID.randomUUID()}", workoutID = UUID.randomUUID())
         for (receipt in listOf(meal, weight, workout)) {
-            val p = CoachReceiptPresentation(receipt, CoachReceiptTarget.Unavailable)
+            val p = CoachReceiptPresentation(TestResources.english, receipt, CoachReceiptTarget.Unavailable)
             assertEquals("Removed", p.committedStatus)
             assertTrue(p.isRemoval)
             assertTrue(CoachReceiptPresentation.showsCard(receipt))
         }
-        assertEquals("Photo removed", CoachReceiptPresentation(removal("delete_photo/a/b", mealID = UUID.randomUUID()), CoachReceiptTarget.Loading).committedStatus)
+        assertEquals("Photo removed", CoachReceiptPresentation(TestResources.english, removal("delete_photo/a/b", mealID = UUID.randomUUID()), CoachReceiptTarget.Loading).committedStatus)
     }
 
     @Test fun anUndoOfARemovalIsNotLabelledRemoved() {
         val undone = removal("undo/$turnID/delete_meal/${UUID.randomUUID()}", mealID = UUID.randomUUID())
-        assertFalse(CoachReceiptPresentation(undone, CoachReceiptTarget.Loading).isRemoval)
-        assertEquals("Recorded operation", CoachReceiptPresentation(undone, CoachReceiptTarget.Loading).committedStatus)
+        assertFalse(CoachReceiptPresentation(TestResources.english, undone, CoachReceiptTarget.Loading).isRemoval)
+        assertEquals("Recorded operation", CoachReceiptPresentation(TestResources.english, undone, CoachReceiptTarget.Loading).committedStatus)
         assertTrue(CoachReceiptPresentation.showsCard(removal("undo/$turnID/food/2026-10-24")))
     }
 
@@ -131,24 +132,24 @@ class CoachReceiptPresentationTest {
     @Test fun cardShowsTheMarkAsItIsNowAfterACorrection() {
         val marked = item.copy(checks = listOf(FoodCheck("gluten", FoodCheck.Level.contains, "Synthetic."), FoodCheck("a later allergen", FoodCheck.Level.may, "Synthetic.")))
         val receipt = receipt(listOf(committed(marked).copy(checks = marked.checks)))
-        val loading = CoachReceiptPresentation(receipt, CoachReceiptTarget.Loading)
+        val loading = CoachReceiptPresentation(TestResources.english, receipt, CoachReceiptTarget.Loading)
         assertEquals("an unknown subject shows nothing", listOf(marked.checks!![0]), loading.itemRows.single().checks)
         val fixed = marked.copy(checks = listOf(FoodCheck("gluten", FoodCheck.Level.notExpected, "", confirmed = true)))
-        val now = CoachReceiptPresentation(receipt, CoachReceiptTarget.Meal(meal(listOf(fixed)), "2026-10-24"))
+        val now = CoachReceiptPresentation(TestResources.english, receipt, CoachReceiptTarget.Meal(meal(listOf(fixed)), "2026-10-24"))
         assertEquals(fixed.checks, now.itemRows.single().checks)
         assertEquals("Edited later", now.changeNotice)
-        val dropped = CoachReceiptPresentation(receipt, CoachReceiptTarget.Meal(meal(listOf(item)), "2026-10-24"))
+        val dropped = CoachReceiptPresentation(TestResources.english, receipt, CoachReceiptTarget.Meal(meal(listOf(item)), "2026-10-24"))
         assertTrue(dropped.itemRows.single().checks.isEmpty())
-        val deletedFood = CoachReceiptPresentation(receipt, CoachReceiptTarget.Meal(meal(emptyList()), "2026-10-24"))
+        val deletedFood = CoachReceiptPresentation(TestResources.english, receipt, CoachReceiptTarget.Meal(meal(emptyList()), "2026-10-24"))
         assertTrue("a deleted food must not get Pip's old mark back", deletedFood.itemRows.single().checks.isEmpty())
-        assertTrue(CoachReceiptPresentation(receipt, CoachReceiptTarget.Unavailable).itemRows.single().checks.isEmpty())
+        assertTrue(CoachReceiptPresentation(TestResources.english, receipt, CoachReceiptTarget.Unavailable).itemRows.single().checks.isEmpty())
     }
 
     @Test fun aDeletedFoodCountsNoPortionsAndAReviewNeverHidesASavedFoodsMark() {
         val mark = FoodCheck("gluten", FoodCheck.Level.contains, "Synthetic.")
         val toast = item.copy(checks = listOf(mark), groups = listOf("carb"))
         val receipt = receipt(listOf(committed(toast).copy(checks = toast.checks, groups = toast.groups)))
-        fun row(target: CoachReceiptTarget) = CoachReceiptPresentation(receipt, target).itemRows.single()
+        fun row(target: CoachReceiptTarget) = CoachReceiptPresentation(TestResources.english, receipt, target).itemRows.single()
         fun counts(target: CoachReceiptTarget) = row(target).let { Portions.counts(it.groups, it.nutrition, TrackingPlan.DEFAULT_SIZES) }
         val saved = CoachReceiptTarget.Meal(meal(listOf(toast)), "2026-10-24")
         listOf(saved, CoachReceiptTarget.Loading, CoachReceiptTarget.Failed).forEach { assertEquals(mapOf(FoodGroup.carb to "2"), counts(it)) }
@@ -164,7 +165,7 @@ class CoachReceiptPresentationTest {
 
         val half = saved.meal.copy(submissions = listOf(submission.copy(proposal = AnalysisOutput(1, UUID.randomUUID(), saved.meal.id, submission.id, 2,
             listOf(toast.copy(nutrition = NutritionValues(80.0, 14.0), checks = null))))))
-        val proposal = CoachReceiptPresentation(receipt.copy(submissionState = SubmissionState.awaitingReview), CoachReceiptTarget.Meal(half, "2026-10-24")).itemRows.single()
+        val proposal = CoachReceiptPresentation(TestResources.english, receipt.copy(submissionState = SubmissionState.awaitingReview), CoachReceiptTarget.Meal(half, "2026-10-24")).itemRows.single()
         assertEquals("the correction's own card shows what it proposes", emptyList<FoodCheck>() to NutritionValues(80.0, 14.0), proposal.checks to proposal.nutrition)
         val neverSaved = saved.meal.copy(items = emptyList(), revision = 0)
         listOf(CoachReceiptTarget.Meal(half, "2026-10-24") to "a correction not accepted changes nothing",

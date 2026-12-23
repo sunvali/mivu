@@ -30,8 +30,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.TrackingDay
 import com.yakov103.mivu.ui.manual.SectionTitle
 import com.yakov103.mivu.ui.manual.dayDate
@@ -53,8 +55,8 @@ internal fun MoveMealSheet(
     LaunchedEffect(limit) { load(limit)?.let { page = it } }
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         SheetColumn {
-            SheetTitle("Move meal")
-            SectionTitle("Destination waking day")
+            SheetTitle(stringResource(R.string.meal_move_title))
+            SectionTitle(stringResource(R.string.meal_move_destination))
             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.fillMaxWidth().selectableGroup().testTag("moveMealDestination")) {
                     page?.days.orEmpty().sortedByDescending { it.startAt }.forEach { day ->
@@ -68,17 +70,17 @@ internal fun MoveMealSheet(
                         ) {
                             RadioButton(selected, onClick = null)
                             val date = dayDate(day.localDate)
-                            Text(if (day.id == currentDayID) "$date · Current day" else date, style = MaterialTheme.typography.bodyLarge)
+                            Text(if (day.id == currentDayID) stringResource(R.string.meal_current_day, date) else date, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
             }
-            if (page?.hasEarlier == true) TextButton({ limit += 30 }, Modifier.heightIn(min = 48.dp).testTag("earlierDays")) { Text("Earlier days") }
-            Text("Only this meal will move. The destination changes when you tap Move.", Modifier.padding(horizontal = 4.dp),
+            if (page?.hasEarlier == true) TextButton({ limit += 30 }, Modifier.heightIn(min = 48.dp).testTag("earlierDays")) { Text(stringResource(R.string.meal_earlier_days)) }
+            Text(stringResource(R.string.meal_move_note), Modifier.padding(horizontal = 4.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SheetActions(onDismiss) {
                 Button({ onMove(UUID.fromString(destination)) }, Modifier.heightIn(min = 48.dp).testTag("confirmMoveMeal"),
-                    enabled = destination != currentDayID.toString() && !saving) { Text("Move") }
+                    enabled = destination != currentDayID.toString() && !saving) { Text(stringResource(R.string.meal_move)) }
             }
             SnackbarHost(snackbar)
         }

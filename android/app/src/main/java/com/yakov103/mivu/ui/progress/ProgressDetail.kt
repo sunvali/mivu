@@ -1,5 +1,7 @@
 package com.yakov103.mivu.ui.progress
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -34,8 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -59,9 +63,11 @@ import com.yakov103.mivu.diary.deleteWeight
 import com.yakov103.mivu.diary.diaryDateLabel
 import com.yakov103.mivu.diary.hasDays
 import com.yakov103.mivu.diary.progressRange
+import com.yakov103.mivu.diary.shownUnit
 import com.yakov103.mivu.diary.topFoods
 import com.yakov103.mivu.diary.weightHistory
 import com.yakov103.mivu.diary.workoutHistory
+import com.yakov103.mivu.locale
 import com.yakov103.mivu.progress.ProgressInsights
 import com.yakov103.mivu.progress.ProgressRange
 import com.yakov103.mivu.progress.ProgressSnapshot
@@ -69,20 +75,19 @@ import com.yakov103.mivu.progress.kcal
 import com.yakov103.mivu.ui.coach.AskPip
 import com.yakov103.mivu.ui.meal.FoodCheckMark
 import com.yakov103.mivu.ui.today.tabular
-import java.text.NumberFormat
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.UUID
 
-enum class ProgressDetailKind(val title: String) {
-    Calendar("Calendar"), Calories("Calories"), Burn("Estimated burn"), TopFoods("Top foods"), Macros("Macros"), Weight("Weight"), Workouts("Workouts"),
-    Gluten("Possible gluten"),
+enum class ProgressDetailKind(@get:StringRes val title: Int) {
+    Calendar(R.string.progress_calendar), Calories(R.string.calories), Burn(R.string.progress_estimated_burn), TopFoods(R.string.progress_top_foods),
+    Macros(R.string.progress_macros), Weight(R.string.weight), Workouts(R.string.workouts), Gluten(R.string.exposure_title),
 }
 
 /** One loaded window of a detail screen: the range ending [end], and whether the diary has older days. */
@@ -130,7 +135,7 @@ class ProgressDetailViewModel(private val repository: DiaryRepository, private v
             if (kind != ProgressDetailKind.Workouts) try {
                 window = withContext(Dispatchers.IO) { loadWindow(endingOn) }
                 windowError = null
-            } catch (e: CancellationException) { throw e } catch (_: Exception) { windowError = "Could not load this range. Your diary is preserved." }
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { windowError = string(R.string.progress_range_load_failed) }
             try {
                 when (kind) {
                     ProgressDetailKind.Weight -> weights = withContext(Dispatchers.IO) {
@@ -145,7 +150,7 @@ class ProgressDetailViewModel(private val repository: DiaryRepository, private v
                 }
                 ledgerError = null
             } catch (e: CancellationException) { throw e } catch (_: Exception) {
-                ledgerError = if (kind == ProgressDetailKind.Weight) "Could not load measurements. Your diary is preserved." else "Could not load workouts. Your diary is preserved."
+                ledgerError = string(if (kind == ProgressDetailKind.Weight) R.string.weight_load_failed else R.string.workout_list_load_failed)
             }
         }
     }
@@ -168,20 +173,24 @@ class ProgressDetailViewModel(private val repository: DiaryRepository, private v
     fun delete(entry: WeightEntry) {
         viewModelScope.launch(Dispatchers.IO) {
             try { repository.database(profileID).deleteWeight(entry.id, entry.revision) }
-            catch (e: CancellationException) { throw e } catch (_: Exception) { ledgerError = "Could not delete this weight. It may have changed elsewhere, such as in Coach." }
+            catch (e: CancellationException) { throw e } catch (_: Exception) { ledgerError = string(R.string.weight_delete_failed) }
         }
     }
+
+    private fun string(id: Int) = repository.context.resources.getString(id)
 
     private fun shift(date: String, days: Int) = LocalDate.parse(date).plusDays(days.toLong()).toString()
 }
 
-private fun format(date: String, pattern: String) =
-    runCatching { LocalDate.parse(date).format(DateTimeFormatter.ofPattern(pattern, Locale.US)) }.getOrDefault(date)
+private fun format(resources: Resources, date: String, pattern: Int) = runCatching {
+    LocalDate.parse(date).format(DateTimeFormatter.ofPattern(resources.getString(pattern), resources.locale))
+}.getOrDefault(date)
 
-private fun number(value: Double) = NumberFormat.getNumberInstance(Locale.US).format(value)
+private fun number(resources: Resources, value: Double) = NumberFormat.getNumberInstance(resources.locale).format(value)
 
 /** iOS `weightPrompt`: "Weight · 72.5 kg · Fri 23 Oct". */
-internal fun weightExcerpt(entry: WeightEntry, localDate: String) = "Weight · ${number(entry.value)} ${entry.unit} · ${format(localDate, "EEE d MMM")}"
+internal fun weightExcerpt(resources: Resources, entry: WeightEntry, localDate: String): String = resources.getString(R.string.weight_excerpt,
+    number(resources, entry.value), resources.shownUnit(entry.unit), format(resources, localDate, R.string.date_weekday_day_month))
 
 /** A detail screen: the card's chart at full width over a window you page by range (buttons or a horizontal swipe). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -195,12 +204,13 @@ fun ProgressDetailScreen(
     onOpenWorkout: (UUID) -> Unit,
     onAskPip: (AskPip) -> Unit,
 ) {
+    val resources = LocalResources.current
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(model.kind.title, Modifier.semantics { heading() }) },
+                title = { Text(stringResource(model.kind.title), Modifier.semantics { heading() }) },
                 navigationIcon = {
-                    IconButton(onBack, Modifier.testTag("progressDetailBack")) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back") }
+                    IconButton(onBack, Modifier.testTag("progressDetailBack")) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -219,11 +229,11 @@ fun ProgressDetailScreen(
             item(key = "pager") { Pager(model) }
             val window = model.loadedWindow
             when {
-                window != null -> content(model, window, onEditWeight, onAddWeight, onAskPip)
+                window != null -> content(resources, model, window, onEditWeight, onAddWeight, onAskPip)
                 model.windowError != null -> item(key = "error") {
                     Column {
                         Text(model.windowError!!, color = MaterialTheme.colorScheme.error)
-                        TextButton(model::reload, Modifier.heightIn(min = 48.dp)) { Text("Retry") }
+                        TextButton(model::reload, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.retry)) }
                     }
                 }
                 else -> item(key = "loading") { CircularProgressIndicator(Modifier.padding(24.dp)) }
@@ -237,19 +247,21 @@ fun ProgressDetailScreen(
 private fun Pager(model: ProgressDetailViewModel) {
     val window = model.loadedWindow
     val shown = model.window
+    val resources = LocalResources.current
     val dates = shown?.let {
         val start = LocalDate.parse(it.end).minusDays(model.range.days - 1L).toString()
-        "${format(start, if (start.take(4) == it.end.take(4)) "MMM d" else "MMM d, yyyy")} – ${format(it.end, "MMM d, yyyy")}"
+        val startPattern = if (start.take(4) == it.end.take(4)) R.string.date_month_day else R.string.date_month_day_year
+        "${format(resources, start, startPattern)} – ${format(resources, it.end, R.string.date_month_day_year)}"
     }.orEmpty()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         TextButton(model::earlier, Modifier.heightIn(min = 48.dp).testTag("progressDetailEarlier"), enabled = window?.hasEarlier == true) {
             Icon(painterResource(R.drawable.ic_chevron_left), contentDescription = null)
-            Text("Earlier")
+            Text(stringResource(R.string.progress_earlier))
         }
         Text(dates, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         TextButton(model::later, Modifier.heightIn(min = 48.dp).testTag("progressDetailLater"), enabled = window != null && window.end < window.today) {
-            Text("Later")
+            Text(stringResource(R.string.progress_later))
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
         }
     }
@@ -266,7 +278,7 @@ private fun Modifier.swipePaging(model: ProgressDetailViewModel) = pointerInput(
 }
 
 private fun LazyListScope.content(
-    model: ProgressDetailViewModel, window: DetailWindow, onEditWeight: (UUID) -> Unit, onAddWeight: () -> Unit, onAskPip: (AskPip) -> Unit,
+    resources: Resources, model: ProgressDetailViewModel, window: DetailWindow, onEditWeight: (UUID) -> Unit, onAddWeight: () -> Unit, onAskPip: (AskPip) -> Unit,
 ) {
     val snapshot = window.snapshot
     when (model.kind) {
@@ -275,47 +287,56 @@ private fun LazyListScope.content(
                 var selected by remember(window) { mutableStateOf<Int?>(null) }
                 Column(Modifier.swipePaging(model)) { CaloriesCard(snapshot, selected) { selected = it } }
             }
-            item(key = "daysTitle") { SectionTitle("Days") }
-            items(snapshot.days.reversed(), key = { it.localDate }) { day -> DayRow(dayTitle(day), ProgressInsights.plainResult(day), ProgressInsights.band(day), day.isTravelDay == true) }
+            item(key = "daysTitle") { SectionTitle(stringResource(R.string.progress_days)) }
+            items(snapshot.days.reversed(), key = { it.localDate }) { day ->
+                val resources = LocalResources.current
+                DayRow(dayTitle(resources, day), ProgressInsights.plainResult(resources, day), ProgressInsights.band(day), day.isTravelDay == true)
+            }
         }
         ProgressDetailKind.Macros -> {
             item(key = "card") { MacrosCard(snapshot, null, large = false) }
             val goal = snapshot.goal?.targets
             val a = snapshot.averages
-            items(listOf(Triple("Protein", a.protein, goal?.protein), Triple("Carbs", a.carbs, goal?.carbs), Triple("Fat", a.fat, goal?.fat)), key = { it.first }) {
-                DayRow(it.first, ProgressInsights.plainMacro(it.second, it.third))
+            items(listOf(Triple(R.string.protein, a.protein, goal?.protein), Triple(R.string.carbs, a.carbs, goal?.carbs),
+                Triple(R.string.fat, a.fat, goal?.fat)), key = { it.first }) {
+                DayRow(stringResource(it.first), ProgressInsights.plainMacro(LocalResources.current, it.second, it.third))
             }
-            item(key = "footer") { Footnote("Averages use complete days only.") }
+            item(key = "footer") { Footnote(stringResource(R.string.progress_averages_note)) }
         }
         ProgressDetailKind.Calendar -> {
-            items(ProgressInsights.calendarRows(snapshot.days, snapshot.range), key = { it.title }) { CalendarRowView(it) }
-            item(key = "footer") { Footnote("Teal: near your target. Orange: further off. Grey: logged, not judged yet. Empty: no log.") }
+            items(ProgressInsights.calendarRows(resources, snapshot.days, snapshot.range), key = { it.title }) { CalendarRowView(it) }
+            item(key = "footer") { Footnote(stringResource(R.string.progress_calendar_key)) }
         }
         ProgressDetailKind.Burn -> {
             item(key = "card") { BurnCard(snapshot) }
-            item(key = "howTitle") { SectionTitle("How it's worked out") }
+            item(key = "howTitle") { SectionTitle(stringResource(R.string.progress_burn_how)) }
             val complete = snapshot.loadedDays.filter { it.status == DayStatus.Closed }.mapNotNull { it.foodTotals?.kcal }
-            item(key = "complete") { DayRow("Complete days", complete.size.toString()) }
-            item(key = "intake") { DayRow("Average intake", if (complete.isEmpty()) "—" else kcal(complete.average())) }
-            item(key = "weighIns") { DayRow("Weigh-ins", snapshot.loadedTrend.size.toString()) }
+            item(key = "complete") { DayRow(stringResource(R.string.progress_complete_days), complete.size.toString()) }
+            item(key = "intake") {
+                DayRow(stringResource(R.string.progress_average_intake), if (complete.isEmpty()) "—" else kcal(LocalResources.current, complete.average()))
+            }
+            item(key = "weighIns") { DayRow(stringResource(R.string.progress_weigh_ins), snapshot.loadedTrend.size.toString()) }
             ProgressInsights.slopePerDay(snapshot.loadedTrend)?.let { slope ->
                 item(key = "change") {
-                    DayRow("Weight change", "${NumberFormat.getNumberInstance(Locale.US).apply { minimumFractionDigits = 2; maximumFractionDigits = 2 }.format(slope * 7)} kg a week")
+                    val format = NumberFormat.getNumberInstance(LocalResources.current.locale).apply { minimumFractionDigits = 2; maximumFractionDigits = 2 }
+                    DayRow(stringResource(R.string.weight_change_title), stringResource(R.string.kg_a_week, format.format(slope * 7)))
                 }
             }
-            item(key = "footer") { Footnote("Each kilogram of body weight stores about 7,700 kcal. Burn = average intake minus the energy your trend stored or released per day.") }
+            item(key = "footer") { Footnote(stringResource(R.string.progress_burn_formula)) }
         }
         ProgressDetailKind.TopFoods -> {
-            if (window.foods.isEmpty()) item(key = "empty") { ProgressPlaceholder(R.drawable.ic_restaurant, "No saved foods with known calories in this range.") }
+            if (window.foods.isEmpty()) item(key = "empty") { ProgressPlaceholder(R.drawable.ic_restaurant, stringResource(R.string.progress_no_top_foods)) }
             items(window.foods.withIndex().toList(), key = { it.index }) { (_, food) ->
-                DayRow(food.name, "${if (food.count == 1) "once" else "${food.count} times"} · ${kcal(food.kcal)}")
+                val energy = kcal(LocalResources.current, food.kcal)
+                DayRow(food.name, if (food.count == 1) stringResource(R.string.progress_food_once, energy)
+                    else pluralStringResource(R.plurals.progress_food_times, food.count, food.count, energy))
             }
-            item(key = "footer") { Footnote("Foods with unknown calories and meals still being analyzed are left out.") }
+            item(key = "footer") { Footnote(stringResource(R.string.progress_top_foods_note)) }
         }
         ProgressDetailKind.Gluten -> {
             if (window.exposures.isEmpty()) item(key = "empty") { ProgressPlaceholder(R.drawable.ic_restaurant, stringResource(R.string.exposure_empty)) }
             window.exposures.groupBy { it.localDate }.forEach { (date, foods) ->
-                item(key = date) { SectionTitle(format(date, "EEE d MMM")) }
+                item(key = date) { SectionTitle(format(LocalResources.current, date, R.string.date_weekday_day_month)) }
                 items(foods.withIndex().toList(), key = { "$date-${it.index}" }) { (_, food) ->
                     Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 6.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
                         Text(food.name, style = MaterialTheme.typography.bodyLarge)
@@ -325,7 +346,7 @@ private fun LazyListScope.content(
             }
             item(key = "footer") { Footnote(stringResource(R.string.exposure_footer)) }
         }
-        ProgressDetailKind.Weight -> weightDetail(model, window, onEditWeight, onAddWeight, onAskPip)
+        ProgressDetailKind.Weight -> weightDetail(resources, model, window, onEditWeight, onAddWeight, onAskPip)
         ProgressDetailKind.Workouts -> Unit
     }
 }
@@ -336,14 +357,14 @@ private fun Footnote(text: String) =
 
 /** iOS `weightDetail`: the latest measurement, the window's weigh-ins with a spoken summary, then the measurement ledger. */
 private fun LazyListScope.weightDetail(
-    model: ProgressDetailViewModel, window: DetailWindow, onEditWeight: (UUID) -> Unit, onAddWeight: () -> Unit, onAskPip: (AskPip) -> Unit,
+    resources: Resources, model: ProgressDetailViewModel, window: DetailWindow, onEditWeight: (UUID) -> Unit, onAddWeight: () -> Unit, onAskPip: (AskPip) -> Unit,
 ) {
     window.latestWeight?.let { latest ->
         item(key = "latest") {
             ProgressCard(color = com.yakov103.mivu.ui.theme.MivuTheme.colors.summarySurface) {
                 Column(Modifier.semantics(mergeDescendants = true) {}) {
-                    Text("Latest measurement", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("${number(latest.record.value)} ${latest.record.unit}", style = MaterialTheme.typography.displaySmall.tabular(),
+                    Text(stringResource(R.string.weight_latest), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.amount_unit, number(resources, latest.record.value), resources.shownUnit(latest.record.unit)), style = MaterialTheme.typography.displaySmall.tabular(),
                         fontWeight = FontWeight.SemiBold, color = com.yakov103.mivu.ui.theme.MivuTheme.colors.protein)
                     Text(latest.localDate, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -355,89 +376,97 @@ private fun LazyListScope.weightDetail(
         val weights = window.snapshot.let { s -> s.loadedTrend.filter { it.localDate >= (s.days.firstOrNull()?.localDate ?: "") } }
         var selected by remember(window) { mutableStateOf<Int?>(null) }
         ProgressCard(Modifier.swipePaging(model)) {
-            Text("Measurements · ${model.range.title}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            if (weights.isEmpty()) Text("Insufficient measurements for a weight trend.")
+            Text(stringResource(R.string.weight_measurements, stringResource(model.range.title)), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            if (weights.isEmpty()) Text(stringResource(R.string.weight_insufficient))
             else {
-                TrendChart(weights.map { it.localDate to it.raw }, weightChartSummary(weights.map { it.localDate to it.raw }, window.snapshot), 180.dp,
+                TrendChart(weights.map { it.localDate to it.raw }, weightChartSummary(resources, weights.map { it.localDate to it.raw }, window.snapshot), 180.dp,
                     Modifier.testTag("weightChart"), selected = selected, onSelect = { selected = it })
-                if (weights.size < 2) Text("One measurement; a trend needs another date.")
+                if (weights.size < 2) Text(stringResource(R.string.weight_one_measurement))
                 selected?.let { weights.getOrNull(it) }?.let {
-                    Text("Selected ${it.localDate}: ${oneDecimal(it.raw)} kg", Modifier.testTag("selectedWeight"))
+                    Text(stringResource(R.string.weight_selected, it.localDate, oneDecimal(resources, it.raw)), Modifier.testTag("selectedWeight"))
                 }
             }
         }
     }
-    ledgerSection(model, "Measurement ledger", "Older measurements", "Latest measurements", "Retry loading measurements",
+    ledgerSection(model, R.string.weight_ledger, R.string.weight_older, R.string.weight_newest, R.string.weight_retry_measurements,
         model.weights?.page?.values?.sortedByDescending { it.measuredAt }.orEmpty(), key = { it.id }) { entry ->
         val date = model.weights?.dates?.get(entry.id).orEmpty()
-        WeightRow(entry, date, onEdit = { onEditWeight(entry.id) }, onAskPip = { onAskPip(AskPip.Weight(entry.id, weightExcerpt(entry, date))) },
+        WeightRow(entry, date, onEdit = { onEditWeight(entry.id) }, onAskPip = { onAskPip(AskPip.Weight(entry.id, weightExcerpt(resources, entry, date))) },
             onDelete = { model.delete(entry) })
     }
     item(key = "addWeight") {
         OutlinedButton(onAddWeight, Modifier.heightIn(min = 48.dp).testTag("logWeight")) {
             Icon(painterResource(R.drawable.ic_add), contentDescription = null)
-            Text("Add weight manually", Modifier.padding(start = 8.dp))
+            Text(stringResource(R.string.add_weight_manually), Modifier.padding(start = 8.dp))
         }
     }
 }
 
 /** iOS `weightSummary`: the count, seven-day average and change, then every measured date. */
-private fun weightChartSummary(points: List<Pair<String, Double>>, snapshot: ProgressSnapshot): String {
-    val samples = points.joinToString("; ") { "${it.first}: ${oneDecimal(it.second)} kg" }
+private fun weightChartSummary(resources: Resources, points: List<Pair<String, Double>>, snapshot: ProgressSnapshot): String {
+    val samples = points.joinToString("; ") { resources.getString(R.string.weight_sample, it.first, oneDecimal(resources, it.second)) }
     val trend = snapshot.loadedTrend
     val last = trend.lastOrNull()
     val change = last?.let { l -> trend.lastOrNull { ProgressInsights.days(it.localDate, l.localDate) >= 7 }?.let { l.trend - it.trend } }
-    return "Weight chart: ${points.size} measured dates. " +
-        (last?.let { "Trend ${oneDecimal(it.trend)} kg on ${it.localDate}." } ?: "Trend: insufficient data.") + " " +
-        (change?.let { "Seven-day change ${oneDecimal(it)} kg." } ?: "Seven-day change: insufficient data.") + " " + samples
+    return listOf(
+        resources.getQuantityString(R.plurals.weight_chart_dates, points.size, points.size),
+        last?.let { resources.getString(R.string.weight_chart_trend, oneDecimal(resources, it.trend), it.localDate) }
+            ?: resources.getString(R.string.weight_chart_no_trend),
+        change?.let { resources.getString(R.string.weight_chart_change, oneDecimal(resources, it)) } ?: resources.getString(R.string.weight_chart_no_change),
+        samples,
+    ).joinToString(" ")
 }
 
 private fun <T> LazyListScope.ledgerSection(
-    model: ProgressDetailViewModel, title: String, older: String, latest: String, retry: String, rows: List<T>, key: (T) -> Any,
+    model: ProgressDetailViewModel, @StringRes title: Int, @StringRes older: Int, @StringRes latest: Int, @StringRes retry: Int, rows: List<T>, key: (T) -> Any,
     row: @Composable (T) -> Unit,
 ) {
-    item(key = "ledgerTitle") { SectionTitle(title) }
+    item(key = "ledgerTitle") { SectionTitle(stringResource(title)) }
     model.ledgerError?.let { message ->
         item(key = "ledgerError") {
             Column {
                 Text(message, color = MaterialTheme.colorScheme.error)
-                TextButton(model::reload, Modifier.heightIn(min = 48.dp)) { Text(retry) }
+                TextButton(model::reload, Modifier.heightIn(min = 48.dp)) { Text(stringResource(retry)) }
             }
         }
     }
     items(rows, key = key) { row(it) }
     val page = model.weights?.page ?: model.workouts?.page
-    if (page?.hasMore == true) item(key = "older") { TextButton(model::older, Modifier.heightIn(min = 48.dp)) { Text(older) } }
-    if (model.before != null) item(key = "latest") { TextButton(model::latest, Modifier.heightIn(min = 48.dp)) { Text(latest) } }
+    if (page?.hasMore == true) item(key = "older") { TextButton(model::older, Modifier.heightIn(min = 48.dp)) { Text(stringResource(older)) } }
+    if (model.before != null) item(key = "latest") { TextButton(model::latest, Modifier.heightIn(min = 48.dp)) { Text(stringResource(latest)) } }
 }
 
 /** A weigh-in: tap to edit; Ask Pip and Delete beside it, and as TalkBack actions on the row. */
 @Composable
 private fun WeightRow(entry: WeightEntry, date: String, onEdit: () -> Unit, onAskPip: () -> Unit, onDelete: () -> Unit) {
     var confirming by rememberSaveable { mutableStateOf(false) }
+    val resources = LocalResources.current
+    val editLabel = stringResource(R.string.weight_edit)
+    val askLabel = stringResource(R.string.ask_pip)
+    val deleteLabel = stringResource(R.string.weight_delete)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Edit weight", onClick = onEdit).testTag("editWeight")
+            Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = editLabel, onClick = onEdit).testTag("editWeight")
                 .semantics(mergeDescendants = true) {
-                    customActions = listOf(CustomAccessibilityAction("Ask Pip") { onAskPip(); true },
-                        CustomAccessibilityAction("Delete weight") { confirming = true; true })
+                    customActions = listOf(CustomAccessibilityAction(askLabel) { onAskPip(); true },
+                        CustomAccessibilityAction(deleteLabel) { confirming = true; true })
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(date, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text("${number(entry.value)} ${entry.unit}", style = MaterialTheme.typography.bodyLarge.tabular())
+            Text(stringResource(R.string.amount_unit, number(resources, entry.value), resources.shownUnit(entry.unit)), style = MaterialTheme.typography.bodyLarge.tabular())
         }
-        IconButton(onAskPip, Modifier.testTag("askPipWeight")) { Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = "Ask Pip") }
-        IconButton({ confirming = true }, Modifier.testTag("deleteWeight")) { Icon(painterResource(R.drawable.ic_delete), contentDescription = "Delete weight") }
+        IconButton(onAskPip, Modifier.testTag("askPipWeight")) { Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = askLabel) }
+        IconButton({ confirming = true }, Modifier.testTag("deleteWeight")) { Icon(painterResource(R.drawable.ic_delete), contentDescription = deleteLabel) }
     }
     if (confirming) AlertDialog(
         onDismissRequest = { confirming = false },
-        title = { Text("Delete weight on $date?") },
-        text = { Text("This removes only this measurement. Meals, workouts and other weights are preserved.") },
+        title = { Text(stringResource(R.string.weight_delete_title, date)) },
+        text = { Text(stringResource(R.string.weight_delete_message)) },
         confirmButton = {
-            TextButton({ confirming = false; onDelete() }, Modifier.heightIn(min = 48.dp)) { Text("Delete weight", color = MaterialTheme.colorScheme.error) }
+            TextButton({ confirming = false; onDelete() }, Modifier.heightIn(min = 48.dp)) { Text(deleteLabel, color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton({ confirming = false }, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
+        dismissButton = { TextButton({ confirming = false }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -446,32 +475,34 @@ private fun LazyListScope.workoutList(model: ProgressDetailViewModel, onAdd: (St
     item(key = "add") {
         OutlinedButton({ onAdd(model.window?.today ?: LocalDate.now().toString()) }, Modifier.heightIn(min = 48.dp).testTag("logWorkout")) {
             Icon(painterResource(R.drawable.ic_add), contentDescription = null)
-            Text("Add workout manually", Modifier.padding(start = 8.dp))
+            Text(stringResource(R.string.add_workout_manually), Modifier.padding(start = 8.dp))
         }
     }
     val ledger = model.workouts
     if (ledger == null && model.ledgerError == null) item(key = "loading") { CircularProgressIndicator(Modifier.padding(24.dp)) }
     if (ledger != null && ledger.page.values.isEmpty()) item(key = "empty") {
-        Text("No workouts recorded yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.workout_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    ledgerSection(model, "Workouts", "Older workouts", "Latest workouts", "Retry loading workouts",
+    ledgerSection(model, R.string.workouts, R.string.workout_older, R.string.workout_latest, R.string.workout_retry_list,
         ledger?.page?.values?.sortedByDescending { it.performedAt }.orEmpty(), key = { it.id }) { session ->
         val date = ledger?.dates?.get(session.id).orEmpty()
-        val ask = { onAskPip(AskPip.Workout(session.id, workoutExcerpt(session, date))) }
+        val resources = LocalResources.current
+        val askLabel = stringResource(R.string.ask_pip)
+        val ask = { onAskPip(AskPip.Workout(session.id, workoutExcerpt(resources, session, date))) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(
                 Modifier.weight(1f).heightIn(min = 48.dp).clickable { onOpen(session.id) }.testTag("workoutRow")
-                    .semantics(mergeDescendants = true) { if (!session.isFromHealth) customActions = listOf(CustomAccessibilityAction("Ask Pip") { ask(); true }) },
+                    .semantics(mergeDescendants = true) { if (!session.isFromHealth) customActions = listOf(CustomAccessibilityAction(askLabel) { ask(); true }) },
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(session.kind.title, style = MaterialTheme.typography.titleMedium)
-                Text("$date · ${session.durationMinutes} minutes", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(session.kind.title), style = MaterialTheme.typography.titleMedium)
+                Text(pluralStringResource(R.plurals.workout_date_minutes, session.durationMinutes, date, session.durationMinutes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 session.healthSource?.let {
                     Text(stringResource(R.string.health_source, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             // Health workouts never go to Coach, so they offer no Ask Pip.
-            if (!session.isFromHealth) IconButton(ask, Modifier.testTag("askPipWorkout")) { Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = "Ask Pip") }
+            if (!session.isFromHealth) IconButton(ask, Modifier.testTag("askPipWorkout")) { Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = askLabel) }
         }
     }
 }

@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -67,7 +68,7 @@ fun CaptureDialog(
     onClose: () -> Unit,
     onSave: () -> Unit,
     snackbar: SnackbarHostState? = null,
-    discardTitle: String = "Discard changes?",
+    discardTitle: String = stringResource(R.string.composer_discard_title),
     /** A text Save, as the Progress editors; capture screens keep the filled button. */
     textSave: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
@@ -84,15 +85,16 @@ fun CaptureDialog(
                 title = { Text(title, Modifier.semantics { heading() }) },
                 navigationIcon = {
                     IconButton(close, Modifier.testTag(closeTag), enabled = !saving) {
-                        Icon(painterResource(R.drawable.ic_close), contentDescription = "Cancel")
+                        Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.cancel))
                     }
                 },
                 actions = {
+                    val savingLabel = stringResource(R.string.composer_saving)
                     val label = @Composable {
                         // The label keeps its space under the spinner, so the button does not change size.
                         Box(contentAlignment = Alignment.Center) {
-                            Text("Save", if (saving) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier)
-                            if (saving) CircularProgressIndicator(Modifier.size(18.dp).semantics { contentDescription = "Saving" }, strokeWidth = 2.dp)
+                            Text(stringResource(R.string.save), if (saving) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier)
+                            if (saving) CircularProgressIndicator(Modifier.size(18.dp).semantics { contentDescription = savingLabel }, strokeWidth = 2.dp)
                         }
                     }
                     val save = { focus.clearFocus(); onSave() }
@@ -119,9 +121,9 @@ fun CaptureDialog(
             title = { Text(discardTitle) },
             text = discardMessage?.let { { Text(it) } },
             confirmButton = {
-                TextButton({ showDiscard = false; onClose() }) { Text("Discard changes", color = MaterialTheme.colorScheme.error) }
+                TextButton({ showDiscard = false; onClose() }) { Text(stringResource(R.string.composer_discard), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton({ showDiscard = false }) { Text("Keep editing") } },
+            dismissButton = { TextButton({ showDiscard = false }) { Text(stringResource(R.string.keep_editing)) } },
         )
     }
 }

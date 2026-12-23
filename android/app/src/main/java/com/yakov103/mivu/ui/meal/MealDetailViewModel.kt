@@ -6,23 +6,24 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryError
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.FoodCheck
 import com.yakov103.mivu.diary.FoodItem
-import com.yakov103.mivu.diary.droppingChecks
 import com.yakov103.mivu.diary.SubmissionState
 import com.yakov103.mivu.diary.TrackingDay
 import com.yakov103.mivu.diary.TrackingPlan
-import com.yakov103.mivu.diary.effectiveGoal
-import com.yakov103.mivu.diary.atHead
-import com.yakov103.mivu.diary.mealRecord
 import com.yakov103.mivu.diary.acceptReview
+import com.yakov103.mivu.diary.atHead
 import com.yakov103.mivu.diary.deleteItem
 import com.yakov103.mivu.diary.deletePhoto
+import com.yakov103.mivu.diary.droppingChecks
 import com.yakov103.mivu.diary.editItem
+import com.yakov103.mivu.diary.effectiveGoal
+import com.yakov103.mivu.diary.mealRecord
 import com.yakov103.mivu.diary.moveMeal
 import com.yakov103.mivu.diary.scaleMeal
 import com.yakov103.mivu.ui.today.failureMessage
@@ -56,6 +57,7 @@ class MealDetailViewModel(
     val sampleMode: Boolean,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
+    private val resources get() = repository.context.resources
     private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val _state = MutableStateFlow<MealDetailState?>(null)
     private val _deleted = MutableStateFlow(false)
@@ -96,7 +98,7 @@ class MealDetailViewModel(
                     throw e
                 } catch (e: Exception) {
                     if (_state.value == null) _state.value = MealDetailState(null, null, failed = true)
-                    else _messages.send("Could not load this meal. ${failureMessage(e)}")
+                    else _messages.send(resources.getString(R.string.meal_load_error, failureMessage(resources, e)))
                 }
             }
         }
@@ -142,7 +144,7 @@ class MealDetailViewModel(
             }
             if (meal == null || latest == null) {
                 updateEdit(null)
-                "Could not complete action. This food is no longer in this meal."
+                resources.getString(R.string.food_gone)
             } else {
                 updateEdit(edit.rebased(latest, meal.revision))
                 null
@@ -182,7 +184,7 @@ class MealDetailViewModel(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        _messages.send("Could not load days. ${failureMessage(e)}")
+        _messages.send(resources.getString(R.string.meal_days_error, failureMessage(resources, e)))
         null
     }
 
@@ -209,8 +211,8 @@ class MealDetailViewModel(
                 val custom = if (stale && onStale != null) runCatching {
                     withContext(Dispatchers.IO) { repository.database(profileID).read { it.mealWithoutPhotoBytes(mealID) } }
                 }.fold(onStale) { null } else null
-                _messages.send(custom ?: if (stale) "Could not complete action. This meal changed; check it and try again."
-                    else "Could not complete action. ${failureMessage(e)}")
+                _messages.send(custom ?: if (stale) resources.getString(R.string.meal_changed)
+                    else resources.getString(R.string.could_not_complete_action, failureMessage(resources, e)))
                 retry()
             } finally {
                 busy = false

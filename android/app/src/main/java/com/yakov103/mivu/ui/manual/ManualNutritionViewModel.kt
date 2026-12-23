@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.DayAssignment
 import com.yakov103.mivu.diary.DiaryError
 import com.yakov103.mivu.diary.DiaryRepository
@@ -97,7 +98,7 @@ class ManualNutritionViewModel(
                     release()
                     if (committed != null) {
                         reconciledMealID = committed.meal.id.also { state[RECONCILED] = it }
-                        message = "Your earlier food was saved. These changed values have not been saved."
+                        message = repository.context.getString(R.string.manual_earlier_saved)
                         return@launch
                     }
                 }
@@ -110,11 +111,11 @@ class ManualNutritionViewModel(
                 throw e
             } catch (_: DiaryError.AmbiguousDay) {
                 release() // nothing was saved; the next Save resolves the new day
-                message = "Your day just changed. Save again to add this to the new day."
+                message = repository.context.getString(R.string.manual_day_changed)
             } catch (e: Exception) {
-                message = if (e is DiaryError.InvalidData || e == DiaryError.WrongOwner || e == DiaryError.NotFound) failureMessage(e)
+                message = if (e is DiaryError.InvalidData || e == DiaryError.WrongOwner || e == DiaryError.NotFound) failureMessage(repository.context.resources, e)
                 // Storage may have committed before failing: the retry sends the same payload and finds it.
-                else "Could not confirm this save. Retry with the same food to check it safely."
+                else repository.context.getString(R.string.manual_unconfirmed)
             } finally {
                 saving = false
             }

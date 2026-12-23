@@ -1,6 +1,9 @@
 package com.yakov103.mivu.coach
 
+import android.content.res.Resources
 import android.util.Log
+import androidx.annotation.StringRes
+import com.yakov103.mivu.R
 import com.yakov103.mivu.analysis.OnDeviceFailure
 import com.yakov103.mivu.analysis.OnDeviceInference
 import com.yakov103.mivu.analysis.ResponsesClient
@@ -70,6 +73,8 @@ enum class CoachActivity { preparingPhotos, thinking, reading, saving }
 /** Runs one saved Coach turn through model rounds with Mivu's tools; inference is injected so tests script it. */
 class CoachEngine(
     private val db: DiaryDatabase,
+    /** What the app itself writes into a reply. */
+    private val resources: Resources,
     private val infer: suspend (List<CoachInferenceInput>, JsonObject) -> CoachInferenceResult,
     private val prepareImages: suspend (List<ByteArray>) -> List<ByteArray> = { it },
     /** Queues a model switch for after this turn and returns the tool result; the turn keeps its own model. */
@@ -105,7 +110,7 @@ class CoachEngine(
             if (!cutOff) {
                 val done = runCatching {
                     if (stored(turnID).receipts.isEmpty()) return@runCatching null
-                    val text = db.coachCommittedSummary(turnID)
+                    val text = db.coachCommittedSummary(turnID, resources)
                     db.transaction(null) { it.finishCoachTurn(turnID, text, incomplete = true) }
                     stored(turnID)
                 }.getOrNull()
@@ -215,11 +220,12 @@ class CoachEngine(
                 val reviewOnly = receipts.isNotEmpty() && receipts.all { it.mealID != null && it.submissionState == SubmissionState.awaitingReview } &&
                     stored.receipts.all { it.operationKey.drop(turnID.swift.length + 1).startsWith("food/") }
                 val text = when {
-                    cardsShowEverything && CoachReplyCheck.passes(prose, allowed, receipts, claimsSave, generalFacts) -> prose
+                    cardsShowEverything && CoachReplyCheck.passes(prose, allowed, receipts, claimsSave, generalFacts) ->
+                        if (generalFacts) prose else onDeviceLine(prose)
                     // An unclear eating message keeps Pip's answer; the app line still asks them to review the estimate.
                     generalFacts && reviewOnly && !claimsSave && CoachReplyCheck.passes(prose, allowed, receipts, generalFacts = true) ->
-                        prose + "\n" + db.coachCommittedSummary(turnID)
-                    stored.receipts.isNotEmpty() -> db.coachCommittedSummary(turnID)
+                        prose + "\n" + db.coachCommittedSummary(turnID, resources)
+                    stored.receipts.isNotEmpty() -> db.coachCommittedSummary(turnID, resources)
                     generalFacts && !rephrased && round < 7 && input.size < 127 -> {
                         // One rephrase usually fixes an unverifiable number and keeps the answer to the question.
                         rephrased = true
@@ -231,7 +237,7 @@ class CoachEngine(
                         val today = diaryDateLabel(context.capturedAt, context.captureTimeZoneID)
                         // With nothing read, today's intake is the most useful fact to fall back on.
                         if (progress.isEmpty() && goals.isEmpty() && workouts.isEmpty() && !requestedPreferences) progress += readProgress(turnID, today, 1)
-                        CoachReplyLines.factLine(progress, goals, workouts, requestedPreferences, today)
+                        CoachReplyLines.factLine(resources, progress, goals, workouts, requestedPreferences, today)
                     }
                 }
                 db.transaction(null) { it.finishCoachTurn(turnID, text, picks = picks, dayReview = dayReview) }
@@ -267,21 +273,21 @@ class CoachEngine(
             }
             clarification?.let { (kind, candidates, about, options) ->
                 val asked = CoachQuestion(kind, candidates, turn.text, options.ifEmpty { null })
-                var question = if (asked.picksRecord) "Which one did you mean?" else kind.question
-                if (kind == CoachClarification.food && candidates.isEmpty() && about != null) question = "What is \u201c$about\u201d?"
+                var question = resources.getString(if (asked.picksRecord) R.string.ask_which else kind.question)
+                if (kind == CoachClarification.food && candidates.isEmpty() && about != null) question = resources.getString(R.string.ask_what_is, about)
                 val first = candidates.firstOrNull()
                 if (kind == CoachClarification.confirm && first is CoachReply.Target.Meal) {
                     val names = (knownMeals.firstOrNull { it.id == first.mealID }?.items?.map { it.name }
                         ?: foundMeals.firstOrNull { it.id == first.mealID }?.items?.map { it.name } ?: emptyList()).joinToString(", ")
-                    question = listOf("Remove the whole", names, "meal?").filter { it.isNotEmpty() }.joinToString(" ")
+                    question = if (names.isEmpty()) resources.getString(R.string.ask_confirm_whole) else resources.getString(R.string.ask_confirm_named, names)
                 }
                 val lowered = turn.text.lowercase()
                 if (candidates.isEmpty() && "edit" in lowered && "one more" in lowered) {
-                    if (kind == CoachClarification.food) question = "Which saved food item should I update?"
-                    if (kind == CoachClarification.portion) question = "How much was the additional serving? Give its amount and unit."
+                    if (kind == CoachClarification.food) question = resources.getString(R.string.ask_which_item)
+                    if (kind == CoachClarification.portion) question = resources.getString(R.string.ask_more)
                 }
                 // A clarification after committed writes keeps their summary ahead of the question.
-                val text = if (currentTurn.receipts.isEmpty()) question else db.coachCommittedSummary(turnID) + "\n" + question
+                val text = if (currentTurn.receipts.isEmpty()) question else db.coachCommittedSummary(turnID, resources) + "\n" + question
                 db.transaction(null) { it.finishCoachTurn(turnID, text, asked) }
                 return stored(turnID)
             }
@@ -360,6 +366,13 @@ class CoachEngine(
     private fun readProgress(turnID: UUID, date: String, days: Int): CoachProgress = db.read { tx ->
         tx.coachTurnWithoutPhotos(turnID) ?: throw DiaryError.NotFound
         tx.coachProgress(date, days)
+    }
+
+    /** Gemini Nano's replies are Mivu's own fixed lines, so the chat shows them in the app's language. */
+    private fun onDeviceLine(prose: String): String = when (prose) {
+        OnDeviceInference.DONE -> resources.getString(R.string.coach_line_done)
+        OnDeviceInference.NOTHING -> resources.getString(R.string.coach_line_nothing_to_change)
+        else -> prose
     }
 
     companion object {
@@ -529,11 +542,11 @@ class CoachEngine(
 }
 
 /** iOS `CoachClarification.question` (CoachTools.swift:35). */
-private val CoachClarification.question: String get() = when (this) {
-    CoachClarification.portion -> "How much did you eat? Give grams, a serving size, or a container size."
-    CoachClarification.food -> "What food did you eat?"
-    CoachClarification.day -> "Which day should this be recorded on?"
-    CoachClarification.meal -> "Which meal do you mean?"
-    CoachClarification.workout -> "Which workout do you mean?"
-    CoachClarification.confirm -> "Remove this whole meal?"
+@get:StringRes private val CoachClarification.question: Int get() = when (this) {
+    CoachClarification.portion -> R.string.ask_portion
+    CoachClarification.food -> R.string.ask_food
+    CoachClarification.day -> R.string.ask_day
+    CoachClarification.meal -> R.string.ask_meal
+    CoachClarification.workout -> R.string.ask_workout
+    CoachClarification.confirm -> R.string.ask_confirm
 }

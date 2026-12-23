@@ -6,6 +6,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.yakov103.mivu.TestResources
 
 class MorningReminderTest {
     private val zone = ZoneId.of("Europe/Berlin")
@@ -29,12 +30,12 @@ class MorningReminderTest {
     }
 
     @Test fun greetingFollowsTheHour() {
-        assertEquals("Good evening", greeting(4))
-        assertEquals("Good morning", greeting(5))
-        assertEquals("Good morning", greeting(11))
-        assertEquals("Good afternoon", greeting(12))
-        assertEquals("Good afternoon", greeting(17))
-        assertEquals("Good evening", greeting(18))
-        assertEquals("Good evening", greeting(0))
+        assertEquals("Good evening", TestResources.english.getString(greeting(4)))
+        assertEquals("Good morning", TestResources.english.getString(greeting(5)))
+        assertEquals("Good morning", TestResources.english.getString(greeting(11)))
+        assertEquals("Good afternoon", TestResources.english.getString(greeting(12)))
+        assertEquals("Good afternoon", TestResources.english.getString(greeting(17)))
+        assertEquals("Good evening", TestResources.english.getString(greeting(18)))
+        assertEquals("Good evening", TestResources.english.getString(greeting(0)))
     }
 }

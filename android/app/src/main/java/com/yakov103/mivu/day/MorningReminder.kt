@@ -14,14 +14,16 @@ import androidx.core.app.NotificationManagerCompat
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.DiaryRepository
 import java.time.ZonedDateTime
+import androidx.annotation.StringRes
 
 // Port of ios/Mivu/Diary/DaySettingsSection.swift MorningReminder and MorningCheckInCard.greeting.
 
 /** iOS check-in greeting for the hour of the day. */
-fun greeting(hour: Int): String = when (hour) {
-    in 5..11 -> "Good morning"
-    in 12..17 -> "Good afternoon"
-    else -> "Good evening"
+@StringRes
+fun greeting(hour: Int): Int = when (hour) {
+    in 5..11 -> R.string.checkin_good_morning
+    in 12..17 -> R.string.checkin_good_afternoon
+    else -> R.string.checkin_good_evening
 }
 
 /** The optional daily morning notification, off until the person turns it on in Settings. */
@@ -61,13 +63,13 @@ object MorningReminder {
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = NotificationManagerCompat.from(context)
         manager.createNotificationChannel(
-            NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT).setName("Morning check-in").build())
+            NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT).setName(context.getString(R.string.morning_check_in)).build())
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
         val open = PendingIntent.getActivity(context, REQUEST, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_pip)
-            .setContentTitle("Good morning")
-            .setContentText("Log your weight or breakfast.")
+            .setContentTitle(context.getString(R.string.checkin_good_morning))
+            .setContentText(context.getString(R.string.checkin_notification_text))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

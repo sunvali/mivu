@@ -34,7 +34,7 @@ class PipStickerProviderTest {
                 c.moveToNext()
                 assertEquals("${it.id}.webp", c.getString(0))
                 assertTrue(c.getString(1).split(",").size in 1..3)
-                assertEquals(it.accessibilityText, c.getString(2))
+                assertEquals(context.getString(it.accessibilityText), c.getString(2))
             }
         }
     }

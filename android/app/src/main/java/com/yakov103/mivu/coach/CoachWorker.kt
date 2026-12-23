@@ -49,7 +49,7 @@ class CoachWorker(
     private val sleep: suspend (Long) -> Unit = { delay(it) },
     private val scope: CoroutineScope,
     /** Ends a turn the engine left running after a failure (iOS `settle`); a seam for tests. */
-    private val settle: (DiaryDatabase, UUID, Throwable) -> Unit = DiaryDatabase::settleCoachTurn,
+    private val settle: (DiaryDatabase, UUID, Throwable) -> Unit = { db, id, error -> db.settleCoachTurn(id, error, repository.context.resources) },
     /** Queues a model switch the person asked for in chat (the engine's `set_model` tool) and returns its result. */
     private val chooseModel: suspend (String) -> String = { """{"changed":false,"reason":"unavailable"}""" },
     /** What Pip noticed today in one profile's diary, already in words. */
@@ -140,7 +140,7 @@ class CoachWorker(
                 try {
                     val infer = bind()
                     started = true
-                    CoachEngine(db, { input, tools -> resilient(infer, input, tools) }, prepareImages, chooseModel, { pipNotice(db, profileID) }) { _activity.value = turnID to it }.run(turnID)
+                    CoachEngine(db, repository.context.resources, { input, tools -> resilient(infer, input, tools) }, prepareImages, chooseModel, { pipNotice(db, profileID) }) { _activity.value = turnID to it }.run(turnID)
                     completed = true
                 } catch (e: CancellationException) {
                     throw e

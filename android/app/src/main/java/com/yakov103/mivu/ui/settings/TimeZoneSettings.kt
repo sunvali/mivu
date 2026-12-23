@@ -33,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -46,6 +47,7 @@ import com.yakov103.mivu.diary.TimeZoneMode
 import com.yakov103.mivu.diary.TimeZoneSync
 import com.yakov103.mivu.diary.TimeZoneView
 import com.yakov103.mivu.diary.zoneOrNull
+import com.yakov103.mivu.locale
 import com.yakov103.mivu.ui.DialogSystemBarIcons
 import com.yakov103.mivu.ui.today.WhiteCard
 import java.text.Collator
@@ -67,7 +69,7 @@ internal fun TimeZoneSettings(view: TimeZoneView, onAutomatic: (Boolean) -> Unit
             SettingsRow(stringResource(R.string.time_zone_title), R.drawable.ic_schedule,
                 modifier = Modifier.testTag("timeZoneRow").then(if (automatic) Modifier.alpha(0.6f).semantics { disabled() } else Modifier),
                 onClick = onOpenPicker.takeUnless { automatic }) {
-                Text(TimeZoneSync.city(view.profileZone), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(TimeZoneSync.city(view.profileZone, LocalResources.current.locale), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -96,7 +98,8 @@ internal fun utcOffset(seconds: Int): String {
 @Composable
 internal fun TimeZonePicker(selected: String?, onChoose: (String) -> Unit, onBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    val all = remember { timeZoneEntries(Instant.now()) }
+    val locale = LocalResources.current.locale
+    val all = remember(locale) { timeZoneEntries(Instant.now(), locale) }
     DialogSystemBarIcons()
     val current = remember(selected) { selected?.let { TimeZone.getCanonicalID(it) ?: it } }
     Scaffold(

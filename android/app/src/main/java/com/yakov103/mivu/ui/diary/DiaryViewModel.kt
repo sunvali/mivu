@@ -40,11 +40,11 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.content.res.Resources
+import com.yakov103.mivu.R
+import com.yakov103.mivu.locale
 
-// Port of iOS DiaryWeek (DiaryWeekStrip.swift) and HistoryView's week and day loading. Dates are diary-day labels:
-// the formats are English, as iOS's en_US formatter, because the MVP is English-only.
-
-private val English = Locale.US
+// Port of iOS DiaryWeek (DiaryWeekStrip.swift) and HistoryView's week and day loading.
 
 /** The seven dates of the week holding [date], starting on [firstDay]. */
 internal fun weekDates(date: LocalDate, firstDay: DayOfWeek): List<LocalDate> {
@@ -66,14 +66,15 @@ internal fun shiftedSelection(selected: LocalDate, from: LocalDate, to: LocalDat
 internal fun DiaryDaySummary.status(activeDayID: UUID?): DayStatus? = dayStatus(days, activeDayID, savedMealCount > 0)
 
 /** iOS `pillLabel`: "Monday 12 October, Open, 2 meals", or ", nothing logged" when the date has no record. */
-internal fun pillLabel(date: LocalDate, summary: DiaryDaySummary?, activeDayID: UUID?): String {
-    val name = date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", English))
-    val status = summary?.status(activeDayID) ?: return "$name, nothing logged"
+internal fun pillLabel(resources: Resources, date: LocalDate, summary: DiaryDaySummary?, activeDayID: UUID?): String {
+    val name = date.format(DateTimeFormatter.ofPattern(resources.getString(R.string.diary_date_spoken), resources.locale))
+    val status = summary?.status(activeDayID) ?: return resources.getString(R.string.diary_day_nothing_logged, name)
     val meals = summary.mealCount
-    return "$name, ${status.name}, $meals ${if (meals == 1) "meal" else "meals"}"
+    return resources.getQuantityString(R.plurals.diary_day_pill, meals, name, resources.getString(status.title), meals)
 }
 
-internal fun dayTitle(date: LocalDate): String = date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", English))
+internal fun dayTitle(resources: Resources, date: LocalDate): String =
+    date.format(DateTimeFormatter.ofPattern(resources.getString(R.string.diary_date_title), resources.locale))
 
 data class DiaryUiState(
     val selected: LocalDate,
@@ -101,6 +102,7 @@ class DiaryViewModel(
     private val calendarToday: (ZoneId) -> LocalDate = { LocalDate.now(it) },
     val firstDay: DayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek,
 ) : ViewModel() {
+    private val resources get() = repository.context.resources
     private val selection = MutableStateFlow<LocalDate?>(null)
     private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val _state = MutableStateFlow<DiaryUiState?>(null)
@@ -132,10 +134,10 @@ class DiaryViewModel(
                 } catch (e: CancellationException) {
                     throw e // a newer selection or change superseded this load; it is not a failure
                 } catch (e: Exception) {
-                    _state.value?.copy(error = "Could not load this week. ${failureMessage(e)}") ?: withContext(Dispatchers.IO) {
+                    _state.value?.copy(error = resources.getString(R.string.diary_load_week_failed, failureMessage(resources, e))) ?: withContext(Dispatchers.IO) {
                         val zone = runCatching { ZoneId.of(repository.database(profileID).head().profile.timeZoneID) }.getOrDefault(ZoneId.systemDefault())
                         val today = calendarToday(zone)
-                        DiaryUiState(date ?: today, today, null, null, emptyList(), null, failureMessage(e))
+                        DiaryUiState(date ?: today, today, null, null, emptyList(), null, failureMessage(resources, e))
                     }
                 }
                 if (selection.value == date) _state.value = loaded
@@ -169,7 +171,7 @@ class DiaryViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _messages.send("Could not complete action. ${failureMessage(e)}")
+                _messages.send(resources.getString(R.string.could_not_complete_action, failureMessage(resources, e)))
             } finally {
                 skipping = false
             }
@@ -184,7 +186,7 @@ class DiaryViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _messages.send("Could not complete action. ${failureMessage(e)}")
+                _messages.send(resources.getString(R.string.could_not_complete_action, failureMessage(resources, e)))
             }
         }
     }

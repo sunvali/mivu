@@ -1,5 +1,6 @@
 package com.yakov103.mivu.progress
 
+import com.yakov103.mivu.TestResources
 import com.yakov103.mivu.coach.CoachDailyProgress
 import com.yakov103.mivu.coach.CoachProgress
 import com.yakov103.mivu.coach.CoachWeightReference
@@ -13,14 +14,14 @@ import com.yakov103.mivu.diary.WeightEntry
 import com.yakov103.mivu.progress.ProgressCalendarDot.Logged
 import com.yakov103.mivu.progress.ProgressCalendarDot.NoLog
 import com.yakov103.mivu.progress.ProgressCalendarDot.Outside
-import java.time.LocalDate
-import java.time.ZoneOffset
-import java.util.UUID
-import kotlin.math.pow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.UUID
+import kotlin.math.pow
 
 /** Port of ios/MivuTests/ProgressInsightsTests.swift: the same synthetic numbers and expected values. */
 class ProgressInsightsTest {
@@ -123,12 +124,12 @@ class ProgressInsightsTest {
 
     @Test fun winsPreferProteinRunThenLoggingThenWeighIns() {
         val days = (0 until 6).map { day(label(it), 2000.0, protein = if (it >= 2) 150.0 else 80.0, proteinTarget = 140.0) }
-        assertEquals(listOf("protein-run", "logged-days", "weigh-ins"), ProgressInsights.wins(days, 5).map { it.id })
-        assertEquals("Protein goal 4 days running", ProgressInsights.wins(days, 5).first().title)
+        assertEquals(listOf("protein-run", "logged-days", "weigh-ins"), ProgressInsights.wins(TestResources.english, days, 5).map { it.id })
+        assertEquals("Protein goal 4 days running", ProgressInsights.wins(TestResources.english, days, 5).first().title)
     }
 
     @Test fun noWinsWhenNothingQualifies() {
-        assertTrue(ProgressInsights.wins(listOf(day(label(0), 2000.0)), 0).isEmpty())
+        assertTrue(ProgressInsights.wins(TestResources.english, listOf(day(label(0), 2000.0)), 0).isEmpty())
     }
 
     // Buckets
@@ -193,7 +194,7 @@ class ProgressInsightsTest {
     @Test fun proteinStreakIgnoresTodayWhileItIsUnfinished() {
         val days = (0 until 5).map { day(label(it), 2000.0, protein = 150.0, proteinTarget = 140.0) } +
             day(label(5), 600.0, protein = 30.0, proteinTarget = 140.0)
-        assertEquals("Protein goal 5 days running", ProgressInsights.wins(days, 0, today = label(5)).first().title)
+        assertEquals("Protein goal 5 days running", ProgressInsights.wins(TestResources.english, days, 0, today = label(5)).first().title)
     }
 
     private val weekly = WeightProgress(label(29), null, 0, null, null, PlateauReadiness.InsufficientData)
@@ -216,48 +217,48 @@ class ProgressInsightsTest {
         val weights = (0 until 30).filter { it % 2 == 0 }.map { weight(label(it), if (it < 24) 80 - 0.06 * it else 78.9) }
         val snapshot = ProgressSnapshot(progress(days, weights), ProgressRange.Week, "UTC", label(29))
         assertEquals(ProgressHeadline.OnTrack, snapshot.headline)
-        assertTrue(snapshot.shortEvidence, snapshot.shortEvidence.startsWith("Down") && snapshot.shortEvidence.endsWith("kg in 30 days"))
+        assertTrue(snapshot.shortEvidence(TestResources.english), snapshot.shortEvidence(TestResources.english).startsWith("Down") && snapshot.shortEvidence(TestResources.english).endsWith("kg in 30 days"))
     }
 
     // Plain language
 
     @Test fun dayResultsReadInPlainWords() {
-        assertEquals("2,100 kcal · on target", ProgressInsights.plainResult(day("2026-10-20", 2100.0)))
-        assertEquals("2,420 kcal · 320 over", ProgressInsights.plainResult(day("2026-10-20", 2420.0)))
-        assertEquals("1,550 kcal · 550 under", ProgressInsights.plainResult(day("2026-10-20", 1550.0)))
-        assertEquals("No log", ProgressInsights.plainResult(day("2026-10-20", null)))
-        assertEquals("1,800 kcal", ProgressInsights.plainResult(day("2026-10-20", 1800.0, target = null)))
+        assertEquals("2,100 kcal · on target", ProgressInsights.plainResult(TestResources.english, day("2026-10-20", 2100.0)))
+        assertEquals("2,420 kcal · 320 over", ProgressInsights.plainResult(TestResources.english, day("2026-10-20", 2420.0)))
+        assertEquals("1,550 kcal · 550 under", ProgressInsights.plainResult(TestResources.english, day("2026-10-20", 1550.0)))
+        assertEquals("No log", ProgressInsights.plainResult(TestResources.english, day("2026-10-20", null)))
+        assertEquals("1,800 kcal", ProgressInsights.plainResult(TestResources.english, day("2026-10-20", 1800.0, target = null)))
     }
 
     @Test fun goalGapReadsInPlainWords() {
-        assertEquals("on target", ProgressInsights.plainGap(2296.0, 2100.0))
-        assertEquals("400 over", ProgressInsights.plainGap(2500.0, 2100.0))
-        assertEquals("400 under", ProgressInsights.plainGap(1700.0, 2100.0))
+        assertEquals("on target", ProgressInsights.plainGap(TestResources.english, 2296.0, 2100.0))
+        assertEquals("400 over", ProgressInsights.plainGap(TestResources.english, 2500.0, 2100.0))
+        assertEquals("400 under", ProgressInsights.plainGap(TestResources.english, 1700.0, 2100.0))
     }
 
     @Test fun shortEvidenceIsOneShortLine() {
         val days = listOf(day("2026-10-21", 2100.0), day("2026-10-22", 2150.0), day("2026-10-23", 3000.0))
         val progress = progress(days, emptyList(), weekly.copy(endLocalDate = "2026-10-23"))
-        assertEquals("2 of 3 days near your target", ProgressSnapshot(progress, ProgressRange.Week, "UTC", "2026-10-23").shortEvidence)
+        assertEquals("2 of 3 days near your target", ProgressSnapshot(progress, ProgressRange.Week, "UTC", "2026-10-23").shortEvidence(TestResources.english))
     }
 
     @Test fun macroLinesReadInPlainWords() {
-        assertEquals("215 g a day · 75 g over goal", ProgressInsights.plainMacro(215.0, 140.0))
-        assertEquals("100 g a day · 40 g under goal", ProgressInsights.plainMacro(100.0, 140.0))
-        assertEquals("145 g a day · on goal", ProgressInsights.plainMacro(145.0, 140.0))
-        assertEquals("No complete days", ProgressInsights.plainMacro(null, 140.0))
-        assertEquals("80 g a day", ProgressInsights.plainMacro(80.0, null))
+        assertEquals("215 g a day · 75 g over goal", ProgressInsights.plainMacro(TestResources.english, 215.0, 140.0))
+        assertEquals("100 g a day · 40 g under goal", ProgressInsights.plainMacro(TestResources.english, 100.0, 140.0))
+        assertEquals("145 g a day · on goal", ProgressInsights.plainMacro(TestResources.english, 145.0, 140.0))
+        assertEquals("No complete days", ProgressInsights.plainMacro(TestResources.english, null, 140.0))
+        assertEquals("80 g a day", ProgressInsights.plainMacro(TestResources.english, 80.0, null))
     }
 
     @Test fun calendarRowsAreWeeksOfDotsThenMonthsOfCounts() {
         // Thu 2026-10-15 … Wed 2026-10-21: one partial week and the start of the next, newest first.
         val days = range("2026-10-21", 7) { if (it == 2) null else 2100.0 }
-        val weeks = ProgressInsights.calendarRows(days, ProgressRange.Week)
+        val weeks = ProgressInsights.calendarRows(TestResources.english, days, ProgressRange.Week)
         assertEquals(listOf("Oct 19 – 25", "Oct 12 – 18"), weeks.map { it.title })
         val near = Logged(ProgressBand.Near)
         assertEquals(listOf(Outside, Outside, Outside, near, near, near, near), weeks[1].dots)
         assertTrue(weeks[0].dots?.take(3) == listOf(NoLog, near, near) && weeks[0].logged == 2 && weeks[0].total == 3)
-        val months = ProgressInsights.calendarRows(range("2026-10-21", 91), ProgressRange.Quarter)
+        val months = ProgressInsights.calendarRows(TestResources.english, range("2026-10-21", 91), ProgressRange.Quarter)
         assertTrue(months.first().title == "October 2026" && months.first().dots == null && months.first().total == 21)
     }
 

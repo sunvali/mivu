@@ -1,5 +1,10 @@
 package com.yakov103.mivu.ui.coach
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalResources
+import com.yakov103.mivu.locale
+import android.content.res.Resources
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,7 +65,6 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -77,7 +81,7 @@ class CoachHistoryModel(private val load: suspend (date: String?, before: CoachD
         val page: CoachDayPage? = null,
         val dateFilter: String? = null,
         val isLoading: Boolean = false,
-        val errorMessage: String? = null,
+        @StringRes val errorMessage: Int? = null,
     )
 
     private val _state = MutableStateFlow(State())
@@ -112,7 +116,7 @@ class CoachHistoryModel(private val load: suspend (date: String?, before: CoachD
             throw e
         } catch (_: Exception) {
             if (generation == operation && _state.value.dateFilter == filter) {
-                _state.update { it.copy(errorMessage = "Chat history is unavailable. Try again.") }
+                _state.update { it.copy(errorMessage = R.string.coach_history_unavailable) }
             }
         } finally {
             if (generation == operation) _state.update { it.copy(isLoading = false) }
@@ -134,12 +138,12 @@ fun CoachHistoryScreen(model: CoachViewModel, zone: ZoneId, onOpen: (CoachSeekTa
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Chat history", Modifier.semantics { heading() }) },
+                title = { Text(stringResource(R.string.chat_history), Modifier.semantics { heading() }) },
                 navigationIcon = {
-                    IconButton(onClose) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Navigate up") }
+                    IconButton(onClose) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.navigate_up)) }
                 },
                 actions = {
-                    IconButton({ choosing = true }) { Icon(painterResource(R.drawable.ic_calendar), contentDescription = "Choose date") }
+                    IconButton({ choosing = true }) { Icon(painterResource(R.drawable.ic_calendar), contentDescription = stringResource(R.string.choose_date)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -149,9 +153,10 @@ fun CoachHistoryScreen(model: CoachViewModel, zone: ZoneId, onOpen: (CoachSeekTa
         LazyColumn(Modifier.fillMaxSize().padding(padding).testTag("coachHistoryList")) {
             state.dateFilter?.let { date ->
                 item {
-                    ListItem(headlineContent = { Text("Selected date") }, trailingContent = { Text(CoachReplyLines.dayTitle(date, zone.id)) })
+                    ListItem(headlineContent = { Text(stringResource(R.string.coach_selected_date)) },
+                        trailingContent = { Text(CoachReplyLines.dayTitle(LocalResources.current, date, zone.id)) })
                     TextButton({ scope.launch { history.show() } }, Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp)) {
-                        Text("Show all chat history")
+                        Text(stringResource(R.string.coach_history_show_all))
                     }
                     HorizontalDivider()
                 }
@@ -159,21 +164,22 @@ fun CoachHistoryScreen(model: CoachViewModel, zone: ZoneId, onOpen: (CoachSeekTa
             val page = state.page
             when {
                 state.errorMessage != null -> item {
-                    Message("History unavailable", state.errorMessage!!) {
-                        TextButton({ scope.launch { history.show(state.dateFilter) } }, Modifier.heightIn(min = 48.dp)) { Text("Try again") }
+                    Message(stringResource(R.string.coach_history_unavailable_title), stringResource(state.errorMessage!!)) {
+                        TextButton({ scope.launch { history.show(state.dateFilter) } }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.try_again)) }
                     }
                 }
                 state.isLoading && page == null -> item {
                     Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         CircularProgressIndicator()
-                        Text("Loading chat history", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.coach_history_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 page?.segments?.isEmpty() == true -> item {
                     val date = state.dateFilter
-                    Message(if (date == null) "No saved chat" else "No chat for this date",
-                        date?.let { "No saved conversation is labeled ${CoachReplyLines.dayTitle(it, zone.id)}." } ?: "Your saved conversations will appear here.")
+                    Message(stringResource(if (date == null) R.string.coach_history_empty else R.string.coach_history_empty_date),
+                        date?.let { stringResource(R.string.coach_history_empty_date_detail, CoachReplyLines.dayTitle(LocalResources.current, it, zone.id)) }
+                            ?: stringResource(R.string.coach_history_empty_detail))
                 }
             }
             items(page?.segments.orEmpty(), key = { it.segmentID }) { row ->
@@ -182,7 +188,7 @@ fun CoachHistoryScreen(model: CoachViewModel, zone: ZoneId, onOpen: (CoachSeekTa
             }
             if (page?.hasMore == true) item {
                 OutlinedButton({ scope.launch { history.earlier() } }, Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 48.dp),
-                    enabled = !state.isLoading) { Text("Earlier conversations") }
+                    enabled = !state.isLoading) { Text(stringResource(R.string.coach_history_earlier)) }
             }
         }
     }
@@ -194,12 +200,13 @@ fun CoachHistoryScreen(model: CoachViewModel, zone: ZoneId, onOpen: (CoachSeekTa
 
 @Composable
 private fun Row(row: CoachSegmentSummary, zone: ZoneId, onClick: () -> Unit) {
+    val resources = LocalResources.current
     Column(
-        Modifier.fillMaxWidth().clickable(onClickLabel = "Open conversation", role = Role.Button, onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.coach_history_open), role = Role.Button, onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(CoachReplyLines.dayTitle(row.displayLocalDate, zone.id), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(captureLabel(row), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(CoachReplyLines.dayTitle(resources, row.displayLocalDate, zone.id), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(captureLabel(resources, row), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(row.preview, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -218,13 +225,13 @@ private fun Message(title: String, description: String, action: @Composable () -
 }
 
 /** "8:12 AM", or "8:12 AM · United Kingdom Time" when the first capture was in another zone than this device's (iOS captureLabel). */
-private fun captureLabel(row: CoachSegmentSummary): String {
+private fun captureLabel(resources: Resources, row: CoachSegmentSummary): String {
     val zone = runCatching { ZoneId.of(row.displayTimeZoneID) }.getOrDefault(ZoneOffset.UTC)
-    val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withZone(zone).format(row.firstCapturedAt)
+    val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(resources.locale).withZone(zone).format(row.firstCapturedAt)
     // The zone only matters when the chat happened somewhere other than here.
     return if (zone.normalized() == ZoneId.systemDefault().normalized()) time else time + " · " +
         // The generic short name, as iOS .shortGeneric (iOS says "UK Time").
-        TimeZoneFormat.getInstance(Locale.getDefault()).format(TimeZoneFormat.Style.GENERIC_SHORT, TimeZone.getTimeZone(zone.id),
+        TimeZoneFormat.getInstance(resources.locale).format(TimeZoneFormat.Style.GENERIC_SHORT, TimeZone.getTimeZone(zone.id),
             row.firstCapturedAt.toEpochMilli())
 }
 
@@ -237,15 +244,15 @@ private fun ChooseDate(zone: ZoneId, onDismiss: () -> Unit, onChoose: (String) -
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton({ picker.selectedDateMillis?.let { onChoose(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()) } },
-                enabled = picker.selectedDateMillis != null) { Text("Show date") }
+                enabled = picker.selectedDateMillis != null) { Text(stringResource(R.string.show_date)) }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     ) {
         // The note lives in the title slot: a sibling of DatePicker in the dialog draws over the title.
         DatePicker(picker, Modifier.weight(1f, fill = false), title = {
             Column(Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) {
-                Text("Conversation date")
-                Text("Choose the date shown in your conversation. Separate visits remain separate choices.",
+                Text(stringResource(R.string.coach_history_date_title))
+                Text(stringResource(R.string.coach_history_date_note),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         })

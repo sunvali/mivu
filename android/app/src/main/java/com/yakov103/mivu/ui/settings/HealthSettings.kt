@@ -114,8 +114,8 @@ private fun ConnectSheet(addToBudget: Boolean, onAddToBudget: (Boolean) -> Unit,
                 Switch(addToBudget, onCheckedChange = null)
             }
             Text(stringResource(R.string.health_credit_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onConnect, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("healthConnect")) { Text(stringResource(R.string.health_continue)) }
-            TextButton(onDismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = 8.dp)) { Text(stringResource(R.string.health_cancel)) }
+            Button(onConnect, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("healthConnect")) { Text(stringResource(R.string.setup_continue)) }
+            TextButton(onDismiss, Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = 8.dp)) { Text(stringResource(R.string.cancel)) }
         }
     }
 }

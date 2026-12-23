@@ -48,7 +48,7 @@ object SampleAnalyzer {
         if (items.isEmpty()) {
             val n = NutritionValues(95.0, 25.0, 0.5, 0.3)
             items = listOf(FoodItem(UUID.randomUUID(), "Apple (sample)", 1.0, "medium", n, NutritionProvenance.sample,
-                "Synthetic medium apple", true, listOf("kcal", "carbs", "protein", "fat").associateWith { NutritionProvenance.sample }, n))
+                "Synthetic medium apple", true, listOf("kcal", "carbs", "protein", "fat").associateWith { NutritionProvenance.sample }, n)) // not shown: stored, mapped when shown
         } else {
             val text = input.text.lowercase()
             val number = text.split(Regex("[^0-9.]")).firstNotNullOfOrNull { it.toDoubleOrNull() }

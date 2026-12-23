@@ -13,6 +13,7 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.edit
 import com.yakov103.mivu.R
+import com.yakov103.mivu.locale
 import com.yakov103.mivu.quick.QuickAction
 import com.yakov103.mivu.quick.quickIntent
 import java.text.NumberFormat
@@ -97,8 +98,9 @@ object CaloriesWidget {
             for (id in listOf(R.id.widget_set_target, R.id.widget_setup_body)) capText(context, id, 12f)
             if (snapshot == null) return@apply
             val target = snapshot.target
-            setTextViewText(R.id.widget_eaten, kcal(snapshot.eaten))
-            setTextViewText(R.id.widget_goal, target?.let { "of ${kcal(it)} kcal" } ?: "kcal recorded")
+            setTextViewText(R.id.widget_eaten, kcal(context, snapshot.eaten))
+            setTextViewText(R.id.widget_goal, target?.let { context.getString(R.string.of_kcal, kcal(context, it)) }
+                ?: context.getString(R.string.widget_kcal_recorded))
             setContentDescription(R.id.widget_figure, spokenCalories(context, snapshot))
             // As iOS, anything eaten shows at least a 6 dp sliver.
             val fraction = maxOf(snapshot.ringFraction, if (snapshot.eaten > 0) 6 / barDp.toDouble() else 0.0)
@@ -109,7 +111,7 @@ object CaloriesWidget {
         PendingIntent.getActivity(context, request, quickIntent(context, action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     // Swift `Int(value.rounded()).formatted()`: grouped whole kilocalories.
-    internal fun kcal(value: Double) = NumberFormat.getIntegerInstance().format(value.roundToLong())
+    internal fun kcal(context: Context, value: Double) = NumberFormat.getIntegerInstance(context.resources.locale).format(value.roundToLong())
 }
 
 /** Pip's line in [R.id.widget_line]. */
@@ -123,8 +125,8 @@ internal fun RemoteViews.capText(context: Context, view: Int, sp: Float) =
     setTextViewTextSize(view, TypedValue.COMPLEX_UNIT_DIP, sp * minOf(context.resources.configuration.fontScale, 1.15f))
 
 internal fun spokenCalories(context: Context, snapshot: WidgetSnapshot): String = snapshot.target
-    ?.let { context.getString(R.string.widget_calories_spoken, CaloriesWidget.kcal(snapshot.eaten), CaloriesWidget.kcal(it)) }
-    ?: context.getString(R.string.widget_calories_spoken_no_target, CaloriesWidget.kcal(snapshot.eaten))
+    ?.let { context.getString(R.string.widget_calories_spoken, CaloriesWidget.kcal(context, snapshot.eaten), CaloriesWidget.kcal(context, it)) }
+    ?: context.getString(R.string.widget_calories_spoken_no_target, CaloriesWidget.kcal(context, snapshot.eaten))
 
 /**
  * Every broadcast redraws both widgets: the system's own, the booked change, and a new clock or time zone, since Pip's day

@@ -2,6 +2,7 @@ package com.yakov103.mivu.ui.coach
 
 import com.yakov103.mivu.coach.CoachReplyLines
 import com.yakov103.mivu.R
+import com.yakov103.mivu.TestResources
 import com.yakov103.mivu.diary.CoachTurnState
 import java.util.Locale
 import org.junit.After
@@ -20,7 +21,7 @@ class PipLineTest {
                      processing: Boolean = false, withPhotos: Boolean = false, recovery: Boolean = false,
                      error: String? = null, turnState: CoachTurnState? = null, onDevice: Boolean = false, nanoMissing: Boolean = false,
                      notice: String? = null, chips: Boolean = false, tip: Boolean = false) =
-        PipLine.current(hour, mealsLogged, typing, connected, processing, withPhotos, recovery, error, turnState, onDevice, nanoMissing, chips, tip, notice)
+        PipLine.current(TestResources.english, hour, mealsLogged, typing, connected, processing, withPhotos, recovery, error, turnState, onDevice, nanoMissing, chips, tip, notice)
 
     @Test fun idleFollowsTheTimeOfDayUntilSomethingIsLogged() {
         assertEquals(PipLine.Say("Morning! What’s for breakfast?"), line(hour = 8))
@@ -71,19 +72,19 @@ class PipLineTest {
     }
 
     @Test fun chipNamesTheLoggingDayAndIntake() {
-        val today = coachDayChip("2026-10-24", "2026-10-24", kcal = 1240.0, kcalPartial = false, mealsLogged = true, goal = 2000.0)
+        val today = coachDayChip(TestResources.english, "2026-10-24", "2026-10-24", kcal = 1240.0, kcalPartial = false, mealsLogged = true, goal = 2000.0)
         assertEquals("Today · 1,240 / 2,000 kcal", today.text)
         assertEquals("Logging to today, 1,240 of 2,000 kcal", today.spoken)
         assertEquals("Yesterday · 1,240 kcal",
-            coachDayChip("2026-10-23", "2026-10-24", kcal = 1240.0, kcalPartial = false, mealsLogged = true, goal = null).text)
-        assertEquals("Other days use the device's date style", CoachReplyLines.dayLabel("2027-01-21", "2026-10-24") + " · 0 / 2,000 kcal",
-            coachDayChip("2027-01-21", "2026-10-24", kcal = null, kcalPartial = false, mealsLogged = false, goal = 2000.0).text)
+            coachDayChip(TestResources.english, "2026-10-23", "2026-10-24", kcal = 1240.0, kcalPartial = false, mealsLogged = true, goal = null).text)
+        assertEquals("Other days use the device's date style", CoachReplyLines.dayLabel(TestResources.english, "2027-01-21", "2026-10-24") + " · 0 / 2,000 kcal",
+            coachDayChip(TestResources.english, "2027-01-21", "2026-10-24", kcal = null, kcalPartial = false, mealsLogged = false, goal = 2000.0).text)
         assertEquals("Unknown intake stays visible instead of reading as zero", "Today · — / 2,000 kcal",
-            coachDayChip("2026-10-24", "2026-10-24", kcal = null, kcalPartial = true, mealsLogged = true, goal = 2000.0).text)
+            coachDayChip(TestResources.english, "2026-10-24", "2026-10-24", kcal = null, kcalPartial = true, mealsLogged = true, goal = 2000.0).text)
     }
 
     @Test fun foodWithoutCaloriesMakesTheChipALowerBound() {
-        val chip = coachDayChip("2026-10-24", "2026-10-24", kcal = 400.0, kcalPartial = true, mealsLogged = true, goal = 2000.0)
+        val chip = coachDayChip(TestResources.english, "2026-10-24", "2026-10-24", kcal = 400.0, kcalPartial = true, mealsLogged = true, goal = 2000.0)
         assertEquals("Today · 400+ / 2,000 kcal", chip.text)
         assertEquals("Logging to today, at least 400 of 2,000 kcal", chip.spoken)
     }

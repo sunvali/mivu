@@ -40,7 +40,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -50,13 +53,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.yakov103.mivu.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private const val SENT = "Thanks! Your report is on its way."
-private const val FAILED = "Couldn't send. Check your connection and try again."
 
 /** Opens [intent], false when no app handles it. */
 internal fun Context.tryStart(intent: Intent) = try { startActivity(intent); true } catch (_: ActivityNotFoundException) { false }
@@ -75,17 +76,18 @@ fun FeedbackScreen(
     openMail: ((Intent) -> Boolean)? = null,
 ) {
     val app = LocalContext.current
+    val resources = LocalResources.current
     val form = remember { FeedbackForm(kind, context, FeedbackDiagnostics.current(app), send) }
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    val mail = { report: FeedbackReport? -> report?.let { form.mailOpened((openMail ?: app::tryStart)(it.mail().intent())) } }
+    val mail = { report: FeedbackReport? -> report?.let { form.mailOpened((openMail ?: app::tryStart)(it.mail(resources).intent())) } }
     LaunchedEffect(form.phase) {
         if (form.phase == FeedbackPhase.Sent) { delay(1_500); onBack() }
     }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Send feedback", Modifier.semantics { heading() }) },
+                title = { Text(stringResource(R.string.feedback_title), Modifier.semantics { heading() }) },
                 navigationIcon = { BackButton(onBack) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -96,27 +98,30 @@ fun FeedbackScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val status = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     when (form.phase) {
-                        FeedbackPhase.Sent -> Text(SENT, status.testTag("feedbackSent").heightIn(min = 48.dp), color = MaterialTheme.colorScheme.primary,
+                        FeedbackPhase.Sent -> Text(stringResource(R.string.feedback_sent), status.testTag("feedbackSent").heightIn(min = 48.dp), color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                         else -> {
-                            if (form.phase == FeedbackPhase.Failed) Text(FAILED, status.testTag("feedbackError"), color = MaterialTheme.colorScheme.error,
+                            if (form.phase == FeedbackPhase.Failed) Text(stringResource(R.string.feedback_failed), status.testTag("feedbackError"), color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                             if (form.phase == FeedbackPhase.MailUnavailable) {
-                                Text("No email app was found.", status, style = MaterialTheme.typography.bodyMedium)
-                                Text("Email us at ${MivuLinks.REPORT_EMAIL}", Modifier.testTag("feedbackAddress"), style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(R.string.feedback_no_mail), status, style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(R.string.feedback_email_us, MivuLinks.REPORT_EMAIL), Modifier.testTag("feedbackAddress"), style = MaterialTheme.typography.bodyMedium)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TextButton({ scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Mivu address", MivuLinks.REPORT_EMAIL))) } },
-                                        Modifier.heightIn(min = 48.dp).testTag("feedbackCopyAddress")) { Text("Copy address") }
-                                    TextButton({ form.report?.let { app.tryStart(it.mail().shareIntent()) } }, Modifier.heightIn(min = 48.dp).testTag("feedbackShare")) { Text("Share") }
+                                    TextButton({
+                                        val label = resources.getString(R.string.mivu_address)
+                                        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, MivuLinks.REPORT_EMAIL))) }
+                                    },
+                                        Modifier.heightIn(min = 48.dp).testTag("feedbackCopyAddress")) { Text(stringResource(R.string.copy_address)) }
+                                    TextButton({ form.report?.let { app.tryStart(it.mail(resources).shareIntent(resources)) } }, Modifier.heightIn(min = 48.dp).testTag("feedbackShare")) { Text(stringResource(R.string.share)) }
                                 }
                             }
                             Button({ scope.launch { form.submit() } }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("feedbackSend"), enabled = form.canSend) {
                                 if (form.phase == FeedbackPhase.Sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp,
                                     color = MaterialTheme.colorScheme.onPrimary)
-                                Text(if (form.phase == FeedbackPhase.Failed) "Try again" else "Send", Modifier.padding(start = 8.dp))
+                                Text(stringResource(if (form.phase == FeedbackPhase.Failed) R.string.try_again else R.string.send), Modifier.padding(start = 8.dp))
                             }
                             if (form.phase == FeedbackPhase.Failed) TextButton({ mail(form.report) }, Modifier.heightIn(min = 48.dp).testTag("feedbackEmailFallback")) {
-                                Text("Send by email instead")
+                                Text(stringResource(R.string.feedback_by_email))
                             }
                         }
                     }
@@ -130,23 +135,24 @@ fun FeedbackScreen(
             // Chips wrap, so the three choices stay whole at the largest text size.
             FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FeedbackKind.entries.forEach { option ->
-                    FilterChip(option == form.kind, { form.kind = option }, { Text(option.title) },
-                        Modifier.heightIn(min = 48.dp).semantics { role = Role.RadioButton }.testTag("feedbackKind${option.title}"))
+                    FilterChip(option == form.kind, { form.kind = option }, { Text(stringResource(option.title)) },
+                        Modifier.heightIn(min = 48.dp).semantics { role = Role.RadioButton }.testTag("feedbackKind${option.name}"))
                 }
             }
             OutlinedTextField(form.message, { form.message = it }, Modifier.fillMaxWidth().testTag("feedbackMessage"), minLines = 5, maxLines = 10,
-                label = { Text("Message") }, placeholder = { Text(form.kind.prompt) }, isError = form.overLimit,
+                label = { Text(stringResource(R.string.feedback_message)) }, placeholder = { Text(stringResource(form.kind.prompt)) }, isError = form.overLimit,
                 supportingText = if (form.count > FeedbackReport.MESSAGE_LIMIT - 400) {
-                    { Text("${form.count} of ${FeedbackReport.MESSAGE_LIMIT} characters", Modifier.testTag("feedbackCount")) }
+                    { Text(pluralStringResource(R.plurals.feedback_count, FeedbackReport.MESSAGE_LIMIT, form.count, FeedbackReport.MESSAGE_LIMIT),
+                        Modifier.testTag("feedbackCount")) }
                 } else null)
             OutlinedTextField(form.email, { form.email = it }, Modifier.fillMaxWidth().testTag("feedbackEmail"), singleLine = true,
-                label = { Text("Email (optional)") }, isError = form.emailInvalid,
+                label = { Text(stringResource(R.string.feedback_email)) }, isError = form.emailInvalid,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                supportingText = { Text(if (form.emailInvalid) "Enter a valid email address, or leave it empty." else "Add it if you'd like a reply.") })
-            GroupHeader("Included with your report")
+                supportingText = { Text(stringResource(if (form.emailInvalid) R.string.feedback_email_invalid else R.string.feedback_email_hint)) })
+            GroupHeader(stringResource(R.string.feedback_included))
             // The reassurance comes first, so it stays in view when large text pushes the details down.
-            Footnote("Your diary is never included.")
-            Text(form.includedLines.joinToString(" · "), Modifier.testTag("feedbackIncluded"), style = MaterialTheme.typography.bodyMedium,
+            Footnote(stringResource(R.string.feedback_no_diary))
+            Text(form.includedLines(resources).joinToString(" · "), Modifier.testTag("feedbackIncluded"), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

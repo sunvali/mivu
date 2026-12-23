@@ -10,6 +10,7 @@ import java.time.LocalDate
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import com.yakov103.mivu.TestResources
 
 class DiaryViewModelTest {
     private fun date(s: String) = LocalDate.parse(s)
@@ -40,10 +41,10 @@ class DiaryViewModelTest {
     }
 
     @Test fun pillLabelsFollowIos() {
-        assertEquals("Monday 12 October, Open, 2 meals", pillLabel(date("2026-10-12"), summary(2, 1), activeDayID = day.id))
-        assertEquals("Monday 12 October, Closed, 1 meal", pillLabel(date("2026-10-12"), summary(1, 1), activeDayID = null))
-        assertEquals("Monday 12 October, Skipped, 0 meals", pillLabel(date("2026-10-12"), summary(0, 0), activeDayID = null))
-        assertEquals("Monday 12 October, nothing logged", pillLabel(date("2026-10-12"), summary(0, 0, d = null), activeDayID = null))
-        assertEquals("Monday 12 October, nothing logged", pillLabel(date("2026-10-12"), null, activeDayID = null))
+        assertEquals("Monday 12 October, Open, 2 meals", pillLabel(TestResources.english, date("2026-10-12"), summary(2, 1), activeDayID = day.id))
+        assertEquals("Monday 12 October, Closed, 1 meal", pillLabel(TestResources.english, date("2026-10-12"), summary(1, 1), activeDayID = null))
+        assertEquals("Monday 12 October, Skipped, 0 meals", pillLabel(TestResources.english, date("2026-10-12"), summary(0, 0), activeDayID = null))
+        assertEquals("Monday 12 October, nothing logged", pillLabel(TestResources.english, date("2026-10-12"), summary(0, 0, d = null), activeDayID = null))
+        assertEquals("Monday 12 October, nothing logged", pillLabel(TestResources.english, date("2026-10-12"), null, activeDayID = null))
     }
 }

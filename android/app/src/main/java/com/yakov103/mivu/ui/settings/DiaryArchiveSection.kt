@@ -30,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -59,10 +61,6 @@ internal fun exportsDirectory(context: Context) = File(context.cacheDir, "export
 
 fun archiveFileName(): String = "Mivu-private-diary.json"
 
-private const val COULD_NOT_READ = "Could not read this diary archive. Your local diary is preserved."
-// iOS DiaryError.staleArchive (DiaryModels.swift).
-private const val STALE_ARCHIVE = "This backup conflicts with the diary or contains deleted meals. Keep both copies and choose how to recover."
-
 /** A decoded archive waiting for "Restore diary"; [spool] holds its photo bytes until it is applied or cancelled. */
 private class PendingRestore(val incoming: DiarySnapshot, val spool: PhotoSpool, val currentName: String)
 
@@ -86,9 +84,9 @@ fun DiaryArchiveSection(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val exports = remember { exportsDirectory(context) }
-    var working by remember { mutableStateOf<String?>(null) }
+    var working by remember { mutableStateOf<Int?>(null) }
     var exported by remember { mutableStateOf(false) }
-    var archiveError by remember { mutableStateOf<String?>(null) }
+    var archiveError by remember { mutableStateOf<Int?>(null) }
     var pendingExport by rememberSaveable { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<PendingRestore?>(null) }
 
@@ -102,7 +100,7 @@ fun DiaryArchiveSection(
         scope.launch {
             try {
                 if (uri != null && file != null) {
-                    working = "Saving export"
+                    working = R.string.export_saving
                     withContext(Dispatchers.IO) {
                         context.contentResolver.openOutputStream(uri, "wt")!!.use { out -> file.inputStream().use { it.copyTo(out) } }
                     }
@@ -110,7 +108,7 @@ fun DiaryArchiveSection(
                 }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                archiveError = "Export was not saved. Your local diary is preserved."
+                archiveError = R.string.export_not_saved
             } finally {
                 withContext(NonCancellable + Dispatchers.IO) { exports.deleteRecursively() }
                 working = null
@@ -119,7 +117,7 @@ fun DiaryArchiveSection(
     }
 
     fun export() {
-        working = "Preparing…"
+        working = R.string.export_working
         exported = false
         archiveError = null
         scope.launch {
@@ -148,7 +146,7 @@ fun DiaryArchiveSection(
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 withContext(NonCancellable + Dispatchers.IO) { exports.deleteRecursively() }
-                archiveError = "Could not prepare an export. Your local diary is preserved."
+                archiveError = R.string.export_not_prepared
             } finally {
                 working = null
             }
@@ -157,7 +155,7 @@ fun DiaryArchiveSection(
 
     val open = rememberLauncherForActivityResult(OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        working = "Reading archive"
+        working = R.string.export_reading
         exported = false
         archiveError = null
         scope.launch {
@@ -171,12 +169,12 @@ fun DiaryArchiveSection(
                 }
                 when {
                     currentProfile() != profileID -> Unit
-                    otherLocal -> archiveError = "This archive belongs to another local profile. Select that profile before restoring."
+                    otherLocal -> archiveError = R.string.export_other_profile
                     else -> { pending = PendingRestore(incoming, spool, currentName); kept = true }
                 }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                archiveError = COULD_NOT_READ
+                archiveError = R.string.export_unreadable
             } finally {
                 if (!kept) withContext(NonCancellable + Dispatchers.IO) { spool.close() }
                 working = null
@@ -186,7 +184,7 @@ fun DiaryArchiveSection(
 
     fun restore(chosen: PendingRestore) {
         pending = null
-        working = "Restoring diary"
+        working = R.string.export_restoring
         workScope.launch {
             try {
                 // As iOS: a diary selected meanwhile is never the one replaced.
@@ -199,8 +197,8 @@ fun DiaryArchiveSection(
                 imported?.let(onImported)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                // A stale or resurrecting archive is refused and the diary is unchanged.
-                archiveError = if (error is DiaryError.StaleArchive) STALE_ARCHIVE else COULD_NOT_READ
+                // A stale or resurrecting archive is refused and the diary is unchanged (iOS DiaryError.staleArchive).
+                archiveError = if (error is DiaryError.StaleArchive) R.string.export_stale else R.string.export_unreadable
             } finally {
                 withContext(NonCancellable + Dispatchers.IO) { chosen.spool.close() }
                 working = null
@@ -212,11 +210,11 @@ fun DiaryArchiveSection(
         WhiteCard {
             Column {
                 val busy = working != null
-                if (profileID != null) SettingsRow(exportOnly ?: "Export diary and photos", R.drawable.ic_arrow_upward, onClick = (::export).takeUnless { busy },
-                    trailing = { if (working == "Preparing…" || working == "Saving export") Progress(working!!) })
-                if (exportOnly == null) SettingsRow("Restore from diary archive", R.drawable.ic_history,
+                if (profileID != null) SettingsRow(exportOnly ?: stringResource(R.string.export_diary), R.drawable.ic_arrow_upward, onClick = (::export).takeUnless { busy },
+                    trailing = { if (working == R.string.export_working || working == R.string.export_saving) Progress(stringResource(working!!)) })
+                if (exportOnly == null) SettingsRow(stringResource(R.string.export_restore), R.drawable.ic_history,
                     onClick = { open.launch(arrayOf("application/json", "application/octet-stream")) }.takeUnless { busy },
-                    trailing = { if (working == "Reading archive" || working == "Restoring diary") Progress(working!!) })
+                    trailing = { if (working == R.string.export_reading || working == R.string.export_restoring) Progress(stringResource(working!!)) })
             }
         }
         if (exported) {
@@ -224,11 +222,11 @@ fun DiaryArchiveSection(
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_check_circle), contentDescription = null, Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.primary)
-                Text("Export saved", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.export_saved), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium)
             }
         }
         archiveError?.let {
-            Text(it, Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            Text(stringResource(it), Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
     }
@@ -238,16 +236,16 @@ fun DiaryArchiveSection(
         val meals = p.incoming.meals.size
         AlertDialog(
             onDismissRequest = { pending = null; scope.launch(Dispatchers.IO) { p.spool.close() } },
-            title = { Text("Restore $name?") },
+            title = { Text(stringResource(R.string.export_restore_title, name)) },
             text = {
-                Text(if (p.incoming.profile.id == profileID) "Replace ${p.currentName} with $name ($meals meals). Older or deleted records cannot overwrite newer changes."
-                    else "Import $name ($meals meals) as a separate private local diary. The selected profile is preserved.")
+                Text(if (p.incoming.profile.id == profileID) pluralStringResource(R.plurals.export_replace, meals, p.currentName, name, meals)
+                    else pluralStringResource(R.plurals.export_import, meals, name, meals))
             },
             confirmButton = {
-                TextButton({ restore(p) }, Modifier.heightIn(min = 48.dp)) { Text("Restore diary", color = MaterialTheme.colorScheme.error) }
+                TextButton({ restore(p) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.export_restore_confirm), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton({ pending = null; scope.launch(Dispatchers.IO) { p.spool.close() } }, Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+                TextButton({ pending = null; scope.launch(Dispatchers.IO) { p.spool.close() } }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) }
             },
         )
     }

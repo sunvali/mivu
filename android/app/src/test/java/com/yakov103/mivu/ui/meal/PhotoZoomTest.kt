@@ -2,6 +2,7 @@ package com.yakov103.mivu.ui.meal
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
+import com.yakov103.mivu.TestResources
 import com.yakov103.mivu.diary.PhotoRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -35,8 +36,8 @@ class PhotoZoomTest {
     }
 
     @Test fun timingIsShownOnlyWhenSet() {
-        assertEquals("Before eating", PhotoRole.before.timing)
-        assertEquals("After eating", PhotoRole.after.timing)
+        assertEquals("Before eating", TestResources.english.getString(PhotoRole.before.timing!!))
+        assertEquals("After eating", TestResources.english.getString(PhotoRole.after.timing!!))
         assertNull(PhotoRole.unspecified.timing)
     }
 }

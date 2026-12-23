@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.coach
 
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +67,7 @@ fun CoachReceiptCard(
     /** An Undo of this receipt is being written; the button waits for it, as iOS. */
     undoing: Boolean = false,
 ) {
-    val presentation = CoachReceiptPresentation(receipt, target)
+    val presentation = CoachReceiptPresentation(LocalResources.current, receipt, target)
     val large = isLargeText()
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface,
@@ -74,20 +75,20 @@ fun CoachReceiptCard(
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (undo != CoachUndoState.Undone) Icon(painterResource(R.drawable.ic_check_circle), null, Modifier.size(18.dp), tint = MivuTheme.colors.success)
-                Text(if (undo == CoachUndoState.Undone) "Undone" else presentation.committedStatus, style = MaterialTheme.typography.labelLarge,
+                Text(if (undo == CoachUndoState.Undone) stringResource(R.string.card_undone) else presentation.committedStatus, style = MaterialTheme.typography.labelLarge,
                     color = if (undo == CoachUndoState.Undone) secondary else MivuTheme.colors.success)
             }
             // One TalkBack stop: "Oatmeal with banana, 427 kcal".
-            val title = presentation.removedRecord ?: title(receipt)
+            val title = presentation.removedRecord ?: title(receipt) ?: stringResource(R.string.meal)
             val spoken = listOfNotNull(title, presentation.committedNutrition).joinToString(", ")
             Row(Modifier.clearAndSetSemantics { contentDescription = spoken }, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(title, Modifier.weight(1f).padding(bottom = 2.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 presentation.committedNutrition?.let { energy ->
-                    val kcal = energy.removeSuffix(" kcal")
+                    val kcal = presentation.committedKcal
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(kcal, style = MaterialTheme.typography.headlineSmall.tabular(), fontWeight = FontWeight.SemiBold,
+                        Text(kcal ?: energy, style = MaterialTheme.typography.headlineSmall.tabular(), fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary)
-                        if (kcal != energy) Text("kcal", Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.bodySmall, color = secondary)
+                        if (kcal != null) Text(stringResource(R.string.kcal_unit), Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.bodySmall, color = secondary)
                     }
                 }
             }
@@ -114,7 +115,7 @@ fun CoachReceiptCard(
                 ) {
                     Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("Review / Edit")
+                    Text(stringResource(R.string.card_review))
                 }
             }
             val undoButton = @Composable {
@@ -122,7 +123,7 @@ fun CoachReceiptCard(
                     contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
                     Icon(painterResource(R.drawable.ic_undo), null, Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("Undo")
+                    Text(stringResource(R.string.undo))
                 }
             }
             if (large) {
@@ -136,35 +137,37 @@ fun CoachReceiptCard(
     }
 }
 
-/** The receipt's foods, or "Meal" when it has none. */
-private fun title(receipt: CoachCommittedReceipt) = receipt.items.take(3).joinToString(", ") { it.name }.ifEmpty { "Meal" }
+/** The receipt's foods; null when it has none, and the card says "Meal". */
+private fun title(receipt: CoachCommittedReceipt) = receipt.items.take(3).joinToString(", ") { it.name }.ifEmpty { null }
 
 /** iOS CoachReceiptDisclosureStyle: the whole row toggles each dish's amount and calories. Marked foods and portions always show, as on iOS. */
 @Composable
 private fun Details(presentation: CoachReceiptPresentation) {
     val rows = presentation.itemRows
     val removed = stringResource(R.string.coach_food_removed)
+    val details = presentation.estimateLabel ?: stringResource(R.string.card_nutrition_details)
     // Today's plan only for a card of today's records; an earlier day's card stays in grams.
     val display = LocalPortions.current
     val plan = display.shown.takeIf { presentation.receipt.dayID.let { it != null && it == display.dayID } }
     val marked = plan != null || rows.any { it.checks.isNotEmpty() || it.removed }
     var opened by rememberSaveable(presentation.receipt.operationKey) { mutableStateOf(false) }
     val open = opened || marked
+    val expanded = stringResource(if (open) R.string.expanded else R.string.collapsed)
     Column(Modifier.animateContentSize()) {
-        if (marked) Text(presentation.estimateLabel ?: "Nutrition details", Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium)
+        if (marked) Text(details, Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium)
         else Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .clickable(role = Role.Button) { opened = !opened }
-                .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
+                .semantics { stateDescription = expanded },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(presentation.estimateLabel ?: "Nutrition details", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text(details, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             Icon(painterResource(R.drawable.ic_arrow_drop_down), null, Modifier.rotate(if (open) 0f else -90f),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (open) rows.forEach { row ->
             val counts = plan?.let { Portions.counts(row.groups, row.nutrition, it.sizes) }
-            val spoken = (listOf(row.name, row.amount, if (row.kcal == "—") "calories unknown" else row.kcal + " calories") + portionTexts(counts) +
+            val spoken = (listOf(row.name, row.amount, if (row.kcal == "—") stringResource(R.string.card_calories_unknown) else stringResource(R.string.card_calories, row.kcal)) + portionTexts(counts) +
                 row.checks.mapNotNull { check -> check.label?.let { stringResource(it) } } + listOfNotNull(removed.takeIf { row.removed })).joinToString(", ")
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).clearAndSetSemantics { contentDescription = spoken }.testTag("coachReceiptFood"),
                 verticalArrangement = Arrangement.spacedBy(2.dp)) {

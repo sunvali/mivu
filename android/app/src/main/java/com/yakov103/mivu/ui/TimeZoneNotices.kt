@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -36,6 +37,7 @@ import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.TimeZoneSwitch
 import com.yakov103.mivu.diary.TimeZoneSync
 import com.yakov103.mivu.diary.TimeZoneView
+import com.yakov103.mivu.locale
 import kotlinx.coroutines.delay
 
 /** iOS `timeZoneToast`: "Now on New York time" with "Keep Tel Aviv", for 6 seconds, 10 with a screen reader, or longer when the person asked Android for it. */
@@ -55,11 +57,11 @@ internal fun TimeZoneToast(notice: TimeZoneSwitch, onKeep: () -> Unit, onShown: 
             itemVerticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(painterResource(R.drawable.ic_language), contentDescription = null, tint = MaterialTheme.colorScheme.inversePrimary)
-                Text(stringResource(R.string.time_zone_now_on, TimeZoneSync.city(notice.to)),
+                Text(stringResource(R.string.time_zone_now_on, TimeZoneSync.city(notice.to, LocalResources.current.locale)),
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             }
             TextButton(onKeep, Modifier.heightIn(min = 48.dp).testTag("timeZoneKeep")) {
-                Text(stringResource(R.string.time_zone_keep, TimeZoneSync.city(notice.from)), color = MaterialTheme.colorScheme.inversePrimary,
+                Text(stringResource(R.string.time_zone_keep, TimeZoneSync.city(notice.from, LocalResources.current.locale)), color = MaterialTheme.colorScheme.inversePrimary,
                     fontWeight = FontWeight.SemiBold)
             }
         }
@@ -70,7 +72,7 @@ internal fun TimeZoneToast(notice: TimeZoneSwitch, onKeep: () -> Unit, onShown: 
 @Composable
 internal fun PinnedZoneTag(view: TimeZoneView, onUseDevice: () -> Unit) {
     var choosing by rememberSaveable { mutableStateOf(false) }
-    val city = TimeZoneSync.city(view.profileZone)
+    val city = TimeZoneSync.city(view.profileZone, LocalResources.current.locale)
     TextButton({ choosing = true }, Modifier.heightIn(min = 48.dp).testTag("pinnedZoneTag")) {
         Text(stringResource(R.string.time_zone_tag, city), style = MaterialTheme.typography.bodyMedium)
         Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, Modifier.size(18.dp))
@@ -81,7 +83,7 @@ internal fun PinnedZoneTag(view: TimeZoneView, onUseDevice: () -> Unit) {
         text = { Text(stringResource(R.string.time_zone_stays, city)) },
         confirmButton = {
             TextButton({ choosing = false; onUseDevice() }, Modifier.heightIn(min = 48.dp).testTag("useDeviceZone")) {
-                Text(stringResource(R.string.time_zone_use, TimeZoneSync.city(view.deviceZone)))
+                Text(stringResource(R.string.time_zone_use, TimeZoneSync.city(view.deviceZone, LocalResources.current.locale)))
             }
         },
         dismissButton = { TextButton({ choosing = false }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(android.R.string.cancel)) } },

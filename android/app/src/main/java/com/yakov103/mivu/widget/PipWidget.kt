@@ -38,7 +38,7 @@ object PipWidget {
             setViewVisibility(R.id.widget_ring, shown(!compact && snapshot?.target != null))
             setViewVisibility(R.id.widget_figure, shown(!compact && snapshot != null && snapshot.target == null))
             if (snapshot == null) return@apply
-            for (id in listOf(R.id.widget_ring_eaten, R.id.widget_eaten)) setTextViewText(id, CaloriesWidget.kcal(snapshot.eaten))
+            for (id in listOf(R.id.widget_ring_eaten, R.id.widget_eaten)) setTextViewText(id, CaloriesWidget.kcal(context, snapshot.eaten))
             for (id in listOf(R.id.widget_ring, R.id.widget_figure)) setContentDescription(id, spokenCalories(context, snapshot))
             setProgressBar(R.id.widget_ring_bar, 1000, (snapshot.ringFraction * 1000).roundToInt(), false)
         }

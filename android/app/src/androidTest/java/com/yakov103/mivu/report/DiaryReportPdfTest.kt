@@ -3,6 +3,7 @@ package com.yakov103.mivu.report
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import com.yakov103.mivu.diary.DayCompleteness
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.DiaryProfile
@@ -39,7 +40,7 @@ class DiaryReportPdfTest {
             }
         }
         val weights = days.mapIndexed { index, day -> WeightEntry(UUID.randomUUID(), day.id, day.startAt, 74.0 - index * 0.1, "kg") }
-        val report = DiaryReport(DiarySnapshot(1, 1, profile, days, meals, weights, deletedMealIDs = emptyList()), null, null)
+        val report = DiaryReport(InstrumentationRegistry.getInstrumentation().targetContext.resources, DiarySnapshot(1, 1, profile, days, meals, weights, deletedMealIDs = emptyList()), null, null)
         val file = report.write(DiaryReport.Format.PDF, folder).single()
         assertEquals("Mivu report 2026-10-01 to 2026-10-20.pdf", file.name)
         // 80 meal rows overflow one meal page: the summary plus at least two meal pages.
@@ -49,7 +50,7 @@ class DiaryReportPdfTest {
 
     @Test fun emptyRangeStillMakesAReport() {
         val profile = DiaryProfile(UUID.randomUUID(), "Sample", "en", "UTC", "")
-        val report = DiaryReport(DiarySnapshot(1, 1, profile, emptyList(), emptyList(), emptyList(), deletedMealIDs = emptyList()), null, null)
+        val report = DiaryReport(InstrumentationRegistry.getInstrumentation().targetContext.resources, DiarySnapshot(1, 1, profile, emptyList(), emptyList(), emptyList(), deletedMealIDs = emptyList()), null, null)
         val file = report.write(DiaryReport.Format.PDF, folder).single()
         assertEquals("Mivu report empty.pdf", file.name)
         assertEquals(2, pageCount(file))

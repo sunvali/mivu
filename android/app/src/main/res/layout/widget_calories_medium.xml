@@ -74,7 +74,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
-                android:text="Today"
+                android:text="@string/today_title"
                 android:textColor="@color/widget_secondary"
                 android:textSize="12sp" />
 
@@ -122,7 +122,7 @@
                 android:background="@drawable/widget_capsule_filled"
                 android:drawableStart="@drawable/widget_ic_photo_camera"
                 android:drawableTint="@color/widget_action_text"
-                android:text="Snap It"
+                android:text="@string/shortcut_snap_it"
                 android:textColor="@color/widget_action_text" />
 
             <TextView
@@ -132,7 +132,7 @@
                 android:background="@drawable/widget_capsule_tonal"
                 android:drawableStart="@drawable/widget_ic_coach_filled"
                 android:drawableTint="@color/widget_accent"
-                android:text="Coach"
+                android:text="@string/shortcut_coach"
                 android:textColor="@color/widget_accent" />
         </LinearLayout>
     </LinearLayout>

@@ -100,7 +100,7 @@ class MorningCheckInTest {
     private fun waitForTag(tag: String) =
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
 
-    private val greetingText get() = greeting(LocalTime.now().hour)
+    private val greetingText get() = InstrumentationRegistry.getInstrumentation().targetContext.getString(greeting(LocalTime.now().hour))
 
     private fun openCoach() {
         compose.onNode(hasText("Coach") and isSelectable()).performClick()

@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.platform.app.InstrumentationRegistry
 import com.yakov103.mivu.connection.ConnectionState
 import com.yakov103.mivu.ui.theme.MivuTheme
 import org.junit.After
@@ -63,6 +64,6 @@ class SupportRowsTest {
         val chooser = Intents.getIntents().single { it.action == Intent.ACTION_CHOOSER }
         @Suppress("DEPRECATION") val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
         assertEquals(Intent.ACTION_SEND, send.action); assertEquals("text/plain", send.type)
-        assertEquals(MivuInvite.TEXT, send.getStringExtra(Intent.EXTRA_TEXT))
+        assertEquals(MivuInvite.text(InstrumentationRegistry.getInstrumentation().targetContext.resources), send.getStringExtra(Intent.EXTRA_TEXT))
     }
 }

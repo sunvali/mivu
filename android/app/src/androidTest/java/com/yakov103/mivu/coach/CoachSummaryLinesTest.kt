@@ -64,7 +64,7 @@ class CoachSummaryLinesTest {
     private fun manual(edit: CoachManualEdit) = CoachWrite.Manual(edit)
     private fun meal(id: UUID): DiaryMeal = db.read { it.meal(id) }!!
     private fun log(vararg items: FoodItem): CoachReceipt = apply(CoachWrite.Food(today, items.toList(), null)).single()
-    private fun summary(receipt: CoachReceipt) = db.coachCommittedSummary(receipt.turnID)
+    private fun summary(receipt: CoachReceipt) = db.coachCommittedSummary(receipt.turnID, context.resources)
 
     @Test fun undoOfLogSaysRemoved() {
         val logged = log(food("Synthetic apple"), food("Synthetic pear"))
@@ -89,7 +89,7 @@ class CoachSummaryLinesTest {
     @Test fun moveSaysShortDate() {
         val m = meal(log(food("Synthetic apple")).mealID!!)
         val moved = apply(manual(CoachManualEdit.Move(m.id, "2026-10-23", m.revision, m.dayID))).single()
-        assertEquals("Moved to ${CoachReplyLines.shortDate("2026-10-23")}.", summary(moved))
+        assertEquals("Moved to ${CoachReplyLines.shortDate(context.resources, "2026-10-23")}.", summary(moved))
     }
 
     @Test fun attachPhotosCounts() {
@@ -126,8 +126,8 @@ class CoachSummaryLinesTest {
     @Test fun dayMarkedSkippedAndCounted() {
         val skipped = apply(manual(CoachManualEdit.Coverage("2026-10-23", DayCompleteness.untracked))).single()
         val counted = apply(manual(CoachManualEdit.Coverage("2026-10-22", DayCompleteness.complete))).single()
-        assertEquals("Marked ${CoachReplyLines.shortDate("2026-10-23")} as skipped.", summary(skipped))
-        assertEquals("Marked ${CoachReplyLines.shortDate("2026-10-22")} as counted.", summary(counted))
+        assertEquals("Marked ${CoachReplyLines.shortDate(context.resources, "2026-10-23")} as skipped.", summary(skipped))
+        assertEquals("Marked ${CoachReplyLines.shortDate(context.resources, "2026-10-22")} as counted.", summary(counted))
     }
 
     @Test fun deletedRecordsSayDeleted() {

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -65,12 +67,12 @@ fun Context.openCustomTab(url: String) =
 
 /** The shared wording for a ChatGPT plan that can't be used in other apps (OpenAI decides which plans can). */
 internal object PlanCopy {
-    const val REQUIREMENT = "Requires ChatGPT Go or higher."
-    const val TITLE = "Your ChatGPT plan can’t be used in Mivu"
-    const val BODY = "You’re signed in, but your ChatGPT plan can’t be used in other apps. You can keep logging meals by hand."
-    const val SHORT = "Your ChatGPT plan can’t be used in other apps."
-    const val ON_DEVICE = "Using on-device AI. Your ChatGPT plan can’t be used in other apps."
-    const val MEAL = "Your ChatGPT plan can’t be used in other apps. Add nutrition by hand."
+    @StringRes val REQUIREMENT = R.string.connection_plan_requirement
+    @StringRes val TITLE = R.string.connection_plan_title
+    @StringRes val BODY = R.string.connection_plan_body
+    @StringRes val SHORT = R.string.connection_plan_short
+    @StringRes val ON_DEVICE = R.string.connection_plan_on_device
+    @StringRes val MEAL = R.string.connection_plan_meal
 }
 
 /** The plan minimum before connecting, and why a sign-in that came back without plan permission still can't analyze. */
@@ -79,9 +81,9 @@ fun ChatGPTPlanHint(state: ConnectionState, modifier: Modifier = Modifier) {
     val missing = state.account == AccountState.planPermissionMissing
     if (state.registrationID != null && !missing) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (missing) Text(ConnectionNotice.permission.text, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        if (missing) Text(stringResource(ConnectionNotice.permission.text), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(PlanCopy.REQUIREMENT, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(PlanCopy.REQUIREMENT), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -89,9 +91,10 @@ fun ChatGPTPlanHint(state: ConnectionState, modifier: Modifier = Modifier) {
 @Composable
 fun PlanLearnMore(modifier: Modifier = Modifier) {
     val uri = LocalUriHandler.current
-    TextButton({ uri.openUri(MivuLinks.PLAN_HELP) }, modifier.heightIn(min = 48.dp).semantics { contentDescription = "Learn more about ChatGPT plans in other apps" },
+    val label = stringResource(R.string.connection_learn_more_label)
+    TextButton({ uri.openUri(MivuLinks.PLAN_HELP) }, modifier.heightIn(min = 48.dp).semantics { contentDescription = label },
         contentPadding = PaddingValues(horizontal = 4.dp)) {
-        Text("Learn more", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.learn_more), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -103,22 +106,22 @@ fun ChatGPTConnectButton(
     state: ConnectionState,
     onAgree: () -> Unit,
     onConnect: () -> Unit,
-    title: String = state.buttonTitle,
+    @StringRes title: Int = state.buttonTitle,
     style: ConnectStyle = ConnectStyle.Filled,
 ) {
     // Missing plan permission names its own action wherever the button sits.
-    val title = if (state.account == AccountState.planPermissionMissing) state.buttonTitle else title
+    val label = stringResource(if (state.account == AccountState.planPermissionMissing) state.buttonTitle else title)
     var askConsent by rememberSaveable { mutableStateOf(false) }
     val onClick = { if (state.consented) onConnect() else askConsent = true }
     val enabled = !state.isConnecting && !state.isDisconnecting
     val modifier = Modifier.heightIn(min = 48.dp).testTag("connectChatGPT")
     when (style) {
-        ConnectStyle.Filled -> Button(onClick, modifier.fillMaxWidth(), enabled) { Text(title) }
+        ConnectStyle.Filled -> Button(onClick, modifier.fillMaxWidth(), enabled) { Text(label) }
         ConnectStyle.Outlined -> OutlinedButton(onClick, modifier.fillMaxWidth(), enabled,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)) { Text(title) }
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)) { Text(label) }
         // An inline link, as the action in Pip's Coach bubble.
         ConnectStyle.Link -> TextButton(onClick, modifier, enabled, contentPadding = PaddingValues(horizontal = 4.dp)) {
-            Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         }
     }
     if (askConsent) OpenAIConsent(onAgree = { askConsent = false; onAgree(); onConnect() }, onDismiss = { askConsent = false })
@@ -130,14 +133,10 @@ private fun OpenAIConsent(onAgree: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(painterResource(R.drawable.ic_shield), contentDescription = null) },
-        title = { Text("Share with OpenAI?") },
+        title = { Text(stringResource(R.string.connection_consent_title)) },
         // The iOS USDA sentence is dropped until Android has a nutrition source.
-        text = {
-            Text("To estimate nutrition and answer Coach, Mivu sends OpenAI, through your ChatGPT account, what you record: meals, " +
-                "photos, messages, weights, workouts, goals and profile details, including the diet and health conditions you choose. Your diary stays on this phone, and you can " +
-                "disconnect any time in Settings.")
-        },
-        confirmButton = { TextButton(onAgree, Modifier.heightIn(min = 48.dp)) { Text("Agree and Continue") } },
-        dismissButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text("Not Now") } },
+        text = { Text(stringResource(R.string.connection_consent_body)) },
+        confirmButton = { TextButton(onAgree, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.connection_agree)) } },
+        dismissButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.connection_not_now)) } },
     )
 }

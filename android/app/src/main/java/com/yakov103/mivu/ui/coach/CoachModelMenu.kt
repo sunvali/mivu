@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.coach
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -40,9 +41,10 @@ fun CoachModelMenu(state: ConnectionState, modifier: Modifier = Modifier, onSele
         return
     }
     var open by remember { mutableStateOf(false) }
+    val spoken = stringResource(R.string.coach_model_menu, current.displayName)
     Box(modifier) {
         TextButton({ open = true }, Modifier.heightIn(min = 48.dp).testTag("coachModelMenu")
-            .semantics { contentDescription = "Model ${current.displayName}. Choose another model" }) {
+            .semantics { contentDescription = spoken }) {
             Text(current.displayName, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null)
         }
@@ -53,7 +55,7 @@ fun CoachModelMenu(state: ConnectionState, modifier: Modifier = Modifier, onSele
                     onClick = { open = false; onSelect(model.slug) },
                     modifier = Modifier.heightIn(min = 48.dp).testTag("coachModelItem"),
                     trailingIcon = if (model.slug == current.slug) {
-                        { Icon(painterResource(R.drawable.ic_check), contentDescription = "Current model") }
+                        { Icon(painterResource(R.drawable.ic_check), contentDescription = stringResource(R.string.coach_current_model)) }
                     } else null,
                 )
             }

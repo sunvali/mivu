@@ -102,7 +102,7 @@ class CoachEngineTest {
             CoachCaptureContext(at, "UTC", h.activeDayID, h.previousDayConfirmedAt, h.activeConversationSegmentID)), h.revision)
     }
     private fun stored(id: UUID) = db.read { it.coachTurnWithoutPhotos(id) }!!
-    private fun run(script: Script, id: UUID) = runBlocking { CoachEngine(db, script::infer).run(id) }
+    private fun run(script: Script, id: UUID) = runBlocking { CoachEngine(db, context.resources, script::infer).run(id) }
     private fun failure(script: Script, id: UUID): Throwable = try { run(script, id); fail("expected failure"); throw AssertionError() } catch (e: Throwable) { e }
 
     @Test fun lostStateWriteKeepsTheSharedErrorClean() {
@@ -150,7 +150,7 @@ class CoachEngineTest {
         val note = "Protein came in short on 9 of your last 12 logged days."
         val t = turn("What did you notice?")
         val script = Script(result(text = "Protein was short on 9 of your last 12 logged days."))
-        val done = runBlocking { CoachEngine(db, script::infer, pipNotice = { note }).run(t.id) }
+        val done = runBlocking { CoachEngine(db, context.resources, script::infer, pipNotice = { note }).run(t.id) }
         assertEquals("Protein was short on 9 of your last 12 logged days.", done.assistantText)
         val messages = script.inputs[0].filterIsInstance<CoachInferenceInput.Message>()
         assertEquals("The leading rules stay cacheable", CoachEngine.STABLE_RULES + DayReview.INSTRUCTION + CoachPicks.INSTRUCTION, messages[0].text)
@@ -262,7 +262,7 @@ class CoachEngineTest {
         val t = turn(photos = listOf(MealPhoto(UUID.randomUUID(), byteArrayOf(-1, -40, -1, -32, 1, 2, 3), at, PhotoRole.unspecified)))
         val script = Script(result(call("log_food", logFood)), result(text = "Logged **300** kcal."))
         val phases = mutableListOf<CoachActivity>()
-        runBlocking { CoachEngine(db, script::infer, onActivity = { phases += it }).run(t.id) }
+        runBlocking { CoachEngine(db, context.resources, script::infer, onActivity = { phases += it }).run(t.id) }
         assertEquals(listOf(CoachActivity.preparingPhotos, CoachActivity.thinking, CoachActivity.saving, CoachActivity.thinking), phases)
     }
 
@@ -326,7 +326,7 @@ class CoachEngineTest {
         val t = turn()
         val states = mutableListOf<CoachTurnState>()
         val script = Script(failing(ResponsesClient.Failure.Malformed("x")), result(text = "Nutrition remains uncertain."))
-        val done = runBlocking { CoachEngine(db, { input, tools -> states += stored(t.id).state; script.infer(input, tools) }).run(t.id) }
+        val done = runBlocking { CoachEngine(db, context.resources, { input, tools -> states += stored(t.id).state; script.infer(input, tools) }).run(t.id) }
         assertEquals(listOf(CoachTurnState.analyzing, CoachTurnState.analyzing), states)
         assertEquals(CoachTurnState.completed, done.state)
         assertEquals(null, done.failureReason)
@@ -444,7 +444,7 @@ class CoachEngineTest {
         val asked = mutableListOf<String>()
         val reply = """{"changed":true,"model":"GPT-6.2 Astra","applies":"next message"}"""
         val script = Script(result(call("set_model", """{"model":"Astra"}""")), result(text = "Done. I'll use GPT-6.2 Astra from your next message."))
-        val done = runBlocking { CoachEngine(db, script::infer, chooseModel = { asked += it; reply }).run(turn("Use Astra from now on").id) }
+        val done = runBlocking { CoachEngine(db, context.resources, script::infer, chooseModel = { asked += it; reply }).run(turn("Use Astra from now on").id) }
         assertEquals(listOf("Astra"), asked)
         assertEquals("Done. I'll use GPT-6.2 Astra from your next message.", done.assistantText)
         assertEquals(reply, (script.inputs[1].last() as CoachInferenceInput.FunctionOutput).output)

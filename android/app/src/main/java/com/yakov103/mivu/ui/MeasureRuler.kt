@@ -5,14 +5,15 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -79,6 +80,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yakov103.mivu.R
 import com.yakov103.mivu.ui.progress.progressNumber
 import java.util.Locale
 import kotlin.math.max
@@ -160,7 +162,10 @@ fun MeasureRuler(
     val swipe = max(1.0, step * feedbackEvery)
     fun adjust(to: Double) = onTextChange(write(((to / swipe).roundToInt() * swipe).coerceIn(range.start, range.endInclusive)))
     fun nudge(by: Double) = onTextChange(write((current + by).coerceIn(range.start, range.endInclusive)))
-    val spoken = formatted?.invoke(current) ?: "${write(current).removeSuffix(".0")} $unit".trim()
+    val value = write(current).removeSuffix(".0")
+    val spoken = formatted?.invoke(current) ?: if (unit.isEmpty()) value else stringResource(R.string.amount_unit, value, unit)
+    val increase = stringResource(R.string.manual_increase)
+    val decrease = stringResource(R.string.manual_decrease)
     var focused by remember { mutableStateOf(false) }
 
     Column(modifier.fillMaxWidth().graphicsLayer { alpha = if (enabled) 1f else 0.5f }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -186,8 +191,8 @@ fun MeasureRuler(
                         progressBarRangeInfo = ProgressBarRangeInfo(current.coerceIn(range).toFloat(), range.start.toFloat()..range.endInclusive.toFloat(), steps)
                         setProgress { if (enabled) adjust(it.toDouble()); enabled }
                         customActions = listOf(
-                            CustomAccessibilityAction("Increase") { adjust(current + swipe); true },
-                            CustomAccessibilityAction("Decrease") { adjust(current - swipe); true },
+                            CustomAccessibilityAction(increase) { adjust(current + swipe); true },
+                            CustomAccessibilityAction(decrease) { adjust(current - swipe); true },
                         )
                     },
             ) {

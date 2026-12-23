@@ -1,5 +1,8 @@
 package com.yakov103.mivu.ui.coach
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalResources
+import android.content.res.Resources
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -54,7 +57,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-internal val REPORT_REASONS = listOf("Harmful or unsafe", "Wrong or misleading", "Offensive or inappropriate", "Something else")
+/** The saved and sent reason stays English; the value is what the dialog shows for it. */
+internal val REPORT_REASONS = mapOf("Harmful or unsafe" to R.string.coach_report_harmful, "Wrong or misleading" to R.string.coach_report_wrong, // not shown: what the report sends
+    "Offensive or inappropriate" to R.string.coach_report_offensive, "Something else" to R.string.coach_report_other) // not shown: what the report sends
 
 /**
  * Coach reply reports kept on this phone, one JSON line each: turn ID, reason, note, time. Not diary data, so not in the
@@ -119,12 +124,13 @@ internal fun postJson(url: String, body: JSONObject, accepted: (Int) -> Boolean)
 /** An email draft to Mivu with the reason, the person's note and only the reply's text; the person sends it. */
 fun reportIntent(reply: String, reason: String, note: String): Intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
     .putExtra(Intent.EXTRA_EMAIL, arrayOf(MivuLinks.REPORT_EMAIL))
-    .putExtra(Intent.EXTRA_SUBJECT, "Mivu Coach reply report")
-    .putExtra(Intent.EXTRA_TEXT, "Reason: $reason\n" + (if (note.isBlank()) "" else "Note: ${note.trim()}\n") + "\nCoach reply:\n$reply")
+    .putExtra(Intent.EXTRA_SUBJECT, "Mivu Coach reply report") // not shown: the email Mivu reads
+    .putExtra(Intent.EXTRA_TEXT, "Reason: $reason\n" + (if (note.isBlank()) "" else "Note: ${note.trim()}\n") + "\nCoach reply:\n$reply") // not shown: the email Mivu reads
 
 /** The same report through any app that can send text, for phones without an email app. */
-fun reportShareIntent(reply: String, reason: String, note: String): Intent =
-    Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtras(reportIntent(reply, reason, note)), "Send report")
+fun reportShareIntent(resources: Resources, reply: String, reason: String, note: String): Intent =
+    Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtras(reportIntent(reply, reason, note)),
+        resources.getString(R.string.coach_report_send_title))
 
 @VisibleForTesting internal var startEmailForTest: ((Intent) -> Unit)? = null
 
@@ -138,6 +144,8 @@ fun ReportReplyDialog(turnID: UUID, reply: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
+    val addressLabel = stringResource(R.string.mivu_address)
     var reason by rememberSaveable { mutableStateOf<String?>(null) }
     var note by rememberSaveable { mutableStateOf("") }
     var noEmailApp by rememberSaveable { mutableStateOf(false) }
@@ -173,41 +181,41 @@ fun ReportReplyDialog(turnID: UUID, reply: String, onDismiss: () -> Unit) {
     }
     if (sent) AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Report sent") },
-        text = { Text("Thanks for telling us.") },
-        confirmButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text("Done") } },
+        title = { Text(stringResource(R.string.coach_report_sent)) },
+        text = { Text(stringResource(R.string.coach_report_thanks)) },
+        confirmButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.done)) } },
     ) else if (noEmailApp) AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Report saved") },
-        text = { Text("Report saved on this phone, but it couldn't be sent and no email app was found. Send it to ${MivuLinks.REPORT_EMAIL}.") },
-        confirmButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text("Done") } },
+        title = { Text(stringResource(R.string.coach_report_saved)) },
+        text = { Text(stringResource(R.string.coach_report_no_email, MivuLinks.REPORT_EMAIL)) },
+        confirmButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.done)) } },
         dismissButton = {
-            TextButton({ scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Mivu address", MivuLinks.REPORT_EMAIL))) } },
-                Modifier.heightIn(min = 48.dp)) { Text("Copy address") }
-            TextButton({ context.startActivity(reportShareIntent(reply, reason.orEmpty(), note)); onDismiss() },
-                Modifier.heightIn(min = 48.dp)) { Text("Share") }
+            TextButton({ scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(addressLabel, MivuLinks.REPORT_EMAIL))) } },
+                Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.copy_address)) }
+            TextButton({ context.startActivity(reportShareIntent(resources, reply, reason.orEmpty(), note)); onDismiss() },
+                Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.share)) }
         },
     ) else AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(painterResource(R.drawable.ic_flag), contentDescription = null) },
-        title = { Text("Report this reply?") },
+        title = { Text(stringResource(R.string.coach_report_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Mivu sends this reply to us so we can review it. Nothing else from your diary is included.")
+                Text(stringResource(R.string.coach_report_detail))
                 Column(Modifier.selectableGroup()) {
-                    REPORT_REASONS.forEach { option ->
+                    REPORT_REASONS.forEach { (option, label) ->
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(option == reason, role = Role.RadioButton) { reason = option },
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             RadioButton(option == reason, onClick = null)
-                            Text(option, style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
-                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().testTag("reportNote"), label = { Text("Note (optional)") })
-                if (failed) Text("Couldn't save this report. Try again.", color = MaterialTheme.colorScheme.error)
+                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().testTag("reportNote"), label = { Text(stringResource(R.string.coach_report_note)) })
+                if (failed) Text(stringResource(R.string.coach_report_failed), color = MaterialTheme.colorScheme.error)
             }
         },
-        confirmButton = { TextButton(report, Modifier.heightIn(min = 48.dp), enabled = reason != null && !saving) { Text(if (saving) "Sending…" else "Report") } },
-        dismissButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
+        confirmButton = { TextButton(report, Modifier.heightIn(min = 48.dp), enabled = reason != null && !saving) { Text(stringResource(if (saving) R.string.coach_report_sending else R.string.coach_report_button)) } },
+        dismissButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) } },
     )
 }

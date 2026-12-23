@@ -27,13 +27,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.yakov103.mivu.R
+import com.yakov103.mivu.locale
 import com.yakov103.mivu.ui.diary.fixed
 import com.yakov103.mivu.ui.manual.ManualNutritionDraft
 import com.yakov103.mivu.ui.manual.SectionTitle
@@ -43,26 +47,27 @@ import com.yakov103.mivu.ui.today.tabular
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ScaleMealSheet(currentKcal: Double, saving: Boolean, snackbar: SnackbarHostState, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
-    var target by rememberSaveable { mutableStateOf(currentKcal.fixed(0).filter { it.isDigit() }) }
+    val locale = LocalResources.current.locale
+    var target by rememberSaveable { mutableStateOf(currentKcal.fixed(0, locale).filter { it.isDigit() }) }
     val value = ManualNutritionDraft.number(target)?.takeIf { it.isFinite() && it / currentKcal in 0.1..3.0 }
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         SheetColumn {
-            SheetTitle("Adjust total")
-            SectionTitle("New total")
+            SheetTitle(stringResource(R.string.meal_adjust_total))
+            SectionTitle(stringResource(R.string.meal_new_total))
             OutlinedTextField(
                 target, { target = it }, Modifier.fillMaxWidth().testTag("mealTargetKcal"), singleLine = true,
-                label = { Text("Total calories") }, suffix = { Text("kcal") },
+                label = { Text(stringResource(R.string.meal_total_calories)) }, suffix = { Text(stringResource(R.string.kcal_unit)) },
                 textStyle = MaterialTheme.typography.bodyLarge.tabular(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
             )
-            Text("Every food in this meal is resized by the same amount. Allowed: 10% to 300% of the current ${currentKcal.fixed(0)} kcal.",
+            Text(stringResource(R.string.meal_scale_note, currentKcal.fixed(0, locale)),
                 Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            SectionTitle("Preview", Modifier.padding(top = 8.dp))
-            KcalFigure(value, "mealPreviewKcal", missing = "No valid total")
-            if (value != null) Text("${(value / currentKcal).fixed(2)}× of the current portions", style = MaterialTheme.typography.bodyMedium,
+            SectionTitle(stringResource(R.string.meal_preview), Modifier.padding(top = 8.dp))
+            KcalFigure(value, "mealPreviewKcal", missing = stringResource(R.string.meal_no_valid_total))
+            if (value != null) Text(stringResource(R.string.meal_scale_ratio, (value / currentKcal).fixed(2, locale)), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             SheetActions(onDismiss) {
-                Button({ value?.let(onSave) }, Modifier.heightIn(min = 48.dp).testTag("saveMealTotal"), enabled = value != null && !saving) { Text("Save") }
+                Button({ value?.let(onSave) }, Modifier.heightIn(min = 48.dp).testTag("saveMealTotal"), enabled = value != null && !saving) { Text(stringResource(R.string.save)) }
             }
             SnackbarHost(snackbar)
         }
@@ -85,7 +90,7 @@ internal fun SheetTitle(text: String) {
 @Composable
 internal fun SheetActions(onCancel: () -> Unit, confirm: @Composable RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-        TextButton(onCancel, Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+        TextButton(onCancel, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) }
         confirm()
     }
 }

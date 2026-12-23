@@ -36,7 +36,7 @@
         android:layout_height="44dp"
         android:layout_gravity="bottom|start"
         android:layout_margin="16dp"
-        android:contentDescription="1,360 of 2,000 calories eaten"
+        android:contentDescription="@string/widget_preview_spoken"
         android:importantForAccessibility="yes">
 
         <ProgressBar
@@ -61,6 +61,6 @@
             android:gravity="center"
             android:importantForAccessibility="no"
             android:letterSpacing="0"
-            android:text="1,360" />
+            android:text="@string/widget_preview_eaten" />
     </FrameLayout>
 </FrameLayout>

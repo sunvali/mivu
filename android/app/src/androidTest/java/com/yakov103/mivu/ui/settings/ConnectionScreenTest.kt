@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import com.yakov103.mivu.analysis.AvailableModel
 import com.yakov103.mivu.connection.AccountState
 import com.yakov103.mivu.connection.ConnectionNotice
@@ -156,7 +157,7 @@ class ConnectionScreenTest {
 
     @Test fun noticeIsAnnounced() {
         connection(ConnectionState(notice = ConnectionNotice.offline))
-        compose.onNode(hasText(ConnectionNotice.offline.text) and
+        compose.onNode(hasText(InstrumentationRegistry.getInstrumentation().targetContext.getString(ConnectionNotice.offline.text)) and
             SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite), useUnmergedTree = true).assertIsDisplayed()
     }
 

@@ -250,7 +250,7 @@ class CoachDeleteUndoTest {
             }.toString())),
             CoachInferenceResult("fixture-model", "Undone", emptyList(), emptyList()),
         )
-        val done = runBlocking { CoachEngine(db, { _, _ -> rounds.removeAt(0) }).run(t.id) }
+        val done = runBlocking { CoachEngine(db, context.resources, { _, _ -> rounds.removeAt(0) }).run(t.id) }
         assertEquals(1, done.receipts.size)
         assertEquals(1, meals().size)
     }

@@ -64,6 +64,7 @@ class ReleaseAutomation(unittest.TestCase):
             'bash -n scripts/ci/native.sh scripts/ci/signed.sh',
             'python3 scripts/ci/parity.py',
             'python3 scripts/ci/languages.py check',
+            'python3 scripts/ci/android_strings.py',
             'python3 scripts/ci/play_ledger.py android/play-uploads.txt',
         ])
 

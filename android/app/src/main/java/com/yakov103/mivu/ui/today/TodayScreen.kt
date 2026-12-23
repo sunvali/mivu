@@ -210,7 +210,7 @@ fun TodayScreen(
                 UpdateCard(onUpdate, { update.dismissCard(); updateHidden = true }, Modifier.animateItem())
             }
             item(key = "mealsHeader") {
-                Text("Meals", Modifier.padding(top = 12.dp).semantics { heading() },
+                Text(stringResource(R.string.meals), Modifier.padding(top = 12.dp).semantics { heading() },
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
             if (state.meals.isEmpty()) item(key = "empty") { FirstMealCard() }
@@ -231,10 +231,10 @@ internal fun PlanWelcome(onDone: () -> Unit) {
     val uri = LocalUriHandler.current
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text("You're using your ChatGPT plan") },
-        text = { Text("Coach and meal analysis in Mivu use your ChatGPT plan and count toward its usage limits.") },
-        confirmButton = { TextButton(onDone, Modifier.heightIn(min = 48.dp)) { Text("Got it") } },
-        dismissButton = { TextButton({ uri.openUri(MivuLinks.USAGE); onDone() }, Modifier.heightIn(min = 48.dp)) { Text("Manage usage") } },
+        title = { Text(stringResource(R.string.today_plan_welcome_title)) },
+        text = { Text(stringResource(R.string.today_plan_welcome_message)) },
+        confirmButton = { TextButton(onDone, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.whats_new_done)) } },
+        dismissButton = { TextButton({ uri.openUri(MivuLinks.USAGE); onDone() }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.manage_usage)) } },
     )
 }
 
@@ -244,10 +244,10 @@ internal fun PlanNotEligible(onDone: () -> Unit) {
     val uri = LocalUriHandler.current
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text(PlanCopy.TITLE) },
-        text = { Text(PlanCopy.BODY) },
-        confirmButton = { TextButton(onDone, Modifier.heightIn(min = 48.dp)) { Text("Got it") } },
-        dismissButton = { TextButton({ uri.openUri(MivuLinks.PLAN_HELP); onDone() }, Modifier.heightIn(min = 48.dp)) { Text("Learn more") } },
+        title = { Text(stringResource(PlanCopy.TITLE)) },
+        text = { Text(stringResource(PlanCopy.BODY)) },
+        confirmButton = { TextButton(onDone, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.whats_new_done)) } },
+        dismissButton = { TextButton({ uri.openUri(MivuLinks.PLAN_HELP); onDone() }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.learn_more)) } },
     )
 }
 
@@ -271,8 +271,8 @@ private fun SummaryCard(state: TodayUiState, onStartNewDay: () -> Unit, pip: Tod
                     Intake(state, Modifier.weight(1f))
                 }
             }
-            val macros = listOf(Triple("Protein", state.protein, MivuTheme.colors.protein),
-                Triple("Carbs", state.carbs, MivuTheme.colors.carbs), Triple("Fat", state.fat, MivuTheme.colors.fat))
+            val macros = listOf(Triple(stringResource(R.string.protein), state.protein, MivuTheme.colors.protein),
+                Triple(stringResource(R.string.carbs), state.carbs, MivuTheme.colors.carbs), Triple(stringResource(R.string.fat), state.fat, MivuTheme.colors.fat))
             if (state.plan != null) PortionSwitch()
             if (state.portions != null && !LocalPortions.current.showGrams) PortionTiles(state.portions, state.plan?.budget)
             else if (large) {
@@ -285,7 +285,7 @@ private fun SummaryCard(state: TodayUiState, onStartNewDay: () -> Unit, pip: Tod
                 }
             }
             if (state.unknownNote) {
-                Text("Some nutrients are unknown. Recorded totals may be incomplete.",
+                Text(stringResource(R.string.today_some_unknown),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             when {
@@ -293,7 +293,7 @@ private fun SummaryCard(state: TodayUiState, onStartNewDay: () -> Unit, pip: Tod
                 // As iOS `todayGoal`: without a kcal target, the way to set one.
                 state.hasDay -> TextButton(onEditGoals, Modifier.heightIn(min = 48.dp).testTag("todayGoalSummary")) {
                     Icon(painterResource(R.drawable.ic_target), contentDescription = null, Modifier.size(18.dp))
-                    Text(if (state.hasGoal) "Edit goals" else "Set a goal", Modifier.padding(start = 8.dp))
+                    Text(stringResource(if (state.hasGoal) R.string.today_edit_goals else R.string.today_set_goal), Modifier.padding(start = 8.dp))
                 }
             }
         }
@@ -310,8 +310,8 @@ private fun WeightRow(weight: String?, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Icon(painterResource(R.drawable.ic_monitor_weight), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Text("Morning weight", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            Text(weight ?: "Log weight", style = MaterialTheme.typography.bodyLarge.tabular(),
+            Text(stringResource(R.string.morning_weight), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Text(weight ?: stringResource(R.string.today_log_weight), style = MaterialTheme.typography.bodyLarge.tabular(),
                 color = if (weight == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
         }
     }
@@ -320,12 +320,13 @@ private fun WeightRow(weight: String?, onClick: () -> Unit) {
 @Composable
 private fun DayActions(date: String, onStartNewDay: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
+    val spoken = stringResource(R.string.today_day_actions, date)
     Box {
         Surface(
             onClick = { open = true },
             // One spoken element: the date is read once, inside the action's name.
             modifier = Modifier.testTag("todayDayActions").clearAndSetSemantics {
-                contentDescription = "Day actions, $date"
+                contentDescription = spoken
                 role = Role.Button
                 onClick { open = true; true }
             },
@@ -339,7 +340,7 @@ private fun DayActions(date: String, onStartNewDay: () -> Unit) {
         }
         DropdownMenu(open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp)) {
             DropdownMenuItem(
-                text = { Text("Start new day") },
+                text = { Text(stringResource(R.string.today_start_new_day)) },
                 onClick = { open = false; onStartNewDay() },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_wb_twilight), contentDescription = null) },
                 modifier = Modifier.testTag("startNewDay"),
@@ -417,9 +418,9 @@ private fun Intake(state: TodayUiState, modifier: Modifier = Modifier) {
                 autoSize = TextAutoSize.StepBased(minFontSize = 39.sp, maxFontSize = 52.sp),
             )
         }
-        Text("kcal recorded", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.today_kcal_recorded), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         if (!state.hasDay) {
-            Text("No meals recorded", Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium,
+            Text(stringResource(R.string.today_no_meals), Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -431,7 +432,7 @@ private fun Goal(goal: GoalSummary, date: String, large: Boolean, onRemove: (Wor
         val style = MaterialTheme.typography.bodyLarge.tabular()
         val target = @Composable { Text(goal.target, style = style, fontWeight = FontWeight.Medium) }
         val left = @Composable {
-            Text(goal.remaining ?: "Not estimated yet", style = style,
+            Text(goal.remaining ?: stringResource(R.string.not_estimated_yet), style = style,
                 color = if (goal.remaining == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
         }
         if (large) {
@@ -441,11 +442,12 @@ private fun Goal(goal: GoalSummary, date: String, large: Boolean, onRemove: (Wor
                 target(); Spacer(Modifier.weight(1f)); left()
             }
         }
+        val progressLabel = stringResource(R.string.today_goal_progress)
         goal.progress?.let { fraction ->
             LinearProgressIndicator(
                 progress = { fraction },
                 modifier = Modifier.fillMaxWidth().semantics {
-                    contentDescription = "Recorded intake toward your goal"
+                    contentDescription = progressLabel
                     goal.progressValue?.let { stateDescription = it }
                 },
                 trackColor = MaterialTheme.colorScheme.surface,
@@ -469,8 +471,8 @@ private fun FirstMealCard() {
         Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Icon(painterResource(R.drawable.ic_today), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Your first meal starts here", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("Snap a photo, or chat with Pip to describe it.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.today_first_meal_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.today_first_meal_message), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -496,7 +498,7 @@ internal fun MealCard(meal: DiaryMeal, loadPhoto: suspend (UUID, UUID) -> ByteAr
             ) {
                 Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.onError)
                 Spacer(Modifier.size(8.dp))
-                Text("Delete", color = MaterialTheme.colorScheme.onError, style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.onError, style = MaterialTheme.typography.labelLarge)
             }
         },
         enableDismissFromStartToEnd = false,
@@ -504,8 +506,8 @@ internal fun MealCard(meal: DiaryMeal, loadPhoto: suspend (UUID, UUID) -> ByteAr
     ) {
         WhiteCard(modifier, onClick = onOpen, onLongClick = { confirming = true }) { MealRow(meal, loadPhoto, Modifier.padding(16.dp)) }
     }
-    if (confirming) ConfirmDelete("Delete this meal?", "This removes the meal and its attached photos from this diary.", "Delete meal",
-        "confirmDeleteMealRow", { confirming = false; onDelete(meal) }, { confirming = false })
+    if (confirming) ConfirmDelete(stringResource(R.string.delete_meal_title), stringResource(R.string.delete_meal_message),
+        stringResource(R.string.delete_meal), "confirmDeleteMealRow", { confirming = false; onDelete(meal) }, { confirming = false })
 }
 
 /** iOS diarySummaryCard on Android: a white card with a hairline edge instead of a shadow. */
@@ -514,8 +516,9 @@ internal fun MealCard(meal: DiaryMeal, loadPhoto: suspend (UUID, UUID) -> ByteAr
 internal fun WhiteCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val m = modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), CardShape)
     val color = MaterialTheme.colorScheme.surface
+    val deleteLabel = stringResource(R.string.delete_meal)
     when {
-        onLongClick != null -> Surface(m.clip(CardShape).combinedClickable(onLongClickLabel = "Delete meal", onLongClick = onLongClick,
+        onLongClick != null -> Surface(m.clip(CardShape).combinedClickable(onLongClickLabel = deleteLabel, onLongClick = onLongClick,
             role = Role.Button, onClick = onClick ?: {}), shape = CardShape, color = color, content = content)
         onClick != null -> Surface(onClick, m, shape = CardShape, color = color, content = content)
         else -> Surface(m, shape = CardShape, color = color, content = content)
@@ -525,22 +528,23 @@ internal fun WhiteCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = n
 @Composable
 internal fun SampleBanner() {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val expansion = stringResource(if (expanded) R.string.expanded else R.string.collapsed)
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(horizontal = 12.dp)) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     .clickable(role = Role.Button) { expanded = !expanded }
-                    .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" },
+                    .semantics { stateDescription = expansion },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(painterResource(R.drawable.ic_eco), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text("Apple sample mode", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.today_sample_mode), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null,
                     Modifier.rotate(if (expanded) 180f else 0f), tint = MaterialTheme.colorScheme.primary)
             }
             AnimatedVisibility(expanded) {
-                Text("Every capture gets a synthetic apple estimate. Photos and text are saved, but no food recognition runs.",
+                Text(stringResource(R.string.today_sample_mode_note),
                     Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -562,7 +566,7 @@ internal fun SavedReceipt(late: LateReceipt?, onOpen: (() -> Unit)?, modifier: M
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(painterResource(R.drawable.ic_check_circle), contentDescription = null, tint = MivuTheme.colors.success)
-        Text(late?.added ?: "Saved on this phone", style = MaterialTheme.typography.bodyMedium, color = MivuTheme.colors.success)
+        Text(late?.added ?: stringResource(R.string.saved_on_this_phone), style = MaterialTheme.typography.bodyMedium, color = MivuTheme.colors.success)
     }
     late?.moveTo?.let { label ->
         TextButton(onMove, Modifier.heightIn(min = 48.dp).testTag("moveLateMeal")) {
@@ -581,9 +585,9 @@ private fun LoadFailure(onRetry: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Could not load today. Your diary is preserved.", Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        Text(stringResource(R.string.today_load_failed), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-        FilledTonalButton(onRetry, Modifier.heightIn(min = 48.dp)) { Text("Try again") }
+        FilledTonalButton(onRetry, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.try_again)) }
     }
 }
 
@@ -604,20 +608,21 @@ private fun BottomActions(sampleMode: Boolean, onSnapIt: () -> Unit, onLogWithPi
             val buttons = @Composable { fill: Modifier ->
                 Button(onSnapIt, fill.testTag("snapIt").heightIn(min = 52.dp)) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row(verticalAlignment = Alignment.CenterVertically) { ActionLabel(R.drawable.ic_photo_camera, "Snap It") }
+                        Row(verticalAlignment = Alignment.CenterVertically) { ActionLabel(R.drawable.ic_photo_camera, stringResource(R.string.shortcut_snap_it)) }
                         // Large text stacks the buttons; the second line would leave too little of the day in view.
-                        if (!large) Text("Instant photo log", style = MaterialTheme.typography.labelMedium, modifier = Modifier.alpha(0.85f))
+                        if (!large) Text(stringResource(R.string.today_instant_photo_log), style = MaterialTheme.typography.labelMedium, modifier = Modifier.alpha(0.85f))
                     }
                 }
                 FilledTonalButton(if (sampleMode) onLogMeal else onLogWithPip, fill.testTag("logMeal").heightIn(min = 52.dp)) {
-                    if (sampleMode) ActionLabel(R.drawable.ic_add_circle, "Log meal") else ActionLabel(R.drawable.ic_chat_bubble, "Chat with Pip")
+                    if (sampleMode) ActionLabel(R.drawable.ic_add_circle, stringResource(R.string.log_meal))
+                    else ActionLabel(R.drawable.ic_chat_bubble, stringResource(R.string.today_chat_with_pip))
                 }
             }
             if (large) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
             else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) { buttons(Modifier.weight(1f).fillMaxHeight()) }
             // Logging is text and photos first; typed numbers stay a quiet link.
             if (!sampleMode) TextButton(onAddManually, Modifier.heightIn(min = 48.dp).testTag("addManually")) {
-                Text("Add manually", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.today_add_manually), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
             }
         }
     }

@@ -3,6 +3,7 @@ package com.yakov103.mivu.diary
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.yakov103.mivu.R
 import java.io.File
 import java.io.IOException
 import java.time.ZoneId
@@ -67,7 +68,7 @@ class DiaryRepository(
         val selection = preferences.getString(SELECTED_PROFILE, null)
         val stored = selection?.let { runCatching { UUID.fromString(it) }.getOrNull() }
         return when {
-            diaries.isEmpty() -> open(createDiary("My diary", setUp = true))
+            diaries.isEmpty() -> open(createDiary(context.getString(R.string.report_default_diary_name), setUp = true))
             diaries.any { it.first == stored } -> open(stored!!)
             // A device transfer brings files but not preferences: with no selection at all, take the latest diary.
             selection == null -> open(diaries.maxBy { File(it.second, DIARY_FILE).lastModified() }.first)

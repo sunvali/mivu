@@ -75,7 +75,7 @@ object CoachReplyCheck {
 
     private val hedge = Regex("""~|\b(?:about|around|roughly|approximately|typically|usually|nearly)\b""", RegexOption.IGNORE_CASE)
     private val diaryWords = Regex(
-        """\b(?:left|remaining|to go|so far|today|yesterday|this week|goal|target|budget|average|you're|you are|you've|you have|you had|you ate|your)\b""",
+        """\b(?:left|remaining|to go|so far|today|yesterday|this week|goal|target|budget|average|you're|you are|you've|you have|you had|you ate|your)\b""", // not shown: matches model prose
         RegexOption.IGNORE_CASE)
     // Words English does not share with German, Dutch, Italian, Spanish or French; "in", "is" and "per" are left out on purpose.
     private val englishOnlyWords = Regex("""\b(?:the|and|are|has|have|you|your|with|that|this|about|around|roughly|typically|usually|nearly|approximately|makes|adds|fits|left|today)\b""")

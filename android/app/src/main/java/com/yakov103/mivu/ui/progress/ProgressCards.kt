@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.progress
 
+import android.content.res.Resources
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -25,19 +26,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yakov103.mivu.R
 import com.yakov103.mivu.coach.CoachDailyProgress
+import com.yakov103.mivu.locale
 import com.yakov103.mivu.progress.BurnProgress
 import com.yakov103.mivu.progress.ProgressBand
 import com.yakov103.mivu.progress.ProgressCalendarRow
@@ -50,7 +55,6 @@ import com.yakov103.mivu.ui.today.tabular
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.abs
 
 // Ports of ios/Mivu/Progress/ProgressCards.swift (cards) and ProgressDetailViews.swift (rows), in the mockup's layout.
@@ -96,19 +100,20 @@ internal fun GoalLine(left: String, right: String, value: Double) {
     }
 }
 
-private fun number(value: Double, digits: Int = 0) =
-    NumberFormat.getNumberInstance(Locale.US).apply { minimumFractionDigits = digits; maximumFractionDigits = digits }.format(value)
+private fun number(resources: Resources, value: Double, digits: Int = 0) =
+    NumberFormat.getNumberInstance(resources.locale).apply { minimumFractionDigits = digits; maximumFractionDigits = digits }.format(value)
 
 /** The hero for a range, as iOS `ProgressHeadlineCard`: dates, Pip beside one plain verdict, then the bars and their key. */
 @Composable
 internal fun HeadlineCard(snapshot: ProgressSnapshot, dates: String, large: Boolean, onOpenDiary: () -> Unit, pip: @Composable () -> Unit) {
+    val resources = LocalResources.current
     ProgressCard(Modifier.testTag("progressHeadline"), color = MivuTheme.colors.summarySurface) {
         Text(dates, Modifier.testTag("progressDates"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val verdict: @Composable (Modifier) -> Unit = { m ->
             Column(m.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(snapshot.headline.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+                Text(stringResource(snapshot.headline.title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary)
-                Text(snapshot.shortEvidence, style = MaterialTheme.typography.bodyMedium)
+                Text(snapshot.shortEvidence(resources), style = MaterialTheme.typography.bodyMedium)
             }
         }
         if (large) {
@@ -123,14 +128,14 @@ internal fun HeadlineCard(snapshot: ProgressSnapshot, dates: String, large: Bool
         if (snapshot.loggedDays == 0) {
             TextButton(onOpenDiary, Modifier.heightIn(min = 48.dp).testTag("openDiaryForCoverage")) {
                 Icon(painterResource(R.drawable.ic_calendar), contentDescription = null)
-                Text("Open Diary", Modifier.padding(start = 8.dp))
+                Text(stringResource(R.string.progress_open_diary), Modifier.padding(start = 8.dp))
             }
         } else {
-            BucketChart(snapshot.buckets, snapshot.range, "Calories by ${bucketUnit(snapshot.range)}", 112.dp,
+            BucketChart(snapshot.buckets, snapshot.range, stringResource(caloriesBy(snapshot.range)), 112.dp,
                 Modifier.testTag("nutritionChartSummary"), today = snapshot.days.lastOrNull()?.localDate?.let(LocalDate::parse))
             ChartLegend()
         }
-        Text("Empty days aren't counted as zero.", Modifier.testTag("missingDayCopy"),
+        Text(stringResource(R.string.progress_empty_days), Modifier.testTag("missingDayCopy"),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -139,29 +144,33 @@ internal fun HeadlineCard(snapshot: ProgressSnapshot, dates: String, large: Bool
 @Composable
 internal fun WeightCard(snapshot: ProgressSnapshot, onClick: () -> Unit) {
     val trend = snapshot.trend
+    val resources = LocalResources.current
     ProgressCard(Modifier.testTag("openWeight"), onClick = onClick) {
         trend.lastOrNull()?.let { last ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(oneDecimal(last.trend), style = MaterialTheme.typography.displayMedium.tabular().copy(fontSize = 40.sp, letterSpacing = (-1.5).sp),
+                    Text(oneDecimal(resources, last.trend), style = MaterialTheme.typography.displayMedium.tabular().copy(fontSize = 40.sp, letterSpacing = (-1.5).sp),
                         fontWeight = FontWeight.Bold)
-                    Text(" kg trend", Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.bodyMedium)
+                    Text(" " + stringResource(R.string.progress_kg_trend), Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.bodyMedium)
                 }
-                if (trend.size >= 2) TrendChart(trend.map { it.localDate to it.trend }, "Weight trend. ${weightSummary(trend)}", 56.dp,
+                if (trend.size >= 2) TrendChart(trend.map { it.localDate to it.trend },
+                    stringResource(R.string.progress_chart_spoken, stringResource(R.string.progress_weight_trend), weightSummary(resources, trend)), 56.dp,
                     Modifier.weight(1f).testTag("weightTrendSummary"), dots = false)
             }
             val goal = snapshot.goal?.goalWeightKg
             val start = snapshot.startKg
             if (goal != null && start != null) {
                 val total = abs(start - goal); val left = abs(last.trend - goal)
-                GoalLine("${oneDecimal(goal)} kg goal", if (left < 0.1) "At goal" else "${oneDecimal(left)} kg to go", if (total > 0) (total - left) / total else 1.0)
+                GoalLine(stringResource(R.string.weight_goal_line, oneDecimal(resources, goal)),
+                    if (left < 0.1) stringResource(R.string.weight_at_goal) else stringResource(R.string.weight_to_go, oneDecimal(resources, left)),
+                    if (total > 0) (total - left) / total else 1.0)
             } else {
-                ProgressPlaceholder(R.drawable.ic_target, "Add a goal weight to see how far is left.")
+                ProgressPlaceholder(R.drawable.ic_target, stringResource(R.string.weight_add_goal))
             }
         }
         if (trend.size < 3) {
             val more = 3 - trend.size
-            ProgressPlaceholder(R.drawable.ic_monitor_weight, "Weigh in on $more more ${if (more == 1) "day" else "days"} to see your trend.")
+            ProgressPlaceholder(R.drawable.ic_monitor_weight, pluralStringResource(R.plurals.weight_weigh_in_more, more, more))
         }
     }
 }
@@ -174,15 +183,16 @@ internal fun WeightCard(snapshot: ProgressSnapshot, onClick: () -> Unit) {
 internal fun MacrosCard(snapshot: ProgressSnapshot, onClick: (() -> Unit)?, large: Boolean) {
     ProgressCard(Modifier.testTag("progressMacros"), onClick = onClick) {
         val average = snapshot.averageKcal
+        val resources = LocalResources.current
         if (average == null) {
-            ProgressPlaceholder(R.drawable.ic_restaurant, "Log a full day to see your average day.")
+            ProgressPlaceholder(R.drawable.ic_restaurant, stringResource(R.string.progress_log_full_day))
         } else {
             val goal = snapshot.goal?.targets
             val rows: @Composable (Modifier) -> Unit = { m ->
                 Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MacroRow("Protein", snapshot.averages.protein, goal?.protein, MivuTheme.colors.protein)
-                    MacroRow("Carbs", snapshot.averages.carbs, goal?.carbs, MivuTheme.colors.carbs)
-                    MacroRow("Fat", snapshot.averages.fat, goal?.fat, MivuTheme.colors.fat)
+                    MacroRow(stringResource(R.string.protein), snapshot.averages.protein, goal?.protein, MivuTheme.colors.protein)
+                    MacroRow(stringResource(R.string.carbs), snapshot.averages.carbs, goal?.carbs, MivuTheme.colors.carbs)
+                    MacroRow(stringResource(R.string.fat), snapshot.averages.fat, goal?.fat, MivuTheme.colors.fat)
                 }
             }
             val donut = @Composable {
@@ -190,24 +200,27 @@ internal fun MacrosCard(snapshot: ProgressSnapshot, onClick: (() -> Unit)?, larg
             }
             if (large) { donut(); rows(Modifier.fillMaxWidth()) }
             else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) { donut(); rows(Modifier.weight(1f)) }
-            Text("kcal on an average day · ${snapshot.judgedDays} logged ${if (snapshot.judgedDays == 1) "day" else "days"}",
+            Text(stringResource(R.string.progress_kcal_average_day) + " · " +
+                    pluralStringResource(R.plurals.progress_average_logged_days, snapshot.judgedDays, snapshot.judgedDays),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val target = snapshot.target
         if (target != null && target > 0) {
-            GoalLine("${kcal(target)} goal", average?.let { ProgressInsights.plainGap(it, target) } ?: "no full days yet", (average ?: 0.0) / target)
+            GoalLine(stringResource(R.string.progress_energy_goal, kcal(resources, target)),
+                average?.let { ProgressInsights.plainGap(resources, it, target) } ?: stringResource(R.string.progress_no_full_days), (average ?: 0.0) / target)
         } else {
-            Text("No energy target set", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.progress_no_energy_target), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
 private fun MacroRow(title: String, grams: Double?, goal: Double?, color: Color) {
+    val resources = LocalResources.current
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = color, fontWeight = FontWeight.SemiBold)
-            Text(listOfNotNull(grams?.let { number(it) } ?: "—", goal?.let { number(it) }).joinToString(" / ") + " g",
+            Text(stringResource(R.string.amount_grams, listOfNotNull(grams?.let { number(resources, it) } ?: "—", goal?.let { number(resources, it) }).joinToString(" / ")),
                 style = MaterialTheme.typography.labelLarge.tabular())
         }
         if (goal != null && goal > 0) LinearProgressIndicator({ ((grams ?: 0.0) / goal).coerceIn(0.0, 1.0).toFloat() }, Modifier.fillMaxWidth(),
@@ -242,21 +255,23 @@ internal fun MoreDivider() = HorizontalDivider(Modifier.padding(start = 52.dp), 
 /** iOS `ProgressCaloriesCard`, full width on its detail screen; a tap selects a bar. */
 @Composable
 internal fun CaloriesCard(snapshot: ProgressSnapshot, selected: Int?, onSelect: (Int) -> Unit) {
+    val resources = LocalResources.current
     ProgressCard {
         Row {
-            Text("Calories vs target", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(snapshot.range.title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.progress_calories_vs_target), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(snapshot.range.title), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(listOfNotNull(snapshot.averageKcal?.let { "Average ${kcal(it)}" }, snapshot.target?.let { "target ${kcal(it)}" } ?: "No energy target set")
+        Text(listOfNotNull(snapshot.averageKcal?.let { stringResource(R.string.progress_average_value, kcal(resources, it)) },
+            snapshot.target?.let { stringResource(R.string.target, kcal(resources, it)) } ?: stringResource(R.string.progress_no_energy_target))
             .joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (snapshot.loggedDays == 0) {
-            ProgressPlaceholder(R.drawable.ic_progress, "Log a meal to see your calories against your target.")
+            ProgressPlaceholder(R.drawable.ic_progress, stringResource(R.string.progress_log_meal_to_compare))
         } else {
-            BucketChart(snapshot.buckets, snapshot.range, "Calories vs target", 180.dp, Modifier.testTag("nutritionChartSummary"),
+            BucketChart(snapshot.buckets, snapshot.range, stringResource(R.string.progress_calories_vs_target), 180.dp, Modifier.testTag("nutritionChartSummary"),
                 today = snapshot.days.lastOrNull()?.localDate?.let(LocalDate::parse), selected = selected, onSelect = onSelect)
             ChartLegend()
             selected?.let { snapshot.buckets.getOrNull(it) }?.let {
-                Text("Selected ${bucketValue(it, snapshot.range)}", Modifier.testTag("selectedBucket"), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.progress_selected_bar, bucketValue(resources, it, snapshot.range)), Modifier.testTag("selectedBucket"), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -266,14 +281,15 @@ internal fun CaloriesCard(snapshot: ProgressSnapshot, selected: Int?, onSelect: 
 @Composable
 internal fun BurnCard(snapshot: ProgressSnapshot) {
     val success = MivuTheme.colors.success
+    val resources = LocalResources.current
     ProgressCard(Modifier.semantics(mergeDescendants = true) {}, color = MivuTheme.colors.tintBurn) {
-        Text("Estimated burn", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = success)
+        Text(stringResource(R.string.progress_estimated_burn), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = success)
         when (val burn = snapshot.burn) {
             is BurnProgress.Estimate -> {
                 val e = burn.estimate
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("~" + number(e.kcalPerDay), style = MaterialTheme.typography.displaySmall.tabular(), fontWeight = FontWeight.SemiBold, color = success)
-                    Text("kcal a day", Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("~" + number(resources, e.kcalPerDay), style = MaterialTheme.typography.displaySmall.tabular(), fontWeight = FontWeight.SemiBold, color = success)
+                    Text(stringResource(R.string.kcal_a_day), Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // Band runs 100–400 kcal; wider uncertainty draws a wider band.
                 val share = (0.2 + 0.7 * minOf(1.0, e.band / 400)).toFloat()
@@ -282,13 +298,17 @@ internal fun BurnCard(snapshot: ProgressSnapshot) {
                     Surface(Modifier.fillMaxWidth(share).heightIn(min = 12.dp), shape = RoundedCornerShape(6.dp), color = success.copy(alpha = 0.35f)) {}
                     Surface(Modifier.size(12.dp), shape = RoundedCornerShape(6.dp), color = success) {}
                 }
-                Text("Likely between ${kcal(e.kcalPerDay - e.band)} and ${kcal(e.kcalPerDay + e.band)}. From your intake and weight trend; it firms up as you log.",
+                Text(stringResource(R.string.progress_burn_likely, kcal(resources, e.kcalPerDay - e.band), kcal(resources, e.kcalPerDay + e.band)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            is BurnProgress.Needs -> ProgressPlaceholder(R.drawable.ic_whatshot, listOfNotNull(
-                if (burn.days > 0) "Log ${burn.days} more complete ${if (burn.days == 1) "day" else "days"}" else null,
-                if (burn.weighIns > 0) "weigh in ${burn.weighIns} more ${if (burn.weighIns == 1) "time" else "times"}" else null,
-            ).joinToString(" and ") + " to see your burn.")
+            is BurnProgress.Needs -> ProgressPlaceholder(R.drawable.ic_whatshot, when {
+                burn.days > 0 && burn.weighIns > 0 -> stringResource(R.string.progress_burn_both,
+                    pluralStringResource(R.plurals.progress_burn_more_days, burn.days, burn.days),
+                    pluralStringResource(R.plurals.progress_burn_more_times, burn.weighIns, burn.weighIns))
+                burn.days > 0 -> pluralStringResource(R.plurals.progress_burn_days, burn.days, burn.days)
+                burn.weighIns > 0 -> pluralStringResource(R.plurals.progress_burn_times, burn.weighIns, burn.weighIns)
+                else -> stringResource(R.string.progress_burn_keep_logging)
+            })
         }
     }
 }
@@ -297,9 +317,10 @@ internal fun BurnCard(snapshot: ProgressSnapshot) {
 @Composable
 internal fun DayRow(title: String, value: String, band: ProgressBand? = null, isTravelDay: Boolean = false) {
     val swatch = bandColor(band) ?: MaterialTheme.colorScheme.outlineVariant
+    val spoken = band?.let { stringResource(it.title) }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("progressDayRow").semantics(mergeDescendants = true) {
-            band?.let { stateDescription = it.title }
+            spoken?.let { stateDescription = it }
         },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -312,20 +333,22 @@ internal fun DayRow(title: String, value: String, band: ProgressBand? = null, is
     }
 }
 
-internal fun dayTitle(day: CoachDailyProgress): String =
-    runCatching { LocalDate.parse(day.localDate).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.US)) }.getOrDefault(day.localDate)
+internal fun dayTitle(resources: Resources, day: CoachDailyProgress): String = runCatching {
+    LocalDate.parse(day.localDate).format(DateTimeFormatter.ofPattern(resources.getString(R.string.date_weekday_day_month), resources.locale))
+}.getOrDefault(day.localDate)
 
 /** iOS `ProgressCalendarRow`: a week of seven dots (Week, Month) or a month's logged share (3M, Year); one spoken line. */
 @Composable
 internal fun CalendarRowView(row: ProgressCalendarRow) {
+    val spoken = stringResource(R.string.progress_row_logged_spoken, row.title, row.logged, row.total)
     Column(
         Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("progressCalendarRow")
-            .clearAndSetSemantics { contentDescription = "${row.title}, ${row.logged} of ${row.total} logged" },
+            .clearAndSetSemantics { contentDescription = spoken },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row {
             Text(row.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text("${row.logged} of ${row.total} logged", style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.progress_row_logged, row.logged, row.total), style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val dots = row.dots
         if (dots != null) CalendarDots(dots)

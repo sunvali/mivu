@@ -1,5 +1,6 @@
 package com.yakov103.mivu.progress
 
+import com.yakov103.mivu.TestResources
 import com.yakov103.mivu.coach.CoachDailyProgress
 import com.yakov103.mivu.diary.DayStatus
 import com.yakov103.mivu.diary.DiaryMeal
@@ -12,13 +13,13 @@ import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.RecentMeal
 import com.yakov103.mivu.progress.WeeklyLetter.Idea
 import com.yakov103.mivu.progress.WeeklyLetter.Line
-import java.time.LocalDate
-import java.time.ZoneOffset
-import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.UUID
 
 /**
  * Port of ios/MivuTests/WeeklyLetterTests.swift: around Thursday 2026-12-10 the letter is about Monday 2026-11-30 to
@@ -125,7 +126,7 @@ class WeeklyLetterTest {
     @Test fun theSharedPictureLeavesOutWeightProteinAndTips() {
         val full = letter(reports { day(it, protein = if (it >= 0) 120.0 else 100.0) }, weight = -0.3)!!
         assertEquals("2026-11-30" to "2026-12-06", full.start to full.end)
-        assertEquals("Nov 30 – Dec 6", full.dates)
+        assertEquals("Nov 30 – Dec 6", full.dates(TestResources.english))
         assertEquals(5, full.lines.size)
         assertEquals(listOf(Line.LoggedNear(7, 7), Line.Favourite("Synthetic yogurt", 2), Line.Idea(Idea.KeepGoing)), full.sharedLines)
         // A tip says what the week lacked, so the picture closes with Pip's goodbye instead.

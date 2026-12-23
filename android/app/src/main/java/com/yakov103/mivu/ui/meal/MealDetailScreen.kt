@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.meal
 
+import android.content.res.Resources
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -71,9 +72,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -95,19 +96,21 @@ import com.yakov103.mivu.connection.AccountState
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.FoodGroup
 import com.yakov103.mivu.diary.FoodItem
-import com.yakov103.mivu.diary.Portions
-import com.yakov103.mivu.diary.TrackingPlan
 import com.yakov103.mivu.diary.MealPhoto
 import com.yakov103.mivu.diary.MealSubmission
 import com.yakov103.mivu.diary.MealTimePrecision
 import com.yakov103.mivu.diary.NutritionProvenance
+import com.yakov103.mivu.diary.Portions
 import com.yakov103.mivu.diary.SubmissionState
 import com.yakov103.mivu.diary.TrackingDay
+import com.yakov103.mivu.diary.TrackingPlan
 import com.yakov103.mivu.diary.hasUnresolvedInput
 import com.yakov103.mivu.diary.nutritionTotals
-import com.yakov103.mivu.diary.zoneOrNull
-import com.yakov103.mivu.ui.coach.AskPip
 import com.yakov103.mivu.diary.shownChecks
+import com.yakov103.mivu.diary.shownUnit
+import com.yakov103.mivu.diary.zoneOrNull
+import com.yakov103.mivu.locale
+import com.yakov103.mivu.ui.coach.AskPip
 import com.yakov103.mivu.ui.diary.NutritionSummary
 import com.yakov103.mivu.ui.diary.fixed
 import com.yakov103.mivu.ui.settings.PlanCopy
@@ -139,29 +142,48 @@ private sealed interface Deletion {
     data class Photo(val id: UUID) : Deletion
 }
 
-private fun FoodItem.displayName() = if (provenance == NutritionProvenance.sample) "Apple (sample)" else name
-private fun Double.amount(): String = NumberFormat.getNumberInstance().format(this)
-private fun FoodItem.portion() = "${quantity.amount()} $unit"
-private fun FoodItem.kcalText() = nutrition.kcal?.let { "${it.fixed(0)} kcal" } ?: "— kcal"
+private fun FoodItem.displayName(resources: Resources) =
+    if (provenance == NutritionProvenance.sample) resources.getString(R.string.food_sample_apple) else name
+private fun Double.amount(locale: Locale): String = NumberFormat.getNumberInstance(locale).format(this)
+private fun FoodItem.portion(resources: Resources) =
+    resources.getString(R.string.amount_unit, quantity.amount(resources.locale), resources.shownUnit(unit))
+private fun FoodItem.kcalText(resources: Resources) = resources.getString(R.string.amount_kcal, nutrition.kcal?.fixed(0, resources.locale) ?: "—")
+
+/** A food's stored reference: the ones Mivu wrote are shown in the app's language, the rest as saved. */
+internal fun shownReference(resources: Resources, reference: String): String = when (reference) {
+    "Entered manually" -> R.string.food_reference_manual
+    "Read from package label" -> R.string.food_reference_label
+    "Unverified portion estimate" -> R.string.food_reference_estimate
+    "Synthetic medium apple" -> R.string.food_reference_sample
+    else -> null
+}?.let(resources::getString) ?: reference
+
+/** A submission's stored text: Mivu's own edit notes are shown in the app's language, the person's words as typed. */
+private fun shownSubmissionText(resources: Resources, text: String): String = when (text) {
+    "Direct item edit" -> R.string.meal_note_edit
+    "Direct item delete" -> R.string.meal_note_delete
+    "Direct meal scale" -> R.string.meal_note_scale
+    "Entered manually" -> R.string.food_reference_manual
+    else -> null
+}?.let(resources::getString) ?: text
 
 /** iOS `FoodItem.sourceCaption`: the provenance, and the model that estimated it unless the person edited it. */
-internal val FoodItem.sourceCaption: String
-    get() = listOfNotNull(
-        when (provenance) {
-            NutritionProvenance.sample -> "Synthetic apple estimate"
-            NutritionProvenance.user -> "Edited by you"
-            NutritionProvenance.confirmedLabel -> "From package label"
-            NutritionProvenance.identifiedSource -> "Retrieved nutrition source"
-            NutritionProvenance.estimate -> "Estimated nutrition"
-        },
-        estimatedBy?.takeIf { provenance != NutritionProvenance.user }?.let {
-            when (it) {
-                OnDeviceInference.MODEL -> "Gemini Nano"
-                "apple-intelligence" -> "Apple Intelligence" // restored iOS archives
-                else -> "ChatGPT"
-            }
-        },
-    ).joinToString(" · ")
+internal fun FoodItem.sourceCaption(resources: Resources): String = listOfNotNull(
+    resources.getString(when (provenance) {
+        NutritionProvenance.sample -> R.string.food_source_sample
+        NutritionProvenance.user -> R.string.food_source_user
+        NutritionProvenance.confirmedLabel -> R.string.from_package_label
+        NutritionProvenance.identifiedSource -> R.string.food_source_retrieved
+        NutritionProvenance.estimate -> R.string.estimated_nutrition
+    }),
+    estimatedBy?.takeIf { provenance != NutritionProvenance.user }?.let {
+        when (it) {
+            OnDeviceInference.MODEL -> "Gemini Nano"
+            "apple-intelligence" -> "Apple Intelligence" // restored iOS archives
+            else -> "ChatGPT"
+        }
+    },
+).joinToString(" · ")
 
 private val DiaryMeal.pendingReview: MealSubmission?
     get() = submissions.lastOrNull { it.state == SubmissionState.awaitingReview && it.proposal != null }
@@ -202,7 +224,8 @@ fun MealDetailScreen(
 
     val meal = state?.meal?.takeUnless { deleted }
     val hero = meal?.photos?.firstOrNull()
-    val addNote = { meal?.let { onAskPip(AskPip.Meal(it.id, mealTitle(it))) }; Unit }
+    val resources = LocalResources.current
+    val addNote = { meal?.let { onAskPip(AskPip.Meal(it.id, mealTitle(resources, it))) }; Unit }
     val list = rememberLazyListState()
     val density = LocalDensity.current
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -222,12 +245,12 @@ fun MealDetailScreen(
         snackbarHost = { if (editing == null && scaleRevision == null && moveFrom == null && checking == null) SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { if (collapsed) Text("Meal", Modifier.semantics { heading() }) },
-                navigationIcon = { FloatingIcon(R.drawable.ic_arrow_back, "Back", "mealBack", collapsed, onBack) },
+                title = { if (collapsed) Text(stringResource(R.string.meal), Modifier.semantics { heading() }) },
+                navigationIcon = { FloatingIcon(R.drawable.ic_arrow_back, stringResource(R.string.back), "mealBack", collapsed, onBack) },
                 actions = {
                     if (meal != null) MealActions(meal, collapsed, busy, onAddNote = addNote,
                         onMove = { moveFrom = listOf(meal.revision.toString(), meal.dayID.toString()) }, onRetry = onRetryAnalysis) {
-                        deletion = Deletion.Meal(meal.revision, mealTitle(meal, spoken = true), state.day?.localDate.orEmpty())
+                        deletion = Deletion.Meal(meal.revision, mealTitle(resources, meal, spoken = true), state.day?.localDate.orEmpty())
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor, scrolledContainerColor = barColor),
@@ -242,10 +265,10 @@ fun MealDetailScreen(
         val bottom = padding.calculateBottomPadding()
         when {
             state == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            state.failed -> Message("Could not load this meal", "Your diary is preserved.", Modifier.padding(padding)) {
-                FilledTonalButton(viewModel::retry, Modifier.heightIn(min = 48.dp)) { Text("Try again") }
+            state.failed -> Message(stringResource(R.string.meal_load_failed), stringResource(R.string.meal_diary_preserved), Modifier.padding(padding)) {
+                FilledTonalButton(viewModel::retry, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.try_again)) }
             }
-            meal == null -> if (!deleted) Message("Meal unavailable", "It may have been deleted or belong to another profile.",
+            meal == null -> if (!deleted) Message(stringResource(R.string.meal_unavailable), stringResource(R.string.meal_unavailable_detail),
                 Modifier.padding(padding))
             else -> LazyColumn(
                 Modifier.fillMaxSize(),
@@ -264,23 +287,23 @@ fun MealDetailScreen(
                     item(key = "review") { ReviewSection(review.proposal!!.items, plan, { viewModel.edit(it, meal.revision, review.id) }, Modifier.padding(horizontal = Gutter)) }
                 }
                 if (meal.photos.size > 1) {
-                    item(key = "photosHeader") { SectionHeader("Attached photos") }
+                    item(key = "photosHeader") { SectionHeader(stringResource(R.string.meal_attached_photos)) }
                     items(meal.photos, key = { it.id }) { photo ->
                         AttachedPhoto(photo, busy, viewModel::photoBytes, { viewing = photo.id.toString() }, { deletion = Deletion.Photo(photo.id) })
                     }
                 }
-                item(key = "foodsHeader") { SectionHeader("Foods") }
+                item(key = "foodsHeader") { SectionHeader(stringResource(R.string.meal_foods)) }
                 item(key = "foods") {
                     FoodsCard(meal, plan, busy, onEdit = { viewModel.edit(it, meal.revision, null) }, onAskPip = { onAskPip(askFood(meal, it, state.day)) }, onCheck = { checking = it.id.toString() }, onDelete = {
                         // A meal's only food deletes the meal, as the food editor does.
                         deletion = if (meal.items.size > 1) Deletion.Food(it, meal.revision)
-                        else Deletion.Meal(meal.revision, mealTitle(meal, spoken = true), state.day?.localDate.orEmpty())
+                        else Deletion.Meal(meal.revision, mealTitle(resources, meal, spoken = true), state.day?.localDate.orEmpty())
                     })
                 }
                 item(key = "add") {
                     FlowRow(Modifier.padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AddButton(stringResource(R.string.meal_add_note), R.drawable.ic_photo_camera, "correctMeal", addNote)
-                        if (meal.revision > 0 && !meal.hasUnresolvedInput) AddButton("Add food manually", R.drawable.ic_add, "addFoodManually", onAddFoodManually)
+                        if (meal.revision > 0 && !meal.hasUnresolvedInput) AddButton(stringResource(R.string.meal_add_food_manually), R.drawable.ic_add, "addFoodManually", onAddFoodManually)
                     }
                 }
                 item(key = "history") { RecordHistory(meal, state.day, Modifier.padding(horizontal = Gutter)) }
@@ -325,12 +348,12 @@ fun MealDetailScreen(
         }
     }
     when (val target = deletion) {
-        is Deletion.Meal -> ConfirmDelete("Delete “${target.title}” on ${target.date}?", "This removes the meal and its attached photos from this diary.",
-            "Delete meal", "confirmDeleteMeal", { deletion = null; viewModel.deleteMeal(target.revision) }, { deletion = null })
-        is Deletion.Food -> ConfirmDelete("Delete ${target.item.name}?", "Only this food is removed. The meal keeps its other foods.",
-            "Delete food", "confirmDeleteFood", { deletion = null; viewModel.deleteItem(target.item.id, target.revision) }, { deletion = null })
-        is Deletion.Photo -> ConfirmDelete("Delete this photo?", "Only this photo will be removed. The meal and its notes are kept.",
-            "Delete photo", "confirmDeletePhoto", { deletion = null; viewModel.deletePhoto(target.id) }, { deletion = null })
+        is Deletion.Meal -> ConfirmDelete(stringResource(R.string.meal_delete_named_on, target.title, target.date), stringResource(R.string.delete_meal_message),
+            stringResource(R.string.delete_meal), "confirmDeleteMeal", { deletion = null; viewModel.deleteMeal(target.revision) }, { deletion = null })
+        is Deletion.Food -> ConfirmDelete(stringResource(R.string.profiles_delete_title, target.item.name), stringResource(R.string.food_delete_message),
+            stringResource(R.string.food_delete), "confirmDeleteFood", { deletion = null; viewModel.deleteItem(target.item.id, target.revision) }, { deletion = null })
+        is Deletion.Photo -> ConfirmDelete(stringResource(R.string.photo_delete_title), stringResource(R.string.photo_delete_message),
+            stringResource(R.string.photo_delete), "confirmDeletePhoto", { deletion = null; viewModel.deletePhoto(target.id) }, { deletion = null })
         null -> Unit
     }
 }
@@ -358,7 +381,7 @@ private fun AddButton(label: String, icon: Int, tag: String, onClick: () -> Unit
 private fun MealActions(meal: DiaryMeal, plain: Boolean, busy: Boolean, onAddNote: () -> Unit, onMove: () -> Unit, onRetry: () -> Unit, onDelete: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
-        FloatingIcon(R.drawable.ic_more_vert, "Meal actions", "mealActions", plain) { open = true }
+        FloatingIcon(R.drawable.ic_more_vert, stringResource(R.string.meal_actions), "mealActions", plain) { open = true }
         DropdownMenu(open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp)) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.meal_add_note)) },
@@ -367,14 +390,14 @@ private fun MealActions(meal: DiaryMeal, plain: Boolean, busy: Boolean, onAddNot
                 modifier = Modifier.testTag("addNoteToMeal"),
             )
             DropdownMenuItem(
-                text = { Text("Move to another day") },
+                text = { Text(stringResource(R.string.meal_move_to_day)) },
                 onClick = { open = false; onMove() },
                 enabled = !busy,
                 leadingIcon = { Icon(painterResource(R.drawable.ic_event), contentDescription = null) },
                 modifier = Modifier.testTag("moveMeal"),
             )
             if (meal.state == SubmissionState.needsRetry || meal.state == SubmissionState.captured) DropdownMenuItem(
-                text = { Text("Retry analysis") },
+                text = { Text(stringResource(R.string.meal_retry_analysis)) },
                 onClick = { open = false; onRetry() },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_refresh), contentDescription = null) },
                 modifier = Modifier.testTag("retryAnalysis"),
@@ -382,7 +405,7 @@ private fun MealActions(meal: DiaryMeal, plain: Boolean, busy: Boolean, onAddNot
             HorizontalDivider()
             val error = MaterialTheme.colorScheme.error
             DropdownMenuItem(
-                text = { Text("Delete meal") },
+                text = { Text(stringResource(R.string.delete_meal)) },
                 onClick = { open = false; onDelete() },
                 enabled = !busy,
                 leadingIcon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
@@ -396,67 +419,71 @@ private fun MealActions(meal: DiaryMeal, plain: Boolean, busy: Boolean, onAddNot
 @Composable
 private fun Hero(photo: MealPhoto, height: Dp, load: suspend (UUID) -> ByteArray?, onOpen: () -> Unit) {
     val (image) = rememberPhoto(photo, load)
+    val openLabel = stringResource(R.string.photo_open_viewer)
+    val spoken = stringResource(R.string.photo_meal_photo)
     val modifier = Modifier.fillMaxWidth().height(height).background(MivuTheme.colors.summarySurface)
         .testTag("viewMealPhoto")
-        .clickable(onClickLabel = "Open full-screen photo viewer", role = Role.Button, onClick = onOpen)
-        .semantics { this.contentDescription = "Meal photo" }
+        .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
+        .semantics { this.contentDescription = spoken }
     if (image != null) Image(image, contentDescription = null, modifier, contentScale = ContentScale.Crop) else Box(modifier)
 }
 
 @Composable
 private fun Summary(meal: DiaryMeal, day: TrackingDay?, plan: TrackingPlan?, sampleMode: Boolean, busy: Boolean, account: AccountState, onAdjust: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     WhiteCard(modifier) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(mealTitle(meal), Modifier.semantics { heading(); contentDescription = mealTitle(meal, spoken = true) }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(mealTitle(resources, meal), Modifier.semantics { heading(); contentDescription = mealTitle(resources, meal, spoken = true) }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             if (meal.timePrecision == MealTimePrecision.dateOnly) {
-                Text(day?.localDate?.let { LocalDate.parse(it).format(pattern("EEEdMMMy")) } ?: "Historical meal",
+                Text(day?.localDate?.let { LocalDate.parse(it).format(pattern("EEEdMMMy", resources.locale)) } ?: stringResource(R.string.meal_historical),
                     style = MaterialTheme.typography.bodyMedium, color = secondary)
-                Text("Time unspecified", style = MaterialTheme.typography.bodyMedium, color = secondary)
+                Text(stringResource(R.string.time_unspecified), style = MaterialTheme.typography.bodyMedium, color = secondary)
             } else {
-                val date = meal.eatenAt.atZone(zoneOrNull(meal.timeZoneID ?: LocalDeviceZone.current) ?: ZoneId.systemDefault()).format(pattern("dMMM"))
+                val date = meal.eatenAt.atZone(zoneOrNull(meal.timeZoneID ?: LocalDeviceZone.current) ?: ZoneId.systemDefault()).format(pattern("dMMM", resources.locale))
                 val clock = mealTime(context, meal, LocalDeviceZone.current)
                 Text("$date, ${clock.text}", Modifier.semantics { contentDescription = "$date, ${clock.spoken}" }, style = MaterialTheme.typography.bodyMedium, color = secondary)
             }
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(painterResource(R.drawable.ic_check_circle), contentDescription = null, Modifier.size(20.dp), tint = MivuTheme.colors.success)
-                Text("Saved on this phone", style = MaterialTheme.typography.bodyMedium, color = MivuTheme.colors.success)
+                Text(stringResource(R.string.saved_on_this_phone), style = MaterialTheme.typography.bodyMedium, color = MivuTheme.colors.success)
             }
             val state = meal.state
             if (state != SubmissionState.saved) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.padding(horizontal = 6.dp).size(8.dp).background(state.color, CircleShape))
-                Text(state.title, style = MaterialTheme.typography.bodyMedium, color = state.color)
+                Text(stringResource(state.title), style = MaterialTheme.typography.bodyMedium, color = state.color)
             }
-            if (sampleMode) Text("Apple sample estimate — not food recognition", style = MaterialTheme.typography.bodySmall, color = secondary)
+            if (sampleMode) Text(stringResource(R.string.meal_sample_estimate), style = MaterialTheme.typography.bodySmall, color = secondary)
             Spacer(Modifier.height(10.dp))
             val totals = nutritionTotals(meal.items)
             if (meal.revision > 0) {
+                val adjustLabel = stringResource(R.string.meal_adjust_hint)
                 val adjust = @Composable {
                     OutlinedButton(onAdjust, Modifier.heightIn(min = 48.dp).testTag("adjustMealTotal")
-                        .semantics { onClick(label = "Resizes every food in this meal to reach a calorie total") { onAdjust(); true } },
-                        enabled = !busy) { Text("Adjust total") }
+                        .semantics { onClick(label = adjustLabel) { onAdjust(); true } },
+                        enabled = !busy) { Text(stringResource(R.string.meal_adjust_total)) }
                 }
                 NutritionSummary(totals.kcal, totals.protein, totals.carbs, totals.fat, totals.unknownItemCount > 0, title = null, used = plan?.let { Portions.used(meal.items, it.sizes) },
                     trailing = adjust.takeIf { state == SubmissionState.saved && (totals.kcal ?: 0.0) > 0 })
             } else if (state != SubmissionState.awaitingReview) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Nutrition", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("— kcal", style = MaterialTheme.typography.headlineLarge.tabular(), fontWeight = FontWeight.SemiBold)
-                    Text("Not estimated yet", style = MaterialTheme.typography.bodyMedium, color = secondary)
+                    Text(stringResource(R.string.meal_nutrition), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.amount_kcal, "—"), style = MaterialTheme.typography.headlineLarge.tabular(), fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.not_estimated_yet), style = MaterialTheme.typography.bodyMedium, color = secondary)
                     Text(when (state) {
-                        SubmissionState.cancelled -> "Analysis was cancelled. Your note and photos are kept."
-                        SubmissionState.needsRetry -> "Your meal is saved. Retry analysis when you’re ready."
+                        SubmissionState.cancelled -> stringResource(R.string.meal_analysis_cancelled)
+                        SubmissionState.needsRetry -> stringResource(R.string.meal_analysis_retry)
                         SubmissionState.waitingForConnection -> when (account) {
-                            AccountState.planNotEligible -> PlanCopy.MEAL
-                            AccountState.planPermissionMissing -> "Your meal is saved. Analysis will resume when available."
-                            else -> "Connect ChatGPT to analyze this saved meal."
+                            AccountState.planNotEligible -> stringResource(PlanCopy.MEAL)
+                            AccountState.planPermissionMissing -> stringResource(R.string.meal_analysis_resume)
+                            else -> stringResource(R.string.meal_analysis_connect)
                         }
-                        else -> "Your meal is saved. Analysis will resume when available."
+                        else -> stringResource(R.string.meal_analysis_resume)
                     }, style = MaterialTheme.typography.bodyMedium, color = secondary)
                     if (state == SubmissionState.waitingForConnection) when (account) {
                         AccountState.planNotEligible -> PlanLearnMore()
-                        AccountState.disconnected -> Text(PlanCopy.REQUIREMENT, style = MaterialTheme.typography.bodyMedium, color = secondary)
+                        AccountState.disconnected -> Text(stringResource(PlanCopy.REQUIREMENT), style = MaterialTheme.typography.bodyMedium, color = secondary)
                         else -> {}
                     }
                 }
@@ -465,7 +492,7 @@ private fun Summary(meal: DiaryMeal, day: TrackingDay?, plan: TrackingPlan?, sam
     }
 }
 
-private fun pattern(skeleton: String) = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton))
+private fun pattern(skeleton: String, locale: Locale) = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
 
 @Composable
 private fun SectionHeader(text: String) {
@@ -476,33 +503,35 @@ private fun SectionHeader(text: String) {
 /** iOS "Review estimate": the proposal's totals and foods; it counts only once marked reviewed (bottom bar). */
 @Composable
 private fun ReviewSection(items: List<FoodItem>, plan: TrackingPlan?, onEdit: (FoodItem) -> Unit, modifier: Modifier) {
+    val resources = LocalResources.current
+    val editLabel = stringResource(R.string.meal_edit_ingredient)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Review estimate", Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge,
+        Text(stringResource(R.string.meal_review_estimate), Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold)
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MivuTheme.colors.summarySurface) {
             Column(Modifier.padding(vertical = 16.dp)) {
-                Text("Check the portions before marking this reviewed. This proposal does not count in totals until you save it.",
+                Text(stringResource(R.string.meal_review_note),
                     Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val totals = nutritionTotals(items)
                 Box(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-                    NutritionSummary(totals.kcal, totals.protein, totals.carbs, totals.fat, totals.unknownItemCount > 0, title = "Estimated totals",
+                    NutritionSummary(totals.kcal, totals.protein, totals.carbs, totals.fat, totals.unknownItemCount > 0, title = stringResource(R.string.meal_estimated_totals),
                         used = plan?.let { Portions.used(items, it.sizes) })
                 }
                 items.forEach { item ->
                     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                     Column(
                         Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                            .clickable(onClickLabel = "Edit ingredient amount and nutrition") { onEdit(item) }
+                            .clickable(onClickLabel = editLabel) { onEdit(item) }
                             .testTag("editItem").padding(horizontal = 20.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(item.displayName(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                            Text(item.portion(), style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(item.displayName(resources), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                            Text(item.portion(resources), style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text(item.sourceCaption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (item.uncertain) Text("Portion or nutrients are uncertain", style = MaterialTheme.typography.bodySmall,
+                        Text(item.sourceCaption(resources), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (item.uncertain) Text(stringResource(R.string.food_uncertain), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     PortionPills(plan?.let { Portions.counts(item.groups, item.nutrition, it.sizes) }, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp))
@@ -518,9 +547,9 @@ private fun ReviewSection(items: List<FoodItem>, plan: TrackingPlan?, onEdit: (F
 private fun SourceDetails(reference: String, modifier: Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
     Column(modifier) {
-        MoreDetailsToggle(open, "Source details", "sourceDetails") { open = !open }
+        MoreDetailsToggle(open, stringResource(R.string.meal_source_details), "sourceDetails") { open = !open }
         AnimatedVisibility(open) {
-            Text(reference, Modifier.padding(horizontal = 8.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium,
+            Text(shownReference(LocalResources.current, reference), Modifier.padding(horizontal = 8.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -529,17 +558,19 @@ private fun SourceDetails(reference: String, modifier: Modifier) {
 @Composable
 private fun AttachedPhoto(photo: MealPhoto, busy: Boolean, load: suspend (UUID) -> ByteArray?, onOpen: () -> Unit, onDelete: () -> Unit) {
     val (image) = rememberPhoto(photo, load)
+    val openLabel = stringResource(R.string.photo_open_viewer)
+    val spoken = stringResource(R.string.photo_meal_photo)
     Column(Modifier.padding(horizontal = Gutter)) {
         val shape = RoundedCornerShape(20.dp)
         val modifier = Modifier.fillMaxWidth().height(200.dp).clip(shape).background(MivuTheme.colors.summarySurface)
             .testTag("viewMealPhoto")
-            .clickable(onClickLabel = "Open full-screen photo viewer", role = Role.Button, onClick = onOpen)
-            .semantics { this.contentDescription = "Meal photo" }
+            .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
+            .semantics { this.contentDescription = spoken }
         if (image != null) Image(image, contentDescription = null, modifier, contentScale = ContentScale.Crop) else Box(modifier)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(photo.role.timing.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(photo.role.timing?.let { stringResource(it) }.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onDelete, Modifier.heightIn(min = 48.dp), enabled = !busy, colors = ButtonDefaults.textButtonColors(
-                contentColor = MaterialTheme.colorScheme.error)) { Text("Delete photo") }
+                contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.photo_delete)) }
         }
     }
 }
@@ -552,7 +583,7 @@ private fun AttachedPhoto(photo: MealPhoto, busy: Boolean, load: suspend (UUID) 
 private fun FoodsCard(meal: DiaryMeal, plan: TrackingPlan?, busy: Boolean, onEdit: (FoodItem) -> Unit, onAskPip: (FoodItem) -> Unit, onCheck: (FoodItem) -> Unit, onDelete: (FoodItem) -> Unit) {
     WhiteCard(Modifier.padding(horizontal = Gutter)) {
         Column {
-            if (meal.items.isEmpty()) Text("No saved items yet", Modifier.padding(20.dp), style = MaterialTheme.typography.bodyLarge,
+            if (meal.items.isEmpty()) Text(stringResource(R.string.meal_no_items), Modifier.padding(20.dp), style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             val saved = meal.state == SubmissionState.saved
             val canSwipe = meal.items.size > 1 && saved && !busy
@@ -569,6 +600,10 @@ private fun FoodsCard(meal: DiaryMeal, plan: TrackingPlan?, busy: Boolean, onEdi
 
 @Composable
 private fun FoodRow(item: FoodItem, counts: Map<FoodGroup, String>?, canDelete: Boolean, canRemove: Boolean, onEdit: () -> Unit, onAskPip: () -> Unit, onDelete: () -> Unit) {
+    val resources = LocalResources.current
+    val editLabel = stringResource(R.string.meal_edit_food_hint)
+    val deleteLabel = stringResource(R.string.delete)
+    val askLabel = stringResource(R.string.ask_pip)
     val swipe = rememberSwipeToDismissBoxState()
     val scope = rememberCoroutineScope()
     SwipeToDismissBox(
@@ -584,7 +619,7 @@ private fun FoodRow(item: FoodItem, counts: Map<FoodGroup, String>?, canDelete: 
                 val tint = if (toDelete) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
                 Icon(painterResource(if (toDelete) R.drawable.ic_delete else R.drawable.ic_auto_awesome), contentDescription = null, tint = tint)
                 Spacer(Modifier.size(8.dp))
-                Text(if (toDelete) "Delete" else "Ask Pip", color = tint, style = MaterialTheme.typography.labelLarge)
+                Text(if (toDelete) deleteLabel else askLabel, color = tint, style = MaterialTheme.typography.labelLarge)
             }
         },
         enableDismissFromStartToEnd = true,
@@ -597,12 +632,12 @@ private fun FoodRow(item: FoodItem, counts: Map<FoodGroup, String>?, canDelete: 
         val secondary = MaterialTheme.colorScheme.onSurfaceVariant
         Row(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).heightIn(min = 64.dp)
-                .clickable(onClickLabel = "Edit amount, nutrition or delete", onClick = onEdit)
+                .clickable(onClickLabel = editLabel, onClick = onEdit)
                 .semantics {
                     // TalkBack reaches the swipe actions without swiping.
                     customActions = listOfNotNull(
-                        CustomAccessibilityAction("Delete") { onDelete(); true }.takeIf { canDelete },
-                        CustomAccessibilityAction("Ask Pip") { onAskPip(); true },
+                        CustomAccessibilityAction(deleteLabel) { onDelete(); true }.takeIf { canDelete },
+                        CustomAccessibilityAction(askLabel) { onAskPip(); true },
                     )
                 }
                 .testTag("editItem")
@@ -611,23 +646,23 @@ private fun FoodRow(item: FoodItem, counts: Map<FoodGroup, String>?, canDelete: 
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(item.displayName(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(item.displayName(resources), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 val details = listOfNotNull(
-                    item.portion(),
-                    "Estimated nutrition".takeIf { item.provenance == NutritionProvenance.estimate },
-                    "Portion or nutrients are uncertain".takeIf { item.uncertain },
+                    item.portion(resources),
+                    resources.getString(R.string.estimated_nutrition).takeIf { item.provenance == NutritionProvenance.estimate },
+                    resources.getString(R.string.food_uncertain).takeIf { item.uncertain },
                 )
                 Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium.tabular(), color = secondary)
                 PortionPills(counts, Modifier.padding(top = 4.dp))
             }
-            Text(item.kcalText(), style = MaterialTheme.typography.titleMedium.tabular(), fontWeight = FontWeight.Medium)
+            Text(item.kcalText(resources), style = MaterialTheme.typography.titleMedium.tabular(), fontWeight = FontWeight.Medium)
             FilledTonalIconButton(onAskPip, Modifier.size(48.dp).testTag("askPipFood"),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MivuTheme.colors.summarySurface,
                     contentColor = MaterialTheme.colorScheme.primary)) {
-                Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = "Ask Pip about ${item.name}")
+                Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = stringResource(R.string.meal_ask_pip_about, item.name))
             }
             if (canRemove) IconButton(onDelete, Modifier.size(48.dp).testTag("deleteFoodRow")) {
-                Icon(painterResource(R.drawable.ic_delete), contentDescription = "Delete ${item.name}", tint = MaterialTheme.colorScheme.error)
+                Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.profiles_delete_named, item.name), tint = MaterialTheme.colorScheme.error)
             }
         }
     }
@@ -643,18 +678,19 @@ private fun RecordHistory(meal: DiaryMeal, day: TrackingDay?, modifier: Modifier
             MoreDetailsToggle(open, stringResource(R.string.meal_record_history), "recordHistory", inset = 20.dp) { open = !open }
             AnimatedVisibility(open) {
                 Column(Modifier.testTag("recordHistoryDetails").fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val resources = LocalResources.current
                     val zone = (meal.timeZoneID ?: day?.timeZoneID)?.let(::zoneOrNull) ?: ZoneId.systemDefault()
                     val skeleton = if (DateFormat.is24HourFormat(LocalContext.current)) "dMMMyHHmm" else "dMMMyhmm"
-                    Fact(stringResource(R.string.meal_history_captured), meal.capturedAt.atZone(zone).format(pattern(skeleton)))
-                    Fact(stringResource(R.string.meal_history_revision), meal.revision.toDouble().amount())
+                    Fact(stringResource(R.string.meal_history_captured), meal.capturedAt.atZone(zone).format(pattern(skeleton, resources.locale)))
+                    Fact(stringResource(R.string.meal_history_revision), meal.revision.toDouble().amount(resources.locale))
                     Text(stringResource(R.string.meal_history_note), style = MaterialTheme.typography.bodyMedium, color = secondary)
                     if (meal.submissions.isEmpty()) Text(stringResource(R.string.meal_history_none), color = secondary)
                     meal.submissions.forEachIndexed { index, submission -> key(submission.id) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                         Text(stringResource(R.string.meal_history_submission, index + 1), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        if (submission.text.isNotEmpty()) Text(submission.text)
-                        Fact(stringResource(R.string.meal_history_base), submission.baseRevision.toDouble().amount())
-                        Text(submission.state.title, style = MaterialTheme.typography.bodyMedium, color = submission.state.color)
+                        if (submission.text.isNotEmpty()) Text(shownSubmissionText(resources, submission.text))
+                        Fact(stringResource(R.string.meal_history_base), submission.baseRevision.toDouble().amount(resources.locale))
+                        Text(stringResource(submission.state.title), style = MaterialTheme.typography.bodyMedium, color = submission.state.color)
                         submission.proposal?.let { StoredProposal(it.items) }
                     } }
                 }
@@ -674,12 +710,13 @@ private fun StoredProposal(items: List<FoodItem>) {
     var open by rememberSaveable { mutableStateOf(false) }
     MoreDetailsToggle(open, stringResource(R.string.meal_history_proposal), "storedProposal", inset = 0.dp) { open = !open }
     AnimatedVisibility(open) {
+        val resources = LocalResources.current
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items.forEach { item ->
                 Column {
-                    Text(item.displayName(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                    Text(item.portion(), style = MaterialTheme.typography.bodyMedium.tabular())
-                    Text(item.sourceCaption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(item.displayName(resources), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text(item.portion(resources), style = MaterialTheme.typography.bodyMedium.tabular())
+                    Text(item.sourceCaption(resources), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -697,7 +734,9 @@ private fun BottomActions(meal: DiaryMeal, movedTo: String?, busy: Boolean, onAs
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(painterResource(R.drawable.ic_check_circle), contentDescription = null, Modifier.size(20.dp), tint = MivuTheme.colors.success)
-            Text("Moved to ${LocalDate.parse(movedTo).format(DateTimeFormatter.ofPattern("EEEE, d MMM", LocalConfiguration.current.locales[0]))}",
+            val resources = LocalResources.current
+            val date = LocalDate.parse(movedTo).format(DateTimeFormatter.ofPattern(resources.getString(R.string.meal_date_moved), resources.locale))
+            Text(stringResource(R.string.moved_to, date),
                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MivuTheme.colors.success)
         }
         Row(Modifier.fillMaxWidth(),
@@ -706,16 +745,16 @@ private fun BottomActions(meal: DiaryMeal, movedTo: String?, busy: Boolean, onAs
                 Button({ onAccept(review) }, Modifier.weight(1f).heightIn(min = 56.dp).testTag("acceptReview"), enabled = !busy) {
                     Icon(painterResource(R.drawable.ic_check_circle), contentDescription = null)
                     Spacer(Modifier.size(8.dp))
-                    Text("Mark reviewed", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.meal_mark_reviewed), style = MaterialTheme.typography.titleMedium)
                 }
                 FilledTonalIconButton(onAskPip, Modifier.size(56.dp).testTag("mealAskPip")) {
-                    Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = "Ask Pip about this meal")
+                    Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = stringResource(R.string.meal_ask_pip_meal))
                 }
             } else {
                 Button(onAskPip, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("mealAskPip")) {
                     Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = null)
                     Spacer(Modifier.size(8.dp))
-                    Text("Ask Pip about this meal", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.meal_ask_pip_meal), style = MaterialTheme.typography.titleMedium)
                 }
             }
         }

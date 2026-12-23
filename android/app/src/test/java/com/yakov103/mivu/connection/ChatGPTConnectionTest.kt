@@ -1,6 +1,7 @@
 package com.yakov103.mivu.connection
 
 import com.sun.net.httpserver.HttpServer
+import com.yakov103.mivu.TestResources
 import com.yakov103.mivu.analysis.EligibilityCheck
 import com.yakov103.mivu.analysis.ResponsesClient
 import com.yakov103.mivu.coach.CoachInferenceInput
@@ -192,14 +193,14 @@ class ChatGPTConnectionTest {
     @Test fun connectSuccessConnectsAndKeepsSelectionInCatalog() {
         consent()
         val c = connection()
-        assertEquals("Continue with ChatGPT", c.state.value.buttonTitle)
+        assertEquals("Continue with ChatGPT", TestResources.english.getString(c.state.value.buttonTitle))
         connect(c)
         val state = c.state.value
         assertEquals(AccountState.connected, state.account)
         assertEquals(store.registrations().single().id, state.registrationID)
         assertFalse(state.isConnecting)
         assertEquals("synthetic-model-a", state.selectedModel)
-        assertEquals("Reauthorize ChatGPT", state.buttonTitle)
+        assertEquals("Reauthorize ChatGPT", TestResources.english.getString(state.buttonTitle))
         c.selectModel("synthetic-model-b")
         c.selectModel("not-in-catalog")
         assertEquals("synthetic-model-b", c.state.value.selectedModel)
@@ -395,7 +396,7 @@ class ChatGPTConnectionTest {
         val state = c.state.value
         assertEquals(AccountState.planPermissionMissing, state.account)
         assertEquals(ConnectionNotice.revoked, state.notice)
-        assertEquals("Enable ChatGPT plan usage", state.buttonTitle)
+        assertEquals("Enable ChatGPT plan usage", TestResources.english.getString(state.buttonTitle))
         assertFalse(state.planAuthorized)
         val modelRequests = apiPaths.count { it == "/v1/models" }
         val relaunched = restored()
@@ -573,7 +574,7 @@ class ChatGPTConnectionTest {
         connect(c)
         assertEquals(AccountState.planNotEligible, c.state.value.account)
         assertFalse(c.state.value.planScopeGranted)
-        assertTrue("Enable ChatGPT plan usage" != c.state.value.buttonTitle)
+        assertTrue("Enable ChatGPT plan usage" != TestResources.english.getString(c.state.value.buttonTitle))
     }
 
     @Test fun signInWithoutPlanPermissionExplainsWhyAnalysisIsUnavailable() {

@@ -51,8 +51,8 @@ class LoopbackCallback(private val readMs: Int = 5000) : AutoCloseable {
         val target = readTarget(client)
         val ok = target != null
         // Signed in: send the browser straight back to Mivu (SignInReturnActivity's mivu://connected filter, which also closes the tab); the link is the fallback.
-        val body = if (ok) "<a href=\"$RETURN\">Return to Mivu</a>" else "Invalid request."
-        val head = if (ok) "302 Found\r\nLocation: $RETURN\r\nContent-Type: text/html" else "400 Bad Request\r\nContent-Type: text/plain"
+        val body = if (ok) "<a href=\"$RETURN\">Mivu</a>" else "Invalid request." // not shown: only a malformed request gets it
+        val head = if (ok) "302 Found\r\nLocation: $RETURN\r\nContent-Type: text/html" else "400 Bad Request\r\nContent-Type: text/plain" // not shown: the HTTP header
         client.getOutputStream().apply {
             write(
                 ("HTTP/1.1 $head; charset=utf-8\r\n" +

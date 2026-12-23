@@ -71,7 +71,7 @@ object OnDeviceInference {
         // Only Coach turns run on-device; onboarding targets use the formula estimate instead.
         if (tools == null) throw ResponsesClient.Failure.InvalidInput
         // Once the save step has run, CoachEngine words the reply from its own receipts.
-        if (input.any { it is CoachInferenceInput.FunctionOutput }) return result("Done.", emptyList())
+        if (input.any { it is CoachInferenceInput.FunctionOutput }) return result(DONE, emptyList())
 
         var context: CoachContext? = null
         var texts = mutableListOf<String>()
@@ -118,7 +118,7 @@ object OnDeviceInference {
             return result("", listOf("log_food" to buildJsonObject { put("target_local_date", date); put("items", items) }))
         }
         // CoachEngine replaces text-only replies with its recorded summary.
-        return result("Nothing to change.", emptyList())
+        return result(NOTHING, emptyList())
     }
 
     private suspend fun item(food: LocalTurn.Food, model: OnDeviceModel, table: FoodTable): JsonObject {
@@ -206,5 +206,7 @@ object OnDeviceInference {
         }
     }
 
+    const val DONE = "Done."
+    const val NOTHING = "Nothing to change."
     private const val MARKER = "Context: "
 }

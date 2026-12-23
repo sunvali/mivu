@@ -13,7 +13,7 @@
         android:autoSizeMaxTextSize="17sp"
         android:fontFamily="sans-serif-medium"
         android:maxLines="1"
-        android:text="Set up Mivu"
+        android:text="@string/widget_setup_title"
         android:textColor="@color/widget_text" />
 
     <TextView
@@ -22,7 +22,7 @@
         android:layout_marginTop="4dp"
         android:autoSizeTextType="none"
         android:maxLines="2"
-        android:text="Pip will track your day here."
+        android:text="@string/widget_setup_body"
         android:textColor="@color/widget_secondary"
         android:textSize="12dp" />
 </LinearLayout>

@@ -233,7 +233,7 @@ class ShareToCoachTest {
         val model = ShareViewModel(app, SharedContent("Synthetic plum ${UUID.randomUUID()}", emptyList()), SavedStateHandle())
         InstrumentationRegistry.getInstrumentation().runOnMainSync { model.send() }
         until { model.outcome.value != null }
-        assertEquals(TellCoachOutcome.Sent.line, model.takeSavedLine())
+        assertEquals(app.getString(TellCoachOutcome.Sent.line), model.takeSavedLine())
         assertEquals(null, model.takeSavedLine())
     }
 

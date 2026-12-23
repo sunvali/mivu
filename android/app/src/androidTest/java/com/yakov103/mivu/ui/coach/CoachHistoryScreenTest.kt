@@ -160,8 +160,8 @@ class CoachHistoryScreenTest {
         // ICU GENERIC_SHORT, as iOS .shortGeneric; Android's data names London by location, where iOS says "UK Time".
         compose.onNodeWithText("$time · United Kingdom Time").assertIsDisplayed()
         compose.onNodeWithText(time).assertIsDisplayed() // the row in the device zone names no zone
-        val newest = compose.onNodeWithText(CoachReplyLines.dayTitle("2026-10-24", zone.id)).fetchSemanticsNode().boundsInRoot.top
-        val older = compose.onNodeWithText(CoachReplyLines.dayTitle("2026-10-22", zone.id)).fetchSemanticsNode().boundsInRoot.top
+        val newest = compose.onNodeWithText(CoachReplyLines.dayTitle(context.resources, "2026-10-24", zone.id)).fetchSemanticsNode().boundsInRoot.top
+        val older = compose.onNodeWithText(CoachReplyLines.dayTitle(context.resources, "2026-10-22", zone.id)).fetchSemanticsNode().boundsInRoot.top
         assertTrue("newest first: $newest < $older", newest < older)
     }
 

@@ -3,6 +3,8 @@
 
 package com.yakov103.mivu.diary
 
+import android.content.res.Resources
+import com.yakov103.mivu.R
 import java.time.Instant
 import java.util.UUID
 import kotlin.reflect.KClass
@@ -59,7 +61,7 @@ data class ProfileAbout(
 
     companion object {
         /** The diet chips offered in setup and Settings. Stored and sent to the model in English. */
-        val dietChoices = listOf("Celiac", "Gluten-free", "Lactose-free", "Vegetarian", "Vegan", "Type 1 diabetes", "Type 2 diabetes", "Crohn's", "IBS", "Nut allergy")
+        val dietChoices = listOf("Celiac", "Gluten-free", "Lactose-free", "Vegetarian", "Vegan", "Type 1 diabetes", "Type 2 diabetes", "Crohn's", "IBS", "Nut allergy") // not shown: stored values
     }
 }
 
@@ -221,12 +223,13 @@ data class MealTitle(val text: String, val foods: List<String>) {
  * One food keeps its name; several use the Coach title while it still fits, else the first two names and a count.
  * [spoken] says the count in words, since TalkBack reads "+2" as "plus 2".
  */
-fun mealTitle(items: List<FoodItem>, title: MealTitle?, note: String, spoken: Boolean = false): String {
-    fun name(item: FoodItem) = if (item.provenance == NutritionProvenance.sample) "Apple (sample)" else item.name
+fun mealTitle(resources: Resources, items: List<FoodItem>, title: MealTitle?, note: String, spoken: Boolean = false): String {
+    fun name(item: FoodItem) = if (item.provenance == NutritionProvenance.sample) resources.getString(R.string.food_sample_apple) else item.name
     if (items.size > 1 && title != null && title.names(items)) return title.text
-    if (items.size > 2) return name(items[0]) + ", " + name(items[1]) + if (spoken) " and ${items.size - 2} more" else " +${items.size - 2}"
+    if (items.size > 2) return if (spoken) resources.getString(R.string.meal_notification_more, name(items[0]), name(items[1]), items.size - 2)
+        else "${name(items[0])}, ${name(items[1])} +${items.size - 2}"
     if (items.isNotEmpty()) return items.joinToString(", ", transform = ::name)
-    return note.trim().ifEmpty { "Meal" }
+    return note.trim().ifEmpty { resources.getString(R.string.meal) }
 }
 
 @Serializable

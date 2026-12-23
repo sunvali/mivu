@@ -1,5 +1,6 @@
 package com.yakov103.mivu.report
 
+import com.yakov103.mivu.TestResources
 import com.yakov103.mivu.diary.DayCompleteness
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.DiaryProfile
@@ -31,7 +32,7 @@ class DiaryReportTest {
 
     @Test fun csvNeutralisesFormulasAndQuotes() {
         val d = day("2026-10-20")
-        val csv = DiaryReport(snapshot(listOf(d), listOf(meal(d, "=SUM(A1)", 1.0), meal(d, "-5", 2.0), meal(d, "a \"b\", c", 3.0))), null, null)
+        val csv = DiaryReport(TestResources.english, snapshot(listOf(d), listOf(meal(d, "=SUM(A1)", 1.0), meal(d, "-5", 2.0), meal(d, "a \"b\", c", 3.0))), null, null)
             .mealsCSV.split("\r\n")
         assertEquals("2026-10-20,07:00,'=SUM(A1),1,5,10,2", csv[1])
         assertEquals("2026-10-20,07:00,-5,2,5,10,2", csv[2])
@@ -39,7 +40,7 @@ class DiaryReportTest {
     }
 
     @Test fun numbersUseAtMostOneDecimalAndNoGrouping() {
-        val report = DiaryReport(snapshot(emptyList()), null, null)
+        val report = DiaryReport(TestResources.english, snapshot(emptyList()), null, null)
         assertEquals("12345.7", report.number(12345.67))
         assertEquals("2100", report.number(2100.0))
         assertEquals("0.5", report.number(0.5))
@@ -51,7 +52,7 @@ class DiaryReportTest {
     }
 
     @Test fun allTimeUsesTheFirstAndLastDiaryDays() {
-        val report = DiaryReport(snapshot(listOf(day("2026-10-22"), day("2026-10-01"), day("2026-10-09"))), null, null)
+        val report = DiaryReport(TestResources.english, snapshot(listOf(day("2026-10-22"), day("2026-10-01"), day("2026-10-09"))), null, null)
         assertEquals("2026-10-01", report.from)
         assertEquals("2026-10-22", report.through)
         assertEquals(22, report.calendarDayCount)
@@ -61,12 +62,12 @@ class DiaryReportTest {
         val fed = day("2026-10-01").copy(completeness = DayCompleteness.untracked)
         val empty = day("2026-10-02").copy(completeness = DayCompleteness.untracked)
         assertEquals(listOf("2026-10-01", "2026-10-03"),
-            DiaryReport(snapshot(listOf(fed, empty, day("2026-10-03")), listOf(meal(fed, "Soup", 100.0))), null, null).days.map { it.localDate })
+            DiaryReport(TestResources.english, snapshot(listOf(fed, empty, day("2026-10-03")), listOf(meal(fed, "Soup", 100.0))), null, null).days.map { it.localDate })
     }
 
     @Test fun legacyWeightWithoutADayUsesItsMeasuredDate() {
         val weight = WeightEntry(UUID.randomUUID(), null, Instant.parse("2026-10-21T23:30:00Z"), 72.4, "kg")
-        val report = DiaryReport(snapshot(emptyList(), weights = listOf(weight)), "2026-10-21", "2026-10-21")
+        val report = DiaryReport(TestResources.english, snapshot(emptyList(), weights = listOf(weight)), "2026-10-21", "2026-10-21")
         assertEquals("Date,Time,Weight,Unit\r\n2026-10-21,23:30,72.4,kg\r\n", report.weightsCSV)
     }
 }

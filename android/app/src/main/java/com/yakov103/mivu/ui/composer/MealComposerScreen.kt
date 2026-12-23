@@ -43,8 +43,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -81,36 +84,36 @@ fun MealComposerScreen(
     val enabled = !model.saving
 
     CaptureDialog(
-        title = "Log meal", closeTag = "cancelMeal", saveTag = "sendMeal",
+        title = stringResource(R.string.log_meal), closeTag = "cancelMeal", saveTag = "sendMeal",
         canSave = model.canSave, saving = model.saving, dirty = model.dirty,
-        discardMessage = "Your unsaved note and photos will be discarded.",
+        discardMessage = stringResource(R.string.composer_discard_message),
         onClose = onClose, onSave = model::save,
     ) {
         SampleBanner()
-        SectionTitle("Meal details", Modifier.padding(top = 8.dp))
+        SectionTitle(stringResource(R.string.composer_details), Modifier.padding(top = 8.dp))
         OutlinedTextField(
             model.text, model::updateText, Modifier.fillMaxWidth().testTag("mealText"), enabled = enabled,
-            placeholder = { Text("Write what you ate or what changed") },
-            supportingText = { Text("Add a note, a photo, or both.") },
+            placeholder = { Text(stringResource(R.string.composer_placeholder)) },
+            supportingText = { Text(stringResource(R.string.composer_hint)) },
             minLines = 4, maxLines = 10,
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
         )
 
-        SectionTitle("Photos", Modifier.padding(top = 8.dp))
+        SectionTitle(stringResource(R.string.composer_photos), Modifier.padding(top = 8.dp))
         FilledTonalButton(
             { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
             Modifier.heightIn(min = 48.dp).testTag("pickPhotos"),
             enabled = enabled && !model.importing && model.photos.size < MealComposerViewModel.MAX_PHOTOS,
         ) {
             Icon(painterResource(R.drawable.ic_photo_library), contentDescription = null, Modifier.size(20.dp))
-            Text("Photo library", Modifier.padding(start = 8.dp))
+            Text(stringResource(R.string.composer_photo_library), Modifier.padding(start = 8.dp))
         }
-        Text("${model.photos.size} of ${MealComposerViewModel.MAX_PHOTOS} photos", style = MaterialTheme.typography.bodySmall,
+        Text(pluralStringResource(R.plurals.composer_photo_count, MealComposerViewModel.MAX_PHOTOS, model.photos.size, MealComposerViewModel.MAX_PHOTOS), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (model.importing) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Text("Importing photo", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.composer_importing), style = MaterialTheme.typography.bodyMedium)
             }
         }
         if (model.photos.isNotEmpty()) {
@@ -121,17 +124,17 @@ fun MealComposerScreen(
             }
         }
 
-        SectionTitle("Waking day", Modifier.padding(top = 16.dp))
+        SectionTitle(stringResource(R.string.composer_waking_day), Modifier.padding(top = 16.dp))
         Card {
             val day = model.wakingDay
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (day != null) {
-                    Text("Waking day", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.composer_waking_day), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Text(dayDate(day), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Icon(painterResource(R.drawable.ic_wb_twilight), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("A waking day will be started when you save.", style = MaterialTheme.typography.bodyLarge,
+                    Text(stringResource(R.string.composer_day_will_start), style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -143,11 +146,11 @@ fun MealComposerScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Review before saving totals", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.composer_review_first), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Switch(model.reviewFirst, onCheckedChange = null, enabled = enabled)
             }
         }
-        Footnote("Saved on this phone before analysis. Pending or unreviewed results do not count in totals. We’ll ask if the waking day needs confirming.")
+        Footnote(stringResource(R.string.composer_saved_note))
 
         Card(Modifier.padding(top = 16.dp)) {
             Row(
@@ -157,15 +160,15 @@ fun MealComposerScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Icon(painterResource(R.drawable.ic_numbers), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text("Enter nutrition manually", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.enter_nutrition_manually), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
             }
         }
-        Footnote("Save known nutrition directly, including when offline.")
+        Footnote(stringResource(R.string.composer_enter_manually_note))
 
         if (manualSavedID != null && model.dirty) {
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(painterResource(R.drawable.ic_check_circle), contentDescription = null, tint = MivuTheme.colors.success)
-                Text("Food saved. Your note and photos are still here and have not been sent.",
+                Text(stringResource(R.string.composer_food_saved),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -179,19 +182,24 @@ fun MealComposerScreen(
     val skipped = model.importSkipped
     if (failed.isNotEmpty() || skipped.isNotEmpty()) {
         val dismiss = { model.importFailures = emptyList(); model.importSkipped = emptyList() }
-        fun photos(positions: List<Int>) = positions.joinToString { "Photo $it" }
+        val resources = LocalResources.current
+        fun photos(positions: List<Int>) = positions.joinToString { resources.getString(R.string.photo_number, it) }
         AlertDialog(
             onDismissRequest = dismiss,
-            title = { Text(if (failed.isEmpty()) "Up to 8 photos per meal" else "Could not import selected photos") },
+            title = {
+                Text(if (failed.isEmpty()) pluralStringResource(R.plurals.composer_photo_limit, MealComposerViewModel.MAX_PHOTOS, MealComposerViewModel.MAX_PHOTOS)
+                    else stringResource(R.string.composer_import_failed_title))
+            },
             text = {
-                Text(listOfNotNull(
-                    failed.takeIf { it.isNotEmpty() }?.let { "${photos(it)} from this selection could not be imported." },
-                    skipped.takeIf { it.isNotEmpty() }?.let { "${photos(it)} ${if (it.size == 1) "was" else "were"} not added: a meal holds up to 8 photos." },
-                    "Your other photos and note are preserved.",
-                    "Choose a smaller image or another photo.".takeIf { failed.isNotEmpty() },
+                // The failed-only alert is one string, as iOS. The plural follows how many photos were left out.
+                Text(if (skipped.isEmpty()) stringResource(R.string.composer_import_failed_only, photos(failed)) else listOfNotNull(
+                    failed.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.photos_not_imported, photos(it)) },
+                    pluralStringResource(R.plurals.composer_not_added, skipped.size, photos(skipped)),
+                    stringResource(R.string.composer_others_preserved),
+                    failed.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.composer_choose_smaller) },
                 ).joinToString(" "))
             },
-            confirmButton = { TextButton(dismiss) { Text("OK") } },
+            confirmButton = { TextButton(dismiss) { Text(stringResource(R.string.ok)) } },
         )
     }
 }
@@ -221,12 +229,12 @@ private fun PhotoTile(path: String, position: Int, enabled: Boolean, onRemove: (
     Box(Modifier.size(TILE)) {
         val shape = RoundedCornerShape(12.dp)
         bitmap?.let {
-            Image(it, contentDescription = "Attached meal photo $position", Modifier.size(TILE).clip(shape), contentScale = ContentScale.Crop)
+            Image(it, contentDescription = stringResource(R.string.composer_attached_photo, position), Modifier.size(TILE).clip(shape), contentScale = ContentScale.Crop)
         } ?: Box(Modifier.size(TILE).background(MivuTheme.colors.summarySurface, shape))
         IconButton(onRemove, Modifier.align(Alignment.TopEnd).size(48.dp), enabled = enabled) {
             Box(Modifier.size(28.dp).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f), CircleShape),
                 contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_close), contentDescription = "Remove photo $position", Modifier.size(18.dp),
+                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.coach_photo_remove, position), Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurface)
             }
         }

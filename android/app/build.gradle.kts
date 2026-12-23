@@ -63,6 +63,8 @@ android {
     }
 
     buildTypes {
+        // en-XA accents every string from resources and lengthens it, ar-XB mirrors the screen: plain English there is text left in code.
+        debug { isPseudoLocalesEnabled = true }
         release {
             // The smoke build is always debug-signed, even with upload keys set, so Play rejects it if uploaded.
             signingConfig = if (mivuTestBuildType == "release") signingConfigs.getByName("debug") else signingConfigs.findByName("upload")
@@ -83,6 +85,7 @@ android {
         kotlin.setSrcDirs(smoke)
     }
     buildFeatures { compose = true }
+    lint { error += "HardcodedText" }
     androidResources { noCompress += listOf("sqlite", "webp", "png") } // WhatsApp opens the webp and tray stickers with openAssetFd; the FNDDS asset is sized with openFd before it is copied
     // Synthetic SSE and archive fixtures live at the repo root, shared with other platforms.
     sourceSets.getByName("test").resources.srcDir("../../fixtures")

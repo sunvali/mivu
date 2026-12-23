@@ -1,6 +1,7 @@
 package com.yakov103.mivu.ui.settings
 
 import com.sun.net.httpserver.HttpServer
+import com.yakov103.mivu.TestResources
 import java.net.InetSocketAddress
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -47,17 +48,17 @@ class FeedbackTest {
     }
 
     @Test fun includedLinesListEverythingSent() {
-        val lines = full.includedLines.joinToString("\n")
+        val lines = full.includedLines(TestResources.english).joinToString("\n")
         for (v in listOf("1.7.0", "42", "Android 15", "Google Pixel 9", "es", "coach_network")) assertTrue(v, lines.contains(v))
-        assertFalse(report(context = null)!!.includedLines.joinToString().contains("coach_"))
+        assertFalse(report(context = null)!!.includedLines(TestResources.english).joinToString().contains("coach_"))
     }
 
     @Test fun emailBodyCarriesTheSameReportWithoutTheReplyAddress() {
-        val mail = full.mail()
+        val mail = full.mail(TestResources.english)
         assertEquals("support@mivuapp.com", mail.to)
         assertTrue(mail.subject, mail.subject.startsWith("[Bug] Mivu 1.7.0 (42)"))
         assertTrue(mail.body.contains("It broke"))
-        for (line in full.includedLines) assertTrue(line, mail.body.contains(line))
+        for (line in full.includedLines(TestResources.english)) assertTrue(line, mail.body.contains(line))
         assertFalse(mail.body.contains("a@b.co"))
     }
 

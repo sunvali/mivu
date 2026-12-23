@@ -48,8 +48,19 @@ import com.yakov103.mivu.ui.today.tabular
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.util.UUID
+import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalResources
+import com.yakov103.mivu.R
+import com.yakov103.mivu.locale
+
+@get:StringRes
+internal val DayStatus.title: Int
+    get() = when (this) {
+        DayStatus.Open -> R.string.diary_status_open
+        DayStatus.Closed -> R.string.diary_status_closed
+        DayStatus.Skipped -> R.string.diary_status_skipped
+    }
 
 /** iOS DayStatus colour: open is the accent, closed success, skipped secondary. */
 internal val DayStatus.color: Color
@@ -110,7 +121,6 @@ internal fun WeekStrip(
 }
 
 private val Capsule = RoundedCornerShape(percent = 50)
-private val Letter = DateTimeFormatter.ofPattern("EEEEE", Locale.US)
 
 @Composable
 private fun DayPill(
@@ -124,7 +134,8 @@ private fun DayPill(
     modifier: Modifier = Modifier,
 ) {
     val status = summary?.status(activeDayID)
-    val label = pillLabel(date, summary, activeDayID)
+    val resources = LocalResources.current
+    val label = pillLabel(resources, date, summary, activeDayID)
     val content = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     val interaction = remember { MutableInteractionSource() }
     Box(
@@ -148,7 +159,7 @@ private fun DayPill(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) {
-            Text(date.format(Letter), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+            Text(date.format(DateTimeFormatter.ofPattern("EEEEE", resources.locale)), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                 color = if (isSelected) content else MaterialTheme.colorScheme.onSurfaceVariant)
             Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium.tabular(), fontWeight = FontWeight.SemiBold,
                 color = if (!isSelected && isToday) MaterialTheme.colorScheme.primary else content)

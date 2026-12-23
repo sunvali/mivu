@@ -2,6 +2,7 @@ package com.yakov103.mivu.diary
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import com.yakov103.mivu.coach.CoachEngine
 import com.yakov103.mivu.coach.CoachInferenceInput
 import com.yakov103.mivu.coach.CoachInferenceResult
@@ -98,7 +99,7 @@ class DayReviewTest {
             put("namespace", "mivu"); put("arguments", arguments); put("status", "completed") }.toString()
         val rounds = mutableListOf(CoachInferenceResult("fixture", "", listOf(call), listOf(item)), CoachInferenceResult("fixture", reply, emptyList(), emptyList()))
         var last = emptyList<CoachInferenceInput>()
-        runBlocking { CoachEngine(db, { input, _ -> last = input; rounds.removeAt(0) }).run(turn.id) }
+        runBlocking { CoachEngine(db, context.resources, { input, _ -> last = input; rounds.removeAt(0) }).run(turn.id) }
         return stored(turn.id) to last.filterIsInstance<CoachInferenceInput.FunctionOutput>().last().output
     }
 
@@ -284,7 +285,7 @@ class DayReviewTest {
         val context = db.coachInferenceContext(captured("Hello").id)
         assertEquals(listOf("2026-10-10", "2026-11-14", "2026-11-15"), context.days.map { it.localDate })
         assertEquals(2, context.meals.size)
-        assertEquals(3, DiaryReport(db.snapshot(), null, null).days.size)
+        assertEquals(3, DiaryReport(InstrumentationRegistry.getInstrumentation().targetContext.resources, db.snapshot(), null, null).days.size)
     }
 
     @Test fun aDayCountedAgainByHandIsNotOfferedAgain() {

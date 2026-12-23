@@ -1,5 +1,8 @@
 package com.yakov103.mivu.ui.coach
 
+import com.yakov103.mivu.diary.shownUnit
+import com.yakov103.mivu.locale
+import android.content.res.Resources
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.yakov103.mivu.R
@@ -113,12 +116,12 @@ data class QuickPromptInput(
 
 /** Rule-based chips for the moment. Pure, so every rule is pinned by tests rather than by the view. */
 object QuickPrompts {
-    fun choose(input: QuickPromptInput): List<QuickPrompt> {
+    fun choose(resources: Resources, input: QuickPromptInput): List<QuickPrompt> {
         val chips = when (val latest = input.latest) {
-            is QuickPromptLatest.Meal -> mealFollowUps(input, latest) ?: slotChips(input)
-            QuickPromptLatest.Weight -> listOf(QuickPrompt("ask.trend", R.string.prompt_weekly_trend, null, QuickPrompt.Action.Send)) + slotChips(input)
-            QuickPromptLatest.Workout -> listOfNotNull(calories(input)) + slotChips(input)
-            null -> slotChips(input)
+            is QuickPromptLatest.Meal -> mealFollowUps(input, latest) ?: slotChips(resources, input)
+            QuickPromptLatest.Weight -> listOf(QuickPrompt("ask.trend", R.string.prompt_weekly_trend, null, QuickPrompt.Action.Send)) + slotChips(resources, input)
+            QuickPromptLatest.Workout -> listOfNotNull(calories(input)) + slotChips(resources, input)
+            null -> slotChips(resources, input)
         }.filter { it.id !in input.hidden }.distinctBy { it.id }.toMutableList()
         // A question is never scrolled out of view.
         if (chips.take(2).none { it.sends }) chips.indexOfFirst { it.sends }.takeIf { it >= 0 }?.let { chips.add(1, chips.removeAt(it)) }
@@ -135,11 +138,11 @@ object QuickPrompts {
             QuickPrompt("add.drink", R.string.prompt_add_drink, R.drawable.ic_local_cafe, QuickPrompt.Action.Fill(slot.addDrink)))
     }
 
-    private fun slotChips(input: QuickPromptInput): List<QuickPrompt> {
+    private fun slotChips(resources: Resources, input: QuickPromptInput): List<QuickPrompt> {
         val slot = MealSlot.at(input.hour)
         val logged = input.diary.todaysMeals.any { slot(it, input.diary.zone) == slot }
         return listOfNotNull(
-            if (logged) null else relog(input, slot),
+            if (logged) null else relog(resources, input, slot),
             question(input),
             if (logged) QuickPrompt("log.snack", R.string.prompt_log_snack, R.drawable.ic_restaurant, QuickPrompt.Action.Fill(R.string.prompt_snack_fill))
             else QuickPrompt("log.slot", slot.logTitle, R.drawable.ic_restaurant, QuickPrompt.Action.Fill(slot.fill)),
@@ -169,7 +172,7 @@ object QuickPrompts {
     }
 
     /** Yesterday's meal in this slot, else the most frequent one (at least twice) in the last 14 days. */
-    private fun relog(input: QuickPromptInput, slot: MealSlot): QuickPrompt? {
+    private fun relog(resources: Resources, input: QuickPromptInput, slot: MealSlot): QuickPrompt? {
         // A date-only meal sits at the day's start, so its hour says nothing about the slot.
         val candidates = input.diary.recent.filter { it.meal.items.isNotEmpty() && it.meal.timePrecision != MealTimePrecision.dateOnly && slot(it.meal, input.diary.zone) == slot }
         val yesterday = candidates.firstOrNull { it.localDate == input.diary.yesterday }?.meal
@@ -178,8 +181,9 @@ object QuickPrompts {
         // The chip shows the meal's kcal, so every food must know its calories.
         if (source.items.any { it.nutrition.kcal == null }) return null
         val kcal = nutritionTotals(source.items).kcal ?: return null
-        val amount = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }
-        val foods = source.items.joinToString { "${it.name.trim()} ${amount.format(it.quantity)} ${it.unit}" }
+        // Sent in the person's voice, so units and numbers read as the screen does.
+        val amount = NumberFormat.getNumberInstance(resources.locale).apply { maximumFractionDigits = 2 }
+        val foods = source.items.joinToString { "${it.name.trim()} ${amount.format(it.quantity)} ${resources.shownUnit(it.unit)}" }
         return QuickPrompt("relog", if (yesterday != null) slot.sameTitle else slot.usualTitle, null,
             QuickPrompt.Action.Relog(source, foods, slot.fillFoods), kcal.roundToInt())
     }

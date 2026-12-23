@@ -14,13 +14,13 @@ import com.yakov103.mivu.diary.WorkoutKind
 import com.yakov103.mivu.diary.WorkoutSession
 import com.yakov103.mivu.diary.MealTimePrecision
 import java.time.Instant
-import java.util.Locale
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.yakov103.mivu.TestResources
 
 class TodayViewModelTest {
     private fun id(n: Int) = UUID.fromString("00000000-0000-0000-0000-%012d".format(n))
@@ -41,7 +41,7 @@ class TodayViewModelTest {
         meals: List<DiaryMeal> = emptyList(),
         goals: List<GoalRecord> = emptyList(),
         workouts: List<WorkoutSession> = emptyList(),
-    ) = todayUiState(day, meals, goals, workouts, sampleMode = false, savedReceipt = null, Locale.US, "EEEE, MMMM d")
+    ) = todayUiState(TestResources.english, day, meals, goals, workouts, sampleMode = false, savedReceipt = null, "EEEE, MMMM d")
 
     @Test fun knownAndUnknownMacros() {
         val s = state(meals = listOf(
@@ -122,16 +122,16 @@ class TodayViewModelTest {
         assertNull(saved.rowCoachState)
         assertNull(saved.copy(coachState = CoachTurnState.needsRetry).rowCoachState) // a stale failure never mislabels good numbers
         assertEquals(CoachTurnState.captured, saved.copy(coachState = CoachTurnState.captured).rowCoachState)
-        assertEquals("Thinking…", CoachTurnState.analyzing.rowTitle)
-        assertEquals("Offline", CoachTurnState.waitingForNetwork.rowTitle)
+        assertEquals("Thinking…", TestResources.english.getString(CoachTurnState.analyzing.rowTitle))
+        assertEquals("Offline", TestResources.english.getString(CoachTurnState.waitingForNetwork.rowTitle))
     }
 
     @Test fun mealRowTitleAndStatus() {
         val pending = meal(3, "2026-10-24T08:00:00Z", revision = 0,
             submissions = listOf(MealSubmission(id(4), 0, "  synthetic toast  ", emptyList(), true, SubmissionState.awaitingReview)))
-        assertEquals("synthetic toast", mealTitle(pending))
+        assertEquals("synthetic toast", mealTitle(TestResources.english, pending))
         assertEquals(SubmissionState.awaitingReview, pending.state)
-        assertEquals("Apple (sample)", mealTitle(meal(5, "2026-10-24T08:00:00Z", item(6, 95.0, 0.5, 25.0, 0.3, NutritionProvenance.sample))))
-        assertEquals("Meal", mealTitle(meal(7, "2026-10-24T08:00:00Z")))
+        assertEquals("Apple (sample)", mealTitle(TestResources.english, meal(5, "2026-10-24T08:00:00Z", item(6, 95.0, 0.5, 25.0, 0.3, NutritionProvenance.sample))))
+        assertEquals("Meal", mealTitle(TestResources.english, meal(7, "2026-10-24T08:00:00Z")))
     }
 }

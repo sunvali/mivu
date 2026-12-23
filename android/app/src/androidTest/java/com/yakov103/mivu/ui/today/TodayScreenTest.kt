@@ -333,9 +333,9 @@ class TodayScreenTest {
             val model = TodayViewModel(repo, id, sampleMode = false)
             model.showReceipt(mealID)
             compose.setContent { MivuTheme { TodayScreen(model, null, {}, {}, {}, {}) } }
-            waitForText("Added to ${wakingDayTitle(today.minusDays(1).toString())}")
+            waitForText("Added to ${wakingDayTitle(context.resources, today.minusDays(1).toString())}")
             compose.onNodeWithTag("moveLateMeal").assertIsDisplayed()
-                .assert(hasText("Move to ${wakingDayTitle(today.toString())}"))
+                .assert(hasText("Move to ${wakingDayTitle(context.resources, today.toString())}"))
                 .performClick()
             compose.waitUntil(10_000) {
                 db.read { tx -> tx.meal(mealID)?.dayID?.let(tx::day)?.localDate } == today.toString()

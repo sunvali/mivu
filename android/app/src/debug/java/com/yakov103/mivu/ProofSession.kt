@@ -69,7 +69,7 @@ object ProofSession {
                 throw e
             }
             val state = chatGPT.state.value
-            check(state.notice == null && state.account != AccountState.disconnected) { state.notice?.text ?: "Not signed in" }
+            check(state.notice == null && state.account != AccountState.disconnected) { state.notice?.let { context.getString(it.text) } ?: "Not signed in" }
             return "Signed in"
         } finally {
             live = false
@@ -102,7 +102,7 @@ object ProofSession {
     fun disconnect(context: Context) = run(DISCONNECT) {
         val chatGPT = app(context).chatGPT
         chatGPT.disconnect()
-        chatGPT.state.value.notice?.text ?: "Disconnected"
+        chatGPT.state.value.notice?.let { context.getString(it.text) } ?: "Disconnected"
     }
 
     private suspend fun analyze(context: Context, jpeg: ByteArray?): String {
@@ -127,7 +127,7 @@ object ProofSession {
             val h = db.head()
             val turn = db.captureCoachSubmission(CoachSubmissionPayload(UUID.randomUUID(), COACH_TEXT, emptyList(),
                 CoachCaptureContext(now, zone, h.activeDayID, h.previousDayConfirmedAt, h.activeConversationSegmentID)), h.revision)
-            val done = CoachEngine(db, app(context).chatGPT.inference()).run(turn.id)
+            val done = CoachEngine(db, context.resources, app(context).chatGPT.inference()).run(turn.id)
             // State and receipt count only; the reply text stays in the scratch diary.
             check(done.state == CoachTurnState.completed) { "turn ${done.state.name}" }
             "Turn completed; ${done.receipts.size} saved records"

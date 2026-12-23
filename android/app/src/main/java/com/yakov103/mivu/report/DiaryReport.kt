@@ -1,5 +1,7 @@
 package com.yakov103.mivu.report
 
+import android.content.res.Resources
+import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.DayCompleteness
 import com.yakov103.mivu.diary.DayCutoff
 import com.yakov103.mivu.diary.DiarySnapshot
@@ -24,7 +26,7 @@ import java.time.temporal.ChronoUnit
 // Port of ios/Mivu/Diary/DiaryReport.swift.
 
 /** A shareable view of saved diary data over a range of local dates, kept apart from the UI so a later sender can reuse it. */
-class DiaryReport(snapshot: DiarySnapshot, from: String?, through: String?) {
+class DiaryReport(internal val resources: Resources, snapshot: DiarySnapshot, from: String?, through: String?) {
     enum class Format { PDF, CSV }
     data class Meal(val time: String, val name: String, val totals: NutritionTotals)
     data class Day(val localDate: String, val totals: NutritionTotals, val target: NutritionValues?, val weight: WeightEntry?, val meals: List<Meal>)
@@ -56,7 +58,7 @@ class DiaryReport(snapshot: DiarySnapshot, from: String?, through: String?) {
                 val name = meal.items.joinToString(", ") { it.name }
                 val text = meal.submissions.firstOrNull()?.text?.trim().orEmpty()
                 Meal(if (meal.timePrecision == MealTimePrecision.dateOnly) "" else clock(meal.eatenAt, meal.timeZoneID ?: day.timeZoneID),
-                    name.ifEmpty { text.ifEmpty { "Meal" } }, nutritionTotals(meal.items))
+                    name.ifEmpty { text.ifEmpty { resources.getString(R.string.meal) } }, nutritionTotals(meal.items))
             }
             Day(day.localDate, dayNutritionTotals(dayMeals, day.completeness == DayCompleteness.complete),
                 goalOn(day.localDate, snapshot.goals)?.targets, weights.lastOrNull { it.localDate == day.localDate }?.entry, meals)
@@ -74,19 +76,21 @@ class DiaryReport(snapshot: DiarySnapshot, from: String?, through: String?) {
     internal val label get() = if (from != null && through != null) "$from to $through" else "empty"
 
     val mealsCSV: String
-        get() = csv(listOf("Date", "Time", "Meal", "Calories (kcal)", "Protein (g)", "Carbs (g)", "Fat (g)"), days.flatMap { day ->
+        get() = csv(listOf(R.string.report_col_date, R.string.report_col_time, R.string.meal, R.string.report_col_calories, R.string.protein_g,
+            R.string.carbs_g, R.string.fat_g), days.flatMap { day ->
             day.meals.map { listOf(day.localDate, it.time, it.name, number(it.totals.kcal), number(it.totals.protein), number(it.totals.carbs), number(it.totals.fat)) }
         })
     val daysCSV: String
-        get() = csv(listOf("Date", "Calories (kcal)", "Calorie target (kcal)", "Protein (g)", "Protein target (g)", "Carbs (g)", "Fat (g)", "Weight"), days.map {
+        get() = csv(listOf(R.string.report_col_date, R.string.report_col_calories, R.string.report_col_calorie_target, R.string.protein_g,
+            R.string.report_col_protein_target, R.string.carbs_g, R.string.fat_g, R.string.weight), days.map {
             listOf(it.localDate, number(it.totals.kcal), number(it.target?.kcal), number(it.totals.protein), number(it.target?.protein),
                 number(it.totals.carbs), number(it.totals.fat), it.weight?.let { w -> "${number(w.value)} ${w.unit}" }.orEmpty())
         })
     val weightsCSV: String
-        get() = csv(listOf("Date", "Time", "Weight", "Unit"), weights.map { listOf(it.localDate, it.time, number(it.entry.value), it.entry.unit) })
+        get() = csv(listOf(R.string.report_col_date, R.string.report_col_time, R.string.weight, R.string.manual_unit), weights.map { listOf(it.localDate, it.time, number(it.entry.value), it.entry.unit) })
 
-    private fun csv(header: List<String>, rows: List<List<String>>) =
-        (listOf(header) + rows).joinToString("") { row -> row.joinToString(",", transform = ::field) + "\r\n" }
+    private fun csv(header: List<Int>, rows: List<List<String>>) =
+        (listOf(header.map(resources::getString)) + rows).joinToString("") { row -> row.joinToString(",", transform = ::field) + "\r\n" }
 
     fun number(value: Double?): String =
         value?.let { BigDecimal(it.toString()).setScale(1, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString() }.orEmpty()
@@ -115,9 +119,10 @@ class DiaryReport(snapshot: DiarySnapshot, from: String?, through: String?) {
 fun DiaryReport.write(format: DiaryReport.Format, directory: File): List<File> {
     directory.mkdirs()
     val files = when (format) {
-        DiaryReport.Format.PDF -> listOf("Mivu report $label.pdf" to pdf())
-        DiaryReport.Format.CSV -> listOf("Mivu meals $label.csv" to mealsCSV.toByteArray(), "Mivu days $label.csv" to daysCSV.toByteArray(),
-            "Mivu weights $label.csv" to weightsCSV.toByteArray())
+        DiaryReport.Format.PDF -> listOf(resources.getString(R.string.report_file_pdf, label) to pdf())
+        DiaryReport.Format.CSV -> listOf(resources.getString(R.string.report_file_meals, label) to mealsCSV.toByteArray(),
+            resources.getString(R.string.report_file_days, label) to daysCSV.toByteArray(),
+            resources.getString(R.string.report_file_weights, label) to weightsCSV.toByteArray())
     }
     return files.map { (name, bytes) -> File(directory, name).apply { writeBytes(bytes) } }
 }

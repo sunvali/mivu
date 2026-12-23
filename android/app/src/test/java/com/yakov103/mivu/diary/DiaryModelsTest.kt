@@ -1,5 +1,6 @@
 package com.yakov103.mivu.diary
 
+import com.yakov103.mivu.TestResources
 import java.util.UUID
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -149,15 +150,15 @@ class DiaryModelsTest {
     @Test fun titleNamesTheMealOnlyWhileItsFoodsStillMatch() {
         val rice = food("Rice"); val chicken = food("Chicken")
         val title = MealTitle.of("Chicken and rice", listOf("Rice", " chicken "))
-        assertEquals("Rice", mealTitle(listOf(rice), null, ""))
-        assertEquals("Chicken and rice", mealTitle(listOf(chicken, rice), title, ""))
-        assertEquals("Rice, Chicken", mealTitle(listOf(rice, chicken), null, ""))
+        assertEquals("Rice", mealTitle(TestResources.english, listOf(rice), null, ""))
+        assertEquals("Chicken and rice", mealTitle(TestResources.english, listOf(chicken, rice), title, ""))
+        assertEquals("Rice, Chicken", mealTitle(TestResources.english, listOf(rice, chicken), null, ""))
         val four = listOf(rice, chicken, food("Salad"), food("Tea"))
-        assertEquals("Rice, Chicken +2", mealTitle(four, null, ""))
-        assertEquals("Rice, Chicken and 2 more", mealTitle(four, null, "", spoken = true))
-        assertEquals("Rice, Salad", mealTitle(listOf(rice, food("Salad")), title, ""))
-        assertEquals("rice and chicken", mealTitle(emptyList(), null, "  rice and chicken "))
-        assertEquals("Meal", mealTitle(emptyList(), null, " "))
+        assertEquals("Rice, Chicken +2", mealTitle(TestResources.english, four, null, ""))
+        assertEquals("Rice, Chicken and 2 more", mealTitle(TestResources.english, four, null, "", spoken = true))
+        assertEquals("Rice, Salad", mealTitle(TestResources.english, listOf(rice, food("Salad")), title, ""))
+        assertEquals("rice and chicken", mealTitle(TestResources.english, emptyList(), null, "  rice and chicken "))
+        assertEquals("Meal", mealTitle(TestResources.english, emptyList(), null, " "))
     }
 
     @Test fun titleAndHealthWorkoutRoundTripInIosShape() {

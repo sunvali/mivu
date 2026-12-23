@@ -1,5 +1,7 @@
 package com.yakov103.mivu.ui.coach
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalResources
 import android.animation.ValueAnimator
 import android.util.LruCache
 import android.content.ClipData
@@ -155,9 +157,10 @@ fun CoachExchangeRow(
 ) {
     val turn = exchange.turn
     // iOS isHighlighted: an accent ring around the exchange a seek opened at, announced as the selected source.
+    val selected = stringResource(R.string.coach_selected_source)
     val ring = if (highlighted) Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
-        .semantics { stateDescription = "Selected source message" } else Modifier
+        .semantics { stateDescription = selected } else Modifier
     SwipeToReply({ actions.reply(turn, !turn.assistantText.isNullOrBlank()) }, modifier) { swipe ->
         Column(swipe.fillMaxWidth().then(ring).padding(horizontal = if (highlighted) 8.dp else 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -187,7 +190,7 @@ fun CoachExchangeRow(
                         undoing = receipt.operationKey in undoing, onUndo = { actions.undo(receipt.operationKey) }, onOpen = { receipt.mealID?.let(actions.openMeal) })
                 }
                 exchange.receipts.filter { it.weightID != null }.forEach { receipt ->
-                    CoachReceiptPresentation(receipt, CoachReceiptTarget.Loading).weightLabel?.let { WeightChip(it) }
+                    CoachReceiptPresentation(LocalResources.current, receipt, CoachReceiptTarget.Loading).weightLabel?.let { WeightChip(it) }
                 }
                 // Logging goes through Coach as a reply to this message, so the option's numbers stay in context.
                 turn.picks?.let { picks -> CoachPicksCards(picks, turn.resolvedDayID ?: turn.activeDayID, watching, if (isLatest) ({ actions.had(turn, it) }) else null) }
@@ -201,8 +204,8 @@ fun CoachExchangeRow(
                     TextButton({ actions.openDestination(destination) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(title)) }
                 }
                 if (turn.incomplete == true) {
-                    Text("Couldn't finish the rest", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton({ actions.finishRest(turn.id) }, Modifier.heightIn(min = 48.dp)) { Text("Retry") }
+                    Text(stringResource(R.string.coach_finish_failed), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton({ actions.finishRest(turn.id) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.retry)) }
                 }
             }
         }
@@ -230,7 +233,7 @@ private fun OptionAnswers(turn: CoachTurn, question: String?, options: List<Stri
                     modifier = Modifier.heightIn(min = 48.dp).testTag("coachOptionChip"))
             }
         }
-        TextButton({ actions.reply(turn, true) }, Modifier.heightIn(min = 48.dp).testTag("coachOptionOther")) { Text("Something else? Type it") }
+        TextButton({ actions.reply(turn, true) }, Modifier.heightIn(min = 48.dp).testTag("coachOptionOther")) { Text(stringResource(R.string.coach_something_else)) }
     }
 }
 
@@ -297,23 +300,28 @@ private fun MessageActions(text: String, onReply: () -> Unit, onReport: (() -> U
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    val replyLabel = stringResource(R.string.coach_reply)
+    val copyLabel = stringResource(R.string.copy)
+    val reportLabel = stringResource(R.string.coach_report_reply)
+    val clipLabel = stringResource(R.string.coach_message_clip)
+    val copied = stringResource(R.string.coach_copied)
     val copy = {
-        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Coach message", text))) }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(clipLabel, text))) }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
     }
     Box {
         content(Modifier
             .pointerInput(Unit) { detectTapGestures(onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); open = true }) }
             .semantics {
-                customActions = listOfNotNull(CustomAccessibilityAction("Reply") { onReply(); true },
-                    text.takeIf { it.isNotEmpty() }?.let { CustomAccessibilityAction("Copy") { copy(); true } },
-                    onReport?.let { CustomAccessibilityAction("Report reply") { it(); true } })
+                customActions = listOfNotNull(CustomAccessibilityAction(replyLabel) { onReply(); true },
+                    text.takeIf { it.isNotEmpty() }?.let { CustomAccessibilityAction(copyLabel) { copy(); true } },
+                    onReport?.let { CustomAccessibilityAction(reportLabel) { it(); true } })
             })
         DropdownMenu(open, { open = false }) {
-            DropdownMenuItem({ Text("Reply") }, { open = false; onReply() }, leadingIcon = { Icon(painterResource(R.drawable.ic_reply), null) })
-            if (text.isNotEmpty()) DropdownMenuItem({ Text("Copy") }, { open = false; copy() },
+            DropdownMenuItem({ Text(replyLabel) }, { open = false; onReply() }, leadingIcon = { Icon(painterResource(R.drawable.ic_reply), null) })
+            if (text.isNotEmpty()) DropdownMenuItem({ Text(copyLabel) }, { open = false; copy() },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_copy), null) })
-            if (onReport != null) DropdownMenuItem({ Text("Report reply") }, { open = false; onReport() },
+            if (onReport != null) DropdownMenuItem({ Text(reportLabel) }, { open = false; onReport() },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_flag), null) })
         }
     }
@@ -330,7 +338,7 @@ private fun InputBubble(turn: CoachTurn, loadPhoto: suspend (UUID, UUID) -> Byte
                         CoachSentQuote(reply, if (reply.target is com.yakov103.mivu.diary.CoachReply.Target.Weight) null else ({ openQuote(reply) }))
                     }
                     if (turn.photoIDs.isNotEmpty()) {
-                        Text(if (turn.photoIDs.size == 1) "1 photo" else "${turn.photoIDs.size} photos", style = MaterialTheme.typography.labelMedium)
+                        Text(pluralStringResource(R.plurals.coach_photos, turn.photoIDs.size, turn.photoIDs.size), style = MaterialTheme.typography.labelMedium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             turn.photoIDs.forEach { id -> CoachPhoto(id, 120.dp) { loadPhoto(turn.id, id) } }
                         }
@@ -342,7 +350,7 @@ private fun InputBubble(turn: CoachTurn, loadPhoto: suspend (UUID, UUID) -> Byte
         // A reply or card already shows the message landed; the save note matters only until then.
         if (turn.state != CoachTurnState.completed) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(painterResource(R.drawable.ic_check_circle), null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Saved on this phone", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.saved_on_this_phone), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -362,17 +370,18 @@ private fun Status(turn: CoachTurn, provider: CoachProvider, account: AccountSta
 private fun TurnChoices(turn: CoachTurn, days: Map<UUID, String>, actions: CoachRowActions) {
     @Composable fun chip(label: String, icon: Int, onClick: () -> Unit) = AssistChip(onClick = onClick, label = { Text(label) },
         leadingIcon = { Icon(painterResource(icon), null, Modifier.size(AssistChipDefaults.IconSize)) })
+    val resources = LocalResources.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (turn.needsDayChoice == true) {
             turn.activeDayID?.let(days::get)?.let { previous ->
-                chip("Log to " + CoachReplyLines.shortDate(previous), R.drawable.ic_event) { actions.chooseDay(turn.id, true) }
+                chip(stringResource(R.string.coach_log_to, CoachReplyLines.shortDate(resources, previous)), R.drawable.ic_event) { actions.chooseDay(turn.id, true) }
             }
-            chip("Log to " + CoachReplyLines.shortDate(diaryDateLabel(turn.capturedAt, turn.captureTimeZoneID)), R.drawable.ic_event) {
+            chip(stringResource(R.string.coach_log_to, CoachReplyLines.shortDate(resources, diaryDateLabel(turn.capturedAt, turn.captureTimeZoneID))), R.drawable.ic_event) {
                 actions.chooseDay(turn.id, false)
             }
         } else if (turn.state in RETRYABLE) {
-            chip("Try again", R.drawable.ic_refresh) { actions.retry(turn.id) }
-            if (turn.state == CoachTurnState.needsRetry) chip("Report this problem", R.drawable.ic_feedback) { actions.reportProblem(turn.state) }
+            chip(stringResource(R.string.try_again), R.drawable.ic_refresh) { actions.retry(turn.id) }
+            if (turn.state == CoachTurnState.needsRetry) chip(stringResource(R.string.coach_report_problem), R.drawable.ic_feedback) { actions.reportProblem(turn.state) }
         }
     }
 }
@@ -384,36 +393,38 @@ private val LINKS = mapOf(CoachDestination.settings to R.string.coach_open_setti
 private val RETRYABLE = setOf(CoachTurnState.waitingForConnection, CoachTurnState.waitingForNetwork, CoachTurnState.needsRetry,
     CoachTurnState.needsClarification)
 
-private fun status(state: CoachTurnState, provider: CoachProvider, account: AccountState, failureReason: String?) = when (state) {
-    CoachTurnState.captured -> "Waiting to start"
-    CoachTurnState.analyzing -> "Thinking…"
+@Composable
+private fun status(state: CoachTurnState, provider: CoachProvider, account: AccountState, failureReason: String?): String = when (state) {
+    CoachTurnState.captured -> stringResource(R.string.waiting_to_start)
+    CoachTurnState.analyzing -> stringResource(R.string.thinking)
     CoachTurnState.waitingForConnection -> when (account) {
-        AccountState.planNotEligible -> PlanCopy.SHORT
-        AccountState.planPermissionMissing -> "Enable ChatGPT plan usage"
-        else -> "Connect ChatGPT in Settings to continue"
+        AccountState.planNotEligible -> stringResource(PlanCopy.SHORT)
+        AccountState.planPermissionMissing -> stringResource(R.string.enable_chatgpt_plan_usage)
+        else -> stringResource(R.string.coach_connect_settings)
     }
-    CoachTurnState.waitingForNetwork -> if (provider == CoachProvider.onDevice) "I'll finish this when you're back in Mivu."
-        else "Offline. I'll reply when you're back online."
-    CoachTurnState.needsRetry -> when (failureReason) {
-        "OnDevice.BatteryQuota" -> "Pip needs a break. Try later, or use ChatGPT in Settings."
-        "OnDevice.ImagesUnsupported" -> "Photos need ChatGPT on this phone. Your meal is saved."
-        else -> "Couldn't finish. Your message is saved."
-    }
-    CoachTurnState.needsClarification -> "I need a little more detail. Reply with it, or edit the record."
-    CoachTurnState.completed -> "Completed"
+    CoachTurnState.waitingForNetwork -> stringResource(if (provider == CoachProvider.onDevice) R.string.pip_line_on_device_resume
+        else R.string.coach_offline)
+    CoachTurnState.needsRetry -> stringResource(when (failureReason) {
+        "OnDevice.BatteryQuota" -> R.string.coach_pip_break
+        "OnDevice.ImagesUnsupported" -> R.string.coach_photos_need_chatgpt
+        else -> R.string.coach_could_not_finish
+    })
+    CoachTurnState.needsClarification -> stringResource(R.string.coach_needs_detail)
+    CoachTurnState.completed -> stringResource(R.string.completed)
 }
 
 /** iOS CoachActivityView: what the running turn is doing, read as one element. */
 @Composable
 private fun ActivityRow(activity: CoachActivity) {
-    val title = when (activity) {
-        CoachActivity.preparingPhotos -> "Looking at your photos…"
-        CoachActivity.thinking -> "Thinking…"
-        CoachActivity.reading -> "Checking your diary…"
-        CoachActivity.saving -> "Saving…"
-    }
+    val title = stringResource(when (activity) {
+        CoachActivity.preparingPhotos -> R.string.coach_looking_at_photos
+        CoachActivity.thinking -> R.string.thinking
+        CoachActivity.reading -> R.string.coach_checking_diary
+        CoachActivity.saving -> R.string.backup_saving
+    })
+    val spoken = title + ", " + stringResource(R.string.coach_message_saved)
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = "$title, Your message is saved." },
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // shortcut: material3 1.4.0 keeps the Expressive LoadingIndicator internal; swap it in when the BOM ships it stable.

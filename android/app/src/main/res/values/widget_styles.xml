@@ -37,7 +37,7 @@
     <style name="Widget.Mivu.SetTarget" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:text">Set a target</item>
+        <item name="android:text">@string/widget_set_target</item>
         <item name="android:maxLines">1</item>
         <!-- Its size is set in code (capText), as it shares its line with Pip. -->
         <item name="android:fontFamily">sans-serif-medium</item>

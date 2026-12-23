@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.coach
 
+import com.yakov103.mivu.TestResources
 import com.yakov103.mivu.R
 import com.yakov103.mivu.coach.CoachCommittedItem
 import com.yakov103.mivu.diary.DiaryMeal
@@ -33,7 +34,7 @@ class QuickPromptsTest {
     private fun chips(hour: Int, today: List<DiaryMeal> = emptyList(), recent: List<RecentMeal> = emptyList(),
         targets: NutritionValues? = NutritionValues(kcal = 2000.0), weighed: Boolean = false, latest: QuickPromptLatest? = null,
         card: Boolean = false, limit: Int = 4, hidden: Set<String> = emptySet(), canSuggest: Boolean = true) =
-        QuickPrompts.choose(QuickPromptInput(hour, QuickPromptDiary(UUID.randomUUID(), "2026-11-16", zone, today, recent, targets, weighed),
+        QuickPrompts.choose(TestResources.english, QuickPromptInput(hour, QuickPromptDiary(UUID.randomUUID(), "2026-11-16", zone, today, recent, targets, weighed),
             latest, card, limit, hidden, canSuggest))
 
     private fun ids(prompts: List<QuickPrompt>) = prompts.map { it.id }

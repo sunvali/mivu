@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.coach
 
+import com.yakov103.mivu.TestResources
 import com.yakov103.mivu.diary.CoachDayCursor
 import com.yakov103.mivu.diary.CoachDayPage
 import com.yakov103.mivu.diary.CoachSegmentSummary
@@ -71,7 +72,7 @@ class CoachHistoryModelTest {
     @Test fun failureShowsIosMessage() = runTest {
         val model = CoachHistoryModel { _, _ -> throw IOException("synthetic") }
         model.show()
-        assertEquals("Chat history is unavailable. Try again.", model.state.value.errorMessage)
+        assertEquals("Chat history is unavailable. Try again.", TestResources.english.getString(model.state.value.errorMessage!!))
         assertFalse(model.state.value.isLoading)
     }
 

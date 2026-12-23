@@ -142,7 +142,7 @@ class OnDeviceCoachTest {
         app.foregroundForTest = false // as from the share sheet once it closes
         val id = UUID.randomUUID()
         assertEquals(TellCoachOutcome.SavedOpenToFinish, runBlocking { TellCoach.run(app, "Synthetic 2 eggs", emptyList(), id) })
-        assertEquals("Saved. Pip will finish when you open Mivu.", TellCoachOutcome.SavedOpenToFinish.line)
+        assertEquals("Saved. Pip will finish when you open Mivu.", ApplicationProvider.getApplicationContext<Context>().getString(TellCoachOutcome.SavedOpenToFinish.line))
         assertEquals(CoachTurnState.captured, stored(id).state)
         assertTrue(app.getSystemService(JobScheduler::class.java).allPendingJobs.isEmpty())
         val tags = app.getSystemService(NotificationManager::class.java).activeNotifications.map { it.tag }

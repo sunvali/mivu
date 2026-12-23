@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.today
 
+import android.content.res.Resources
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.Image
@@ -57,6 +58,10 @@ import java.text.NumberFormat
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalResources
+import com.yakov103.mivu.locale
 
 // Port of iOS MealRow, MealThumbnail and SubmissionState title/colour (DiaryStyle.swift).
 
@@ -64,18 +69,19 @@ import kotlinx.coroutines.withContext
 val DiaryMeal.state: SubmissionState get() = submissions.lastOrNull()?.state ?: SubmissionState.saved
 
 /** iOS `MealReadModel.displayTitle`; [spoken] says the count in words for TalkBack. */
-internal fun mealTitle(meal: DiaryMeal, spoken: Boolean = false): String =
-    com.yakov103.mivu.diary.mealTitle(meal.items, meal.title, meal.submissions.firstOrNull()?.text.orEmpty(), spoken)
+internal fun mealTitle(resources: Resources, meal: DiaryMeal, spoken: Boolean = false): String =
+    com.yakov103.mivu.diary.mealTitle(resources, meal.items, meal.title, meal.submissions.firstOrNull()?.text.orEmpty(), spoken)
 
-val SubmissionState.title: String
+@get:StringRes
+val SubmissionState.title: Int
     get() = when (this) {
-        SubmissionState.captured -> "Captured"
-        SubmissionState.waitingForConnection -> "Waiting for connection"
-        SubmissionState.analyzing -> "Analyzing"
-        SubmissionState.awaitingReview -> "Awaiting review"
-        SubmissionState.saved -> "Saved"
-        SubmissionState.needsRetry -> "Needs retry"
-        SubmissionState.cancelled -> "Cancelled"
+        SubmissionState.captured -> R.string.today_state_captured
+        SubmissionState.waitingForConnection -> R.string.today_state_waiting_connection
+        SubmissionState.analyzing -> R.string.today_state_analyzing
+        SubmissionState.awaitingReview -> R.string.today_state_awaiting_review
+        SubmissionState.saved -> R.string.today_state_saved
+        SubmissionState.needsRetry -> R.string.today_state_needs_retry
+        SubmissionState.cancelled -> R.string.today_state_cancelled
     }
 
 val SubmissionState.color: Color
@@ -88,15 +94,16 @@ val SubmissionState.color: Color
     }
 
 /** Short row wording for the states Coach explains in full (iOS `CoachTurnState.rowTitle`); `completed` never reaches a row. */
-internal val CoachTurnState.rowTitle: String
+@get:StringRes
+internal val CoachTurnState.rowTitle: Int
     get() = when (this) {
-        CoachTurnState.captured -> "Waiting to start"
-        CoachTurnState.analyzing -> "Thinking…"
-        CoachTurnState.waitingForConnection -> "Waiting for connection"
-        CoachTurnState.waitingForNetwork -> "Offline"
-        CoachTurnState.needsRetry -> "Needs retry"
-        CoachTurnState.needsClarification -> "Needs more detail"
-        CoachTurnState.completed -> "Completed"
+        CoachTurnState.captured -> R.string.waiting_to_start
+        CoachTurnState.analyzing -> R.string.thinking
+        CoachTurnState.waitingForConnection -> R.string.today_state_waiting_connection
+        CoachTurnState.waitingForNetwork -> R.string.today_coach_offline
+        CoachTurnState.needsRetry -> R.string.today_state_needs_retry
+        CoachTurnState.needsClarification -> R.string.today_coach_needs_detail
+        CoachTurnState.completed -> R.string.completed
     }
 
 private val CoachTurnState.rowColor: Color
@@ -115,12 +122,13 @@ internal val DiaryMeal.rowCoachState: CoachTurnState?
 private fun CoachStatus(coach: CoachTurnState, time: String, large: Boolean) {
     val color = coach.rowColor
     val style = MaterialTheme.typography.bodyMedium
+    val name = stringResource(coach.rowTitle)
     val title = @Composable {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (coach == CoachTurnState.analyzing) {
                 CircularProgressIndicator(Modifier.size(14.dp).clearAndSetSemantics {}, color = color, strokeWidth = 2.dp)
             }
-            Text(if (large) coach.rowTitle else "${coach.rowTitle} · $time", style = style, color = color)
+            Text(if (large) name else "$name · $time", style = style, color = color)
         }
     }
     if (large) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { title(); Text(time, style = style, color = color) } else title()
@@ -132,20 +140,21 @@ fun MealRow(meal: DiaryMeal, loadPhoto: suspend (mealID: UUID, photoID: UUID) ->
     val large = isLargeText()
     val state = meal.state
     val needsReview = state == SubmissionState.awaitingReview
-    val clock = if (meal.timePrecision == MealTimePrecision.dateOnly) MealTime("Time unspecified", "Time unspecified")
+    val clock = if (meal.timePrecision == MealTimePrecision.dateOnly) stringResource(R.string.time_unspecified).let { MealTime(it, it) }
         else mealTime(LocalContext.current, meal, LocalDeviceZone.current)
     val time = clock.text
-    val status = if (state == SubmissionState.saved) {
-        time + if (meal.items.firstOrNull()?.provenance == NutritionProvenance.estimate) " · Estimated" else ""
-    } else "${state.title} · $time"
+    val status = if (state != SubmissionState.saved) "${stringResource(state.title)} · $time"
+        else if (meal.items.firstOrNull()?.provenance == NutritionProvenance.estimate) "$time · ${stringResource(R.string.today_estimated)}"
+        else time
     val coach = meal.rowCoachState
     val totals = nutritionTotals(meal.items)
 
+    val resources = LocalResources.current
     val thumbnail = @Composable { MealThumbnail(meal.id, meal.photos.firstOrNull(), loadPhoto) }
     val text = @Composable { m: Modifier ->
         Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(mealTitle(meal), Modifier.weight(1f, fill = false).semantics { contentDescription = mealTitle(meal, spoken = true) }, style = MaterialTheme.typography.bodyLarge,
+                Text(mealTitle(resources, meal), Modifier.weight(1f, fill = false).semantics { contentDescription = mealTitle(resources, meal, spoken = true) }, style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold, maxLines = if (large) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
                 if (needsReview) Box(Modifier.size(8.dp).background(MivuTheme.colors.warning, CircleShape))
             }
@@ -154,17 +163,18 @@ fun MealRow(meal: DiaryMeal, loadPhoto: suspend (mealID: UUID, photoID: UUID) ->
                 color = if (state == SubmissionState.saved) MaterialTheme.colorScheme.onSurfaceVariant else state.color)
         }
     }
+    val needsReviewLabel = stringResource(R.string.needs_review)
     val calories = @Composable {
         if (meal.revision > 0) Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(totals.kcal?.let { NumberFormat.getIntegerInstance().format(it) } ?: "—",
+            Text(totals.kcal?.let { NumberFormat.getIntegerInstance(LocalResources.current.locale).format(it) } ?: "—",
                 style = MaterialTheme.typography.titleMedium.tabular(), fontWeight = FontWeight.SemiBold)
-            Text("kcal", Modifier.padding(bottom = 2.dp), style = MaterialTheme.typography.bodySmall,
+            Text(stringResource(R.string.kcal_unit), Modifier.padding(bottom = 2.dp), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 
     Column(
-        modifier.heightIn(min = 56.dp).semantics(mergeDescendants = true) { if (needsReview) stateDescription = "Needs review" },
+        modifier.heightIn(min = 56.dp).semantics(mergeDescendants = true) { if (needsReview) stateDescription = needsReviewLabel },
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (large) {

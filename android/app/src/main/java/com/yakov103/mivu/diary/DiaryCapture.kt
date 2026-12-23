@@ -1,5 +1,6 @@
 package com.yakov103.mivu.diary
 
+import android.content.res.Resources
 import android.util.Log
 import com.yakov103.mivu.coach.CoachEngine
 import com.yakov103.mivu.coach.coachCommittedSummary
@@ -106,12 +107,12 @@ fun DiaryDatabase.Tx.finishCoachTurn(turnID: UUID, assistantText: String, questi
  * iOS `settle`: a turn the engine left captured or analyzing after a failure ends with its saved-food summary or a Try
  * again, never "Thinking" with no way out. Each write is its own transaction; a failed summary falls through to needsRetry.
  */
-fun DiaryDatabase.settleCoachTurn(turnID: UUID, error: Throwable) {
+fun DiaryDatabase.settleCoachTurn(turnID: UUID, error: Throwable, resources: Resources) {
     val turn = read { it.coachTurnWithoutPhotos(turnID) } ?: return
     if (turn.state != CoachTurnState.captured && turn.state != CoachTurnState.analyzing) return
     // Saved food is never reported as a failure; the person can ask for the rest.
     if (turn.receipts.isNotEmpty() && runCatching {
-            val text = coachCommittedSummary(turnID)
+            val text = coachCommittedSummary(turnID, resources)
             transaction(null) { it.finishCoachTurn(turnID, text, incomplete = true) }
         }.isSuccess
     ) return
