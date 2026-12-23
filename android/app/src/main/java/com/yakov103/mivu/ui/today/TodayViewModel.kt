@@ -148,7 +148,7 @@ internal const val KG_PER_LB = 0.45359237
 
 private class TodayData(
     val day: TrackingDay?, val meals: List<DiaryMeal>, val goals: List<GoalRecord>, val workouts: List<WorkoutSession>, val weight: WeightEntry?,
-    val morning: MorningState? = null, val notice: PipNotice? = null, val letter: WeeklyLetter? = null,
+    val morning: MorningState? = null, val notice: PipNotice? = null, val letter: WeeklyLetter? = null, val zone: String? = null,
 )
 
 class TodayViewModel(
@@ -191,7 +191,7 @@ class TodayViewModel(
     ) { data, saved ->
         // Coach and Diary own other days' receipts; Today shows one only while its meal is on this day.
         todayUiState(data.day, data.meals, data.goals, data.workouts, sampleMode, saved?.takeIf { id -> data.meals.any { it.id == id } },
-            Locale.getDefault(), DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEMMMMd"), Instant.now(), data.weight)
+            Locale.getDefault(), DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEMMMMd"), Instant.now(), data.weight, data.zone)
             .copy(morning = data.morning, notice = data.notice, letter = data.letter)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -359,13 +359,13 @@ class TodayViewModel(
             val day = tx.head.activeDayID?.let(tx::day) ?: return@read TodayData(null, emptyList(), emptyList(), emptyList(), null)
             val meals = tx.dayMealsWithCoachState(day.id)
             val weight = tx.dayWeight(day.id)
-            TodayData(day, meals, tx.goals(), tx.dayWorkouts(day.id), weight, if (meals.isEmpty()) tx.morning(day, weight) else null)
+            TodayData(day, meals, tx.goals(), tx.dayWorkouts(day.id), weight, if (meals.isEmpty()) tx.morning(day, weight) else null, zone = tx.head.profile.timeZoneID)
         }
         // Scanned on days with meals too: Coach knows the notice after it leaves the screen. Pip's extras never fail Today's read.
         val notice = runCatching { pip.notice(db) }.getOrNull()?.takeIf { !it.offerTapped && data.meals.isEmpty() }?.notice
         val letter = if (data.morning == null) null else runCatching { pip.letter(db) }.getOrNull()
             ?.takeIf { (_, mark) -> !mark.opened && (mark.morningDay == null || mark.morningDay == data.day?.localDate) }?.first
-        return TodayData(data.day, data.meals, data.goals, data.workouts, data.weight, data.morning, notice, letter)
+        return TodayData(data.day, data.meals, data.goals, data.workouts, data.weight, data.morning, notice, letter, data.zone)
     }
 
     private fun DiaryDatabase.Tx.morning(day: TrackingDay, weight: WeightEntry?): MorningState? {
@@ -401,6 +401,8 @@ internal fun todayUiState(
     datePattern: String,
     now: Instant = Instant.now(),
     weight: WeightEntry? = null,
+    /** The diary's zone now, which a travel day was not opened in. */
+    profileZone: String? = day?.timeZoneID,
 ): TodayUiState {
     // Swift `.number.precision(.fractionLength(0))`: grouped, rounded half-even.
     val number = NumberFormat.getIntegerInstance(locale)
@@ -442,13 +444,13 @@ internal fun todayUiState(
         hasGoal = progress?.goal != null,
         plan = plan,
         portions = plan?.let { Portions.used(meals.filter { m -> m.revision > 0 }.flatMap { m -> m.items }, it.sizes) },
-        lateReceipt = meals.firstOrNull { it.id == savedReceipt }?.takeIf { day != null }?.let { meal ->
-            val date = diaryDateLabel(meal.capturedAt, day!!.timeZoneID)
-            if (day.localDate >= date) null
+        lateReceipt = meals.firstOrNull { it.id == savedReceipt }?.takeIf { day != null && profileZone != null }?.let { meal ->
+            val date = diaryDateLabel(meal.capturedAt, profileZone!!)
+            if (day!!.localDate >= date) null
             // "Added to" names the day's date, never "Yesterday", as iOS TodayView.swift:606. Moving opens today's calendar
             // date, so it is offered only while that is still the meal's date.
             else LateReceipt("Added to ${wakingDayTitle(day.localDate)}",
-                wakingDayTitle(date).takeIf { date == diaryDateLabel(now, day.timeZoneID) }?.let { "Move to $it" })
+                wakingDayTitle(date).takeIf { date == diaryDateLabel(now, profileZone) }?.let { "Move to $it" })
         },
     )
 }

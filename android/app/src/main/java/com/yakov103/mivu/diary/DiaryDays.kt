@@ -80,19 +80,29 @@ internal fun DiaryDatabase.Tx.dayAssignment(at: Instant): DayAssignment {
     // The active day holds until the cutoff passes; then the next activity starts a new day, so logging never asks.
     val day = trackingDay(id)
     val zone = head.profile.timeZoneID
-    return if (day.timeZoneID == zone && day.localDate >= wakingDateLabel(at, zone)) DayAssignment.Existing(id) else DayAssignment.NewDay
+    return if (day.localDate >= wakingDateLabel(at, zone)) DayAssignment.Existing(id) else DayAssignment.NewDay
 }
 
-/** The waking date, unless the active day already covers it: then an explicit start before the cutoff opens the calendar date. */
+/**
+ * The waking date, unless the active day already covers it: then an explicit start before the cutoff opens the calendar date.
+ * Never back a date (flying west); the active date itself stays, so a repeated start is idempotent.
+ */
 internal fun DiaryDatabase.Tx.newDayLabel(at: Instant): String {
     val zone = head.profile.timeZoneID
     val waking = wakingDateLabel(at, zone)
     val active = head.activeDayID?.let { trackingDay(it) }
-    return if (active != null && active.localDate >= waking) diaryDateLabel(at, zone) else waking
+    if (active == null || active.localDate < waking) return waking
+    return diaryDateLabel(at, zone).takeIf { it >= active.localDate } ?: LocalDate.parse(active.localDate).plusDays(1).toString()
+}
+
+/** One day per date, whatever zone it was opened in; duplicates from older data resolve to the active day, then the earliest. */
+internal fun DiaryDatabase.Tx.dayForDate(localDate: String): TrackingDay? {
+    val days = days().filter { it.localDate == localDate }
+    return days.firstOrNull { it.id == head.activeDayID } ?: days.minByOrNull { it.startAt }
 }
 
 internal fun DiaryDatabase.Tx.resolveDay(localDate: String, timeZoneID: String, at: Instant, newDayID: UUID? = null): TrackingDay {
-    days().firstOrNull { it.localDate == localDate && it.timeZoneID == timeZoneID }?.let {
+    dayForDate(localDate)?.let {
         if (newDayID != null && newDayID != it.id) throw DiaryError.InvalidData("day")
         return it
     }

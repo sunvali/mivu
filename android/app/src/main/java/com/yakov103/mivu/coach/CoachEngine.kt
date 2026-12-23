@@ -19,6 +19,7 @@ import com.yakov103.mivu.diary.TrackingPlan
 import com.yakov103.mivu.diary.GoalRecord
 import com.yakov103.mivu.diary.SubmissionState
 import com.yakov103.mivu.diary.SwiftJson
+import com.yakov103.mivu.diary.TimeZoneSync
 import com.yakov103.mivu.diary.WorkoutSession
 import com.yakov103.mivu.diary.applyCoachWrites
 import com.yakov103.mivu.diary.validateCoachWrites
@@ -151,7 +152,7 @@ class CoachEngine(
             listOfNotNull(TrackingPlan.instruction(context.goal)?.let { CoachInferenceInput.Message(CoachInferenceInput.Role.developer, it) }) +
             coachHistoryMessages(context.recentTurns) +
             CoachInferenceInput.Message(CoachInferenceInput.Role.developer,
-                "The app language is ${appLanguage()}. The captured local clock is ${diaryLocalClock(context.capturedAt, context.captureTimeZoneID)}. ${wakingDayInstruction(context.capturedAt, context.captureTimeZoneID)} ${reply}${pipSaid}Context: " + coachJSON(CoachContext.serializer(), bare)) +
+                "The app language is ${appLanguage()}. The captured local clock is ${diaryLocalClock(context.capturedAt, context.captureTimeZoneID)}. ${wakingDayInstruction(context)} ${reply}${pipSaid}Context: " + coachJSON(CoachContext.serializer(), bare)) +
             capturedInput(turn.text, images)).toMutableList()
         val knownMeals = context.meals.toMutableList()
         val foundMeals = mutableListOf<CoachMealCandidate>()
@@ -456,12 +457,29 @@ class CoachEngine(
             }
         }
 
+        /** "Today" is the open diary day while the capture's waking date has not passed it, even where the local date is behind. */
+        internal fun today(context: CoachContext, cutoffHour: Int = DayCutoff.hour): String {
+            val waking = wakingDateLabel(context.capturedAt, context.captureTimeZoneID, cutoffHour)
+            return context.days.firstOrNull { it.id == context.activeDayID }?.localDate?.takeIf { waking <= it } ?: waking
+        }
+
+        /** The waking-day rule, plus where and when the person is on a travel day. Model-facing, so English only. */
+        internal fun wakingDayInstruction(context: CoachContext, cutoffHour: Int = DayCutoff.hour): String {
+            val zone = context.captureTimeZoneID
+            val base = wakingDayInstruction(context.capturedAt, zone, cutoffHour, today(context, cutoffHour))
+            val open = context.days.firstOrNull { it.id == context.activeDayID } ?: return base
+            if (!TimeZoneSync.clockDiffers(open.timeZoneID, zone, context.capturedAt)) return base
+            return base + " Local time ${diaryLocalClock(context.capturedAt, zone).substringAfterLast(' ')} in ${TimeZoneSync.city(zone, Locale.ENGLISH)}; " +
+                "arrived from ${TimeZoneSync.city(open.timeZoneID, Locale.ENGLISH)} today; the open diary day is ${open.localDate}. " +
+                "Times the person mentions are local."
+        }
+
         /**
          * Which waking day new intake goes to. In the first three hours after the cutoff the model judges from the food:
          * a late drink or fast food belongs to the night before, breakfast to the new day.
          */
-        internal fun wakingDayInstruction(capturedAt: Instant, zone: String, cutoffHour: Int = DayCutoff.hour): String {
-            val today = wakingDateLabel(capturedAt, zone, cutoffHour)
+        internal fun wakingDayInstruction(capturedAt: Instant, zone: String, cutoffHour: Int = DayCutoff.hour,
+                                          today: String = wakingDateLabel(capturedAt, zone, cutoffHour)): String {
             val hour = capturedAt.atZone(runCatching { ZoneId.of(zone, ZoneId.SHORT_IDS) }.getOrDefault(ZoneId.of("GMT"))).hour
             if (hour !in cutoffHour until cutoffHour + 3) return "The current waking day is $today; log new intake to it unless the person names another day."
             val previous = LocalDate.parse(today).minusDays(1)

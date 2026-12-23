@@ -105,6 +105,7 @@ import com.yakov103.mivu.diary.SubmissionState
 import com.yakov103.mivu.diary.TrackingDay
 import com.yakov103.mivu.diary.hasUnresolvedInput
 import com.yakov103.mivu.diary.nutritionTotals
+import com.yakov103.mivu.diary.zoneOrNull
 import com.yakov103.mivu.ui.coach.AskPip
 import com.yakov103.mivu.diary.shownChecks
 import com.yakov103.mivu.ui.diary.NutritionSummary
@@ -112,8 +113,10 @@ import com.yakov103.mivu.ui.diary.fixed
 import com.yakov103.mivu.ui.settings.PlanCopy
 import com.yakov103.mivu.ui.settings.PlanLearnMore
 import com.yakov103.mivu.ui.theme.MivuTheme
+import com.yakov103.mivu.ui.today.LocalDeviceZone
 import com.yakov103.mivu.ui.today.WhiteCard
 import com.yakov103.mivu.ui.today.color
+import com.yakov103.mivu.ui.today.mealTime
 import com.yakov103.mivu.ui.today.mealTitle
 import com.yakov103.mivu.ui.today.state
 import com.yakov103.mivu.ui.today.tabular
@@ -404,7 +407,6 @@ private fun Hero(photo: MealPhoto, height: Dp, load: suspend (UUID) -> ByteArray
 private fun Summary(meal: DiaryMeal, day: TrackingDay?, plan: TrackingPlan?, sampleMode: Boolean, busy: Boolean, account: AccountState, onAdjust: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
-    val zone = day?.let { runCatching { ZoneId.of(it.timeZoneID) }.getOrNull() } ?: ZoneId.systemDefault()
     WhiteCard(modifier) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(mealTitle(meal), Modifier.semantics { heading(); contentDescription = mealTitle(meal, spoken = true) }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -413,8 +415,9 @@ private fun Summary(meal: DiaryMeal, day: TrackingDay?, plan: TrackingPlan?, sam
                     style = MaterialTheme.typography.bodyMedium, color = secondary)
                 Text("Time unspecified", style = MaterialTheme.typography.bodyMedium, color = secondary)
             } else {
-                val skeleton = if (DateFormat.is24HourFormat(context)) "dMMMHHmm" else "dMMMhmm"
-                Text(meal.eatenAt.atZone(zone).format(pattern(skeleton)), style = MaterialTheme.typography.bodyMedium, color = secondary)
+                val date = meal.eatenAt.atZone(zoneOrNull(meal.timeZoneID ?: LocalDeviceZone.current) ?: ZoneId.systemDefault()).format(pattern("dMMM"))
+                val clock = mealTime(context, meal, LocalDeviceZone.current)
+                Text("$date, ${clock.text}", Modifier.semantics { contentDescription = "$date, ${clock.spoken}" }, style = MaterialTheme.typography.bodyMedium, color = secondary)
             }
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(painterResource(R.drawable.ic_check_circle), contentDescription = null, Modifier.size(20.dp), tint = MivuTheme.colors.success)
@@ -640,7 +643,7 @@ private fun RecordHistory(meal: DiaryMeal, day: TrackingDay?, modifier: Modifier
             MoreDetailsToggle(open, stringResource(R.string.meal_record_history), "recordHistory", inset = 20.dp) { open = !open }
             AnimatedVisibility(open) {
                 Column(Modifier.testTag("recordHistoryDetails").fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val zone = day?.let { runCatching { ZoneId.of(it.timeZoneID) }.getOrNull() } ?: ZoneId.systemDefault()
+                    val zone = (meal.timeZoneID ?: day?.timeZoneID)?.let(::zoneOrNull) ?: ZoneId.systemDefault()
                     val skeleton = if (DateFormat.is24HourFormat(LocalContext.current)) "dMMMyHHmm" else "dMMMyhmm"
                     Fact(stringResource(R.string.meal_history_captured), meal.capturedAt.atZone(zone).format(pattern(skeleton)))
                     Fact(stringResource(R.string.meal_history_revision), meal.revision.toDouble().amount())

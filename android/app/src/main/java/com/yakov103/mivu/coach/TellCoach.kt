@@ -45,6 +45,8 @@ object TellCoach {
     suspend fun run(app: MivuApplication, text: String, photos: List<File>, submissionID: UUID, now: Instant = Instant.now()): TellCoachOutcome {
         if (text.isBlank() && photos.isEmpty()) return TellCoachOutcome.Failed
         val profileID = app.existingProfile() ?: return TellCoachOutcome.NeedsSetup
+        // Never under a running Coach request, and never waiting for one: the message must save now.
+        if (app.coachWorker.activity.value == null) app.repository.timeZones.sync(profileID, now)
         try {
             withContext(Dispatchers.IO) { app.repository.database(profileID).save(text, photos, submissionID, now.truncatedTo(ChronoUnit.SECONDS)) }
         } catch (e: CancellationException) {

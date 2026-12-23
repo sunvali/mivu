@@ -42,6 +42,8 @@ class DiaryRepository(
     private val _bootstrapState = MutableStateFlow<Bootstrap?>(null)
     private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
+    val timeZones by lazy { TimeZoneFollower(this) }
+
     /** The last [bootstrap] result; null before the first one finishes and while one runs. */
     val bootstrapState: StateFlow<Bootstrap?> = _bootstrapState
 

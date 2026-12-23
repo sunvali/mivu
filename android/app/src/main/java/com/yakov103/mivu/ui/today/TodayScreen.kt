@@ -1,9 +1,12 @@
 package com.yakov103.mivu.ui.today
 
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import com.yakov103.mivu.diary.TimeZoneView
 import com.yakov103.mivu.progress.WeeklyLetter
+import com.yakov103.mivu.ui.PinnedZoneTag
 import com.yakov103.mivu.ui.progress.WeeklyLetterSheet
 import com.yakov103.mivu.ui.settings.MivuLinks
 import com.yakov103.mivu.ui.settings.PlanCopy
@@ -145,6 +148,8 @@ fun TodayScreen(
     update: AppUpdate? = null,
     whatsNew: WhatsNew? = null,
     onUpdate: () -> Unit = {},
+    timeZone: TimeZoneView? = null,
+    onUseDeviceZone: () -> Unit = {},
 ) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(it, withDismissAction = true) } }
@@ -196,7 +201,7 @@ fun TodayScreen(
             if (state.morning == null && notes != null) item(key = "whatsNew") {
                 WhatsNewCard(whatsNew.version, notes, whatsNew::markSeen, Modifier.animateItem())
             }
-            item(key = "summary") { SummaryCard(state, viewModel::startNewDay, pip, onEditGoals) }
+            item(key = "summary") { SummaryCard(state, viewModel::startNewDay, pip, onEditGoals, timeZone, onUseDeviceZone) }
             if (state.morning == null && notes == null && newVersion != null && !updateHidden) item(key = "update") {
                 UpdateCard(onUpdate, { update.dismissCard(); updateHidden = true }, Modifier.animateItem())
             }
@@ -243,11 +248,14 @@ internal fun PlanNotEligible(onDone: () -> Unit) {
 }
 
 @Composable
-private fun SummaryCard(state: TodayUiState, onStartNewDay: () -> Unit, pip: TodayPip, onEditGoals: () -> Unit) {
+private fun SummaryCard(state: TodayUiState, onStartNewDay: () -> Unit, pip: TodayPip, onEditGoals: () -> Unit, timeZone: TimeZoneView?, onUseDeviceZone: () -> Unit) {
     val large = isLargeText()
     Surface(Modifier.fillMaxWidth().testTag("todaySummary"), shape = RoundedCornerShape(28.dp), color = MivuTheme.colors.summarySurface) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            DayActions(state.displayDate, onStartNewDay)
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                DayActions(state.displayDate, onStartNewDay)
+                if (timeZone?.isAway == true) PinnedZoneTag(timeZone, onUseDeviceZone)
+            }
             if (large) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Pip(144.dp, pip) }
                 Intake(state)

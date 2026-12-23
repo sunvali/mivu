@@ -151,11 +151,9 @@ private fun DiaryDatabase.Tx.resolvedWeightWrite(write: CoachWrite, turn: CoachT
     if (write !is CoachWrite.Weight) return write
     val prefix = "${turn.id.swift}/"
     if (turn.receipts.any { it.operationKey == "${prefix}weight/${write.date}" }) return write
-    val days = boundedRecords("day", TrackingDay.serializer(), "json_extract(CAST(payload AS TEXT), '$.localDate') = ? AND " +
-        "json_extract(CAST(payload AS TEXT), '$.timeZoneID') = ?", listOf(write.date, turn.captureTimeZoneID), "ordinal", 10_000)
-    val dayIDs = days.map { it.id }.toSet()
-    val existing = turn.receipts.firstOrNull { r -> r.weightID != null && r.operationKey == "${prefix}correct_weight/${r.weightID.swift}" && r.dayID in dayIDs }
-        ?.weightID ?: days.firstNotNullOfOrNull { weightOn(it.id) }?.id ?: return write
+    val day = dayForDate(write.date) ?: return write
+    val existing = turn.receipts.firstOrNull { r -> r.weightID != null && r.operationKey == "${prefix}correct_weight/${r.weightID.swift}" && r.dayID == day.id }
+        ?.weightID ?: weightOn(day.id)?.id ?: return write
     return CoachWrite.CorrectWeight(existing, write.value, write.unit, write.revision ?: throw DiaryError.StaleRevision)
 }
 
@@ -250,9 +248,8 @@ private fun DiaryDatabase.Tx.validateCoachWrite(write: CoachWrite, turn: CoachTu
             is CoachManualEdit.DeletePhoto -> if (meal(e.mealID, e.revision).photos.none { it.id == e.photoID }) throw DiaryError.NotFound
             is CoachManualEdit.StartDay -> {
                 if (head.revision != e.revision.toLong()) throw DiaryError.StaleRevision
-                val profileZone = head.profile.timeZoneID
                 val ordered = head.activeDayID?.let { trackingDay(it).startAt <= turn.capturedAt } ?: true
-                if (zone != profileZone || diaryDateLabel(turn.capturedAt, zone) != diaryDateLabel(at, profileZone) || !ordered) throw DiaryError.AmbiguousDay
+                if (wakingDateLabel(turn.capturedAt, zone) != wakingDateLabel(at, head.profile.timeZoneID) || !ordered) throw DiaryError.AmbiguousDay
             }
             is CoachManualEdit.Coverage -> diaryDateOnlyInstant(e.date, zone)
             is CoachManualEdit.Undo -> if (isHeldDelete(e.operationKey)) {
@@ -353,7 +350,8 @@ private fun DiaryDatabase.Tx.applyCoachWrite(write: CoachWrite, batch: CoachBatc
             val sentToday = write.date == diaryDateLabel(turn.capturedAt, turn.captureTimeZoneID) || write.date == wakingDateLabel(turn.capturedAt, turn.captureTimeZoneID)
             var meal = pendingID?.let { mealRecord(it) } ?: DiaryMeal(UUID.randomUUID(), day.id, turn.capturedAt,
                 time ?: if (sentToday) turn.capturedAt else day.startAt, 0, null,
-                if (time != null || sentToday) null else MealTimePrecision.dateOnly, emptyList(), emptyList(), emptyList())
+                if (time != null || sentToday) null else MealTimePrecision.dateOnly, emptyList(), emptyList(), emptyList(),
+                timeZoneID = turn.captureTimeZoneID)
             val proposalItems = addedCoachItems(write.items, meal, turn.id)
             if (pendingID != null) {
                 var sub = meal.submission(turn.id)
