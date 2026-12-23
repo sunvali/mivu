@@ -3,6 +3,7 @@ package com.yakov103.mivu.ui.progress
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -42,6 +43,7 @@ import com.yakov103.mivu.diary.WorkoutKind
 import com.yakov103.mivu.diary.WorkoutSession
 import com.yakov103.mivu.diary.progressRange
 import com.yakov103.mivu.diary.startDay
+import com.yakov103.mivu.progress.ProgressRange
 import com.yakov103.mivu.ui.MivuApp
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.TodayFixture
@@ -199,6 +201,25 @@ class ProgressScreenTest {
         }
         openDetail("progressTopFoods", "Top foods")
         waitForText("Synthetic oats")
+    }
+
+    /** Navigation creates the model while composing; a load that finishes before that composition commits must still show. */
+    @Test fun aLoadThatFinishesDuringCompositionIsKept() {
+        val id = seed()
+        val repo = DiaryRepository(context)
+        lateinit var model: ProgressDetailViewModel
+        compose.runOnUiThread {
+            val composing = Snapshot.takeMutableSnapshot()
+            composing.enter {
+                Snapshot.notifyObjectsInitialized()
+                model = ProgressDetailViewModel(repo, id, ProgressDetailKind.TopFoods, ProgressRange.Week)
+            }
+            Thread.sleep(1_000)
+            composing.apply().check()
+        }
+        compose.waitUntil(10_000) { model.loadedWindow != null }
+        assertEquals("Synthetic oats", model.loadedWindow!!.foods.first().name)
+        repo.database(id).close()
     }
 
     @Test fun goalsRowOpensTheGoalEditor() {

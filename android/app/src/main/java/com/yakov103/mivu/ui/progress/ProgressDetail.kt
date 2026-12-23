@@ -48,6 +48,7 @@ import androidx.lifecycle.viewModelScope
 import com.yakov103.mivu.R
 import com.yakov103.mivu.coach.CoachWeightReference
 import com.yakov103.mivu.diary.DayStatus
+import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.FoodExposure
 import com.yakov103.mivu.diary.RecordPage
@@ -77,6 +78,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class ProgressDetailKind(val title: String) {
     Calendar("Calendar"), Calories("Calories"), Burn("Estimated burn"), TopFoods("Top foods"), Macros("Macros"), Weight("Weight"), Workouts("Workouts"),
@@ -120,26 +122,25 @@ class ProgressDetailViewModel(private val repository: DiaryRepository, private v
     fun older() { (weights?.page ?: workouts?.page)?.cursor?.let { before = it; reload() } }
     fun latest() { before = null; reload() }
 
+    /** Reads on IO but publishes on main: a write from IO while the screen's first composition is still open would be lost. */
     fun reload() {
         loads?.cancel()
-        loads = viewModelScope.launch(Dispatchers.IO) {
-            val db = repository.database(profileID)
+        val (endingOn, before) = endingOn to before
+        loads = viewModelScope.launch {
             if (kind != ProgressDetailKind.Workouts) try {
-                val (zone, today) = progressToday(db)
-                val end = endingOn ?: today
-                val progress = db.progressRange(end, ProgressSnapshot.loadDays(range), includeDailyReports = true)
-                val start = ProgressSnapshot.rangeStart(progress, range)
-                window = DetailWindow(end, today, ProgressSnapshot(progress, range, zone, today),
-                    if (kind == ProgressDetailKind.TopFoods) db.topFoods(start, progress.endLocalDate, 200) else emptyList(),
-                    db.hasDays(start), progress.latestWeight, progress.exposuresIn(range))
+                window = withContext(Dispatchers.IO) { loadWindow(endingOn) }
                 windowError = null
             } catch (e: CancellationException) { throw e } catch (_: Exception) { windowError = "Could not load this range. Your diary is preserved." }
             try {
-                val zone = db.head().profile.timeZoneID
-                fun label(dayID: UUID?, at: java.time.Instant) = dayID?.let { id -> db.read { it.day(id) }?.localDate } ?: diaryDateLabel(at, zone)
                 when (kind) {
-                    ProgressDetailKind.Weight -> weights = db.weightHistory(before).let { p -> Ledger(p, p.values.associate { it.id to label(it.dayID, it.measuredAt) }) }
-                    ProgressDetailKind.Workouts -> workouts = db.workoutHistory(before).let { p -> Ledger(p, p.values.associate { it.id to label(it.dayID, it.performedAt) }) }
+                    ProgressDetailKind.Weight -> weights = withContext(Dispatchers.IO) {
+                        val db = repository.database(profileID)
+                        db.weightHistory(before).let { p -> Ledger(p, p.values.associate { it.id to label(db, it.dayID, it.measuredAt) }) }
+                    }
+                    ProgressDetailKind.Workouts -> workouts = withContext(Dispatchers.IO) {
+                        val db = repository.database(profileID)
+                        db.workoutHistory(before).let { p -> Ledger(p, p.values.associate { it.id to label(db, it.dayID, it.performedAt) }) }
+                    }
                     else -> Unit
                 }
                 ledgerError = null
@@ -148,6 +149,20 @@ class ProgressDetailViewModel(private val repository: DiaryRepository, private v
             }
         }
     }
+
+    private fun loadWindow(endingOn: String?): DetailWindow {
+        val db = repository.database(profileID)
+        val (zone, today) = progressToday(db)
+        val end = endingOn ?: today
+        val progress = db.progressRange(end, ProgressSnapshot.loadDays(range), includeDailyReports = true)
+        val start = ProgressSnapshot.rangeStart(progress, range)
+        return DetailWindow(end, today, ProgressSnapshot(progress, range, zone, today),
+            if (kind == ProgressDetailKind.TopFoods) db.topFoods(start, progress.endLocalDate, 200) else emptyList(),
+            db.hasDays(start), progress.latestWeight, progress.exposuresIn(range))
+    }
+
+    private fun label(db: DiaryDatabase, dayID: UUID?, at: java.time.Instant) =
+        dayID?.let { id -> db.read { it.day(id) }?.localDate } ?: diaryDateLabel(at, db.head().profile.timeZoneID)
 
     /** Deletes one weigh-in at the revision on screen; a stale or failed delete says so and keeps the ledger. */
     fun delete(entry: WeightEntry) {
