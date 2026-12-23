@@ -53,7 +53,7 @@ class DiaryReport(snapshot: DiarySnapshot, from: String?, through: String?) {
             val meals = dayMeals.filter { it.revision > 0 }.sortedBy { it.eatenAt }.map { meal ->
                 val name = meal.items.joinToString(", ") { it.name }
                 val text = meal.submissions.firstOrNull()?.text?.trim().orEmpty()
-                Meal(if (meal.timePrecision == MealTimePrecision.dateOnly) "" else clock(meal.eatenAt, day.timeZoneID),
+                Meal(if (meal.timePrecision == MealTimePrecision.dateOnly) "" else clock(meal.eatenAt, meal.timeZoneID ?: day.timeZoneID),
                     name.ifEmpty { text.ifEmpty { "Meal" } }, nutritionTotals(meal.items))
             }
             Day(day.localDate, dayNutritionTotals(dayMeals, day.completeness == DayCompleteness.complete),

@@ -27,6 +27,7 @@ import com.yakov103.mivu.diary.diaryDateLabel
 import com.yakov103.mivu.diary.effectiveGoal
 import com.yakov103.mivu.diary.exactGoal
 import com.yakov103.mivu.diary.swift
+import com.yakov103.mivu.diary.isTravelDay
 import com.yakov103.mivu.diary.trackingDay
 import com.yakov103.mivu.diary.validLocalDate
 import com.yakov103.mivu.diary.validateItems
@@ -66,6 +67,8 @@ const val COACH_LOOKUP_UNAVAILABLE = "{\"available\":false,\"reason\":\"Nutritio
     val workoutCount: Int,
     val estimatedBurnKcal: Double? = null,
     val exerciseAdjustedKcalRemaining: Double? = null,
+    /** True on a day whose saved meals were eaten on more than one clock. */
+    val isTravelDay: Boolean? = null,
 )
 @Serializable data class NutrientSampleCounts(val kcal: Int, val carbs: Int, val protein: Int, val fat: Int)
 @Serializable data class PeriodProgress(
@@ -173,10 +176,12 @@ internal fun DiaryDatabase.Tx.coachProgress(
         val tracked = boundedRecords("day", TrackingDay.serializer(), "json_extract(CAST(payload AS TEXT), '$.localDate') = ?", listOf(label), "ordinal", 10_000)
         val totals = mutableListOf<NutritionTotals>()
         var dailyWorkouts = 0
+        var travel: Boolean? = null
         var burn: Double? = 0.0
         for (day in tracked) {
             val meals = dayMeals(day.id)
             if (meals.any { it.revision > 0 }) savedFoodDates += label
+            if (isTravelDay(day, meals)) travel = true
             totals += dayNutritionTotals(meals, day.completeness == DayCompleteness.complete)
             weights += ordered("weight", day.id, WeightEntry.serializer()).map { (ordinal, w) -> ordinal to CoachWeightReference(label, w) }
             // Coach never sees Apple Health workouts or their calories; the Today and Progress screens do.
@@ -190,7 +195,7 @@ internal fun DiaryDatabase.Tx.coachProgress(
                 }).sortedBy { it.first }.takeLast(100)
             }
         }
-        reports[label] = daily(label, tracked, totals, label in savedFoodDates, effectiveGoal(label), dailyWorkouts, burn)
+        reports[label] = daily(label, tracked, totals, label in savedFoodDates, effectiveGoal(label), dailyWorkouts, burn).copy(isTravelDay = travel)
     }
     // Legacy weights without a day count on their measured date in the profile zone.
     val start = LocalDate.parse(horizon[0]).atStartOfDay(ZoneId.of(zone, ZoneId.SHORT_IDS)).toInstant()

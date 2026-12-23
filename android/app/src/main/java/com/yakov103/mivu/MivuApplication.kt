@@ -4,7 +4,11 @@ import android.app.Activity
 import android.app.Application
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Bundle
@@ -91,9 +95,16 @@ class MivuApplication : Application() {
         }
     }
 
-    /** iOS Today's rollover on launch and on return: starts the new waking day once the cutoff has passed. */
+    /** iOS `MivuServices.syncTimeZone`: follows the phone's zone, never under a Coach request that already captured its day. */
+    private suspend fun syncTimeZone(profileID: UUID) {
+        coachWorker.awaitIdle()
+        repository.timeZones.sync(profileID)
+    }
+
+    /** iOS Today's zone sync and rollover on launch and on return: starts the new waking day once the cutoff has passed. */
     fun rollOverDay(): Job = scope.launch(Dispatchers.IO) {
         val ready = repository.bootstrapState.filterIsInstance<Bootstrap.Ready>().first()
+        syncTimeZone(ready.profileID)
         runCatching { repository.database(ready.profileID).rollOverDay(Instant.now()) } // the next activity starts the day instead
     }
 
@@ -172,6 +183,11 @@ class MivuApplication : Application() {
         cacheDir.listFiles().orEmpty().filter { it.name.startsWith("archive-") || it.name.startsWith("backup-") }
             .let { left -> scope.launch(Dispatchers.IO) { left.forEach { it.deleteRecursively() } } }
         keepFolderBackup()
+        // Another diary may have its own zone.
+        scope.launch(Dispatchers.IO) { repository.bootstrapState.filterIsInstance<Bootstrap.Ready>().collect { syncTimeZone(it.profileID) } }
+        registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) { rollOverDay() }
+        }, IntentFilter(Intent.ACTION_TIMEZONE_CHANGED))
         // As iOS, turns waiting for a connection run once the connection can infer.
         scope.launch { chatGPT.state.map { it.canInfer }.distinctUntilChanged().collect { if (it) drainCoach(retryWaiting = true) } }
     }

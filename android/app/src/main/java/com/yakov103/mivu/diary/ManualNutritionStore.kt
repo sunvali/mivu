@@ -124,7 +124,7 @@ fun DiaryDatabase.saveManualNutrition(entered: ManualNutritionPayload, expectedR
             ManualNutritionOperation.create -> {
                 val day = tx.resolveManualNutritionDay(payload.target, payload.capturedAt)
                 DiaryMeal(payload.mealID, day.id, payload.capturedAt, payload.eatenAt, 0, (tx.head.revision + 1).toInt(),
-                    payload.timePrecision, emptyList(), emptyList(), emptyList())
+                    payload.timePrecision, emptyList(), emptyList(), emptyList(), timeZoneID = tx.head.profile.timeZoneID)
             }
             ManualNutritionOperation.append -> {
                 val current = tx.meal(payload.mealID) ?: throw DiaryError.NotFound
@@ -161,7 +161,7 @@ fun DiaryDatabase.prepareManualNutritionTarget(choice: ManualNutritionDayChoice,
         choice == ManualNutritionDayChoice.NewCurrent && assignment == DayAssignment.NewDay -> {
             val date = tx.newDayLabel(at)
             val zone = tx.head.profile.timeZoneID
-            ManualNutritionTarget.NewCurrent(tx.manualDay(date, zone)?.id ?: UUID.randomUUID(), date, zone, tx.head.activeDayID)
+            ManualNutritionTarget.NewCurrent(tx.dayForDate(date)?.id ?: UUID.randomUUID(), date, zone, tx.head.activeDayID)
         }
         else -> throw DiaryError.AmbiguousDay
     }
@@ -191,12 +191,6 @@ internal fun DiaryDatabase.Tx.manualNutritionResult(payload: ManualNutritionPayl
     return null
 }
 
-internal fun DiaryDatabase.Tx.manualDay(localDate: String, timeZoneID: String): TrackingDay? {
-    val matches = days().filter { it.localDate == localDate && it.timeZoneID == timeZoneID }
-    if (matches.size > 1) throw DiaryError.InvalidData("duplicate day")
-    return matches.firstOrNull()
-}
-
 internal fun DiaryDatabase.Tx.manualRecordedDay(target: ManualNutritionTarget): TrackingDay {
     val (id, date, zone) = targetDay(target)
     val day = trackingDay(id)
@@ -210,7 +204,7 @@ internal fun DiaryDatabase.Tx.resolveManualNutritionDay(target: ManualNutritionT
         if (head.activeDayID != target.dayID || dayAssignment(capturedAt) != DayAssignment.Existing(target.dayID)) throw DiaryError.AmbiguousDay
     }
     is ManualNutritionTarget.NewCurrent -> {
-        if (head.activeDayID != target.previousActiveDayID || target.timeZoneID != head.profile.timeZoneID ||
+        if (head.activeDayID != target.previousActiveDayID ||
             target.localDate != newDayLabel(capturedAt) || head.activeDayID?.let { trackingDay(it).startAt <= capturedAt } == false ||
             dayAssignment(capturedAt) is DayAssignment.Existing
         ) throw DiaryError.AmbiguousDay

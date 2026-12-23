@@ -1,7 +1,6 @@
 package com.yakov103.mivu.ui.today
 
 import android.graphics.BitmapFactory
-import android.text.format.DateFormat
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -55,7 +54,6 @@ import com.yakov103.mivu.ui.meal.LocalPortions
 import com.yakov103.mivu.ui.meal.portionLine
 import com.yakov103.mivu.ui.theme.MivuTheme
 import java.text.NumberFormat
-import java.util.Date
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -134,8 +132,9 @@ fun MealRow(meal: DiaryMeal, loadPhoto: suspend (mealID: UUID, photoID: UUID) ->
     val large = isLargeText()
     val state = meal.state
     val needsReview = state == SubmissionState.awaitingReview
-    val time = if (meal.timePrecision == MealTimePrecision.dateOnly) "Time unspecified"
-        else DateFormat.getTimeFormat(LocalContext.current).format(Date(meal.eatenAt.toEpochMilli()))
+    val clock = if (meal.timePrecision == MealTimePrecision.dateOnly) MealTime("Time unspecified", "Time unspecified")
+        else mealTime(LocalContext.current, meal, LocalDeviceZone.current)
+    val time = clock.text
     val status = if (state == SubmissionState.saved) {
         time + if (meal.items.firstOrNull()?.provenance == NutritionProvenance.estimate) " · Estimated" else ""
     } else "${state.title} · $time"
@@ -151,7 +150,7 @@ fun MealRow(meal: DiaryMeal, loadPhoto: suspend (mealID: UUID, photoID: UUID) ->
                 if (needsReview) Box(Modifier.size(8.dp).background(MivuTheme.colors.warning, CircleShape))
             }
             if (coach != null) CoachStatus(coach, time, large)
-            else Text(status, style = MaterialTheme.typography.bodyMedium,
+            else Text(status, Modifier.semantics { contentDescription = status.replace(time, clock.spoken) }, style = MaterialTheme.typography.bodyMedium,
                 color = if (state == SubmissionState.saved) MaterialTheme.colorScheme.onSurfaceVariant else state.color)
         }
     }

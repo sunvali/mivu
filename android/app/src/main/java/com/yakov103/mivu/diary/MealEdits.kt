@@ -94,7 +94,7 @@ internal fun DiaryDatabase.Tx.deletePhoto(mealID: UUID, photoID: UUID) {
     tx.save(meal.copy(photos = meal.photos.filter { it.id != photoID }, submissions = submissions))
 }
 
-/** Moves a meal to [toDayID]; an [eatenAt] must fall on that day's date and makes the time exact. */
+/** Moves a meal to [toDayID]; an [eatenAt] must fall on that day, there or where the meal was eaten, and makes the time exact. */
 fun DiaryDatabase.moveMeal(
     mealID: UUID, toDayID: UUID, eatenAt: Instant? = null, expectedRevision: Int? = null, expectedDayID: UUID? = null,
 ) = atHead { it.moveMeal(mealID, toDayID, eatenAt, expectedRevision, expectedDayID) }
@@ -107,7 +107,8 @@ internal fun DiaryDatabase.Tx.moveMeal(mealID: UUID, toDayID: UUID, eatenAt: Ins
     if (expectedDayID != null && expectedDayID != meal.dayID) throw DiaryError.StaleRevision
     var moved = meal.copy(dayID = toDayID, changedRevision = (tx.head.revision + 1).toInt()) // iOS saveMeal
     if (eatenAt != null) {
-        if (diaryDateLabel(eatenAt, day.timeZoneID) != day.localDate) throw DiaryError.InvalidData("eaten at")
+        if (!fallsOn(eatenAt, day, tx.head.profile.timeZoneID) &&
+            diaryDateLabel(eatenAt, meal.timeZoneID ?: day.timeZoneID) != day.localDate) throw DiaryError.InvalidData("eaten at")
         moved = moved.copy(eatenAt = eatenAt, timePrecision = MealTimePrecision.exact)
     }
     tx.save(moved)

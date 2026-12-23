@@ -44,6 +44,7 @@ import com.yakov103.mivu.progress.ProgressCalendarRow
 import com.yakov103.mivu.progress.ProgressInsights
 import com.yakov103.mivu.progress.ProgressSnapshot
 import com.yakov103.mivu.progress.kcal
+import com.yakov103.mivu.ui.diary.TravelDayIcon
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.tabular
 import java.text.NumberFormat
@@ -294,7 +295,7 @@ internal fun BurnCard(snapshot: ProgressSnapshot) {
 
 /** iOS `ProgressDayRow`: a band swatch, the title and its value; the band is spoken after them. */
 @Composable
-internal fun DayRow(title: String, value: String, band: ProgressBand? = null) {
+internal fun DayRow(title: String, value: String, band: ProgressBand? = null, isTravelDay: Boolean = false) {
     val swatch = bandColor(band) ?: MaterialTheme.colorScheme.outlineVariant
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("progressDayRow").semantics(mergeDescendants = true) {
@@ -303,7 +304,10 @@ internal fun DayRow(title: String, value: String, band: ProgressBand? = null) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Surface(Modifier.size(10.dp), shape = RoundedCornerShape(3.dp), color = swatch) {}
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
+            if (isTravelDay) TravelDayIcon()
+        }
         Text(value, style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

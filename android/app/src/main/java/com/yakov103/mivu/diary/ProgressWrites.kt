@@ -143,7 +143,7 @@ fun DiaryDatabase.updateWorkout(session: WorkoutSession, expectedRevision: Int):
     val previous = tx.workout(session.id)
     val day = tx.trackingDay(session.dayID)
     if (previous.revision != expectedRevision) throw DiaryError.StaleRevision
-    if (session.dayID != previous.dayID || diaryDateLabel(session.performedAt, day.timeZoneID) != day.localDate) throw DiaryError.InvalidData("workout day")
+    if (session.dayID != previous.dayID || !fallsOn(session.performedAt, day, tx.head.profile.timeZoneID)) throw DiaryError.InvalidData("workout day")
     session.copy(revision = previous.revision + 1).also(tx::putWorkout)
 }
 

@@ -20,6 +20,8 @@ data class DiaryDaySummary(
     val savedMealCount: Int,
     val pendingMealCount: Int,
     val totals: NutritionTotals,
+    /** Saved meals eaten on more than one clock. */
+    val isTravelDay: Boolean = false,
 ) {
     /** The day that entries added to this date go to. */
     val day: TrackingDay? get() = days.firstOrNull()
@@ -59,9 +61,11 @@ fun DiaryDatabase.Tx.diaryWeek(from: String, through: String): List<DiaryDaySumm
 }
 
 private fun DiaryDatabase.Tx.daySummary(date: String, days: List<TrackingDay>): DiaryDaySummary {
-    val meals = days.flatMap { dayMeals(it.id) }
+    val byDay = days.associateWith { dayMeals(it.id) }
+    val meals = byDay.values.flatten()
     val totals = dailyProgress(days, meals, emptyList(), emptyList(), date).foodTotals ?: nutritionTotals(emptyList())
-    return DiaryDaySummary(days, date, meals.size, meals.count { it.revision > 0 }, meals.count { it.hasUnresolvedInput }, totals)
+    return DiaryDaySummary(days, date, meals.size, meals.count { it.revision > 0 }, meals.count { it.hasUnresolvedInput }, totals,
+        byDay.any { (day, meals) -> isTravelDay(day, meals) })
 }
 
 /** iOS `DiaryViewModel.MorningRecap`: the last recorded day before the active one and that day's kcal goal. */

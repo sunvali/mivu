@@ -1,12 +1,12 @@
 package com.yakov103.mivu.analysis
 
 import com.yakov103.mivu.coach.CoachContext
+import com.yakov103.mivu.coach.CoachEngine
 import com.yakov103.mivu.coach.CoachInferenceInput
 import com.yakov103.mivu.coach.CoachInferenceResult
 import com.yakov103.mivu.coach.CoachToolCall
 import com.yakov103.mivu.coach.CoachTools
 import com.yakov103.mivu.diary.SwiftJson
-import java.time.ZoneId
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.Serializable
@@ -113,8 +113,7 @@ object OnDeviceInference {
         }
         // An edit that names no saved food is usually a bare food mention such as "coke zero".
         if (turn.intent != LocalTurn.Intent.other && foods.isNotEmpty()) {
-            val date = context.days.firstOrNull { it.id == context.activeDayID }?.localDate
-                ?: context.capturedAt.atZone(ZoneId.of(context.captureTimeZoneID)).toLocalDate().toString()
+            val date = CoachEngine.today(context)
             val items = JsonArray(foods.map { item(it, model, table) })
             return result("", listOf("log_food" to buildJsonObject { put("target_local_date", date); put("items", items) }))
         }

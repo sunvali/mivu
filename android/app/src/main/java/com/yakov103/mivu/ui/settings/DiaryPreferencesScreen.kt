@@ -49,7 +49,7 @@ data class DraftField<T>(val saved: T, val draft: T = saved, val conflict: Boole
     }
 }
 
-/** iOS `DiaryPreferencesDraft`, without the time zone. */
+/** iOS `DiaryPreferencesDraft`. */
 data class DiaryPreferencesDraft(val preferences: DraftField<String>, val dietTags: DraftField<List<String>>) {
     constructor(profile: DiaryProfile) : this(DraftField(profile.preferences), DraftField(profile.dietTags))
 
@@ -111,9 +111,9 @@ class DiaryPreferencesViewModel(private val repository: DiaryRepository, private
     }
 }
 
-/** iOS Settings' "Diary preferences": the diet chips, which switch the gluten check on, and the dietary notes Pip reads. */
+/** iOS Settings' "Diary preferences": the [timeZone] rows, which apply at once, the diet chips, which switch the gluten check on, and the dietary notes Pip reads. */
 @Composable
-fun DiaryPreferencesScreen(model: DiaryPreferencesViewModel, onClose: () -> Unit) {
+fun DiaryPreferencesScreen(model: DiaryPreferencesViewModel, onClose: () -> Unit, timeZone: @Composable () -> Unit = {}) {
     LaunchedEffect(model.saved) { if (model.saved) onClose() }
     val draft = model.draft
     CaptureDialog(
@@ -122,6 +122,7 @@ fun DiaryPreferencesScreen(model: DiaryPreferencesViewModel, onClose: () -> Unit
         discardMessage = stringResource(R.string.preferences_discard), onClose = onClose, onSave = model::save, textSave = true,
     ) {
         if (model.failed) LoadError(stringResource(R.string.preferences_load_failed), stringResource(R.string.preferences_retry), model::load)
+        timeZone()
         if (draft == null) return@CaptureDialog
         if (draft.hasConflict) {
             Text(stringResource(R.string.preferences_conflict), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)

@@ -1,6 +1,7 @@
 package com.yakov103.mivu.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -24,6 +25,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import android.app.Activity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.edit
@@ -75,6 +77,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.yakov103.mivu.ui.coach.AskPip
 import com.yakov103.mivu.ui.composer.preparePhoto
+import com.yakov103.mivu.ui.settings.TimeZonePicker
+import com.yakov103.mivu.ui.settings.TimeZoneSettings
+import com.yakov103.mivu.ui.today.LocalDeviceZone
 import com.yakov103.mivu.ui.manual.ManualNutritionViewModel
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -191,6 +196,7 @@ sealed interface Route {
     @Serializable data object Connection : Route
     @Serializable data object BackupExport : Route
     @Serializable data object Profiles : Route
+    @Serializable data object TimeZone : Route
     /** Send feedback: [kind] is a [FeedbackKind] name; [context] a [FeedbackContext] code from a failed Coach turn. */
     @Serializable data class Feedback(val kind: String = FeedbackKind.Bug.name, val context: String? = null) : Route
     /** "Add weight manually" (today, or [dayID]) or, with [weightID], "Edit weight". */
@@ -303,6 +309,9 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
     LifecycleEventEffect(Lifecycle.Event.ON_START, host) { today.enterForeground(); coach.enterForeground() }
     LaunchedEffect(coach, hooks) { coach.saves.collect { hooks.onSent() } }
     RatingEffect(repository, profileID, navController, host, today, coach, requestReview)
+    // Read as state inside each destination: the graph keeps its first lambdas, so a plain value would go stale there.
+    val zoneView by repository.timeZones.view.collectAsStateWithLifecycle()
+    val timeZone by remember { derivedStateOf { zoneView?.takeIf { it.profileID == profileID } } }
     var focusCoach by rememberSaveable { mutableStateOf(false) }
     // Ask Pip: the quote goes first (it never replaces a started message), then the unsent draft, then Coach with the field focused.
     val askPip = { ask: AskPip ->
@@ -389,26 +398,34 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
         },
         bottomBar = {
             // The keyboard covers the bar's place: the composer rides on the keyboard instead.
-            if (root != null && !WindowInsets.isImeVisible) ShortNavigationBar {
-                Tab.entries.forEach { tab ->
-                    val selected = tab == current
-                    ShortNavigationBarItem(
-                        selected = selected,
-                        onClick = { selectTab(tab.route) },
-                        icon = { Icon(painterResource(if (selected) tab.selectedIcon else tab.icon), contentDescription = null) },
-                        label = {
-                            // The label grows with the system's (nonlinear) font scale up to 18 dp: at 200% a full-size
-                            // "Progress" no longer fits a quarter of a phone and breaks mid-word.
-                            val style = MaterialTheme.typography.labelMedium
-                            val size = with(LocalDensity.current) { minOf(style.fontSize.toDp(), 18.dp).toSp() }
-                            Text(tab.label, maxLines = 1, style = style.copy(fontSize = size, lineHeight = size * 1.34f))
-                        },
-                    )
+            if (root != null && !WindowInsets.isImeVisible) Column {
+                // Above the tabs, so it covers neither Today's actions nor the Coach composer.
+                AnimatedContent(timeZone?.notice, label = "timeZoneNotice") { notice ->
+                    if (notice != null) TimeZoneToast(notice, onKeep = { appScope.launch { repository.timeZones.keepPrevious(profileID) } },
+                        onShown = { appScope.launch { repository.timeZones.markNoticeShown(profileID) } },
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                }
+                ShortNavigationBar {
+                    Tab.entries.forEach { tab ->
+                        val selected = tab == current
+                        ShortNavigationBarItem(
+                            selected = selected,
+                            onClick = { selectTab(tab.route) },
+                            icon = { Icon(painterResource(if (selected) tab.selectedIcon else tab.icon), contentDescription = null) },
+                            label = {
+                                // The label grows with the system's (nonlinear) font scale up to 18 dp: at 200% a full-size
+                                // "Progress" no longer fits a quarter of a phone and breaks mid-word.
+                                val style = MaterialTheme.typography.labelMedium
+                                val size = with(LocalDensity.current) { minOf(style.fontSize.toDp(), 18.dp).toSp() }
+                                Text(tab.label, maxLines = 1, style = style.copy(fontSize = size, lineHeight = size * 1.34f))
+                            },
+                        )
+                    }
                 }
             }
         },
     ) { padding ->
-        CompositionLocalProvider(LocalPortions provides portions) { NavHost(navController, startDestination = Route.Today, Modifier.padding(padding).consumeWindowInsets(padding)) {
+        CompositionLocalProvider(LocalPortions provides portions, LocalDeviceZone provides (timeZone?.deviceZone ?: ZoneId.systemDefault().id)) { NavHost(navController, startDestination = Route.Today, Modifier.padding(padding).consumeWindowInsets(padding)) {
             composable<Route.Today> { entry ->
                 // Capture screens hand back the saved meal through this entry, for the "Saved on this phone" receipt.
                 val saved by entry.savedStateHandle.getStateFlow<String?>(SAVED_MEAL_ID, null).collectAsStateWithLifecycle()
@@ -427,6 +444,8 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     onEditGoals = { navController.navigate(Route.Goals) },
                     onPipOffer = tellCoach,
                     update = update, whatsNew = whatsNew, onUpdate = { rateMivu(host::tryStart) },
+                    timeZone = timeZone,
+                    onUseDeviceZone = { appScope.launch { repository.timeZones.follow(profileID) } },
                 )
             }
             composable<Route.Diary> { entry ->
@@ -639,7 +658,20 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
             }
             dialog<Route.DiaryPreferences>(dialogProperties = editor) {
                 DiaryPreferencesScreen(viewModel { DiaryPreferencesViewModel(repository, profileID) },
-                    onClose = { navController.popBackStack<Route.DiaryPreferences>(inclusive = true) })
+                    onClose = { navController.popBackStack<Route.DiaryPreferences>(inclusive = true) }) {
+                    timeZone?.let {
+                        TimeZoneSettings(it, onAutomatic = { on -> appScope.launch { with(repository.timeZones) { if (on) follow(profileID) else pin(profileID) } } },
+                            onOpenPicker = { navController.navigate(Route.TimeZone) { launchSingleTop = true } })
+                    }
+                }
+            }
+            // A dialog too, so Diary preferences and its draft stay open under it.
+            dialog<Route.TimeZone>(dialogProperties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+                val close = { navController.popBackStack<Route.TimeZone>(inclusive = true); Unit }
+                TimeZonePicker(timeZone?.profileZone, onChoose = { zone ->
+                    appScope.launch { repository.timeZones.pin(profileID, zone) }
+                    close()
+                }, onBack = close)
             }
             // Full screen; the screen owns back after its first step, where back is "Later".
             dialog<Route.Onboarding>(dialogProperties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {

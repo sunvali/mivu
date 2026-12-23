@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -54,6 +55,7 @@ import com.yakov103.mivu.diary.DayCompleteness
 import com.yakov103.mivu.diary.DayDetail
 import com.yakov103.mivu.diary.DayStatus
 import com.yakov103.mivu.diary.dayStatus
+import com.yakov103.mivu.diary.isTravelDay
 import com.yakov103.mivu.diary.PortionValues
 import com.yakov103.mivu.diary.Portions
 import com.yakov103.mivu.ui.meal.LocalPortions
@@ -83,8 +85,11 @@ internal fun DaySummaryCard(title: String, detail: DayDetail, activeDayID: UUID?
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(title, Modifier.padding(end = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold)
+                Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(title, Modifier.weight(1f, fill = false).semantics { heading() }, style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold)
+                    if (isTravelDay(detail.day, detail.meals)) TravelDayIcon()
+                }
                 DayStatusChip(status, detail.day.completeness == DayCompleteness.untracked, onSetSkipped)
             }
             val plan = LocalPortions.current.shown
@@ -108,6 +113,11 @@ internal fun DaySummaryCard(title: String, detail: DayDetail, activeDayID: UUID?
         }
     }
 }
+
+/** A plane beside a day whose meals were eaten on more than one clock. */
+@Composable
+internal fun TravelDayIcon() = Icon(painterResource(R.drawable.ic_flight), contentDescription = stringResource(R.string.travel_day),
+    Modifier.size(18.dp).testTag("travelDay"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /**
  * iOS NutritionSummary: the [title], kcal at 48 sp in the accent, and protein, carbs and fat to one decimal. [trailing]

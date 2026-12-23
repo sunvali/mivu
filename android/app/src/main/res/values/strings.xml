@@ -296,4 +296,16 @@
     <!-- The message sent, and what the button says to TalkBack; the placeholder is the dish. -->
     <string name="picks_had_dish">I had %s</string>
     <string name="picks_had_hint">log this food</string>
+    <!-- Time zone travel -->
+    <string name="time_zone_title">Time zone</string>
+    <string name="time_zone_now_on">Now on %1$s time</string>
+    <string name="time_zone_keep">Keep %1$s</string>
+    <string name="time_zone_tag">%1$s time</string>
+    <string name="time_zone_use">Use %1$s time</string>
+    <string name="time_zone_stays">Your diary stays on %1$s time until you switch.</string>
+    <string name="time_zone_automatic">Set automatically</string>
+    <string name="time_zone_footer">Earlier meals keep the time where you ate them.</string>
+    <string name="time_zone_search">City</string>
+    <string name="travel_day">Travel day</string>
+    <string name="meal_time_spoken">%1$s, %2$s time</string>
 </resources>

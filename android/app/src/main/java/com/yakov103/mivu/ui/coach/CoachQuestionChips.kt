@@ -1,6 +1,5 @@
 package com.yakov103.mivu.ui.coach
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,7 +31,9 @@ import com.yakov103.mivu.diary.CoachReply
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.MealTimePrecision
 import com.yakov103.mivu.ui.theme.MivuTheme
-import java.util.Date
+import com.yakov103.mivu.ui.today.LocalDeviceZone
+import com.yakov103.mivu.ui.today.MealTime
+import com.yakov103.mivu.ui.today.mealTime
 import java.util.UUID
 
 // Port of iOS CoachQuestionChips (ios/Mivu/Coach/CoachQuestionChips.swift).
@@ -59,8 +60,9 @@ fun CoachQuestionChips(
         return
     }
     val context = LocalContext.current
-    fun time(meal: DiaryMeal) = if (meal.timePrecision == MealTimePrecision.dateOnly) "Time unspecified"
-        else DateFormat.getTimeFormat(context).format(Date(meal.eatenAt.toEpochMilli()))
+    val deviceZone = LocalDeviceZone.current
+    fun time(meal: DiaryMeal) = if (meal.timePrecision == MealTimePrecision.dateOnly) MealTime("Time unspecified", "Time unspecified")
+        else mealTime(context, meal, deviceZone)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         question.candidates.forEach { target ->
             val meal = mealID(target)?.let { id -> meals.firstOrNull { it.id == id } } ?: return@forEach
@@ -68,7 +70,7 @@ fun CoachQuestionChips(
             Surface(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("coachQuestionChip")
                     .clickable(enabled, role = Role.Button) { onPick(target, title, title) }
-                    .clearAndSetSemantics { contentDescription = "$title, ${time(meal)}"; role = Role.Button },
+                    .clearAndSetSemantics { contentDescription = "$title, ${time(meal).spoken}"; role = Role.Button },
                 shape = RoundedCornerShape(14.dp), color = MivuTheme.colors.summarySurface,
             ) {
                 Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -77,7 +79,7 @@ fun CoachQuestionChips(
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                        Text(time(meal), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(time(meal).text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

@@ -90,8 +90,11 @@ class DiaryCaptureTest {
     }
 
     @Test fun captureContextMustMatchHead() {
-        throws<DiaryError.StaleRevision> { db.captureCoachSubmission(payload(zone = "Asia/Jerusalem"), db.head().revision) }
+        val otherDay = payload().let { it.copy(context = it.context.copy(activeDayID = UUID.randomUUID())) }
+        throws<DiaryError.StaleRevision> { db.captureCoachSubmission(otherDay, db.head().revision) }
         assertEquals(0, rows("coach_turn"))
+        // As iOS, a message written before landing still saves, in the zone it was written in.
+        assertEquals("Asia/Jerusalem", db.captureCoachSubmission(payload(zone = "Asia/Jerusalem"), db.head().revision).captureTimeZoneID)
     }
 
     @Test fun reconcileAfterUncertainFailure() {

@@ -276,7 +276,7 @@ private fun LazyListScope.content(
                 Column(Modifier.swipePaging(model)) { CaloriesCard(snapshot, selected) { selected = it } }
             }
             item(key = "daysTitle") { SectionTitle("Days") }
-            items(snapshot.days.reversed(), key = { it.localDate }) { day -> DayRow(dayTitle(day), ProgressInsights.plainResult(day), ProgressInsights.band(day)) }
+            items(snapshot.days.reversed(), key = { it.localDate }) { day -> DayRow(dayTitle(day), ProgressInsights.plainResult(day), ProgressInsights.band(day), day.isTravelDay == true) }
         }
         ProgressDetailKind.Macros -> {
             item(key = "card") { MacrosCard(snapshot, null, large = false) }

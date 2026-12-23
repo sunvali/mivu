@@ -26,7 +26,7 @@ fun DiaryDatabase.captureProjection(
     if (photos.size > 8 || photos.map { it.id }.toSet().size != photos.size) throw DiaryError.InvalidData("capture photos")
     val sub = MealSubmission(submissionID, 0, text, photos.map { it.id }, reviewFirst, SubmissionState.captured)
     val meal = DiaryMeal(UUID.randomUUID(), dayID, at, if (dateOnly) day.startAt else at, 0, (tx.head.revision + 1).toInt(),
-        if (dateOnly) MealTimePrecision.dateOnly else null, emptyList(), photos, listOf(sub))
+        if (dateOnly) MealTimePrecision.dateOnly else null, emptyList(), photos, listOf(sub), timeZoneID = tx.head.profile.timeZoneID)
     tx.putMeal(meal)
     tx.meal(meal.id)!! // as stored: Swift Date rounding included
 }
