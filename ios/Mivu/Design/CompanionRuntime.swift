@@ -34,7 +34,7 @@ import UIKit
     @ObservationIgnored private var playbackGeneration = 0
     @ObservationIgnored private var gestureToken = 0
     @ObservationIgnored private var gestureActive = false
-    /// He is waking up to play a one-shot; settling back to rest must not cancel it.
+    /// He woke up to play a one-shot. Its timer has run out by the time he is awake, so settling back to rest must not cancel it.
     @ObservationIgnored private var wakingToReact = false
     @ObservationIgnored private var live = false
     @ObservationIgnored private var eligible = false
@@ -134,7 +134,7 @@ import UIKit
                     if oneShot { self.displayedPose = .resting }
                 }
             } else if isAsleep || wakingToReact {
-                // A quiet re-render does not wake a sleeping Pip, or stop one who is waking to react.
+                // A quiet re-render does not wake a sleeping Pip, or stop one who woke to react.
             } else {
                 if freshReaction { rig.blink() }
                 play(Self.restGesture) { _ in }
@@ -228,22 +228,25 @@ import UIKit
         lastGestureName = gesture.name
         let wake = isAsleep && gesture.wakes ? PipGestureLibrary.named("wake") : nil
         wakingToReact = wake != nil && !gesture.loops
-        playedGestures = Array((playedGestures + [wake?.name, gesture.name].compactMap(\.self)).suffix(8)) // a test probe; never grows for the session
         let finish: (Bool) -> Void = { [weak self] finished in
-            if let self, token == self.gestureToken { self.gestureActive = false } // an interrupted gesture must not leave the idle loop waiting
+            if let self, token == self.gestureToken { (self.gestureActive, self.wakingToReact) = (false, false) } // an interrupted gesture must not leave the idle loop waiting
             done(finished)
         }
         let perform = { [weak self, weak rig] in
+            self?.record(gesture)
             rig?.play(gesture, completion: finish)
             if let self, self.gaze != .zero { rig?.look(at: self.gaze) } // typing: eyes on the text, not on the gesture's own mark
         }
         guard let wake else { perform(); return }
+        record(wake)
         rig.play(wake) { [weak self] finished in
             guard finished, let self, token == self.gestureToken else { finish(false); return }
-            self.wakingToReact = false
             perform()
         }
     }
+
+    /// A test probe of what he really played; never grows for the session.
+    private func record(_ gesture: PipGesture) { playedGestures = Array((playedGestures + [gesture.name]).suffix(8)) }
 
     private func startIdle() {
         guard idleTask == nil else { return }
