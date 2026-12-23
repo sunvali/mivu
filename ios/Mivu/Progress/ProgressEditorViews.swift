@@ -112,11 +112,11 @@ struct GoalEditorValues: Equatable {
         kind = newKind
         let saved = original ?? inEffect
         guard newKind == "portions" else {
-            let budgets = Self.texts(saved?.plan?.budget ?? PortionValues()), savedSizes = Self.texts(saved?.plan?.sizes ?? TrackingPlan.defaultSizes)
-            for group in FoodGroup.allCases {
-                if !Self.validBudget(budget[group] ?? "") { budget[group] = budgets[group] }
-                if !Self.validSize(sizes[group] ?? "") { sizes[group] = savedSizes[group] }
-            }
+            let savedSizes = Self.texts(saved?.plan?.sizes ?? TrackingPlan.defaultSizes)
+            for group in FoodGroup.allCases where !Self.validSize(sizes[group] ?? "") { sizes[group] = savedSizes[group] }
+            // Without a saved plan the fields held the suggestion.
+            let budgets = Self.texts(saved?.plan?.budget ?? TrackingPlan.suggestedBudget(targets, sizes: Self.numbers(sizes)))
+            for group in FoodGroup.allCases where !Self.validBudget(budget[group] ?? "") { budget[group] = budgets[group] }
             return
         }
         for (field, value) in [(\Self.carbs, saved?.targets.carbs), (\Self.protein, saved?.targets.protein), (\Self.fat, saved?.targets.fat)]

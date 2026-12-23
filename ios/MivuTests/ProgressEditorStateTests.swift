@@ -261,6 +261,13 @@ import Testing
         values.kcal = "abc"
         values.select("calories")
         #expect(!values.valid && values.kcal == "abc", "a field still on screen keeps what was typed")
+
+        var first = GoalEditorValues(goal: goal(nil), localDate: "2026-01-01")
+        first.select("portions")
+        let suggested = first.budget
+        first.budget[.carb] = "200"
+        first.select("calories"); first.select("portions")
+        #expect(suggested[.carb]?.isEmpty == false && first.budget == suggested, "without a saved budget the suggested one returns")
     }
 
     @Test func aDateWithoutItsOwnGoalStartsFromThePortionsPlanInEffect() {

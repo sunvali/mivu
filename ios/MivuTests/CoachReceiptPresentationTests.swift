@@ -178,13 +178,14 @@ import UIKit
             let card = CoachReceiptPresentation(receipt: receipt, target: target)
             return (card.itemRows[0].checks.compactMap(\.label), Portions.pills(groups: card.itemGroups[0].groups, nutrition: card.itemGroups[0].nutrition, sizes: sizes))
         }
-        func meal(_ items: [FoodItem], review: [FoodItem]? = nil) -> CoachReceiptTarget {
+        func removed(_ target: CoachReceiptTarget) -> Bool { CoachReceiptPresentation(receipt: receipt, target: target).itemRows[0].removed }
+        func meal(_ items: [FoodItem], review: [FoodItem]? = nil, revision: Int = 2) -> CoachReceiptTarget {
             let submissions: [MealSubmission] = review.map { items in
                 var submission = MealSubmission(baseRevision: 1, text: "Synthetic review", photoIDs: [], reviewFirst: true, state: .awaitingReview)
                 submission.proposal = AnalysisOutput(profileID: UUID(), mealID: receipt.mealID!, submissionID: submission.id, baseRevision: 1, items: items)
                 return [submission]
             } ?? []
-            return .meal(MealReadModel(id: receipt.mealID!, dayID: UUID(), capturedAt: Date(), eatenAt: Date(), revision: 2, items: items, submissions: submissions, photos: []), localDate: "2026-10-18")
+            return .meal(MealReadModel(id: receipt.mealID!, dayID: UUID(), capturedAt: Date(), eatenAt: Date(), revision: revision, items: items, submissions: submissions, photos: []), localDate: "2026-10-18")
         }
         var rice = FoodItem(id: logged.itemID, name: "Rice", quantity: 1, unit: "cup", nutrition: logged.nutrition!)
         rice.checks = [mark]; rice.groups = ["carb"]
@@ -192,7 +193,12 @@ import UIKit
 
         #expect(shown(meal([egg])).marks.isEmpty && shown(meal([egg])).pills.isEmpty, "deleted from the meal")
         #expect(shown(.unavailable).marks.isEmpty && shown(.unavailable).pills.isEmpty, "the whole meal is gone")
-        for target in [meal([rice]), meal([], review: [rice]), meal([rice], review: [egg]), .loading, .failed] {
+        #expect(removed(meal([egg])) && CoachReceiptPresentation.spoken(CoachReceiptPresentation(receipt: receipt, target: meal([egg])).itemRows[0]).hasSuffix("Removed"), "the row says why it has no mark")
+        var half = rice
+        half.nutrition = NutritionValues(kcal: 100, carbs: 22.5); half.checks = nil
+        // In turn: saved, proposed for a new meal, saved beside a review, saved under an unaccepted correction, never saved and waiting again, not known.
+        for target in [meal([rice]), meal([], review: [rice], revision: 0), meal([rice], review: [egg]), meal([rice], review: [half]), meal([], revision: 0), .loading, .failed] {
+            #expect(!removed(target))
             #expect(shown(target).marks == ["No gluten expected"] && shown(target).pills == [.counted(.carb, "3")])
         }
         rice.groups = nil

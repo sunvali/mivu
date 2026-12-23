@@ -132,21 +132,26 @@ struct CoachReceiptPresentation: Equatable {
         }
         return String(localized: "Carbs \(grams(carbs)) · Protein \(grams(protein)) · Fat \(grams(fat))")
     }
-    /// The meal's foods as they are now, with the ones waiting for review; empty once the record is gone and nil while it is not known.
+    /// The meal's foods as they are now, with the ones waiting for review; nil while it is not known what happened to them, and empty once the record is gone.
     private var liveItems: [UUID: FoodItem]? {
         switch target {
         case .meal(let meal, _):
             let proposed = meal.state == .awaitingReview ? meal.submissions.last?.proposal?.items ?? [] : []
-            return Dictionary((meal.items + proposed).map { ($0.id, $0) }, uniquingKeysWith: { _, proposed in proposed })
+            // A meal never saved has no foods of its own yet, so none was deleted.
+            guard meal.isSaved || !proposed.isEmpty else { return nil }
+            // A saved food stays as it is until its correction is accepted.
+            return Dictionary((meal.items + proposed).map { ($0.id, $0) }, uniquingKeysWith: { saved, _ in saved })
         case .unavailable: return [:]
         default: return nil
         }
     }
-    var itemRows: [(name: String, amount: String, kcal: String, checks: [FoodCheck])] {
+    /// `removed`: the meal is still there without this food, so its row says why it has no mark.
+    var itemRows: [(name: String, amount: String, kcal: String, checks: [FoodCheck], removed: Bool)] {
         // The meal's marks as they are now: a corrected mark must never linger on the card, nor an old one return once the food is deleted.
         let live = liveItems
         return receipt.items.map { ($0.name, "\($0.quantity.formatted(.number.grouping(.never))) \(FoodItem.shownUnit($0.unit))", $0.nutrition?.kcal.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—",
-                             ((live == nil ? $0.checks : live?[$0.itemID]?.checks) ?? []).filter { $0.label != nil }) }
+                             ((live == nil ? $0.checks : live?[$0.itemID]?.checks) ?? []).filter { $0.label != nil },
+                             target != .unavailable && live != nil && live?[$0.itemID] == nil) }
     }
     /// What each food row counts in for portions, as the meal has it now: a corrected count must never linger on the card, and a deleted food counts nothing.
     var itemGroups: [(groups: [String]?, nutrition: NutritionValues)] {
@@ -154,9 +159,9 @@ struct CoachReceiptPresentation: Equatable {
         return receipt.items.map { (live[$0.itemID]?.groups, live[$0.itemID]?.nutrition ?? NutritionValues()) }
     }
     /// What VoiceOver reads for one food row, its check marks included.
-    static func spoken(_ row: (name: String, amount: String, kcal: String, checks: [FoodCheck])) -> String {
+    static func spoken(_ row: (name: String, amount: String, kcal: String, checks: [FoodCheck], removed: Bool)) -> String {
         let food = row.kcal == "—" ? String(localized: "\(row.name), \(row.amount), calories unknown") : String(localized: "\(row.name), \(row.amount), \(row.kcal) calories")
-        return ([food] + row.checks.compactMap(\.label)).joined(separator: ", ")
+        return ([food] + row.checks.compactMap(\.label) + (row.removed ? [String(localized: "Removed")] : [])).joined(separator: ", ")
     }
     /// Energy share of carbs, protein and fat (4/4/9 kcal per gram); nil when any total is unknown.
     var macroShare: (carbs: Double, protein: Double, fat: Double)? {
@@ -223,6 +228,7 @@ struct CoachReceiptView: View {
                     }
                     if let plan = portions { PortionPills(groups: groups[index].groups, nutrition: groups[index].nutrition, sizes: plan.sizes) }
                     ForEach(Array(row.checks.enumerated()), id: \.offset) { _, check in FoodCheckMark(check: check) }
+                    if row.removed { Text("Removed").font(.caption.weight(.medium)).foregroundStyle(Color.diarySecondary) }
                 }
                 .padding(.vertical, 2)
                 .accessibilityElement(children: .ignore)
