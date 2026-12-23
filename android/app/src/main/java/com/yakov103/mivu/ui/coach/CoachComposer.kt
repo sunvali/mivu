@@ -1,6 +1,9 @@
 package com.yakov103.mivu.ui.coach
 
+import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.ResolvedTextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import com.yakov103.mivu.locale
 import com.yakov103.mivu.ui.typedTextStyle
 import kotlinx.coroutines.delay
@@ -283,7 +286,9 @@ fun CoachComposer(
         // Weighted, so the field is measured first: Pip's strip gives way to it, never the other way round.
         Column(inset.weight(1f, fill = false)) {
             Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (!crowded) CoachPip(model, companion, if (large) 76.dp else 112.dp)
+                // The artwork looks right and is never mirrored, so Pip stays on the left, facing his bubble.
+                val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
+                if (!crowded && !mirrored) CoachPip(model, companion, if (large) 76.dp else 112.dp)
                 Column(Modifier.weight(1f).then(if (crowded) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
                     Crossfade(line, label = "pipLine") { shown ->
                         if (shown != null) PipBubble(shown, connection, onAgree, onConnect,
@@ -292,6 +297,7 @@ fun CoachComposer(
                     }
                     coachDay?.takeUnless { crowded }?.let { DayChip(it.chip, onSeeToday) }
                 }
+                if (!crowded && mirrored) CoachPip(model, companion, if (large) 76.dp else 112.dp)
             }
             // One tray holds the quick prompts and the field, so the shortcuts read as part of the input.
             val tray = RoundedCornerShape(30.dp)
@@ -398,7 +404,7 @@ private fun CoachPip(model: CoachViewModel, output: CompanionOutput, width: Dp) 
 @Composable
 private fun PipBubble(line: PipLine, connection: ConnectionState, onAgree: () -> Unit, onConnect: () -> Unit, retry: (() -> Unit)?,
     working: Boolean, report: (() -> Unit)?) {
-    val shape = RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp)
+    val shape = AbsoluteRoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp)
     val action = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
     Surface(Modifier.testTag("coachPipLine").semantics { liveRegion = LiveRegionMode.Polite }, shape = shape,
         color = MaterialTheme.colorScheme.surface, border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))) {

@@ -11,12 +11,12 @@ native speaker. Everything else is copied from the iOS app. `/` separates plural
 | `photos_not_imported` | %1$s from this selection could not be imported. | לא הצלחנו לייבא מהבחירה הזו: %1$s. |
 | `navigate_up` | Navigate up | חזרה |
 | `mivu_address` | Mivu address | הכתובת של Mivu |
-| `amount_kg` | %1$s kg | %1$s ק״ג |
+| `amount_kg` | %1$s kg | %1$s ק״ג |
 | `manual_amount_invalid` | Enter an amount greater than 0. | צריך להזין כמות גדולה מ-0. |
 | `manual_nutrient_invalid` | Enter a number from 0 to 10,000,000. | צריך להזין מספר בין 0 ל-10,000,000. |
-| `manual_protein_grams` | Protein %1$s g | חלבון %1$s גרם |
-| `manual_carbs_grams` | Carbs %1$s g | פחמימות %1$s גרם |
-| `manual_fat_grams` | Fat %1$s g | שומן %1$s גרם |
+| `manual_protein_grams` | Protein %1$s g | חלבון %1$s גרם |
+| `manual_carbs_grams` | Carbs %1$s g | פחמימות %1$s גרם |
+| `manual_fat_grams` | Fat %1$s g | שומן %1$s גרם |
 | `pip_notice_best_week` | %1$d of %2$d day near target. Your best week this month! / %1$d of %2$d days near target. Your best week this month! | קרוב ליעד: %1$d מתוך יום אחד. זה השבוע הכי טוב שלך החודש! / קרוב ליעד: %1$d מתוך יומיים. זה השבוע הכי טוב שלך החודש! / קרוב ליעד: %1$d מתוך %2$d ימים. זה השבוע הכי טוב שלך החודש! |
 | `pip_notice_better_week` | %1$d day near target this week, up from %2$d. / %1$d days near target this week, up from %2$d. | יום אחד קרוב ליעד השבוע, לעומת %2$d בשבוע הקודם. / יומיים קרוב ליעד השבוע, לעומת %2$d בשבוע הקודם. / %1$d ימים קרוב ליעד השבוע, לעומת %2$d בשבוע הקודם. |
 | `pip_notice_late_dinners` | Your last meal came after 9:30 pm on %1$d day this week. / Your last meal came after 9:30 pm on %1$d days this week. | השבוע הארוחה האחרונה הייתה אחרי 21:30 ביום אחד. / השבוע הארוחה האחרונה הייתה אחרי 21:30 ביומיים. / השבוע הארוחה האחרונה הייתה אחרי 21:30 ב-%1$d ימים. |
@@ -47,6 +47,8 @@ native speaker. Everything else is copied from the iOS app. `/` separates plural
 | `update_open_store` | Update in Google Play | עדכון ב-Google Play |
 | `picks_had_hint` | log this food | לרשום את המאכל הזה |
 | `today_load_failed` | Could not load today. Your diary is preserved. | לא הצלחנו לטעון את היום. היומן נשמר. |
+| `today_first_meal_message` | Snap a photo, or chat with Pip to describe it. | אפשר לצלם תמונה, או לספר לפיפ בצ׳אט. |
+| `today_chat_with_pip` | Chat with Pip | צ׳אט עם פיפ |
 | `today_estimated` | Estimated | הערכה |
 | `diary_load_week_failed` | Could not load this week. %1$s | לא הצלחנו לטעון את השבוע הזה. %1$s |
 | `diary_date_waking` | EEE, MMM d | EEE, d בMMM |
@@ -140,19 +142,19 @@ native speaker. Everything else is copied from the iOS app. `/` separates plural
 | `weight_delete` | Delete weight | מחיקת המשקל |
 | `weight_delete_title` | Delete weight on %1$s? | למחוק את המשקל מ-%1$s? |
 | `weight_delete_message` | This removes only this measurement. Meals, workouts and other weights are preserved. | הפעולה מסירה רק את המדידה הזו. ארוחות, אימונים ומשקלים אחרים נשמרים. |
-| `weight_chart_trend` | Trend %1$s kg on %2$s. | מגמה %1$s ק״ג ב-%2$s. |
+| `weight_chart_trend` | Trend %1$s kg on %2$s. | מגמה %1$s ק״ג ב-%2$s. |
 | `weight_chart_no_trend` | Trend: insufficient data. | מגמה: אין מספיק נתונים. |
 | `weight_waking_day` | Waking day: %1$s | היום שלך: %1$s |
 | `weight_entry_preserved` | Your entry is preserved. | מה שהוזן נשמר. |
 | `goal_exercise` | Exercise | אימונים |
 | `goal_starting_on_spoken` | Starting on, %1$s | מתאריך, %1$s |
-| `goal_history_energy` | Energy %1$s kcal | אנרגיה %1$s קק״ל |
-| `goal_history_weight` | Weight goal %1$s kg | יעד משקל %1$s ק״ג |
+| `goal_history_energy` | Energy %1$s kcal | אנרגיה %1$s קק״ל |
+| `goal_history_weight` | Weight goal %1$s kg | יעד משקל %1$s ק״ג |
 | `goal_entries_preserved` | Your entries are preserved. | מה שהוזן נשמר. |
 | `workout_unchanged` | The workout is unchanged. | האימון לא השתנה. |
 | `setup_later` | Later | אחר כך |
 | `setup_adults_only` | Mivu is for ages 18 and up | Mivu מיועדת לגיל 18 ומעלה |
-| `setup_amount_lb` | %1$s lb | %1$s ליב׳ |
+| `setup_amount_lb` | %1$s lb | %1$s ליב׳ |
 | `setup_add` | Add | הוספה |
 | `setup_waiting` | Waiting for ChatGPT… | מחכים ל-ChatGPT… |
 | `setup_nano_chosen` | Coach will use Gemini Nano on this phone. | פיפ ישתמש ב-Gemini Nano בטלפון הזה. |
@@ -191,4 +193,4 @@ native speaker. Everything else is copied from the iOS app. `/` separates plural
 | `health_rationale_title` | How Mivu uses Health Connect | איך Mivu משתמשת ב-Health Connect |
 | `health_rationale_use` | If you choose, a workout's active calories are added to that day's food budget. | לפי בחירתך, הקלוריות הפעילות של אימון נוספות לתקציב האוכל של אותו יום. |
 | `health_rationale_privacy` | Your workouts stay on this phone and are not shared with Coach or used for ads. They leave it only in an export you make yourself. You can turn this off at any time in Mivu's Settings. | האימונים שלך נשארים בטלפון הזה, לא משותפים עם פיפ ולא משמשים לפרסומות. הם יוצאים ממנו רק בייצוא שנעשה ביוזמתך. אפשר לכבות את זה בכל זמן בהגדרות של Mivu. |
-| `health_credit_included` | Includes %1$s kcal from Health Connect | כולל %1$s קק״ל מ-Health Connect |
+| `health_credit_included` | Includes %1$s kcal from Health Connect | כולל %1$s קק״ל מ-Health Connect |

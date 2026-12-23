@@ -32,7 +32,7 @@
     <string name="retry_earlier_messages">לנסות שוב לטעון הודעות קודמות</string>
     <string name="retry_later_messages">לנסות שוב לטעון הודעות מאוחרות יותר</string>
     <string name="meals">ארוחות</string>
-    <string name="kcal_goal">יעד של %1$s קק״ל</string>
+    <string name="kcal_goal">יעד של %1$s קק״ל</string>
     <string name="could_not_complete_action">לא הצלחנו להשלים את הפעולה. %1$s</string>
     <string name="manage_usage">ניהול השימוש</string>
     <string name="learn_more">מידע נוסף</string>
@@ -51,7 +51,7 @@
     <string name="needs_review">צריך בדיקה</string>
     <string name="time_unspecified">שעה לא צוינה</string>
     <string name="morning_check_in">בדיקת בוקר</string>
-    <string name="of_kcal">מתוך %1$s קק״ל</string>
+    <string name="of_kcal">מתוך %1$s קק״ל</string>
     <string name="choose_date">בחירת תאריך</string>
     <string name="show_date">הצגת תאריך</string>
     <string name="ask_pip">לשאול את פיפ</string>
@@ -78,13 +78,13 @@
     <string name="target">יעד %1$s</string>
     <string name="kcal_a_day">קק״ל ליום</string>
     <string name="weight_change_title">שינוי במשקל</string>
-    <string name="kg_a_week">%1$s ק״ג בשבוע</string>
+    <string name="kg_a_week">%1$s ק״ג בשבוע</string>
     <string name="goals">יעדים</string>
     <string name="kcal_unit">קק״ל</string>
-    <string name="amount_kcal">%1$s קק״ל</string>
-    <string name="amount_grams">%1$s גרם</string>
-    <string name="amount_kg">%1$s ק״ג</string>
-    <string name="amount_unit">%1$s %2$s</string>
+    <string name="amount_kcal">%1$s קק״ל</string>
+    <string name="amount_grams">%1$s גרם</string>
+    <string name="amount_kg">%1$s ק״ג</string>
+    <string name="amount_unit">%1$s %2$s</string>
     <string name="unit_pieces">יחידות</string>
     <string name="unit_slice">פרוסה</string>
     <string name="unit_slices">פרוסות</string>
@@ -125,10 +125,10 @@
     <string name="manual_nutrition_for_amount">תזונה לכמות הזו</string>
     <string name="manual_footer">צריך להזין לפחות רכיב תזונתי אחד. ערכים לא ידועים אפשר להשאיר ריקים; 0 אומר שהערך ידוע והוא אפס. נשמר כהזנה ידנית.</string>
     <string name="manual_footer_recent">ערכים מהרישום הקודם שומרים על המקור שלהם עד שמשנים אותם. ערכים לא ידועים אפשר להשאיר ריקים; 0 אומר שהערך ידוע והוא אפס.</string>
-    <string name="manual_kcal">%1$s קק״ל</string>
-    <string name="manual_protein_grams">חלבון %1$s גרם</string>
-    <string name="manual_carbs_grams">פחמימות %1$s גרם</string>
-    <string name="manual_fat_grams">שומן %1$s גרם</string>
+    <string name="manual_kcal">%1$s קק״ל</string>
+    <string name="manual_protein_grams">חלבון %1$s גרם</string>
+    <string name="manual_carbs_grams">פחמימות %1$s גרם</string>
+    <string name="manual_fat_grams">שומן %1$s גרם</string>
     <string name="unit_g">גרם</string>
     <string name="unit_ml">מ״ל</string>
     <string name="unit_serving">מנה</string>
@@ -256,7 +256,7 @@
         <item quantity="two">שתי ארוחות</item>
         <item quantity="other">%1$d ארוחות</item>
     </plurals>
-    <string name="day_meals_kcal">%1$s · %2$s קק״ל</string>
+    <string name="day_meals_kcal">%1$s · %2$s קק״ל</string>
     <plurals name="days_show_all">
         <item quantity="one">הצגת יום אחד</item>
         <item quantity="two">הצגת שני הימים</item>
@@ -281,7 +281,7 @@
     </plurals>
     <string name="days_stay_counted">הימים האלה ממשיכים להיספר</string>
     <string name="days_settled">כבר אין מה לשנות בימים האלה</string>
-    <string name="days_average">הממוצע שלך ל-30 יום השתנה מ-%1$s ל-%2$s קק״ל.</string>
+    <string name="days_average">הממוצע שלך ל-30 יום השתנה מ-%1$s ל-%2$s קק״ל.</string>
     <string name="days_meals_stay">הארוחות נשארות ביומן.</string>
     <string name="days_hint_skip">להשאיר מחוץ לממוצעים</string>
     <string name="days_hint_count">לכלול בממוצעים</string>
@@ -324,7 +324,7 @@
     <string name="prompt_what_to_eat_fill">"מה כדאי לאכול עכשיו? "</string>
     <string name="prompt_what_to_order_fill">מה כדאי לי להזמין?</string>
     <string name="prompt_which_better_fill">"מה עדיף: "</string>
-    <string name="prompt_relog_quote">%1$s · %2$s קק״ל</string>
+    <string name="prompt_relog_quote">%1$s · %2$s קק״ל</string>
     <string name="prompt_spoken_calories">%1$s, %2$s קלוריות</string>
     <string name="prompt_hint_camera">לפתוח את המצלמה</string>
     <string name="prompt_hint_fill">למלא את ההודעה</string>
@@ -347,12 +347,12 @@
     <string name="meal_notification_more">%1$s, %2$s ועוד %3$d</string>
     <string name="meal_notification_logged">נרשם: %1$s</string>
     <string name="meal_notification_ready">אפשר לבדוק את %1$s</string>
-    <string name="meal_notification_kcal">%1$s קק״ל</string>
-    <string name="meal_notification_floor">לפחות %1$s קק״ל</string>
+    <string name="meal_notification_kcal">%1$s קק״ל</string>
+    <string name="meal_notification_floor">לפחות %1$s קק״ל</string>
     <string name="meal_notification_unknown">הקלוריות עדיין לא ידועות</string>
     <string name="meal_notification_review">אפשר להקיש לבדיקה</string>
-    <string name="meal_notification_review_about">כ-%1$s קק״ל · אפשר להקיש לבדיקה</string>
-    <string name="meal_notification_review_floor">לפחות %1$s קק״ל · אפשר להקיש לבדיקה</string>
+    <string name="meal_notification_review_about">כ-%1$s קק״ל · אפשר להקיש לבדיקה</string>
+    <string name="meal_notification_review_floor">לפחות %1$s קק״ל · אפשר להקיש לבדיקה</string>
     <string name="meal_notification_macros">חלבון %1$s · פחמימות %2$s · שומן %3$s</string>
     <string name="meal_notification_unrecognized">לא הצלחנו לזהות את הארוחה</string>
     <string name="meal_notification_unrecognized_detail">אפשר להקיש כדי להוסיף הערה לרישום ב-Mivu.</string>
@@ -499,7 +499,7 @@
     <string name="today_above_goal">%1$s מעל היעד</string>
     <string name="today_to_goal">עוד %1$s ליעד</string>
     <string name="today_kilocalories_of">%1$s מתוך %2$s קילוקלוריות</string>
-    <string name="today_exercise_adjusted">נותר אחרי התאמת אימון: %1$s קק״ל</string>
+    <string name="today_exercise_adjusted">נותר אחרי התאמת אימון: %1$s קק״ל</string>
     <string name="today_added_to">נוסף ל%1$s</string>
     <string name="today_move_to">העברה ל%1$s</string>
     <string name="today_error_invalid_data">היומן הזה מכיל נתונים לא תקינים או לא נתמכים.</string>
@@ -519,11 +519,11 @@
     <string name="today_no_meals">לא נרשמו ארוחות</string>
     <string name="today_goal_progress">הצריכה שנרשמה לקראת היעד שלך</string>
     <string name="today_first_meal_title">הארוחה הראשונה מתחילה כאן</string>
-    <string name="today_first_meal_message">אפשר לצלם תמונה, או לספר לפיפ בצ\'אט.</string>
+    <string name="today_first_meal_message">אפשר לצלם תמונה, או לספר לפיפ בצ׳אט.</string>
     <string name="today_sample_mode">מצב דוגמה: תפוח</string>
     <string name="today_sample_mode_note">כל קליטה מקבלת הערכת תפוח סינתטית. תמונות וטקסט נשמרים, אבל לא מתבצע זיהוי מזון.</string>
     <string name="today_instant_photo_log">רישום מהיר מתמונה</string>
-    <string name="today_chat_with_pip">צ\'אט עם פיפ</string>
+    <string name="today_chat_with_pip">צ׳אט עם פיפ</string>
     <string name="today_add_manually">הוספה ידנית</string>
     <string name="today_state_captured">נקלט</string>
     <string name="today_state_waiting_connection">בהמתנה לחיבור</string>
@@ -577,7 +577,7 @@
     <string name="diary_count_day">לספור את היום הזה</string>
     <string name="diary_skip_day">דילוג על היום הזה</string>
     <string name="diary_recorded_intake">צריכה שנרשמה</string>
-    <string name="diary_kcal_of_target">%1$s מתוך יעד של %2$s קק״ל</string>
+    <string name="diary_kcal_of_target">%1$s מתוך יעד של %2$s קק״ל</string>
     <string name="diary_morning_weight">משקל הבוקר %1$s %2$s</string>
     <string name="pip_line_on_device_resume">אמשיך עם זה כש-Mivu תיפתח שוב.</string>
     <string name="pip_line_offline">אין לי חיבור לרשת. אמשיך עם זה כשהחיבור יחזור.</string>
@@ -594,10 +594,10 @@
     <string name="pip_line_afternoon">מה אכלת היום?</string>
     <string name="pip_line_dinner">מה אוכלים לארוחת ערב?</string>
     <string name="pip_line_anything">יש מה לרשום?</string>
-    <string name="coach_chip">%1$s · %2$s קק״ל</string>
-    <string name="coach_chip_goal">%1$s · %2$s / %3$s קק״ל</string>
-    <string name="coach_chip_spoken">רישום עבור %1$s, %2$s קק״ל</string>
-    <string name="coach_chip_spoken_goal">רישום עבור %1$s, %2$s מתוך %3$s קק״ל</string>
+    <string name="coach_chip">%1$s · %2$s קק״ל</string>
+    <string name="coach_chip_goal">%1$s · %2$s / %3$s קק״ל</string>
+    <string name="coach_chip_spoken">רישום עבור %1$s, %2$s קק״ל</string>
+    <string name="coach_chip_spoken_goal">רישום עבור %1$s, %2$s מתוך %3$s קק״ל</string>
     <string name="coach_chip_at_least">לפחות %1$s</string>
     <string name="coach_opens_today">פותח את מסך היום</string>
     <string name="coach_logging_to">רישום עבור %1$s</string>
@@ -704,8 +704,8 @@
     <string name="coach_needs_answer">פיפ צריך תשובה קצרה.</string>
     <string name="coach_notification_saved">ההודעה נשמרה. אפשר לפתוח את Mivu לתשובת פיפ.</string>
     <string name="coach_replies_channel">תשובות מפיפ</string>
-    <string name="coach_meal_grams">%1$s גרם</string>
-    <string name="coach_meal_grams_floor">לפחות %1$s גרם</string>
+    <string name="coach_meal_grams">%1$s גרם</string>
+    <string name="coach_meal_grams_floor">לפחות %1$s גרם</string>
     <string name="coach_told_sent">נשלח לפיפ.</string>
     <string name="coach_told_connect">נשמר. צריך לפתוח את Mivu כדי לחבר את פיפ.</string>
     <string name="coach_told_finish">נשמר. פיפ ימשיך עם זה כש-Mivu תיפתח.</string>
@@ -762,22 +762,22 @@
     <string name="coach_line_nothing_to_change">אין מה לשנות.</string>
     <string name="coach_line_nothing">לא מצאתי שם שום דבר להוסיף.</string>
     <string name="coach_line_no_food">עדיין לא נרשם אוכל עבור %1$s.</string>
-    <string name="coach_line_eaten_goal">%1$s: %2$s מתוך %3$s קק״ל</string>
-    <string name="coach_line_eaten">%1$s: %2$s קק״ל</string>
+    <string name="coach_line_eaten_goal">%1$s: %2$s מתוך %3$s קק״ל</string>
+    <string name="coach_line_eaten">%1$s: %2$s קק״ל</string>
     <string name="coach_line_left">%1$s, נותרו כ-%2$s</string>
     <string name="coach_line_over">%1$s, כ-%2$s מעל היעד</string>
-    <string name="coach_line_weight">%1$s. ממוצע משקל %2$s ק״ג</string>
-    <string name="coach_line_goal">יעד: %1$s קק״ל ליום.</string>
-    <string name="coach_line_goal_protein">יעד: %1$s קק״ל ליום, %2$s גרם חלבון.</string>
+    <string name="coach_line_weight">%1$s. ממוצע משקל %2$s ק״ג</string>
+    <string name="coach_line_goal">יעד: %1$s קק״ל ליום.</string>
+    <string name="coach_line_goal_protein">יעד: %1$s קק״ל ליום, %2$s גרם חלבון.</string>
     <plurals name="coach_line_unfinished">
         <item quantity="one">עדיין אין ימים שהסתיימו ביום האחרון.</item>
         <item quantity="two">עדיין אין ימים שהסתיימו ביומיים האחרונים.</item>
         <item quantity="other">עדיין אין ימים שהסתיימו ב-%1$d הימים האחרונים.</item>
     </plurals>
     <plurals name="coach_line_period">
-        <item quantity="one">ב-%1$d הימים האחרונים: כ-%2$s קק״ל ליום, לפי יום אחד במעקב.</item>
-        <item quantity="two">ב-%1$d הימים האחרונים: כ-%2$s קק״ל ליום, לפי יומיים במעקב.</item>
-        <item quantity="other">ב-%1$d הימים האחרונים: כ-%2$s קק״ל ליום, לפי %3$d ימים במעקב.</item>
+        <item quantity="one">ב-%1$d הימים האחרונים: כ-%2$s קק״ל ליום, לפי יום אחד במעקב.</item>
+        <item quantity="two">ב-%1$d הימים האחרונים: כ-%2$s קק״ל ליום, לפי יומיים במעקב.</item>
+        <item quantity="other">ב-%1$d הימים האחרונים: כ-%2$s קק״ל ליום, לפי %3$d ימים במעקב.</item>
     </plurals>
     <plurals name="coach_line_strength">
         <item quantity="one">כוח, דקה אחת.</item>
@@ -804,8 +804,8 @@
     <string name="receipt_estimate_ready">ההערכה מוכנה לבדיקה.</string>
     <string name="receipt_updated">עודכן %1$s.</string>
     <string name="receipt_updated_item">%1$s: %2$s %3$s</string>
-    <string name="receipt_scaled">עודכן %1$s: %2$s קק״ל.</string>
-    <string name="receipt_scaled_from">עודכן %1$s: %2$s ← %3$s קק״ל.</string>
+    <string name="receipt_scaled">עודכן %1$s: %2$s קק״ל.</string>
+    <string name="receipt_scaled_from">עודכן %1$s: %2$s ← %3$s קק״ל.</string>
     <string name="receipt_uncounted_one">לא הוגדרו קלוריות עבור %1$s, ולכן הפריט לא נספר.</string>
     <string name="receipt_uncounted">לא הוגדרו קלוריות עבור %1$s, ולכן הפריטים לא נספרו.</string>
     <string name="receipt_retrying">מנסים שוב את הארוחה הזאת.</string>
@@ -908,7 +908,7 @@
     <string name="meal_move">העברה</string>
     <string name="meal_new_total">סך חדש</string>
     <string name="meal_total_calories">סך הקלוריות</string>
-    <string name="meal_scale_note">כל המאכלים בארוחה הזו משתנים באותו יחס. מותר: 10%% עד 300%% מ-%1$s קק״ל הנוכחיים.</string>
+    <string name="meal_scale_note">כל המאכלים בארוחה הזו משתנים באותו יחס. מותר: 10%% עד 300%% מ-%1$s קק״ל הנוכחיים.</string>
     <string name="meal_preview">תצוגה מקדימה</string>
     <string name="meal_no_valid_total">אין סך תקין</string>
     <string name="meal_scale_ratio">‎%1$s×‎ מהמנות הנוכחיות</string>
@@ -1055,21 +1055,21 @@
     <string name="progress_over">%1$s מעל</string>
     <string name="progress_under">%1$s מתחת</string>
     <string name="progress_no_complete_days">אין ימים מלאים</string>
-    <string name="progress_grams_a_day">%1$s גרם ביום</string>
+    <string name="progress_grams_a_day">%1$s גרם ביום</string>
     <string name="progress_macro_on_goal">%1$s · ביעד</string>
-    <string name="progress_macro_over_goal">%1$s · %2$s גרם מעל היעד</string>
-    <string name="progress_macro_under_goal">%1$s · %2$s גרם מתחת ליעד</string>
+    <string name="progress_macro_over_goal">%1$s · %2$s גרם מעל היעד</string>
+    <string name="progress_macro_under_goal">%1$s · %2$s גרם מתחת ליעד</string>
     <string name="progress_burn_a_day">‎~%1$s ביום</string>
     <string name="progress_needs_more_data">חסרים עוד נתונים</string>
     <plurals name="progress_down_kg">
-        <item quantity="one">ירידה של %1$s ק״ג ביום אחד</item>
-        <item quantity="two">ירידה של %1$s ק״ג ביומיים</item>
-        <item quantity="other">ירידה של %1$s ק״ג ב-%2$d ימים</item>
+        <item quantity="one">ירידה של %1$s ק״ג ביום אחד</item>
+        <item quantity="two">ירידה של %1$s ק״ג ביומיים</item>
+        <item quantity="other">ירידה של %1$s ק״ג ב-%2$d ימים</item>
     </plurals>
     <plurals name="progress_up_kg">
-        <item quantity="one">עלייה של %1$s ק״ג ביום אחד</item>
-        <item quantity="two">עלייה של %1$s ק״ג ביומיים</item>
-        <item quantity="other">עלייה של %1$s ק״ג ב-%2$d ימים</item>
+        <item quantity="one">עלייה של %1$s ק״ג ביום אחד</item>
+        <item quantity="two">עלייה של %1$s ק״ג ביומיים</item>
+        <item quantity="other">עלייה של %1$s ק״ג ב-%2$d ימים</item>
     </plurals>
     <plurals name="progress_days_near">
         <item quantity="one">%1$d מתוך יום אחד קרובים ליעד</item>
@@ -1174,9 +1174,9 @@
     <string name="progress_top_foods_note">מאכלים עם קלוריות לא ידועות וארוחות שעדיין בניתוח לא נכללים.</string>
     <string name="progress_changed_elsewhere">זה השתנה במקום אחר, למשל אצל פיפ. %1$s</string>
     <string name="progress_save_failed">לא הצלחנו לשמור בטלפון הזה. %1$s</string>
-    <string name="weight_goal_line">יעד של %1$s ק״ג</string>
+    <string name="weight_goal_line">יעד של %1$s ק״ג</string>
     <string name="weight_at_goal">ביעד</string>
-    <string name="weight_to_go">עוד %1$s ק״ג ליעד</string>
+    <string name="weight_to_go">עוד %1$s ק״ג ליעד</string>
     <string name="weight_add_goal">אפשר להוסיף משקל יעד כדי לראות כמה נשאר.</string>
     <plurals name="weight_weigh_in_more">
         <item quantity="one">צריך להישקל עוד יום אחד כדי לראות את המגמה.</item>
@@ -1185,15 +1185,15 @@
     </plurals>
     <string name="weight_no_weigh_ins">אין שקילות בטווח הזה.</string>
     <plurals name="weight_summary">
-        <item quantity="one">שקילה אחת. מגמה %2$s ק״ג ב-%3$s.</item>
-        <item quantity="two">שתי שקילות. מגמה %2$s ק״ג ב-%3$s.</item>
-        <item quantity="other">%1$d שקילות. מגמה %2$s ק״ג ב-%3$s.</item>
+        <item quantity="one">שקילה אחת. מגמה %2$s ק״ג ב-%3$s.</item>
+        <item quantity="two">שתי שקילות. מגמה %2$s ק״ג ב-%3$s.</item>
+        <item quantity="other">%1$d שקילות. מגמה %2$s ק״ג ב-%3$s.</item>
     </plurals>
     <string name="weight_latest">המדידה האחרונה</string>
     <string name="weight_measurements">מדידות · %1$s</string>
     <string name="weight_insufficient">אין מספיק מדידות למגמת משקל.</string>
     <string name="weight_one_measurement">יש מדידה אחת; כדי לראות מגמה צריך תאריך נוסף.</string>
-    <string name="weight_selected">נבחר %1$s: %2$s ק״ג</string>
+    <string name="weight_selected">נבחר %1$s: %2$s ק״ג</string>
     <string name="weight_ledger">יומן מדידות</string>
     <string name="weight_older">מדידות קודמות</string>
     <string name="weight_newest">המדידות האחרונות</string>
@@ -1210,11 +1210,11 @@
         <item quantity="two">גרף משקל: שני תאריכי מדידה.</item>
         <item quantity="other">גרף משקל: %1$d תאריכי מדידה.</item>
     </plurals>
-    <string name="weight_chart_trend">מגמה %1$s ק״ג ב-%2$s.</string>
+    <string name="weight_chart_trend">מגמה %1$s ק״ג ב-%2$s.</string>
     <string name="weight_chart_no_trend">מגמה: אין מספיק נתונים.</string>
-    <string name="weight_chart_change">שינוי בשבעה ימים: %1$s ק״ג.</string>
+    <string name="weight_chart_change">שינוי בשבעה ימים: %1$s ק״ג.</string>
     <string name="weight_chart_no_change">שינוי בשבעה ימים: אין מספיק נתונים.</string>
-    <string name="weight_sample">%1$s: %2$s ק״ג</string>
+    <string name="weight_sample">%1$s: %2$s ק״ג</string>
     <string name="weight_discard_correction">לבטל את תיקון המשקל הזה?</string>
     <string name="weight_discard_entry">לבטל את רישום המשקל הזה?</string>
     <string name="weight_morning_on">משקל בוקר · %1$s</string>
@@ -1257,8 +1257,8 @@
     <string name="goal_selected">נבחר</string>
     <string name="goal_older">יעדים קודמים</string>
     <string name="goal_latest">היעדים העדכניים</string>
-    <string name="goal_history_energy">אנרגיה %1$s קק״ל</string>
-    <string name="goal_history_weight">יעד משקל %1$s ק״ג</string>
+    <string name="goal_history_energy">אנרגיה %1$s קק״ל</string>
+    <string name="goal_history_weight">יעד משקל %1$s ק״ג</string>
     <string name="goal_history_exercise">התאמת האימון מופעלת</string>
     <string name="goal_history_empty">לא הוגדרו יעדים</string>
     <string name="goal_load_failed">לא הצלחנו לטעון את היעדים השמורים. הטיוטה נשמרה.</string>
@@ -1305,9 +1305,9 @@
     <string name="workout_exercises">תרגילים</string>
     <string name="workout_no_exercises">לא נרשמו פרטי אימון.</string>
     <plurals name="workout_set_load">
-        <item quantity="one">סט %1$d: חזרה אחת · %3$s ק״ג</item>
-        <item quantity="two">סט %1$d: שתי חזרות · %3$s ק״ג</item>
-        <item quantity="other">סט %1$d: %2$d חזרות · %3$s ק״ג</item>
+        <item quantity="one">סט %1$d: חזרה אחת · %3$s ק״ג</item>
+        <item quantity="two">סט %1$d: שתי חזרות · %3$s ק״ג</item>
+        <item quantity="other">סט %1$d: %2$d חזרות · %3$s ק״ג</item>
     </plurals>
     <plurals name="workout_set_bodyweight">
         <item quantity="one">סט %1$d: חזרה אחת · משקל גוף</item>
@@ -1323,8 +1323,8 @@
     <string name="workout_unchanged">האימון לא השתנה.</string>
     <string name="workout_no_health_calories">אין קלוריות מ-Health Connect</string>
     <string name="workout_burn_unknown">שריפה מוערכת: לא ידועה</string>
-    <string name="workout_active_calories">קלוריות פעילות: %1$s קק״ל</string>
-    <string name="workout_estimated_burn">שריפה מוערכת: %1$s קק״ל</string>
+    <string name="workout_active_calories">קלוריות פעילות: %1$s קק״ל</string>
+    <string name="workout_estimated_burn">שריפה מוערכת: %1$s קק״ל</string>
     <string name="setup_later">אחר כך</string>
     <string name="setup_skip">דילוג</string>
     <string name="setup_progress">התקדמות ההגדרה</string>
@@ -1363,7 +1363,7 @@
     <string name="setup_keep_weight">שמירה על המשקל</string>
     <string name="setup_to_lose">%1$s לירידה</string>
     <string name="setup_to_gain">%1$s לעלייה</string>
-    <string name="setup_amount_lb">%1$s ליב׳</string>
+    <string name="setup_amount_lb">%1$s ליב׳</string>
     <string name="setup_pace_title">כמה פעילות, ובאיזה קצב?</string>
     <string name="setup_day_to_day">ביום-יום, רמת הפעילות…</string>
     <string name="setup_sitting">בעיקר בישיבה</string>
@@ -1371,14 +1371,14 @@
     <string name="setup_active">הרבה פעילות</string>
     <string name="setup_lose_speed">מה הקצב הרצוי לירידה?</string>
     <string name="setup_gain_speed">מה הקצב הרצוי לעלייה?</string>
-    <string name="setup_floor">היעד לא יירד מתחת ל-%1$s קק״ל ליום.</string>
+    <string name="setup_floor">היעד לא יירד מתחת ל-%1$s קק״ל ליום.</string>
     <string name="setup_steady_note">ננסה לשמור על המשקל שלך יציב.</string>
     <string name="setup_gentle">עדין</string>
     <string name="setup_steady">יציב</string>
     <string name="setup_faster">מהר יותר</string>
-    <string name="setup_lb_week">%1$s ליב׳ בשבוע</string>
-    <string name="setup_kcal_day_amount">%1$s קק״ל ליום</string>
-    <string name="setup_kcal_day_by">%1$s קק״ל ליום · עד %2$s</string>
+    <string name="setup_lb_week">%1$s ליב׳ בשבוע</string>
+    <string name="setup_kcal_day_amount">%1$s קק״ל ליום</string>
+    <string name="setup_kcal_day_by">%1$s קק״ל ליום · עד %2$s</string>
     <string name="setup_eat_title">מה סגנון האכילה שלך?</string>
     <string name="setup_right_now">כרגע</string>
     <string name="setup_pregnancy_note">המטרה תהיה לשמור על משקל יציב. כמה לאכול עכשיו? הרופא או המיילדת הם המקור הטוב ביותר להנחיה.</string>
@@ -1400,7 +1400,7 @@
     <string name="setup_tuned">בכוונון של ChatGPT</string>
     <string name="setup_estimate">הערכה</string>
     <string name="setup_calories_per_day">קלוריות ליום</string>
-    <string name="setup_grams_field">%1$s גרם</string>
+    <string name="setup_grams_field">%1$s גרם</string>
     <string name="setup_add">הוספה</string>
     <string name="setup_basis_hold">לפי נתוני הגוף ורמת הפעילות (%1$s), כדי לשמור על משקל יציב. אפשר להקיש על מספר כדי לשנות אותו.</string>
     <string name="setup_basis">לפי נתוני הגוף ורמת הפעילות (%1$s). אפשר להקיש על מספר כדי לשנות אותו.</string>
@@ -1590,7 +1590,7 @@
     <string name="report_no_meals">אין ארוחות שמורות בטווח הזה.</string>
     <string name="report_avg_calories">קלוריות בממוצע</string>
     <string name="report_avg_protein">חלבון בממוצע</string>
-    <string name="report_target_grams">יעד %1$s גרם</string>
+    <string name="report_target_grams">יעד %1$s גרם</string>
     <string name="report_no_target">בלי יעד</string>
     <string name="report_days_logged">ימים עם רישום</string>
     <string name="report_days_logged_value">%1$d / %2$d</string>
@@ -1618,7 +1618,7 @@
     <string name="health_rationale_title">איך Mivu משתמשת ב-Health Connect</string>
     <string name="health_rationale_use">לפי בחירתך, הקלוריות הפעילות של אימון נוספות לתקציב האוכל של אותו יום.</string>
     <string name="health_rationale_privacy">האימונים שלך נשארים בטלפון הזה, לא משותפים עם פיפ ולא משמשים לפרסומות. הם יוצאים ממנו רק בייצוא שנעשה ביוזמתך. אפשר לכבות את זה בכל זמן בהגדרות של Mivu.</string>
-    <string name="health_credit_included">כולל %1$s קק״ל מ-Health Connect</string>
+    <string name="health_credit_included">כולל %1$s קק״ל מ-Health Connect</string>
     <plurals name="health_without_calories">
         <item quantity="one">אימון אחד בלי קלוריות</item>
         <item quantity="two">שני אימונים בלי קלוריות</item>

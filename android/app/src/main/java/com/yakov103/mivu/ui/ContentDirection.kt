@@ -2,8 +2,10 @@ package com.yakov103.mivu.ui
 
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 
 // Port of ios/Mivu/Design/TextDirection.swift.
 
@@ -25,3 +27,7 @@ internal fun TextStyle.directedBy(text: CharSequence): TextStyle = contentDirect
 /** The style of a field a person writes sentences in: it reads in the direction of what they type. */
 @Composable
 internal fun typedTextStyle(): TextStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content)
+
+/** How far to turn the down arrow of something closed so it points onward: right, or left in a right-to-left language. */
+@Composable
+internal fun closedArrow(): Float = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 90f else -90f

@@ -3,8 +3,10 @@ package com.yakov103.mivu.ui.today
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import com.yakov103.mivu.diary.TimeZoneView
 import com.yakov103.mivu.progress.WeeklyLetter
 import com.yakov103.mivu.ui.PinnedZoneTag
@@ -266,9 +268,12 @@ private fun SummaryCard(state: TodayUiState, onStartNewDay: () -> Unit, pip: Tod
                 Intake(state)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // The artwork looks right and is never mirrored, so Pip stays on the left, facing the figure.
+                    val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
                     // 186 dp as iOS: taller pushes the first meal under the pinned actions.
-                    Pip(186.dp, pip)
+                    if (!mirrored) Pip(186.dp, pip)
                     Intake(state, Modifier.weight(1f))
+                    if (mirrored) Pip(186.dp, pip)
                 }
             }
             val macros = listOf(Triple(stringResource(R.string.protein), state.protein, MivuTheme.colors.protein),
