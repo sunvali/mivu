@@ -19,10 +19,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.yakov103.mivu.R
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -53,6 +56,13 @@ val CookieShape = GenericShape { size, _ ->
     close()
 }
 
+/** TalkBack may skip a lone dash, so it hears "Unknown" there instead. */
+@Composable
+internal fun Modifier.speaksUnknown(unknown: Boolean): Modifier {
+    val spoken = stringResource(R.string.value_unknown)
+    return if (unknown) semantics { contentDescription = spoken } else this
+}
+
 /**
  * iOS DiaryMetric as a direction-B chip: a coloured dot, the macro name and its "NN g" value ("—" when unknown).
  * [inline] puts the value at the end of one row, for the stacked large-text layout.
@@ -66,7 +76,7 @@ fun MacroChip(title: String, value: String?, color: Color, modifier: Modifier = 
                 Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        val number = @Composable { Text(value ?: "—", style = MaterialTheme.typography.titleMedium.tabular(), fontWeight = FontWeight.SemiBold) }
+        val number = @Composable { Text(value ?: "—", Modifier.speaksUnknown(value == null), style = MaterialTheme.typography.titleMedium.tabular(), fontWeight = FontWeight.SemiBold) }
         if (inline) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {

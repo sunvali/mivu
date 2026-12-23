@@ -157,7 +157,7 @@ fun MorningCheckInCard(
                     val kcal = recap.previous.totals.kcal
                     val whole = NumberFormat.getIntegerInstance()
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(kcal?.let(whole::format) ?: "—", style = MaterialTheme.typography.headlineSmall.tabular(), fontWeight = FontWeight.Bold)
+                        Text(kcal?.let(whole::format) ?: "—", Modifier.speaksUnknown(kcal == null), style = MaterialTheme.typography.headlineSmall.tabular(), fontWeight = FontWeight.Bold)
                         Text(recap.targetKcal?.let { "of ${whole.format(it)} kcal" } ?: "kcal", Modifier.padding(bottom = 3.dp),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
