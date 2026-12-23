@@ -37,6 +37,8 @@ import com.yakov103.mivu.diary.DayCutoff
 import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.rollOverDay
+import com.yakov103.mivu.health.HealthConnectReader
+import com.yakov103.mivu.health.HealthWorkoutSync
 import com.yakov103.mivu.progress.PipObservations
 import com.yakov103.mivu.progress.text
 import com.yakov103.mivu.quick.QuickAction
@@ -84,6 +86,8 @@ class MivuApplication : Application() {
     private val versionName by lazy { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
     val appUpdate by lazy { AppUpdate(repository.preferences, versionName, { AppUpdate.playStore(this) }, { AppUpdate.website() }) }
     val whatsNew by lazy { WhatsNew(repository.preferences, versionName).apply { recordLaunch() } }
+    /** Workouts from Health Connect for the diaries that turned them on. */
+    val health by lazy { HealthWorkoutSync(repository, HealthConnectReader(this)) }
     val analysisWorker by lazy { MealAnalysisWorker(repository, SampleAnalyzer::analyze) }
 
     /** Finishes captured meals once the diary is ready; live analysis (milestone 5) replaces this. A failure stays needsRetry. */
@@ -106,6 +110,15 @@ class MivuApplication : Application() {
         val ready = repository.bootstrapState.filterIsInstance<Bootstrap.Ready>().first()
         syncTimeZone(ready.profileID)
         runCatching { repository.database(ready.profileID).rollOverDay(Instant.now()) } // the next activity starts the day instead
+    }
+
+    /** Imports workouts for the open diary. After the rollover, since a workout never opens a day of its own. */
+    fun syncHealth() {
+        if (SampleMode.enabled) return
+        scope.launch(Dispatchers.IO) {
+            rollOverDay().join()
+            existingProfile()?.let { health.sync(it) }
+        }
     }
 
     private val widgetRefresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)

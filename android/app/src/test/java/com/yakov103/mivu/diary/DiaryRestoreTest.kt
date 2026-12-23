@@ -129,4 +129,18 @@ class DiaryRestoreTest {
         }
         throws<DiaryError.StaleArchive> { replacement(archive, fixture.copy(lineage = listOf(UUID.randomUUID()))) }
     }
+
+    @Test fun aBackupWithoutHealthWorkoutsKeepsThisPhonesCopies() {
+        val health = WorkoutSession(UUID(0, 0x990), fixture.days[0].id, fixture.days[0].startAt, MealTimePrecision.exact, 1, WorkoutKind.cardio, 45,
+            emptyList(), 412.0, WorkoutBurnSource.health, "Garmin Connect")
+        val original = fixture.copy(workouts = fixture.workouts + health)
+        val own = original.workouts.filter { !it.isFromHealth }
+        assertEquals(own, original.withoutHealthWorkouts().workouts)
+        // This phone's own last backup restores, though it is not a successor and lacks the imported workouts.
+        val kept = replacement(original.withoutHealthWorkouts(), original).workouts
+        assertEquals(original.workouts.toSet(), kept.toSet())
+        // One deleted since on the other device stays deleted, and one whose day is gone goes with it.
+        val deleted = replacement(successor().copy(workouts = own, deletedWorkoutIDs = fixture.deletedWorkoutIDs + health.id), original)
+        assertEquals(false, deleted.workouts.any { it.id == health.id })
+    }
 }

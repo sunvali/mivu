@@ -10,6 +10,7 @@ import com.yakov103.mivu.diary.PhotoSpool
 import com.yakov103.mivu.diary.SwiftJson
 import com.yakov103.mivu.diary.SwiftUUID
 import com.yakov103.mivu.diary.isVerifiedSuccessor
+import com.yakov103.mivu.diary.withoutHealthWorkouts
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -155,7 +156,7 @@ class FolderBackup(
         val database = repository.database(profileID)
         fun attempt() = file.outputStream().buffered().use { out ->
             database.withPhotoDigests { snapshot, bytes ->
-                snapshot.copy(workouts = snapshot.workouts.filter { !it.isFromHealth }).also { DiaryArchive.encode(it, out, bytes) }
+                snapshot.withoutHealthWorkouts().also { DiaryArchive.encode(it, out, bytes) }
             }
         }
         return try { attempt() } catch (_: DiaryError.StaleRevision) { attempt() } // a photo changed during the encode

@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
                 MivuApp(app.repository, onMealCaptured = { app.drainSampleAnalysis() }, coach = coach, connection = app.chatGPT, backup = app.folderBackup,
                     update = app.appUpdate, whatsNew = app.whatsNew,
                     appScope = app.scope, setupNewDiary = true, quickRequest = app.quickRequest, openedMeal = { app.openedMeal },
-                    requestReview = PlayReview::request)
+                    requestReview = PlayReview::request, health = app.health.takeUnless { SampleMode.enabled })
             }
         }
     }
@@ -77,6 +77,11 @@ class MainActivity : ComponentActivity() {
         // A plan OpenAI refused may be allowed now; the check is throttled, so repeated starts send at most one.
         if (app.chatGPT.state.value.account == AccountState.planNotEligible) app.scope.launch(Dispatchers.IO) { app.chatGPT.checkEligibility() }
         app.drainCoach(retryWaiting = true) // a reply cut off or left waiting while Mivu was away finishes without a tap
+    }
+
+    override fun onResume() {
+        super.onResume()
+        (application as MivuApplication).syncHealth() // Health Connect answers only the app on screen
     }
 
     override fun onStop() {

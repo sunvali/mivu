@@ -46,7 +46,7 @@ class DiaryMathTest {
 
     @Test fun dailyAddsKnownSubtotals() {
         val p = dailyProgress(
-            listOf(NutritionTotals(100.0, 10.0, 5.0, 2.0, 1), NutritionTotals(50.0, 5.0, null, 1.0, 2)), null, null,
+            listOf(NutritionTotals(100.0, 10.0, 5.0, 2.0, 1), NutritionTotals(50.0, 5.0, null, 1.0, 2)), null, emptyList(),
         )
         assertEquals(5.0, p.foodTotals!!.protein!!, 0.0)
         assertEquals(3, p.foodTotals!!.unknownItemCount)
@@ -103,7 +103,11 @@ class DiaryMathTest {
         val unknownBurn = dailyProgress(
             listOf(d), meals, listOf(goal(1, "2026-01-01", 2000.0, true)), w + workout(3, d.id, null), "2026-01-02",
         )
-        assertNull(unknownBurn.exerciseAdjustedKcalRemaining)
+        // iOS: known calories still count, and the gap is disclosed instead of hiding the line.
+        assertEquals(1700.0, unknownBurn.exerciseAdjustedKcalRemaining!!, 0.0)
+        assertEquals(1, unknownBurn.credit.uncountedCount)
+        val noWorkout = dailyProgress(listOf(d), meals, listOf(goal(1, "2026-01-01", 2000.0, true)), emptyList(), "2026-01-02")
+        assertNull(noWorkout.exerciseAdjustedKcalRemaining)
     }
 
     @Test fun goalOnPicksLatestEffectiveOnOrBefore() {

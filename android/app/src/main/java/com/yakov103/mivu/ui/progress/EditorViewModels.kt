@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yakov103.mivu.diary.DiaryError
 import com.yakov103.mivu.diary.DiaryRepository
+import com.yakov103.mivu.diary.ExerciseCredit
 import com.yakov103.mivu.diary.FoodGroup
 import com.yakov103.mivu.diary.GoalRecord
 import com.yakov103.mivu.diary.PortionValues
@@ -416,6 +417,8 @@ class WorkoutEditorViewModel(
 /** iOS `WorkoutDetailView`: the session and its day, read again after every diary change, and its deletion. */
 class WorkoutDetailViewModel(private val repository: DiaryRepository, private val profileID: UUID, val sessionID: UUID) : ViewModel() {
     var detail by mutableStateOf<Pair<WorkoutSession, TrackingDay>?>(null); private set
+    /** The imported workout that counts instead of this one, when both are the same session. */
+    var coveredBy by mutableStateOf<WorkoutSession?>(null); private set
     var loading by mutableStateOf(true); private set
     var loadError by mutableStateOf<String?>(null); private set
     var deleting by mutableStateOf(false); private set
@@ -435,10 +438,14 @@ class WorkoutDetailViewModel(private val repository: DiaryRepository, private va
         loading = true; loadError = null
         var failed = false
         val value = attempt({ failed = true }) {
-            repository.database(profileID).read { tx -> tx.workout(sessionID).let { it to tx.trackingDay(it.dayID) } }
+            repository.database(profileID).read { tx ->
+                val session = tx.workout(sessionID)
+                session to tx.trackingDay(session.dayID) to ExerciseCredit.daily(tx.dayWorkouts(session.dayID)).coveredBy[sessionID]
+            }
         }
         loading = false
-        detail = value
+        detail = value?.first
+        coveredBy = value?.second
         if (failed) loadError = "Could not load this workout. It may have been removed."
     }
 

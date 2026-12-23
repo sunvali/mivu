@@ -421,4 +421,36 @@
     <string name="time_zone_search">City</string>
     <string name="travel_day">Travel day</string>
     <string name="meal_time_spoken">%1$s, %2$s time</string>
+
+    <!-- Workouts from Health Connect. "Health Connect" is Android's own name for it and is never translated or shortened. -->
+    <string name="health_connect" translatable="false">Health Connect</string>
+    <string name="health_read">Read workouts from Health Connect</string>
+    <string name="health_install">Get Health Connect</string>
+    <string name="health_footer">Workouts from Garmin Connect, Samsung Health and other apps that share with Health Connect. They stay on this phone and are not shared with Coach.</string>
+    <string name="health_none_yet">No workouts yet? In your watch\'s app, turn on Health Connect sharing. Mivu looks for new workouts each time you open it.</string>
+    <string name="health_what">Mivu reads your workouts and their active calories from the last 7 days, to show them in your diary. It never changes anything in Health Connect.</string>
+    <string name="health_add_to_budget">Add workout calories to my budget</string>
+    <string name="health_credit_note">Only each workout\'s active calories count, once per session. You can change this later in Goals.</string>
+    <string name="health_continue">Continue</string>
+    <string name="health_cancel">Cancel</string>
+    <string name="health_refused">Mivu can\'t read your workouts yet. In Health Connect, allow Mivu to read both exercise and active calories burned, then turn this on again.</string>
+    <string name="health_open">Open Health Connect</string>
+    <string name="health_rationale_title">How Mivu uses Health Connect</string>
+    <string name="health_rationale_use">If you choose, a workout\'s active calories are added to that day\'s food budget.</string>
+    <string name="health_rationale_privacy">Your workouts stay on this phone and are not shared with Coach or used for ads. They leave it only in an export you make yourself. You can turn this off at any time in Mivu\'s Settings.</string>
+    <string name="health_privacy_policy">Privacy Policy</string>
+    <!-- Today, under the exercise-adjusted remaining calories. -->
+    <string name="health_credit_included">Includes %1$s kcal from Health Connect</string>
+    <plurals name="health_without_calories">
+        <item quantity="one">%1$d workout without calories</item>
+        <item quantity="other">%1$d workouts without calories</item>
+    </plurals>
+    <!-- The placeholder is the app that recorded the workout, such as Garmin Connect. -->
+    <string name="health_overlap">%1$s may have this workout already. Remove yours?</string>
+    <string name="health_overlap_remove">Remove</string>
+    <string name="health_overlap_remove_strength">Remove your strength workout</string>
+    <string name="health_overlap_remove_cardio">Remove your cardio workout</string>
+    <string name="health_overlap_remove_other">Remove your other workout</string>
+    <string name="health_source">From %1$s</string>
+    <string name="health_delete_message">This removes only this workout and its exercise details. Meals, weights and other workouts are preserved. It won\'t be imported again.</string>
 </resources>

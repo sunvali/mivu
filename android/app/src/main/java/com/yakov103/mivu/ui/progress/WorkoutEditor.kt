@@ -2,11 +2,13 @@ package com.yakov103.mivu.ui.progress
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -39,8 +41,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -222,8 +226,9 @@ fun WorkoutDetailScreen(
                     Text("${session.durationMinutes} minutes", style = body)
                     Text(if (session.timePrecision == MealTimePrecision.dateOnly) "Time unspecified"
                         else session.performedAt.atZone(ZoneId.of(day.timeZoneID)).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)), style = body)
-                    session.healthSource?.let { Text("From $it", style = body) }
+                    session.healthSource?.let { Text(stringResource(R.string.health_source, it), style = body) }
                     Text(session.burnLine(number), style = body)
+                    model.coveredBy?.let { WorkoutOverlapWarning(session, it, enabled = !model.deleting) { model.delete(session) } }
                     EditorSection("Exercises", Modifier.padding(top = 8.dp))
                     if (session.exercises.isEmpty()) Text("No exercise details recorded.", style = body)
                     session.exercises.forEach { exercise ->
@@ -266,7 +271,8 @@ private fun DeleteConfirmation(session: WorkoutSession, localDate: String, onDis
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Delete ${session.kind.title.lowercase()} workout on $localDate?") },
-        text = { Text("This removes only this workout and its exercise details. Meals, weights and other workouts are preserved.") },
+        text = { Text(if (session.isFromHealth) stringResource(R.string.health_delete_message)
+            else "This removes only this workout and its exercise details. Meals, weights and other workouts are preserved.") },
         confirmButton = {
             TextButton(onDelete, Modifier.heightIn(min = 48.dp).testTag("confirmDeleteWorkout")) {
                 Text("Delete workout", color = MaterialTheme.colorScheme.error)
@@ -274,6 +280,26 @@ private fun DeleteConfirmation(session: WorkoutSession, localDate: String, onDis
         },
         dismissButton = { TextButton(onDismiss, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
     )
+}
+
+/** iOS `WorkoutOverlapWarning`: a hand-entered or Coach workout that an imported one already covers; only the imported one earns calories. */
+@Composable
+internal fun WorkoutOverlapWarning(workout: WorkoutSession, coveredBy: WorkoutSession, enabled: Boolean, onRemove: () -> Unit) {
+    val spoken = stringResource(when (workout.kind) {
+        WorkoutKind.strength -> R.string.health_overlap_remove_strength
+        WorkoutKind.cardio -> R.string.health_overlap_remove_cardio
+        WorkoutKind.other -> R.string.health_overlap_remove_other
+    })
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_error), contentDescription = null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.health_overlap, coveredBy.healthSource.orEmpty()), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        TextButton(onRemove, Modifier.heightIn(min = 48.dp).testTag("workoutOverlapRemove").semantics { contentDescription = spoken }, enabled = enabled) {
+            Text(stringResource(R.string.health_overlap_remove))
+        }
+    }
 }
 
 /** iOS `WorkoutDetailPresentation.burnLine`: an imported Health workout reports active calories, not an estimate. */

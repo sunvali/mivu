@@ -67,6 +67,8 @@ const val COACH_LOOKUP_UNAVAILABLE = "{\"available\":false,\"reason\":\"Nutritio
     val workoutCount: Int,
     val estimatedBurnKcal: Double? = null,
     val exerciseAdjustedKcalRemaining: Double? = null,
+    /** Counted workouts with unknown calories; they add nothing. */
+    val uncountedWorkoutCount: Int = 0,
     /** True on a day whose saved meals were eaten on more than one clock. */
     val isTravelDay: Boolean? = null,
 )
@@ -175,9 +177,8 @@ internal fun DiaryDatabase.Tx.coachProgress(
     for (label in horizon) {
         val tracked = boundedRecords("day", TrackingDay.serializer(), "json_extract(CAST(payload AS TEXT), '$.localDate') = ?", listOf(label), "ordinal", 10_000)
         val totals = mutableListOf<NutritionTotals>()
-        var dailyWorkouts = 0
+        val dailyWorkouts = mutableListOf<WorkoutSession>()
         var travel: Boolean? = null
-        var burn: Double? = 0.0
         for (day in tracked) {
             val meals = dayMeals(day.id)
             if (meals.any { it.revision > 0 }) savedFoodDates += label
@@ -186,8 +187,7 @@ internal fun DiaryDatabase.Tx.coachProgress(
             weights += ordered("weight", day.id, WeightEntry.serializer()).map { (ordinal, w) -> ordinal to CoachWeightReference(label, w) }
             // Coach never sees Apple Health workouts or their calories; the Today and Progress screens do.
             val sessions = ordered("workout", day.id, WorkoutSession.serializer()).filter { includeHealth || !it.second.isFromHealth }
-            dailyWorkouts += sessions.size
-            burn = if (sessions.any { it.second.estimatedBurnKcal == null }) null else burn?.plus(sessions.sumOf { it.second.estimatedBurnKcal!! })
+            dailyWorkouts += sessions.map { it.second }
             if (label >= first) {
                 workoutCount += sessions.size
                 workouts = (workouts + sessions.takeLast(100).map { (ordinal, w) ->
@@ -195,7 +195,7 @@ internal fun DiaryDatabase.Tx.coachProgress(
                 }).sortedBy { it.first }.takeLast(100)
             }
         }
-        reports[label] = daily(label, tracked, totals, label in savedFoodDates, effectiveGoal(label), dailyWorkouts, burn).copy(isTravelDay = travel)
+        reports[label] = daily(label, tracked, totals, label in savedFoodDates, effectiveGoal(label), dailyWorkouts).copy(isTravelDay = travel)
     }
     // Legacy weights without a day count on their measured date in the profile zone.
     val start = LocalDate.parse(horizon[0]).atStartOfDay(ZoneId.of(zone, ZoneId.SHORT_IDS)).toInstant()
@@ -261,11 +261,11 @@ private fun window(endingOn: String, days: Int, offset: Int): List<String> {
 }
 
 private fun DiaryDatabase.Tx.daily(
-    date: String, days: List<TrackingDay>, subtotals: List<NutritionTotals>, hasFood: Boolean, goal: GoalRecord?, workouts: Int, burn: Double?,
+    date: String, days: List<TrackingDay>, subtotals: List<NutritionTotals>, hasFood: Boolean, goal: GoalRecord?, workouts: List<WorkoutSession>,
 ): CoachDailyProgress {
-    val sum = dailyProgress(subtotals, goal, burn)
-    return CoachDailyProgress(date, dayStatus(days, head.activeDayID, hasFood), sum.foodTotals, goal, sum.remainingFromRecorded, workouts, burn,
-        sum.exerciseAdjustedKcalRemaining)
+    val sum = dailyProgress(subtotals, goal, workouts)
+    return CoachDailyProgress(date, dayStatus(days, head.activeDayID, hasFood), sum.foodTotals, goal, sum.remainingFromRecorded, workouts.size,
+        sum.estimatedBurnKcal, sum.exerciseAdjustedKcalRemaining, sum.credit.uncountedCount)
 }
 
 private fun period(endingOn: String, days: Int, reports: List<CoachDailyProgress>): PeriodProgress {

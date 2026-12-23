@@ -118,6 +118,7 @@ dependencies {
     implementation(libs.google.mlkit.genai.prompt)
     implementation(libs.google.play.app.update) // the only source of whether Play has a newer version for this phone
     implementation(libs.google.play.review) // In-App Review: the only way to show the system rating sheet
+    implementation(libs.androidx.health.connect) // Workouts from watches; Android 12 and 13 have no platform API for it
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
     testImplementation(libs.kotlinx.coroutines.test)

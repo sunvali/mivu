@@ -69,7 +69,7 @@ enum class NutritionProvenance { sample, user, confirmedLabel, identifiedSource,
 enum class SubmissionState { captured, waitingForConnection, analyzing, awaitingReview, saved, needsRetry, cancelled }
 enum class MealTimePrecision { exact, dateOnly }
 enum class WorkoutKind { strength, cardio, other }
-/** `health` marks a workout imported from Apple Health (iOS only); its [WorkoutSession.healthSource] names the source app. */
+/** `health` marks a workout imported from Apple Health (iOS) or Health Connect; its [WorkoutSession.healthSource] names the source app. */
 enum class WorkoutBurnSource { userEstimate, modelEstimate, health }
 enum class ManualNutritionOperation { create, append }
 

@@ -21,7 +21,10 @@ data class DailyProgress(
     val foodTotals: NutritionTotals?,
     val goal: GoalRecord?,
     val remainingFromRecorded: NutritionValues,
+    /** Calories that earn back budget; null only when the day has no workouts. */
+    val estimatedBurnKcal: Double?,
     val exerciseAdjustedKcalRemaining: Double?,
+    val credit: ExerciseCredit,
 )
 
 /** Each nutrient adds the items that know it and is nil only when none do; unknownItemCount discloses the gap. */
@@ -63,13 +66,11 @@ fun dailyProgress(
     val subtotals = days.map { d ->
         dayNutritionTotals(meals.filter { it.dayID == d.id }, d.completeness == DayCompleteness.complete)
     }
-    val dayWorkouts = workouts.filter { it.dayID in dayIDs }
-    val burn = if (dayWorkouts.all { it.estimatedBurnKcal != null }) dayWorkouts.sumOf { it.estimatedBurnKcal!! } else null
-    return dailyProgress(subtotals, goalOn(localDate, goals), burn)
+    return dailyProgress(subtotals, goalOn(localDate, goals), workouts.filter { it.dayID in dayIDs })
 }
 
-/** The one sum behind Today, the Coach and Progress: a date's tracking-day [subtotals] against its [goal]. */
-fun dailyProgress(subtotals: List<NutritionTotals>, goal: GoalRecord?, burn: Double?): DailyProgress {
+/** The one sum behind Today, the widget, the Coach and Progress: a date's tracking-day [subtotals] and [workouts] against its [goal]. */
+fun dailyProgress(subtotals: List<NutritionTotals>, goal: GoalRecord?, workouts: List<WorkoutSession>): DailyProgress {
     val totals = if (subtotals.isEmpty()) null else NutritionTotals(
         sumOrNull(subtotals.map { it.kcal }), sumOrNull(subtotals.map { it.carbs }),
         sumOrNull(subtotals.map { it.protein }), sumOrNull(subtotals.map { it.fat }),
@@ -79,6 +80,8 @@ fun dailyProgress(subtotals: List<NutritionTotals>, goal: GoalRecord?, burn: Dou
         remaining(goal?.targets?.kcal, totals?.kcal), remaining(goal?.targets?.carbs, totals?.carbs),
         remaining(goal?.targets?.protein, totals?.protein), remaining(goal?.targets?.fat, totals?.fat),
     )
+    val credit = ExerciseCredit.daily(workouts)
+    val burn = if (workouts.isEmpty()) null else credit.creditedKcal
     val adjusted = if (goal?.exerciseCreditEnabled == true) left.kcal?.let { k -> burn?.let { k + it } } else null
-    return DailyProgress(totals, goal, left, adjusted)
+    return DailyProgress(totals, goal, left, burn, adjusted, credit)
 }
