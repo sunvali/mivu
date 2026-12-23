@@ -9,7 +9,6 @@ import java.time.format.ResolverStyle
 import java.util.TimeZone
 import java.util.UUID
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 
 // One-to-one port of ios/Mivu/Diary/DiaryModels.swift (DiarySnapshot.validate and the validate* helpers) and the
 // manifest checks in DiaryArchive.validate, with the same numeric limits.
@@ -134,10 +133,15 @@ private fun validateMetadata(s: DiarySnapshot) {
         ok(
             validLocalDate(g.effectiveLocalDate) && validZone(g.timeZoneID) && g.revision > 0 && g.revision < 1_000_000 &&
                 listOf(g.targets.kcal, g.targets.carbs, g.targets.protein, g.targets.fat, g.goalWeightKg)
-                    .all { it.inRange(0.0, 10_000_000.0, false) } && (g.plan?.let { it is JsonObject } ?: true),
+                    .all { it.inRange(0.0, 10_000_000.0, false) } && (g.plan?.let(::validPlan) ?: true),
             "goal",
         )
     }
+}
+
+// A size divides, so it must exist and be positive; a budget may be missing or zero.
+internal fun validPlan(plan: TrackingPlan) = plan.kind.isNotEmpty() && plan.kind.atMost(40) && FoodGroup.entries.all { group ->
+    plan.sizes[group].let { it != null && it in TrackingPlan.sizeRange } && plan.budget[group].let { it == null || it in TrackingPlan.budgetRange }
 }
 
 private fun validateSubmission(sub: MealSubmission, meal: DiaryMeal, profileId: UUID) {

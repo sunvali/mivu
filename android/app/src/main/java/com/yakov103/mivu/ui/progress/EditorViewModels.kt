@@ -7,7 +7,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yakov103.mivu.diary.DiaryError
 import com.yakov103.mivu.diary.DiaryRepository
+import com.yakov103.mivu.diary.FoodGroup
 import com.yakov103.mivu.diary.GoalRecord
+import com.yakov103.mivu.diary.PortionValues
+import com.yakov103.mivu.diary.TrackingPlan
 import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.RecordPage
 import com.yakov103.mivu.diary.TrackingDay
@@ -82,19 +85,54 @@ data class GoalEditorValues(
     val fat: String,
     val weight: String,
     val exerciseCredit: Boolean,
+    /** The goal in effect on a date that has no record of its own; null when the date has one. */
+    val inEffect: GoalRecord? = null,
+    /** A [TrackingPlan] kind; anything but portions reads as calories and grams. */
+    val kind: String = TrackingPlan.CALORIES,
+    val budget: Map<FoodGroup, String> = texts(PortionValues()),
+    val sizes: Map<FoodGroup, String> = texts(TrackingPlan.DEFAULT_SIZES),
 ) {
+    val countsPortions get() = kind == TrackingPlan.PORTIONS
     val expectedRevision: Int? get() = original?.revision
-    val valid: Boolean get() = listOf(kcal, carbs, protein, fat, weight).all(::validOptional)
-    val hasEditedTargets: Boolean get() = this != of(original, localDate)
+    val valid: Boolean get() = listOf(kcal, carbs, protein, fat, weight).all(::validOptional) &&
+        FoodGroup.entries.all { validBudget(budget[it].orEmpty()) && validSize(sizes[it].orEmpty()) }
+    val hasEditedTargets: Boolean get() = this != of(original, localDate, inEffect)
 
     fun record(zone: String) = GoalRecord(original?.id ?: UUID.randomUUID(), localDate, zone, original?.revision ?: 0,
-        NutritionValues(progressNumber(kcal), progressNumber(carbs), progressNumber(protein), progressNumber(fat)),
-        progressNumber(weight), exerciseCredit)
+        targets, progressNumber(weight), exerciseCredit, plan)
+
+    private val targets get() = NutritionValues(progressNumber(kcal), progressNumber(carbs), progressNumber(protein), progressNumber(fat))
+
+    /** The plan to save: none for a person who never chose one; otherwise the budget and sizes stay whichever kind is on. */
+    private val plan get() = if ((original ?: inEffect)?.plan == null && !countsPortions) null else TrackingPlan(kind, numbers(budget), numbers(sizes))
+
+    /** Switches how the person tracks. Portions suggests a budget the first time, and never drops targets the date has not saved yet. */
+    fun select(kind: String): GoalEditorValues {
+        if (kind != TrackingPlan.PORTIONS) return copy(kind = kind)
+        val earlier = inEffect?.targets
+        fun kept(text: String, value: Double?) = text.ifEmpty { fieldText(value) }
+        val next = copy(kind = kind, kcal = kept(kcal, earlier?.kcal), carbs = kept(carbs, earlier?.carbs), protein = kept(protein, earlier?.protein),
+            fat = kept(fat, earlier?.fat))
+        return if (budget.values.any { it.isNotEmpty() }) next
+            else next.copy(budget = texts(TrackingPlan.suggestedBudget(next.targets, numbers(sizes))))
+    }
 
     companion object {
-        fun of(goal: GoalRecord?, localDate: String) = GoalEditorValues(localDate, goal, fieldText(goal?.targets?.kcal),
-            fieldText(goal?.targets?.carbs), fieldText(goal?.targets?.protein), fieldText(goal?.targets?.fat), fieldText(goal?.goalWeightKg),
-            goal?.exerciseCreditEnabled ?: false)
+        fun of(goal: GoalRecord?, localDate: String, inEffect: GoalRecord? = null): GoalEditorValues {
+            val earlier = inEffect.takeIf { goal == null }
+            // A portions plan carries forward, so a date without its own record starts from the goal in effect. Without one it starts blank.
+            val source = goal ?: earlier?.takeIf { it.portionPlan != null }
+            // The plan itself always comes along, so a budget kept for later is never wiped by a save on a new date.
+            val plan = (goal ?: earlier)?.plan
+            return GoalEditorValues(localDate, goal, fieldText(source?.targets?.kcal), fieldText(source?.targets?.carbs),
+                fieldText(source?.targets?.protein), fieldText(source?.targets?.fat), fieldText(source?.goalWeightKg), source?.exerciseCreditEnabled ?: false,
+                earlier, plan?.kind ?: TrackingPlan.CALORIES, texts(plan?.budget ?: PortionValues()), texts(plan?.sizes ?: TrackingPlan.DEFAULT_SIZES))
+        }
+
+        private fun texts(values: PortionValues) = FoodGroup.entries.associateWith { fieldText(values[it]) }
+        private fun numbers(texts: Map<FoodGroup, String>) = PortionValues.of { progressNumber(texts[it].orEmpty()) }
+        fun validBudget(text: String) = text.isBlank() || progressNumber(text)?.let { it in TrackingPlan.budgetRange } == true
+        fun validSize(text: String) = progressNumber(text)?.let { it in TrackingPlan.sizeRange } == true
     }
 }
 
@@ -187,6 +225,8 @@ class GoalEditorViewModel(
     var saving by mutableStateOf(false); private set
     var saveError by mutableStateOf<String?>(null)
     var saved by mutableStateOf(false); private set
+    /** The last save also sends the person to Pip with their dietitian's plan. */
+    var sendingPlan by mutableStateOf(false); private set
     private var goalJob: Job? = null
     private var historyJob: Job? = null
 
@@ -220,10 +260,13 @@ class GoalEditorViewModel(
         goalJob = viewModelScope.launch {
             val draft = values
             var failed = false
-            val goal = attempt({ failed = true }) { repository.database(profileID).goal(date, exact = true) }
+            val (goal, inEffect) = attempt({ failed = true }) {
+                val db = repository.database(profileID)
+                db.goal(date, exact = true).let { it to if (it == null) db.goal(date) else null }
+            } ?: (null to null)
             loading = false
             if (failed) { loadError = "Could not load saved goals. Your draft is preserved."; return@launch }
-            if (values == draft) values = GoalEditorValues.of(goal, date).also { original = it }
+            if (values == draft) values = GoalEditorValues.of(goal, date, inEffect).also { original = it }
             goalLoaded = true
         }
     }
@@ -241,10 +284,11 @@ class GoalEditorViewModel(
         }
     }
 
-    fun save() {
+    fun save(sendPlan: Boolean = false) {
         if (!goalLoaded || loading || saving || !values.valid) return
         val goal = values.record(zone)
         val expected = values.expectedRevision
+        sendingPlan = sendPlan
         saving = true
         viewModelScope.launch {
             attempt({ saveError = editorFailure(it, "Your entries are preserved.") }) {

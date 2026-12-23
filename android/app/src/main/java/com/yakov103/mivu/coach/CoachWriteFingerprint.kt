@@ -30,6 +30,7 @@ fun CoachWrite.commandFingerprint(): String {
     fun workout(draft: WorkoutDraft) = mapOf("kind" to draft.kind.name, "duration" to draft.durationMinutes,
         "exercises" to draft.exercises.map { SwiftJson.encodeToJsonElement(WorkoutExercise.serializer(), it) },
         "burn" to nullable(draft.estimatedBurnKcal), "source" to nullable(draft.burnSource?.name))
+    fun portions(edits: List<CoachPortionEdit>) = edits.sortedBy { it.group.name }.map { mapOf("group" to it.group.name, "value" to nullable(it.value)) }
     fun referenceSeconds(at: Instant) = (at.epochSecond - 978_307_200L) + at.nano / 1e9
 
     val arguments: Any? = when (this) {
@@ -67,7 +68,8 @@ fun CoachWrite.commandFingerprint(): String {
                 is CoachManualEdit.Attach -> mapOf("photos" to edit.photoIDs.map { it.swift }.sorted(), "role" to edit.role.name, "revision" to edit.revision)
                 is CoachManualEdit.Goals -> mapOf(
                     "targets" to edit.targets.sortedBy { it.nutrient }.map { mapOf("nutrient" to it.nutrient, "value" to nullable(it.value)) },
-                    "weight" to nullable(edit.weight), "clear" to edit.clearWeight, "credit" to nullable(edit.exerciseCredit), "revision" to nullable(edit.revision))
+                    "weight" to nullable(edit.weight), "clear" to edit.clearWeight, "credit" to nullable(edit.exerciseCredit), "revision" to nullable(edit.revision)) +
+                    (edit.plan?.let { mapOf("plan" to mapOf("kind" to nullable(it.kind), "budget" to portions(it.budget), "sizes" to portions(it.sizes))) } ?: emptyMap())
                 is CoachManualEdit.Preferences -> mapOf("timezone" to nullable(edit.timezone), "text" to nullable(edit.text), "revision" to edit.revision) +
                     (if (edit.dietOn.isEmpty()) emptyMap() else mapOf("dietOn" to edit.dietOn.sorted())) +
                     (if (edit.dietOff.isEmpty()) emptyMap() else mapOf("dietOff" to edit.dietOff.sorted()))

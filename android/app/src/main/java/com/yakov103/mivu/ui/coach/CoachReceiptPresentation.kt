@@ -18,7 +18,8 @@ import java.util.Locale
 // receipt recorded, and how the record it points at stands now.
 
 data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val target: CoachReceiptTarget) {
-    data class ItemRow(val name: String, val amount: String, val kcal: String, val checks: List<FoodCheck> = emptyList())
+    data class ItemRow(val name: String, val amount: String, val kcal: String, val checks: List<FoodCheck> = emptyList(),
+        val groups: List<String>? = null, val nutrition: NutritionValues = NutritionValues())
 
     /** A whole record the Coach deleted; its card only offers Undo. */
     val isRemoval: Boolean get() = REMOVALS.keys.any { write(receipt).startsWith(it) }
@@ -109,15 +110,17 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
     }
 
     val itemRows: List<ItemRow> get() {
-        // The meal's marks as they are now: a corrected mark must never linger on the card, nor come back once the food is deleted.
+        // The meal's marks and groups as they are now: a corrected one must never linger on the card, nor an old mark come back once the food is deleted.
         val live = when (target) {
             is CoachReceiptTarget.Meal -> current(target.meal)
             CoachReceiptTarget.Unavailable -> emptyList()
             else -> null
         }?.associateBy { it.id }
         return receipt.items.map {
+            val now = live?.get(it.itemID)
             ItemRow(it.name, "${plain(it.quantity)} ${it.unit}", it.nutrition?.kcal?.let(::whole) ?: "—",
-                (if (live == null) it.checks else live[it.itemID]?.checks).orEmpty().filter { c -> c.label != null })
+                (if (live == null) it.checks else now?.checks).orEmpty().filter { c -> c.label != null },
+                now?.groups ?: it.groups, now?.nutrition ?: it.nutrition ?: NutritionValues())
         }
     }
 

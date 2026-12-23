@@ -233,4 +233,43 @@
     <!-- Highlights after an update, with the version. -->
     <string name="whats_new_title">New in Mivu %1$s</string>
     <string name="whats_new_done">Got it</string>
+    <!-- Portions. Counts sit before the bare group name, so a half never needs a plural. -->
+    <string name="portion_protein">Protein</string>
+    <string name="portion_carb">Carbs</string>
+    <string name="portion_fat">Fat</string>
+    <string name="portion_protein_title">Protein portions</string>
+    <string name="portion_carb_title">Carb portions</string>
+    <string name="portion_fat_title">Fat portions</string>
+    <string name="portion_protein_size">Protein in one portion (g)</string>
+    <string name="portion_carb_size">Carbs in one portion (g)</string>
+    <string name="portion_fat_size">Fat in one portion (g)</string>
+    <string name="portion_protein_count">%s protein</string>
+    <string name="portion_carb_count">%s carb</string>
+    <string name="portion_fat_count">%s fat</string>
+    <string name="portion_free">Free</string>
+    <string name="portion_of">of %s</string>
+    <string name="portion_left">%s left</string>
+    <string name="portion_over">%s over</string>
+    <string name="portion_spoken">%1$s, %2$s of %3$s, %4$s</string>
+    <string name="portion_switch_portions">Portions</string>
+    <string name="portion_switch_grams">Grams</string>
+    <string name="counts_as">Counts as</string>
+    <string name="counts_for">Counts for</string>
+    <string name="counts_as_note">Counted by food type, not by grams. Pick every group your plan counts this food in.</string>
+    <string name="amount_eaten">Amount eaten</string>
+    <string name="tracking_title">How you track</string>
+    <string name="tracking_calories">Calories and grams</string>
+    <string name="tracking_calories_detail">Grams of protein, carbs and fat</string>
+    <string name="tracking_portions_detail">Protein, carb and fat portions, like a dietitian’s plan</string>
+    <string name="tracking_budget_invalid">Enter a number from 0 to 100, or leave this blank.</string>
+    <string name="tracking_size_title">One portion has</string>
+    <string name="tracking_size_invalid">Enter a number from 0.1 to 1000.</string>
+    <string name="tracking_size_note">About 2 eggs, 1 slice of bread or 1 teaspoon of oil. Changes apply from today. Earlier days keep their own plan.</string>
+    <string name="tracking_send_plan">Send my dietitian’s plan to Pip</string>
+    <string name="tracking_plan_draft">Here is the plan from my dietitian:</string>
+    <string name="setup_portions">Track in portions</string>
+    <string name="setup_portions_note">One portion is about 2 eggs, 1 slice of bread or 1 teaspoon of oil.</string>
+    <string name="setup_portions_unit">portions</string>
+    <string name="setup_have_plan">I have a plan from my dietitian</string>
+    <string name="setup_have_plan_note">Pip asks for it next, before your first day.</string>
 </resources>

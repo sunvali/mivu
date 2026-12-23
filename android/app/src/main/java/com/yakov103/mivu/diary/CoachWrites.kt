@@ -9,6 +9,7 @@ import com.yakov103.mivu.coach.CoachWrite
 import com.yakov103.mivu.coach.CoachWriteMode
 import com.yakov103.mivu.coach.set
 import com.yakov103.mivu.coach.coachJSON
+import com.yakov103.mivu.coach.coachPortions
 import com.yakov103.mivu.coach.commandFingerprint
 import java.time.Instant
 import java.util.UUID
@@ -107,7 +108,8 @@ internal fun DiaryDatabase.Tx.saveMeal(meal: DiaryMeal) = save(meal.copy(changed
 
 private fun DiaryDatabase.Tx.mealResult(id: UUID): String {
     val m = mealInfo(id)
-    return coachJSON(CoachContext.Meal.serializer(), CoachContext.Meal(m.id, m.dayID, m.revision, m.eatenAt, m.timePrecision, m.items, m.state))
+    return coachJSON(CoachContext.Meal.serializer(), CoachContext.Meal(m.id, m.dayID, m.revision, m.eatenAt, m.timePrecision, m.items, m.state,
+        portions = coachPortions(m.dayID, m.items.takeIf { m.state == SubmissionState.saved })))
 }
 
 /** The batch as it will apply: a dated weight that already exists becomes its correction. */
@@ -545,6 +547,13 @@ private fun DiaryDatabase.Tx.applyManual(edit: CoachManualEdit, batch: CoachBatc
             value = value.copy(targets = edit.targets.fold(value.targets) { targets, target -> targets.set(target) })
             if (edit.clearWeight) value = value.copy(goalWeightKg = null) else if (edit.weight != null) value = value.copy(goalWeightKg = edit.weight)
             if (edit.exerciseCredit != null) value = value.copy(exerciseCreditEnabled = edit.exerciseCredit)
+            // The goal started from the one in effect, so its plan carries forward; only what the edit names changes.
+            edit.plan?.let { patch ->
+                var plan = value.plan ?: TrackingPlan(TrackingPlan.CALORIES)
+                plan = plan.copy(budget = patch.budget.fold(plan.budget) { v, e -> v.with(e.group, e.value) }, sizes = patch.sizes.fold(plan.sizes) { v, e -> v.with(e.group, e.value) })
+                plan = if (patch.kind == TrackingPlan.PORTIONS) plan.turnedOn(value.targets) else plan.copy(kind = patch.kind ?: plan.kind)
+                value = value.copy(plan = plan)
+            }
             val saved = setGoal(value, exact?.revision)
             receipt.copy(goalID = saved.id, resultJSON = coachJSON(GoalRecord.serializer(), saved))
         }

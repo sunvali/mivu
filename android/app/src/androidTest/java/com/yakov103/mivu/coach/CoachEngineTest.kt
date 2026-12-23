@@ -13,6 +13,12 @@ import com.yakov103.mivu.diary.DiaryArchive
 import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryProfile
 import com.yakov103.mivu.diary.FoodCheck
+import com.yakov103.mivu.diary.GoalRecord
+import com.yakov103.mivu.diary.NutritionValues
+import com.yakov103.mivu.diary.PortionValues
+import com.yakov103.mivu.diary.SwiftJson
+import com.yakov103.mivu.diary.TrackingPlan
+import com.yakov103.mivu.diary.goal
 import com.yakov103.mivu.diary.MealPhoto
 import com.yakov103.mivu.diary.PhotoRole
 import com.yakov103.mivu.diary.SubmissionState
@@ -26,6 +32,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.SocketTimeoutException
 import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -33,6 +40,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -463,5 +471,43 @@ class CoachEngineTest {
         val archive = ByteArrayOutputStream().also { DiaryArchive.encode(snapshot, it) }.toByteArray()
         assertEquals("checks and chips survive a backup", snapshot, DiaryArchive.decode(archive.inputStream(), profile.id))
         assertEquals(listOf("Synthetic toast", "Synthetic soy sauce"), db.progressRange(today, 7).exposures!!.map { it.name })
+    }
+
+    @Test fun aPortionsPlanKeepsGramTargetsCarriesForwardAndReturns() {
+        val later = LocalDate.parse(today).plusDays(5).toString()
+        fun goals(date: String, revision: Int?, rest: String): GoalRecord {
+            run(Script(result(call("set_goals", """{"effective_local_date":"$date","expected_revision":$revision,$rest}""")), result(text = "Done.")), turn("Set my goals").id)
+            return db.goal(date, exact = true)!!
+        }
+        val targets = """"targets":[{"nutrient":"kcal","value":1800},{"nutrient":"carbs","value":90},{"nutrient":"protein","value":65},{"nutrient":"fat","value":15}]"""
+        assertNull(goals(today, null, targets).plan)
+        val first = goals(today, 1, """"targets":[],"plan":{"kind":"portions"}""")
+        assertEquals("suggested from the calorie goal", TrackingPlan("portions", PortionValues(10.0, 5.0, 6.0)), first.plan)
+        assertEquals("the plan never rewrites gram targets", NutritionValues(1800.0, 90.0, 65.0, 15.0), first.targets)
+        assertEquals("a calorie-only edit keeps the plan in effect", first.plan, goals(later, null, """"targets":[{"nutrient":"kcal","value":2000}]""").plan)
+        assertEquals("switching off keeps the budget", first.plan!!.copy(kind = "calories"), goals(later, 1, """"targets":[],"plan":{"kind":"calories"}""").plan)
+        val again = goals(later, 2, """"targets":[],"plan":{"kind":"portions","budget":[{"group":"carb","value":4}],"sizes":[{"group":"protein","value":7}]}""")
+        assertEquals(TrackingPlan("portions", PortionValues(4.0, 5.0, 6.0), PortionValues(15.0, 7.0, 5.0)), again.plan)
+    }
+
+    @Test fun loggingUnderAPortionsPlanReturnsWhatIsLeft() {
+        fun rules(script: Script) = script.inputs[0].filterIsInstance<CoachInferenceInput.Message>().filter { it.text.startsWith("Portions:") }
+        val switching = Script(result(call("set_goals", """{"effective_local_date":"$today","targets":[],"plan":{"kind":"portions","budget":[{"group":"carb","value":6},{"group":"protein","value":5}]}}""")), result(text = "Done."))
+        run(switching, turn("Here is the plan from my dietitian", listOf(MealPhoto(UUID.randomUUID(), byteArrayOf(-1, -40, -1, -32), Instant.now(), PhotoRole.unspecified))).id)
+        assertTrue("no portion rules before the plan is on", rules(switching).isEmpty() && "\"groups\"" !in switching.tools)
+        assertTrue("a photo of a plan is not a meal", db.snapshot().meals.isEmpty())
+
+        val logging = Script(result(call("log_food", """{"target_local_date":"$today","items":[""" +
+            """{"name":"Synthetic eggs","quantity":2,"unit":"piece","kcal":143,"carbs":1,"protein":13,"fat":10,"groups":["protein"]},""" +
+            """{"name":"Synthetic toast","quantity":1,"unit":"slice","kcal":80,"carbs":15,"protein":3,"fat":1,"groups":["carb"]}]}""")), result(text = "Logged."))
+        val done = run(logging, turn("Two eggs and toast").id)
+        assertTrue(rules(logging).size == 1 && "\"groups\"" in logging.tools)
+        assertEquals(CoachPortions(PortionValues(1.0, 1.0, 0.0), PortionValues(1.0, 1.0, 0.0), PortionValues(5.0, 4.0)),
+            SwiftJson.decodeFromString(CoachContext.Meal.serializer(), done.receipts.single().resultJSON).portions)
+        assertEquals(listOf(listOf("protein"), listOf("carb")), coachCommittedReceipt(done.receipts.single()).items.map { it.groups })
+
+        val asking = Script(result(text = "You have 4 protein left."))
+        run(asking, turn("What is left?").id)
+        assertTrue("the context carries what is left today", "\"dayLeft\":{\"carb\":5" in asking.inputs[0].filterIsInstance<CoachInferenceInput.Message>().joinToString { it.text })
     }
 }

@@ -27,6 +27,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -45,8 +51,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.yakov103.mivu.R
+import com.yakov103.mivu.diary.FoodGroup
 import com.yakov103.mivu.diary.GoalRecord
+import com.yakov103.mivu.diary.TrackingPlan
 import com.yakov103.mivu.ui.CaptureDialog
+import com.yakov103.mivu.ui.meal.portionsTitle
+import com.yakov103.mivu.ui.meal.sizeTitle
 import com.yakov103.mivu.ui.today.isLargeText
 import java.text.NumberFormat
 import java.time.Instant
@@ -57,8 +67,8 @@ import java.util.Locale
 
 /** iOS `GoalEditorView` as an M3 full-screen dialog: the effective date, the daily targets, a weight goal and exercise credit. */
 @Composable
-fun GoalEditorScreen(model: GoalEditorViewModel, onClose: () -> Unit) {
-    LaunchedEffect(model.saved) { if (model.saved) onClose() }
+fun GoalEditorScreen(model: GoalEditorViewModel, onClose: () -> Unit, onSendPlan: () -> Unit = onClose) {
+    LaunchedEffect(model.saved) { if (model.saved) { if (model.sendingPlan) onSendPlan() else onClose() } }
     var picking by rememberSaveable { mutableStateOf(false) }
     val values = model.values
     val editable = model.goalLoaded && !model.saving
@@ -66,7 +76,7 @@ fun GoalEditorScreen(model: GoalEditorViewModel, onClose: () -> Unit) {
         title = "Goals", closeTag = "cancelGoals", saveTag = "saveGoals",
         canSave = values.valid && model.goalLoaded && !model.loading, saving = model.saving, dirty = model.dirty,
         discardTitle = "Discard changes to goals?", discardMessage = null,
-        onClose = onClose, onSave = model::save, textSave = true,
+        onClose = onClose, onSave = { model.save() }, textSave = true,
     ) {
         EditorSection("Effective date")
         EffectiveDate(values.localDate, enabled = !model.saving) { picking = true }
@@ -74,11 +84,26 @@ fun GoalEditorScreen(model: GoalEditorViewModel, onClose: () -> Unit) {
         model.loadError?.let { LoadError(it, "Retry loading goals", model::loadGoal) }
         History(model)
 
+        EditorSection(stringResource(R.string.tracking_title), Modifier.padding(top = 8.dp))
+        Column(Modifier.selectableGroup()) {
+            TrackingRow(R.string.tracking_calories, R.string.tracking_calories_detail, "calories", !values.countsPortions, editable) { model.values = model.values.select(TrackingPlan.CALORIES) }
+            TrackingRow(R.string.portion_switch_portions, R.string.tracking_portions_detail, "portions", values.countsPortions, editable) { model.values = model.values.select(TrackingPlan.PORTIONS) }
+        }
+
         EditorSection("Daily targets", Modifier.padding(top = 8.dp))
         val field = @Composable { text: String, label: String, tag: String, modifier: Modifier, set: (String) -> Unit ->
             EditorField(text, set, label, tag, modifier, enabled = editable,
                 error = "Enter a positive number, or leave this blank.".takeIf { !validOptional(text) })
         }
+        // The gram targets keep their saved values while portions are shown.
+        if (values.countsPortions) {
+            field(values.kcal, "Energy (kcal)", "goalKcal", Modifier.fillMaxWidth()) { v -> model.values = model.values.copy(kcal = v) }
+            FoodGroup.entries.forEach { group ->
+                val text = values.budget[group].orEmpty()
+                EditorField(text, { v -> model.values = model.values.let { it.copy(budget = it.budget + (group to v)) } }, stringResource(group.portionsTitle),
+                    "goalPortions-${group.name}", enabled = editable, error = stringResource(R.string.tracking_budget_invalid).takeIf { !GoalEditorValues.validBudget(text) })
+            }
+        } else {
         FieldPair(
             { field(values.kcal, "Energy (kcal)", "goalKcal", it) { v -> model.values = model.values.copy(kcal = v) } },
             { field(values.carbs, "Carbs (g)", "goalCarbs", it) { v -> model.values = model.values.copy(carbs = v) } },
@@ -87,7 +112,23 @@ fun GoalEditorScreen(model: GoalEditorViewModel, onClose: () -> Unit) {
             { field(values.protein, "Protein (g)", "goalProtein", it) { v -> model.values = model.values.copy(protein = v) } },
             { field(values.fat, "Fat (g)", "goalFat", it) { v -> model.values = model.values.copy(fat = v) } },
         )
+        }
         EditorNote("Leave a nutrient blank if you have no target for it.")
+
+        if (values.countsPortions) {
+            EditorSection(stringResource(R.string.tracking_size_title), Modifier.padding(top = 8.dp))
+            FoodGroup.entries.forEach { group ->
+                val text = values.sizes[group].orEmpty()
+                EditorField(text, { v -> model.values = model.values.let { it.copy(sizes = it.sizes + (group to v)) } }, stringResource(group.sizeTitle),
+                    "goalPortionSize-${group.name}", enabled = editable, error = stringResource(R.string.tracking_size_invalid).takeIf { !GoalEditorValues.validSize(text) })
+            }
+            EditorNote(stringResource(R.string.tracking_size_note))
+            FilledTonalButton({ model.save(sendPlan = true) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sendPlanToPip"),
+                enabled = editable && values.valid && !model.loading) {
+                Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = null, Modifier.size(18.dp))
+                Text(stringResource(R.string.tracking_send_plan), Modifier.padding(start = 8.dp))
+            }
+        }
 
         EditorSection("Optional weight goal", Modifier.padding(top = 8.dp))
         WeightRuler("Weight (kg)", values.weight, { v -> model.values = model.values.copy(weight = v) }, "kg", "goalWeight", 70.0, editable)
@@ -123,6 +164,19 @@ fun GoalEditorScreen(model: GoalEditorViewModel, onClose: () -> Unit) {
         )
     }
     model.saveError?.let { SaveFailed("Could not save goals", it) { model.saveError = null } }
+}
+
+/** One way of tracking; a later plan is another row. */
+@Composable
+private fun TrackingRow(title: Int, detail: Int, tag: String, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("trackingKind-$tag").selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
+        .padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        RadioButton(selected, onClick = null, enabled = enabled)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(detail), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 /** Two fields across, as the mockup; one per row at large text so labels keep their width. */

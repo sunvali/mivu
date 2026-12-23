@@ -94,7 +94,6 @@ data class FoodItem(
     val nutrientSources: Map<String, NutritionProvenance>,
     val nutritionBasis: NutritionValues? = null,
     val estimatedBy: String? = null,
-    // shortcut: opaque until the milestone that ports the feature types it (M7 groups and plan, M8 picks).
     /** Pip's checks for what the person watches, such as gluten; null when the food was never checked. */
     val checks: List<FoodCheck>? = null,
     /** The portion groups the food counts in: null when never grouped, empty when free. */
@@ -251,8 +250,11 @@ data class GoalRecord(
     val goalWeightKg: Double? = null,
     val exerciseCreditEnabled: Boolean,
     /** How the person tracks from this date (iOS portions); null is calories and grams. */
-    val plan: JsonElement? = null,
-)
+    val plan: TrackingPlan? = null,
+) {
+    /** The plan when this goal counts in portions; null for calories and grams. */
+    val portionPlan: TrackingPlan? get() = plan?.takeIf { it.isPortions }
+}
 
 @Serializable
 data class WorkoutSet(val repetitions: Int, val loadKg: Double? = null)

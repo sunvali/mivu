@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -125,7 +126,12 @@ class DiaryArchiveTest {
             .all { key -> expected.keys.any { it.endsWith(key) } })
         val snap = decode(source.toString())
         val out = ByteArrayOutputStream().also { DiaryArchive.encode(snap, it) }.toString()
-        assertEquals(expected, values(SwiftJson.parseToJsonElement(out), keys))
+        fun numeric(element: JsonElement): JsonElement = when (element) { // 12 and 12.0 are the same plan
+            is JsonObject -> JsonObject(element.mapValues { numeric(it.value) })
+            is JsonArray -> JsonArray(element.map(::numeric))
+            is JsonPrimitive -> if (element.isString) element else element.doubleOrNull?.let { JsonPrimitive(it) } ?: element
+        }
+        assertEquals(expected.mapValues { numeric(it.value) }, values(SwiftJson.parseToJsonElement(out), keys).mapValues { numeric(it.value) })
     }
 
     // The bounds iOS checks: a picks card holds 2 to 4 options, a food at most 8 groups.

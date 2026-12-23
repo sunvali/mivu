@@ -15,6 +15,8 @@ import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.droppingChecks
 import com.yakov103.mivu.diary.SubmissionState
 import com.yakov103.mivu.diary.TrackingDay
+import com.yakov103.mivu.diary.TrackingPlan
+import com.yakov103.mivu.diary.effectiveGoal
 import com.yakov103.mivu.diary.atHead
 import com.yakov103.mivu.diary.mealRecord
 import com.yakov103.mivu.diary.acceptReview
@@ -40,7 +42,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** A loaded meal (null when it is gone) and its day; or only [failed] when the first read failed. */
-data class MealDetailState(val meal: DiaryMeal?, val day: TrackingDay?, val failed: Boolean = false)
+/** [plan] is the portions plan of the meal's own day, wherever the meal was opened from. */
+data class MealDetailState(val meal: DiaryMeal?, val day: TrackingDay?, val failed: Boolean = false, val plan: TrackingPlan? = null)
 
 /**
  * iOS MealDetailView's reads and writes for one meal. The meal is read without photo bytes; photos load one at a time.
@@ -85,7 +88,8 @@ class MealDetailViewModel(
                     _state.value = withContext(Dispatchers.IO) {
                         repository.database(profileID).read { tx ->
                             val meal = tx.mealWithoutPhotoBytes(mealID)
-                            MealDetailState(meal, meal?.let { tx.day(it.dayID) })
+                            val day = meal?.let { tx.day(it.dayID) }
+                            MealDetailState(meal, day, plan = day?.let { tx.effectiveGoal(it.localDate) }?.portionPlan)
                         }
                     }
                 } catch (e: CancellationException) {

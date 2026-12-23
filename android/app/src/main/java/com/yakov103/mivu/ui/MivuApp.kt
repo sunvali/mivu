@@ -23,7 +23,15 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import android.app.Activity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.res.stringResource
+import androidx.core.content.edit
+import com.yakov103.mivu.ui.meal.LocalPortions
+import com.yakov103.mivu.ui.meal.PORTIONS_SHOW_GRAMS
+import com.yakov103.mivu.ui.meal.PortionDisplay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -302,6 +310,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
         coach.startReply(reply, draft)
         focusCoach = true
     }
+    val portions = portionDisplay(today)
     val connectionState by connectionState(connection)
     // The owner calls back off the main thread. The tab starts from this activity, so returning to Mivu closes it;
     // after a rotation that activity is gone, and the tab opens from the app instead (it then stays behind Mivu).
@@ -329,6 +338,14 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
     // iOS `todayAskPip`: saves the message, then opens Coach; only when a model can answer it.
     val tellCoach: (suspend (String, UUID) -> Boolean)? =
         if (connectionState.canInfer) { text, id -> coach.tell(text, id).also { if (it) selectTab(Route.Coach) } } else null
+    // "Send my dietitian's plan": Coach opens with the unsent message, over whatever setup or Settings was open.
+    val planDraft = stringResource(R.string.tracking_plan_draft)
+    val sendPlan = {
+        coach.startReply(null, planDraft)
+        focusCoach = true
+        navController.popBackStack<Route.Settings>(inclusive = true)
+        selectTab(Route.Coach)
+    }
     // iOS QuickLogRequest: Snap It opens the Coach camera over Coach, so back returns to Coach; nothing is captured here.
     val quick by quickRequest.collectAsState()
     val settingUp = entry?.destination?.hasRoute(Route.Onboarding::class) == true
@@ -391,7 +408,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
             }
         },
     ) { padding ->
-        NavHost(navController, startDestination = Route.Today, Modifier.padding(padding).consumeWindowInsets(padding)) {
+        CompositionLocalProvider(LocalPortions provides portions) { NavHost(navController, startDestination = Route.Today, Modifier.padding(padding).consumeWindowInsets(padding)) {
             composable<Route.Today> { entry ->
                 // Capture screens hand back the saved meal through this entry, for the "Saved on this phone" receipt.
                 val saved by entry.savedStateHandle.getStateFlow<String?>(SAVED_MEAL_ID, null).collectAsStateWithLifecycle()
@@ -617,7 +634,8 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
             }
             dialog<Route.Goals>(dialogProperties = editor) {
                 GoalEditorScreen(viewModel { GoalEditorViewModel(repository, profileID) },
-                    onClose = { navController.popBackStack<Route.Goals>(inclusive = true) })
+                    onClose = { navController.popBackStack<Route.Goals>(inclusive = true) },
+                    onSendPlan = { navController.popBackStack<Route.Goals>(inclusive = true); sendPlan() })
             }
             dialog<Route.DiaryPreferences>(dialogProperties = editor) {
                 DiaryPreferencesScreen(viewModel { DiaryPreferencesViewModel(repository, profileID) },
@@ -633,6 +651,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                 OnboardingScreen(model, onAgree = { connection?.recordConsent() },
                     onConnect = { connection?.choose(CoachProvider.chatGPT); if (connection?.state?.value?.planAuthorized != true) connect() },
                     onFinish = { repository.finishSetup(profileID); navController.popBackStack<Route.Onboarding>(inclusive = true) },
+                    onSendPlan = sendPlan,
                     onChooseNano = { connection?.choose(CoachProvider.onDevice) }, onDownloadNano = { connection?.startNanoDownload() })
             }
             // Sample mode only: Today offers "Log meal" there. Analysis runs outside the screen, after it closes.
@@ -650,11 +669,22 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     onMealCaptured(profileID)
                 }, onEnterManually = { navController.navigate(Route.ManualEntry(null, null)) })
             }
-        }
+        } }
     }
     // As iOS, over any tab once no route (capture, manual entry, meal detail) covers it, so it waits instead of being dropped.
     if (connectionState.showsPlanWelcome && root != null) PlanWelcome { connection?.acknowledgePlanWelcome() }
     if (connectionState.showsNotEligibleNotice && root != null) PlanNotEligible { connection?.acknowledgeNotEligibleNotice() }
+}
+
+/** Today's portions plan and the Portions | Grams switch, for every tab; a past day in the Diary tab sets its own plan. */
+@Composable
+private fun portionDisplay(today: TodayViewModel): PortionDisplay {
+    val context = LocalContext.current
+    val preferences = remember { DiaryRepository.preferences(context) }
+    var showGrams by remember { mutableStateOf(preferences.getBoolean(PORTIONS_SHOW_GRAMS, false)) }
+    val (plan, dayID) = remember(today) { today.state.map { it?.plan to it?.activeDayID }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(null to null).value
+    return PortionDisplay(plan, dayID, showGrams) { showGrams = it; preferences.edit { putBoolean(PORTIONS_SHOW_GRAMS, it) } }
 }
 
 /**

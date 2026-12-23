@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -50,7 +51,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.yakov103.mivu.R
+import com.yakov103.mivu.diary.FoodGroup
 import com.yakov103.mivu.diary.FoodItem
+import com.yakov103.mivu.diary.Portions
+import com.yakov103.mivu.diary.TrackingPlan
 import com.yakov103.mivu.diary.NutritionProvenance
 import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.SwiftJson
@@ -82,6 +86,8 @@ data class FoodEdit(
     val protein: String,
     val fat: String,
     val explicitNutrients: Set<String> = emptySet(),
+    /** The portion groups as chosen here; null until a chip is touched on a food that was never grouped. */
+    val groups: List<String>? = null,
 ) : java.io.Serializable {
     val item: FoodItem get() = SwiftJson.decodeFromString(FoodItem.serializer(), itemJson)
 
@@ -95,7 +101,7 @@ data class FoodEdit(
             if (text.isEmpty()) null else number(text)?.takeIf { it.isFinite() && it >= 0 && it <= 10_000_000 } ?: return null
         }
         val updated = item.copy(name = name, quantity = amount, unit = unit, nutrition = NutritionValues(values[0], values[1], values[2], values[3]),
-            provenance = NutritionProvenance.user)
+            provenance = NutritionProvenance.user, groups = groups)
         return updated.takeIf { runCatching { validateItems(listOf(it)) }.isSuccess }
     }
 
@@ -122,6 +128,7 @@ data class FoodEdit(
             name = field(name, was.name, now.name), quantity = field(quantity, was.quantity, now.quantity), unit = field(unit, was.unit, now.unit),
             kcal = nutrient("kcal", kcal, now.kcal), carbs = nutrient("carbs", carbs, now.carbs),
             protein = nutrient("protein", protein, now.protein), fat = nutrient("fat", fat, now.fat), explicitNutrients = explicitNutrients,
+            groups = if (groups != was.groups) groups else now.groups,
         )
     }
 
@@ -129,6 +136,7 @@ data class FoodEdit(
         fun start(item: FoodItem, revision: Int, submissionID: UUID?) = FoodEdit(
             SwiftJson.encodeToString(FoodItem.serializer(), item), revision, submissionID, item.name, item.quantity.plain(), item.unit,
             item.nutrition.kcal.plain(), item.nutrition.carbs.plain(), item.nutrition.protein.plain(), item.nutrition.fat.plain(),
+            groups = item.groups,
         )
     }
 }
@@ -147,6 +155,8 @@ private val Decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAc
 @Composable
 internal fun FoodItemEditor(
     edit: FoodEdit,
+    /** The plan of the meal's day, whichever way Today is flipped: a count can be fixed while reading grams. */
+    plan: TrackingPlan?,
     saving: Boolean,
     snackbar: SnackbarHostState,
     canDeleteFood: Boolean,
@@ -171,12 +181,13 @@ internal fun FoodItemEditor(
             val enabled = !saving
             Text(edit.name.ifBlank { item.name }, Modifier.padding(horizontal = 4.dp, vertical = 4.dp).semantics { heading() },
                 style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            SectionTitle("Portion", Modifier.padding(top = 8.dp))
+            SectionTitle(stringResource(R.string.amount_eaten), Modifier.padding(top = 8.dp))
             FieldPair(
                 { Field(edit.quantity, { onChange(edit.copy(quantity = it)) }, "Amount", "itemQuantity", it, enabled, Decimal) },
                 { Field(edit.unit, { onChange(edit.copy(unit = it)) }, "Unit", "itemUnit", it, enabled, KeyboardOptions(imeAction = ImeAction.Next)) },
             )
             PortionChips(item.quantity, number(edit.quantity)) { onChange(edit.copy(quantity = it.plain())) }
+            if (plan != null) CountsAs(edit, plan, enabled) { onChange(edit.copy(groups = it)) }
             SectionTitle("This food", Modifier.padding(top = 16.dp))
             Preview(edit.preview())
             MoreDetailsToggle(showDetails) { showDetails = !showDetails }
@@ -250,6 +261,40 @@ private fun Field(
     supportingText = hint?.let { { Text(it) } },
     textStyle = MaterialTheme.typography.bodyLarge.tabular(), keyboardOptions = keyboard,
 )
+
+/** Which portion groups this food counts in, for a person whose list differs from Pip's. */
+@Composable
+private fun CountsAs(edit: FoodEdit, plan: TrackingPlan, enabled: Boolean, onPick: (List<String>) -> Unit) {
+    val counts = Portions.counts(edit.groups, (edit.preview() ?: edit.item).nutrition, plan.sizes)
+    SectionTitle(stringResource(R.string.counts_as), Modifier.padding(top = 16.dp))
+    val chip = @Composable { title: Int, selected: Boolean, tag: String, modifier: Modifier, groups: List<String> ->
+        Surface(
+            { onPick(groups) }, modifier.heightIn(min = 48.dp).testTag("countsAs-$tag").semantics { this.selected = selected }, enabled = enabled,
+            shape = CircleShape,
+            color = if (selected) MaterialTheme.colorScheme.primary else MivuTheme.colors.summarySurface,
+            contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+        ) {
+            Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+        }
+    }
+    val chips = @Composable { modifier: Modifier ->
+        FoodGroup.entries.forEach { chip(it.title, edit.groups?.contains(it.name) == true, it.name, modifier, Portions.toggling(it, edit.groups)) }
+        chip(R.string.portion_free, edit.groups?.isEmpty() == true, "free", modifier, emptyList())
+    }
+    // Four chips do not fit side by side at large text.
+    if (isLargeText()) Column(Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { chips(Modifier.fillMaxWidth()) }
+    else Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips(Modifier.weight(1f)) }
+    val counted = portionTexts(counts).joinToString(" · ").ifEmpty { "0" }
+    Row(Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(horizontal = 4.dp).semantics(mergeDescendants = true) {}.testTag("foodCountsFor"),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.counts_for), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(counted, style = MaterialTheme.typography.bodyLarge.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Text(stringResource(R.string.counts_as_note), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
 
 /** iOS portion chips: half, the original, one and a half and double the saved amount. */
 @Composable

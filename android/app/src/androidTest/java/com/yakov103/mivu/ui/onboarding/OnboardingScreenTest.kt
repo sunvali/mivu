@@ -12,6 +12,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
@@ -47,7 +51,9 @@ import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.GoalRecord
 import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.ProfileAbout
-import com.yakov103.mivu.diary.SwiftJson
+import com.yakov103.mivu.diary.PortionValues
+import com.yakov103.mivu.diary.TrackingPlan
+import com.yakov103.mivu.ui.progress.fieldText
 import com.yakov103.mivu.diary.goal
 import com.yakov103.mivu.diary.recordWeight
 import com.yakov103.mivu.diary.setGoals
@@ -84,6 +90,7 @@ class OnboardingScreenTest {
     private var repository: DiaryRepository? = null
     private lateinit var model: OnboardingViewModel
     private var finished = false
+    private var sentPlan = false
 
     private val connected = ConnectionState(AccountState.connected, "synthetic-registration", listOf(AvailableModel("synthetic-model", "Synthetic")),
         "synthetic-model", consented = true)
@@ -114,7 +121,7 @@ class OnboardingScreenTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale ?: density.fontScale)) {
-                MivuTheme { OnboardingScreen(model, onAgree = {}, onConnect = {}, onFinish = { finished = true }, onChooseNano = onChooseNano, onDownloadNano = onDownloadNano) }
+                MivuTheme { OnboardingScreen(model, onAgree = {}, onConnect = {}, onFinish = { finished = true }, onSendPlan = { sentPlan = true }, onChooseNano = onChooseNano, onDownloadNano = onDownloadNano) }
             }
         }
         return id
@@ -329,8 +336,8 @@ class OnboardingScreenTest {
         toResults()
         compose.onNodeWithText("Estimate").assertIsDisplayed()
         compose.onNodeWithTag("onboardingKcal").assertTextContains(whole(estimate().kcal))
-        compose.onNodeWithText("Tune with ChatGPT").assertIsDisplayed()
-        compose.onNodeWithText("Shares your answers with ChatGPT after you agree.").assertIsDisplayed()
+        compose.onNodeWithText("Tune with ChatGPT").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Shares your answers with ChatGPT after you agree.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("onboardingNext").assertIsEnabled()
     }
 
@@ -363,7 +370,7 @@ class OnboardingScreenTest {
         var started = 0
         host(ConnectionState(nano = NanoStatus.downloadable), onDownloadNano = { started++ })
         toResults()
-        compose.onNodeWithTag("onboardingChooseNano").assertTextContains("Download Gemini Nano instead").performClick()
+        compose.onNodeWithTag("onboardingChooseNano").performScrollTo().assertTextContains("Download Gemini Nano instead").performClick()
         assertEquals(1, started)
     }
 
@@ -486,7 +493,7 @@ class OnboardingScreenTest {
 
     // An iOS diary keeps its portion plan and its chips saved without setup answers (iOS OnboardingView does both).
     @Test fun setupKeepsAnImportedPlanAndLooseDietChips() {
-        val plan = SwiftJson.parseToJsonElement("""{"budget":{"carb":12},"kind":"portions","sizes":{"carb":15,"fat":5,"protein":13}}""")
+        val plan = TrackingPlan("portions", PortionValues(12.0), PortionValues(15.0, 7.0, 5.0))
         var today = ""
         val id = host(seed = { db ->
             val profile = db.head().profile
@@ -501,6 +508,21 @@ class OnboardingScreenTest {
         assertEquals(listOf("Celiac"), profile.about!!.dietTags)
         assertNull(profile.looseDietTags)
         assertEquals(plan, repository!!.database(id).goal(today, exact = true)!!.plan)
+    }
+
+    @Test fun trackInPortionsSuggestsABudgetAndSendsThePlanToPip() {
+        val id = host()
+        toResults()
+        compose.onNodeWithTag("onboardingPortions").performScrollTo().assertIsOff().performClick().assertIsOn()
+        val suggested = TrackingPlan.suggestedBudget(estimate(), TrackingPlan.DEFAULT_SIZES)
+        compose.onNodeWithTag("onboardingPortions-carb").performScrollTo().assertTextEquals(fieldText(suggested.carb))
+        compose.onNodeWithTag("onboardingPortions-protein").performScrollTo().performTextReplacement("4.5")
+        compose.onNodeWithTag("onboardingDietitianPlan").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        compose.waitUntil(20_000) { sentPlan }
+        val db = repository!!.database(id)
+        val goal = db.goal(LocalDate.now(ZoneId.of(db.head().profile.timeZoneID)).toString(), exact = true)!!
+        assertEquals(TrackingPlan("portions", suggested.copy(protein = 4.5)), goal.plan)
+        assertEquals("the plan sits beside the gram targets", estimate(), goal.targets)
     }
 
     @Test fun setupBeforeTheCutoffSetsTodaysTargets() {

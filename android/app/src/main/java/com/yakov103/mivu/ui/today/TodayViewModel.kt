@@ -30,6 +30,9 @@ import com.yakov103.mivu.progress.WeeklyLetter
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.GoalRecord
+import com.yakov103.mivu.diary.PortionValues
+import com.yakov103.mivu.diary.Portions
+import com.yakov103.mivu.diary.TrackingPlan
 import com.yakov103.mivu.diary.TrackingDay
 import com.yakov103.mivu.diary.WeightEntry
 import com.yakov103.mivu.diary.WorkoutSession
@@ -102,6 +105,9 @@ data class TodayUiState(
     val weight: String? = null,
     /** A goal is in effect, even one without a kcal target: Today offers "Edit goals" instead of "Set a goal". */
     val hasGoal: Boolean = false,
+    /** The day's plan when its goal counts in portions, and what its saved meals used. */
+    val plan: TrackingPlan? = null,
+    val portions: PortionValues? = null,
     /** The morning check-in, on Today and as Coach's weigh-in bubble; null once hidden. */
     val morning: MorningState? = null,
     /** What Pip noticed, until its offer is used or the day's first meal is captured. */
@@ -416,6 +422,7 @@ internal fun todayUiState(
                 ?.let { "Exercise-adjusted remaining: ${it.text()} kcal" },
         )
     }
+    val plan = progress?.goal?.portionPlan
     return TodayUiState(
         displayDate = day?.let {
             runCatching { LocalDate.parse(it.localDate).format(DateTimeFormatter.ofPattern(datePattern, locale)) }.getOrDefault(it.localDate)
@@ -433,6 +440,8 @@ internal fun todayUiState(
         // iOS `.number.precision(.fractionLength(1))`.
         weight = weight?.let { w -> "${NumberFormat.getNumberInstance(locale).apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }.format(w.value)} ${w.unit}" },
         hasGoal = progress?.goal != null,
+        plan = plan,
+        portions = plan?.let { Portions.used(meals.filter { m -> m.revision > 0 }.flatMap { m -> m.items }, it.sizes) },
         lateReceipt = meals.firstOrNull { it.id == savedReceipt }?.takeIf { day != null }?.let { meal ->
             val date = diaryDateLabel(meal.capturedAt, day!!.timeZoneID)
             if (day.localDate >= date) null

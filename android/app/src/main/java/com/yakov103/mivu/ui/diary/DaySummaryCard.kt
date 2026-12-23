@@ -54,6 +54,10 @@ import com.yakov103.mivu.diary.DayCompleteness
 import com.yakov103.mivu.diary.DayDetail
 import com.yakov103.mivu.diary.DayStatus
 import com.yakov103.mivu.diary.dayStatus
+import com.yakov103.mivu.diary.PortionValues
+import com.yakov103.mivu.diary.Portions
+import com.yakov103.mivu.ui.meal.LocalPortions
+import com.yakov103.mivu.ui.meal.PortionTiles
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.isLargeText
 import com.yakov103.mivu.ui.today.tabular
@@ -83,7 +87,9 @@ internal fun DaySummaryCard(title: String, detail: DayDetail, activeDayID: UUID?
                     fontWeight = FontWeight.Bold)
                 DayStatusChip(status, detail.day.completeness == DayCompleteness.untracked, onSetSkipped)
             }
-            NutritionSummary(totals.kcal, totals.protein, totals.carbs, totals.fat, totals.unknownItemCount > 0)
+            val plan = LocalPortions.current.shown
+            NutritionSummary(totals.kcal, totals.protein, totals.carbs, totals.fat, totals.unknownItemCount > 0,
+                used = plan?.let { Portions.used(detail.meals.filter { m -> m.revision > 0 }.flatMap { m -> m.items }, it.sizes) }, budget = plan?.budget)
             val target = detail.goal?.targets?.kcal?.takeIf { it > 0 }
             val kcal = totals.kcal
             val targetLine = if (target != null && kcal != null) "${kcal.fixed(0)} of ${target.fixed(0)} kcal target" else null
@@ -105,11 +111,12 @@ internal fun DaySummaryCard(title: String, detail: DayDetail, activeDayID: UUID?
 
 /**
  * iOS NutritionSummary: the [title], kcal at 48 sp in the accent, and protein, carbs and fat to one decimal. [trailing]
- * sits beside the kcal (below it at large text).
+ * sits beside the kcal (below it at large text). [used] shows portions in place of grams, with the day's [budget] when there is one.
  */
 @Composable
 internal fun NutritionSummary(kcal: Double?, protein: Double?, carbs: Double?, fat: Double?, unknownNote: Boolean,
-                              title: String? = "Recorded intake", trailing: (@Composable () -> Unit)? = null) {
+                              title: String? = "Recorded intake", used: PortionValues? = null, budget: PortionValues? = null,
+                              trailing: (@Composable () -> Unit)? = null) {
     val large = isLargeText()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (title != null) Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
@@ -134,7 +141,8 @@ internal fun NutritionSummary(kcal: Double?, protein: Double?, carbs: Double?, f
         if (trailing != null && large) trailing()
         val metrics = listOf(Triple("Protein", protein, MivuTheme.colors.protein), Triple("Carbs", carbs, MivuTheme.colors.carbs),
             Triple("Fat", fat, MivuTheme.colors.fat))
-        if (large) {
+        if (used != null) PortionTiles(used, budget)
+        else if (large) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { metrics.forEach { (t, v, c) -> Metric(t, v, c, inline = true) } }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

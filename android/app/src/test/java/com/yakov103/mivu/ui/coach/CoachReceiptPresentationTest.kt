@@ -39,7 +39,7 @@ class CoachReceiptPresentationTest {
         assertEquals("160 kcal", p.committedNutrition)
         assertEquals("Carbs 28 g · Protein 6 g · Fat 2.5 g", p.committedMacros)
         assertEquals("Estimated nutrition", p.estimateLabel)
-        assertEquals(listOf(CoachReceiptPresentation.ItemRow("Synthetic toast", "2 slice", "160")), p.itemRows)
+        assertEquals(listOf(CoachReceiptPresentation.ItemRow("Synthetic toast", "2 slice", "160", nutrition = NutritionValues(160.0, 28.0, 6.0, 2.5))), p.itemRows)
         assertNull(p.nutritionCompleteness)
         assertNull(p.targetNotice)
         assertNull(p.changeNotice)

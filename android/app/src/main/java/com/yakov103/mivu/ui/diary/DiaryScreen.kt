@@ -37,6 +37,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +60,7 @@ import com.yakov103.mivu.diary.WorkoutSession
 import com.yakov103.mivu.ui.coach.AskPip
 import com.yakov103.mivu.ui.progress.title
 import com.yakov103.mivu.ui.theme.MivuTheme
+import com.yakov103.mivu.ui.meal.LocalPortions
 import com.yakov103.mivu.ui.today.MealCard
 import com.yakov103.mivu.ui.today.SavedReceipt
 import com.yakov103.mivu.ui.today.WhiteCard
@@ -137,7 +139,9 @@ fun DiaryScreen(
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (state != null) DiaryContent(state, viewModel, onOpenMeal, onOpenWorkout)
+            // This date's own plan, not today's: a day before the switch to portions stays in grams.
+            val portions = state?.details?.firstOrNull().let { LocalPortions.current.copy(plan = it?.goal?.portionPlan, dayID = it?.day?.id) }
+            if (state != null) CompositionLocalProvider(LocalPortions provides portions) { DiaryContent(state, viewModel, onOpenMeal, onOpenWorkout) }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(horizontal = Gutter))
         }
     }

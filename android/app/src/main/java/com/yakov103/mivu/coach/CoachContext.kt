@@ -19,6 +19,8 @@ import com.yakov103.mivu.diary.MealTimePrecision
 import com.yakov103.mivu.diary.NutritionProvenance
 import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.PhotoRole
+import com.yakov103.mivu.diary.PortionValues
+import com.yakov103.mivu.diary.Portions
 import com.yakov103.mivu.diary.SubmissionState
 import com.yakov103.mivu.diary.SwiftDate
 import com.yakov103.mivu.diary.SwiftJson
@@ -29,6 +31,7 @@ import com.yakov103.mivu.diary.WorkoutKind
 import com.yakov103.mivu.diary.WorkoutSession
 import com.yakov103.mivu.diary.blankLikeSwift
 import com.yakov103.mivu.diary.diaryDateLabel
+import com.yakov103.mivu.diary.effectiveGoal
 import com.yakov103.mivu.diary.trackingDay
 import com.yakov103.mivu.diary.validLocalDate
 import com.yakov103.mivu.diary.validateItems
@@ -58,6 +61,8 @@ data class CoachContext(
     val weights: List<WeightEntry>,
     val recentTurns: List<Turn>,
     val goal: GoalRecord? = null,
+    /** The capture day's portions when its goal counts in them. */
+    val portions: CoachPortions? = null,
     val workouts: List<WorkoutReference>? = null,
     val omittedWorkoutCount: Int? = null,
     val omittedWeightCount: Int? = null,
@@ -95,6 +100,8 @@ data class CoachContext(
         val photos: List<Photo>? = null,
         val review: Review? = null,
         val omittedPhotoCount: Int? = null,
+        /** Set on a write's result for a portions day, so Pip can say what the meal cost and what is left. */
+        val portions: CoachPortions? = null,
     ) {
         @Serializable data class Photo(val id: UUID, val role: PhotoRole)
         @Serializable data class Review(val submissionID: UUID, val baseRevision: Int, val items: List<FoodItem>)
@@ -117,6 +124,17 @@ data class CoachContext(
     )
 }
 
+/** Portions for Pip, already rounded to the half the person sees. [dayLeft] is negative when over and omits a group without a budget. */
+@Serializable
+data class CoachPortions(val meal: PortionValues? = null, val dayUsed: PortionValues, val dayLeft: PortionValues) {
+    companion object {
+        fun of(meal: PortionValues?, used: PortionValues, budget: PortionValues): CoachPortions {
+            fun rounded(values: PortionValues) = PortionValues.of { values[it]?.let(Portions::half) }
+            return CoachPortions(meal?.let(::rounded), rounded(used), PortionValues.of { group -> budget[group]?.let { Portions.gap(used[group] ?: 0.0, it) } })
+        }
+    }
+}
+
 @Serializable
 data class WorkoutReference(val id: UUID, val dayID: UUID, val localDate: String, val revision: Int, val kind: WorkoutKind, val durationMinutes: Int)
 
@@ -130,6 +148,7 @@ data class CoachCommittedItem(
     val provenance: NutritionProvenance? = null,
     val uncertain: Boolean? = null,
     val checks: List<FoodCheck>? = null,
+    val groups: List<String>? = null,
 )
 
 /** Committed linkage for presentation. Replay continues to use CoachReceipt. */
@@ -272,7 +291,7 @@ internal fun DiaryDatabase.Tx.coachInferenceContext(turnID: UUID): CoachContext 
     }
     val preferencesTruncated = profile.preferences != head.profile.preferences
     var context = CoachContext(profile, work.capturedAt, work.captureTimeZoneID, activeDayID, days, meals, weightRows.take(40).reversed(), recent,
-        goal = goal, workouts = workouts, omittedWorkoutCount = maxOf(0, count("SELECT COUNT(*) FROM workout w WHERE $notHealth", emptyList()) - 100),
+        goal = goal, portions = activeDayID?.let { coachPortions(it) }, workouts = workouts, omittedWorkoutCount = maxOf(0, count("SELECT COUNT(*) FROM workout w WHERE $notHealth", emptyList()) - 100),
         omittedWeightCount = maxOf(0, count("SELECT COUNT(*) FROM weight", emptyList()) - 40),
         pendingMealID = work.pendingMealID, pendingMealRevision = work.pendingMealRevision, additionalMealCount = additionalMealCount,
         omittedMeals = omittedMeals,
@@ -377,7 +396,14 @@ fun coachCommittedReceipt(receipt: CoachReceipt): CoachCommittedReceipt {
         if (receipt.mealID != null && facts.mealID == receipt.mealID && facts.item != null && facts.item.id == receipt.itemID) items = listOf(facts.item)
     }
     try { validateItems(items) } catch (_: DiaryError) { return value }
-    return value.copy(items = items.map { CoachCommittedItem(it.id, it.name, it.quantity, it.unit, it.nutrition, it.provenance, it.uncertain, it.checks) })
+    return value.copy(items = items.map { CoachCommittedItem(it.id, it.name, it.quantity, it.unit, it.nutrition, it.provenance, it.uncertain, it.checks, it.groups) })
+}
+
+/** What Pip reads instead of doing the arithmetic: portions on a day whose goal counts in them, null on any other day. */
+internal fun DiaryDatabase.Tx.coachPortions(dayID: UUID, meal: List<FoodItem>? = null): CoachPortions? {
+    val plan = effectiveGoal(trackingDay(dayID).localDate)?.portionPlan ?: return null
+    val items = ids("SELECT id FROM meal WHERE parent = ? AND json_extract(CAST(payload AS TEXT), '$.revision') > 0", listOf(dayID.key)).flatMap(::mealItems)
+    return CoachPortions.of(meal?.let { Portions.used(it, plan.sizes) }, Portions.used(items, plan.sizes), plan.budget)
 }
 
 /** Marks meals removed since, from any source, so Pip never treats an old receipt as a live record. */
