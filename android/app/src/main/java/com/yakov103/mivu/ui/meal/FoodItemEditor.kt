@@ -269,7 +269,7 @@ private fun CountsAs(edit: FoodEdit, plan: TrackingPlan, enabled: Boolean, onPic
     SectionTitle(stringResource(R.string.counts_as), Modifier.padding(top = 16.dp))
     val chip = @Composable { title: Int, selected: Boolean, tag: String, modifier: Modifier, groups: List<String> ->
         Surface(
-            { onPick(groups) }, modifier.heightIn(min = 48.dp).testTag("countsAs-$tag").semantics { this.selected = selected }, enabled = enabled,
+            { onPick(groups) }, modifier.heightIn(min = 48.dp).testTag("countsAs-$tag").semantics { role = Role.Checkbox; this.selected = selected }, enabled = enabled,
             shape = CircleShape,
             color = if (selected) MaterialTheme.colorScheme.primary else MivuTheme.colors.summarySurface,
             contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,

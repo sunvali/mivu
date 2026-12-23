@@ -121,11 +121,14 @@ private fun Tile(group: FoodGroup, used: Double, budget: Double?, modifier: Modi
     val spoken = if (budget != null && caption != null) stringResource(R.string.portion_spoken, title, eaten, Portions.shown(budget), caption) else "$title, $eaten"
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.testTag("portionTile-${group.name}").clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        // Without a budget, large text keeps the count beside its name, so a meal's foods stay within reach.
+        val oneRow = budget == null && isLargeText()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.size(8.dp).background(group.color, CircleShape))
-            Text(stringResource(group.title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(stringResource(group.title), if (oneRow) Modifier.weight(1f) else Modifier, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+            if (oneRow) Text(eaten, style = MaterialTheme.typography.titleMedium.tabular(), fontWeight = FontWeight.SemiBold)
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        if (!oneRow) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Text(eaten, style = MaterialTheme.typography.titleMedium.tabular(), fontWeight = FontWeight.SemiBold)
             if (budget != null) Text(stringResource(R.string.portion_of, Portions.shown(budget)), style = MaterialTheme.typography.bodyMedium.tabular(), color = secondary)
         }
