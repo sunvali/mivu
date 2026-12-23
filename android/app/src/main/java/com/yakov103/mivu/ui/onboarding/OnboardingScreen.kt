@@ -140,6 +140,7 @@ import com.yakov103.mivu.ui.meal.FoodWatchNote
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.KG_PER_LB
 import com.yakov103.mivu.ui.today.WhiteCard
+import com.yakov103.mivu.ui.typedTextStyle
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
@@ -652,7 +653,7 @@ private fun Page(
             Text(stringResource(R.string.setup_diet_health), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { ProfileAbout.dietChoices.forEach { DietChip(it, model.dietTags, model::toggleDiet) } }
             FoodWatchNote(model.dietTags)
-            OutlinedTextField(model.notes, model::updateNotes, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.setup_notes_label)) },
+            OutlinedTextField(model.notes, model::updateNotes, Modifier.fillMaxWidth(), textStyle = typedTextStyle(), label = { Text(stringResource(R.string.setup_notes_label)) },
                 minLines = 2, maxLines = 5, keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }))
         }
         OnboardingViewModel.Step.results -> {

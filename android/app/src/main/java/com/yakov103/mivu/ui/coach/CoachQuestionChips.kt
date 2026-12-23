@@ -32,6 +32,7 @@ import com.yakov103.mivu.diary.CoachQuestion
 import com.yakov103.mivu.diary.CoachReply
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.MealTimePrecision
+import com.yakov103.mivu.ui.directedBy
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.LocalDeviceZone
 import com.yakov103.mivu.ui.today.MealTime
@@ -84,7 +85,7 @@ fun CoachQuestionChips(
                         CoachPhoto(photo?.id, 44.dp) { photo?.let { loadPhoto(meal.id, it.id) } }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        Text(title, style = MaterialTheme.typography.bodyLarge.directedBy(title), fontWeight = FontWeight.SemiBold)
                         Text(time(meal).text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

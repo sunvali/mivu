@@ -33,6 +33,7 @@ import com.yakov103.mivu.ui.meal.FoodWatchNote
 import com.yakov103.mivu.ui.onboarding.DietChip
 import com.yakov103.mivu.ui.progress.EditorSection
 import com.yakov103.mivu.ui.progress.LoadError
+import com.yakov103.mivu.ui.typedTextStyle
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -139,7 +140,7 @@ fun DiaryPreferencesScreen(model: DiaryPreferencesViewModel, onClose: () -> Unit
         }
         FoodWatchNote(draft.dietTags.draft)
         OutlinedTextField(draft.preferences.draft, { text -> model.edit { it.copy(preferences = it.preferences.copy(draft = text)) } },
-            Modifier.fillMaxWidth().testTag("dietaryPreferences"), label = { Text(stringResource(R.string.preferences_dietary)) }, minLines = 3, maxLines = 6,
+            Modifier.fillMaxWidth().testTag("dietaryPreferences"), textStyle = typedTextStyle(), label = { Text(stringResource(R.string.preferences_dietary)) }, minLines = 3, maxLines = 6,
             isError = !draft.valid)
         Footnote(stringResource(R.string.preferences_photo_note))
     }

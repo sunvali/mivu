@@ -1,6 +1,8 @@
 package com.yakov103.mivu.ui.coach
 
+import androidx.compose.ui.text.style.ResolvedTextDirection
 import com.yakov103.mivu.locale
+import com.yakov103.mivu.ui.typedTextStyle
 import kotlinx.coroutines.delay
 import java.time.ZoneId
 import java.text.NumberFormat
@@ -486,7 +488,7 @@ private fun Field(
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).padding(start = 16.dp, top = 12.dp, bottom = 12.dp)
                     .focusRequester(focusRequester).onFocusChanged { focused = it.isFocused; onFocus(it.isFocused) }.testTag("coachInput"),
                 enabled = !sending,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                textStyle = typedTextStyle().merge(MaterialTheme.typography.bodyLarge).copy(color = MaterialTheme.colorScheme.onSurface),
                 keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
                 // Grows to four lines (three at large sizes), then scrolls inside the field.
                 maxLines = if (isLargeText()) 3 else 4,
@@ -494,8 +496,11 @@ private fun Field(
                 // Pip's eyes follow where the last line ends across the field, 0...60, as iOS caretSignal.
                 onTextLayout = { layout ->
                     val width = layout.size.width
+                    val last = layout.lineCount - 1
+                    // A Hebrew paragraph starts at the right, so its caret moves leftward.
+                    val end = if (layout.getParagraphDirection(value.text.length) == ResolvedTextDirection.Rtl) layout.getLineLeft(last) else layout.getLineRight(last)
                     caret = if (width == 0 || value.text.isEmpty()) 0
-                    else (layout.getLineRight(layout.lineCount - 1) / width * 60).roundToInt().coerceIn(0, 60)
+                    else (end / width * 60).roundToInt().coerceIn(0, 60)
                 },
                 decorationBox = { inner ->
                     Box {

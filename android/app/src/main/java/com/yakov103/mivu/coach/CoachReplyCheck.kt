@@ -73,14 +73,47 @@ object CoachReplyCheck {
     /** The prose without the marker, and whether the marker was present. */
     fun splitSaveClaim(prose: String) = SaveSplit(prose.replace(marker, "").trim(), marker.containsMatchIn(prose))
 
-    private val hedge = Regex("""~|\b(?:about|around|roughly|approximately|typically|usually|nearly)\b""", RegexOption.IGNORE_CASE)
-    private val diaryWords = Regex(
-        """\b(?:left|remaining|to go|so far|today|yesterday|this week|goal|target|budget|average|you're|you are|you've|you have|you had|you ate|your)\b""", // not shown: matches model prose
-        RegexOption.IGNORE_CASE)
+    /** Whole words in any script, in lowercase text: `\b` knows only Latin letters on a JVM. */
+    private fun words(pattern: String) = Regex("""(?<![\p{L}\p{N}])(?:$pattern)(?![\p{L}\p{N}])""")
+
+    private val hedge = Regex("~|" + words("about|around|roughly|approximately|typically|usually|nearly|aproximadamente|alrededor de|cerca de|normalmente|примерно|около|приблизительно|обычно|почти").pattern) // not shown: matches model prose
+    // Hebrew words also match inside longer words ("ושלך"), and Russian stems match every ending ("осталось", "твоя"), which
+    // only fails closed.
+    private val diaryWords = Regex(words("left|remaining|to go|so far|today|yesterday|this week|goal|target|budget|average|you're|you are|you've|you have|you had|you ate|your").pattern + // not shown: matches model prose
+        "|היום|אתמול|השבוע|נשאר|נותר|עד עכשיו|יעד|תקציב|ממוצע|שלך|לך|אכלת|שתית|שקלת" +
+        "|сегодня|вчера|на этой неделе|остал|оста[её]т|пока что|цел[ьиюя]|норм|бюджет|средн|тво[йяеёи]|у тебя|ваш|набра|потрат|съел|съеден|выпи|записа|взвеш|" + words("ты|вы|вам").pattern)
+    // Kept apart: English shares "has" and "meta" with it.
+    private val spanishDiaryWords = words("hoy|ayer|esta semana|te quedan?|restantes?|llevas|hasta ahora|meta|objetivo|presupuesto|promedio|tus?|has|ha|han|tienes|comiste|tomaste|bebiste|pesaste|registraste") // not shown: matches model prose
+
     // Words English does not share with German, Dutch, Italian, Spanish or French; "in", "is" and "per" are left out on purpose.
-    private val englishOnlyWords = Regex("""\b(?:the|and|are|has|have|you|your|with|that|this|about|around|roughly|typically|usually|nearly|approximately|makes|adds|fits|left|today)\b""")
-    private fun clearlyEnglish(prose: String) =
-        prose.all { it.code < 128 || it in "\u2019\u2013\u2014\u2026" } && englishOnlyWords.findAll(prose.lowercase()).map { it.value }.toSet().size >= 2
+    private val englishOnlyWords = words("the|and|are|has|have|you|your|with|that|this|about|around|roughly|typically|usually|nearly|approximately|makes|adds|fits|left|today")
+    // No two of these are shared with one of Portuguese, Italian, Catalan or French.
+    private val spanishOnlyWords = words("el|los|las|y|muy|pero|más|también|unos|unas|suele|suelen|tiene|tienen|aproximadamente|alrededor")
+    // Bulgarian shares the plain Cyrillic letters, but none of these.
+    private val russianOnly = Regex("[ыэё]|" + words("что|обычно|примерно|приблизительно|калорий|есть").pattern)
+    private fun Regex.distinct(text: String) = findAll(text).map { it.value }.toSet().size
+
+    /**
+     * The diary words of the prose's language; null when it is not clearly English, Hebrew, Spanish or Russian, whatever
+     * language the app shows.
+     */
+    private fun diaryWords(lowered: String): List<Regex>? {
+        val letters = lowered.filter(Char::isLetter)
+        val others = letters.filterNot { it in 'a'..'z' }
+        return when {
+            others.isEmpty() -> when {
+                englishOnlyWords.distinct(lowered) >= 2 -> listOf(diaryWords)
+                spanishOnlyWords.distinct(lowered) >= 2 -> listOf(diaryWords, spanishDiaryWords)
+                else -> null
+            }
+            others.all { it in "áéíóúüñ" } -> listOf(diaryWords, spanishDiaryWords).takeIf { spanishOnlyWords.distinct(lowered) >= 2 }
+            // A brand or food name in Latin letters may stand among the words.
+            others.length * 2 < letters.length -> null
+            others.all { it in 'א'..'ת' } -> listOf(diaryWords)
+            others.all { it in 'а'..'я' || it == 'ё' } -> listOf(diaryWords).takeIf { russianOnly.containsMatchIn(lowered) }
+            else -> null
+        }
+    }
 
     /** [generalFacts] lets a read-only answer use typical food values in hedged sentences that do not describe the diary. */
     fun passes(prose: String, allowed: Set<BigDecimal>, receipts: List<CoachCommittedReceipt>, claimsSave: Boolean = false, generalFacts: Boolean = false): Boolean {
@@ -96,12 +129,11 @@ object CoachReplyCheck {
         if (!generalFacts || !receipts.all { it.mealID != null && it.submissionState == SubmissionState.awaitingReview }) return grounded(prose)
         // A hedged sentence may skip grounding only when it doesn't describe the diary, and only in a language whose diary
         // words are known; any other language grounds every number.
-        // shortcut: English only on Android (its UI is English-only), and only when the prose is clearly English: ASCII with two
-        // words English does not share with its neighbours. In doubt every number is grounded.
-        if (!clearlyEnglish(prose)) return grounded(prose)
+        // shortcut: English, Hebrew, Spanish and Russian only; add a language's diary words when it ships.
+        val diary = diaryWords(prose.lowercase()) ?: return grounded(prose)
         return prose.split(Regex("""[.!?]\s+|\n+""")).filter { it.isNotBlank() }.all { sentence ->
-            val plain = sentence.replace('\u2019', '\'')
-            grounded(plain) || (hedge.containsMatchIn(plain) && !diaryWords.containsMatchIn(plain))
+            val plain = sentence.replace('\u2019', '\'').lowercase()
+            grounded(plain) || (hedge.containsMatchIn(plain) && diary.none { it.containsMatchIn(plain) })
         }
     }
 

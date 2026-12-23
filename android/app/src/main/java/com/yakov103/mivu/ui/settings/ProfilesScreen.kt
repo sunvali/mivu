@@ -48,6 +48,7 @@ import com.yakov103.mivu.diary.DiaryError
 import com.yakov103.mivu.diary.DiaryProfile
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.ui.today.WhiteCard
+import com.yakov103.mivu.ui.typedTextStyle
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -142,7 +143,7 @@ private fun CreateProfileDialog(onDismiss: () -> Unit, onCreate: (String) -> Uni
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(R.string.profiles_create_note))
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("profileName"), singleLine = true,
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("profileName"), textStyle = typedTextStyle(), singleLine = true,
                     label = { Text(stringResource(R.string.profiles_name)) })
             }
         },

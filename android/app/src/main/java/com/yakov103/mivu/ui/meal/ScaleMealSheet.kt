@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.yakov103.mivu.R
 import com.yakov103.mivu.locale
 import com.yakov103.mivu.ui.diary.fixed
+import com.yakov103.mivu.ui.directedBy
 import com.yakov103.mivu.ui.manual.ManualNutritionDraft
 import com.yakov103.mivu.ui.manual.SectionTitle
 import com.yakov103.mivu.ui.today.tabular
@@ -83,7 +84,7 @@ internal fun SheetColumn(content: @Composable () -> Unit) {
 
 @Composable
 internal fun SheetTitle(text: String) {
-    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall.directedBy(text), fontWeight = FontWeight.Bold)
 }
 
 /** Cancel and the sheet's confirming action, at the end as M3 dialogs. */

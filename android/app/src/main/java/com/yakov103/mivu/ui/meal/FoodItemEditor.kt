@@ -60,16 +60,19 @@ import com.yakov103.mivu.diary.Portions
 import com.yakov103.mivu.diary.SwiftJson
 import com.yakov103.mivu.diary.TrackingPlan
 import com.yakov103.mivu.diary.diaryCorrectedItem
+import com.yakov103.mivu.diary.shownUnit
 import com.yakov103.mivu.diary.validateItems
 import com.yakov103.mivu.locale
 import com.yakov103.mivu.ui.CaptureDialog
 import com.yakov103.mivu.ui.diary.fixed
+import com.yakov103.mivu.ui.directedBy
 import com.yakov103.mivu.ui.manual.ManualNutritionDraft
 import com.yakov103.mivu.ui.manual.SectionTitle
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.MacroChip
 import com.yakov103.mivu.ui.today.isLargeText
 import com.yakov103.mivu.ui.today.tabular
+import com.yakov103.mivu.ui.typedTextStyle
 import java.util.UUID
 
 /**
@@ -182,11 +185,13 @@ internal fun FoodItemEditor(
         ) {
             val enabled = !saving
             Text(edit.name.ifBlank { item.name }, Modifier.padding(horizontal = 4.dp, vertical = 4.dp).semantics { heading() },
-                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                style = MaterialTheme.typography.headlineSmall.directedBy(edit.name.ifBlank { item.name }), fontWeight = FontWeight.Bold)
             SectionTitle(stringResource(R.string.amount_eaten), Modifier.padding(top = 8.dp))
+            // The saved unit shows in the app's language and stays as it was saved until the person types another one.
+            val shownUnit = LocalResources.current.shownUnit(item.unit)
             FieldPair(
                 { Field(edit.quantity, { onChange(edit.copy(quantity = it)) }, stringResource(R.string.manual_amount), "itemQuantity", it, enabled, Decimal) },
-                { Field(edit.unit, { onChange(edit.copy(unit = it)) }, stringResource(R.string.manual_unit), "itemUnit", it, enabled, KeyboardOptions(imeAction = ImeAction.Next)) },
+                { Field(if (edit.unit == item.unit) shownUnit else edit.unit, { onChange(edit.copy(unit = if (it == shownUnit) item.unit else it)) }, stringResource(R.string.manual_unit), "itemUnit", it, enabled, KeyboardOptions(imeAction = ImeAction.Next)) },
             )
             PortionChips(item.quantity, number(edit.quantity)) { onChange(edit.copy(quantity = it.plain())) }
             if (plan != null) CountsAs(edit, plan, enabled) { onChange(edit.copy(groups = it)) }
@@ -262,7 +267,7 @@ private fun Field(
     value, onChange, modifier.testTag(tag), enabled = enabled, singleLine = true, label = { Text(label) },
     // iOS shows "Unknown" in a blank row; an outlined field hides its placeholder under the label until focused.
     supportingText = hint?.let { { Text(it) } },
-    textStyle = MaterialTheme.typography.bodyLarge.tabular(), keyboardOptions = keyboard,
+    textStyle = typedTextStyle().tabular(), keyboardOptions = keyboard,
 )
 
 /** Which portion groups this food counts in, for a person whose list differs from Pip's. */
@@ -318,7 +323,7 @@ private fun PortionChips(original: Double, current: Double?, onPick: (Double) ->
                 contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.signed_figure, title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

@@ -77,6 +77,11 @@ Android keeps its own copy of the text in one file per language, `android/app/sr
 - **Stored values stay English.** Show them through a mapping, as `Resources.shownUnit` does for food units.
 - **`python3 scripts/ci/android_strings.py`** runs in CI. It fails on English text left in Kotlin and on a language that
   misses a string, a plural form or a placeholder. Mark text nobody sees `// not shown: why`.
+- **Direction:** layouts mirror by themselves; use `start`/`end`, and `absoluteOffset` for what follows a finger. Charts draw
+  on a `Canvas`, which never mirrors. Food names, chat text and other written text use `TextStyle.directedBy(text)`, and
+  fields people write in use `typedTextStyle()`. Put a figure with a sign ("~1,360", "2×") through `R.string.signed_figure`.
+- **To add a language:** its complete `values-*` folder, its line in `res/xml/locales_config.xml`, its diary words in
+  `CoachReplyCheck`, and its column in the [list for a native reader](../languages/android-review.md).
 
 ## Direction
 

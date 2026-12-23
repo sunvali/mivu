@@ -23,7 +23,6 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
-import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -100,7 +99,7 @@ class DiaryViewModel(
     private val profileID: UUID,
     val sampleMode: Boolean,
     private val calendarToday: (ZoneId) -> LocalDate = { LocalDate.now(it) },
-    val firstDay: DayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek,
+    val firstDay: DayOfWeek = WeekFields.of(repository.context.resources.locale).firstDayOfWeek,
 ) : ViewModel() {
     private val resources get() = repository.context.resources
     private val selection = MutableStateFlow<LocalDate?>(null)

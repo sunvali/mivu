@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -43,6 +44,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
@@ -348,10 +350,10 @@ private fun lifetime(pose: CompanionPose) = when (pose) {
     else -> MivuMotion.progressEntrance
 }
 
-/** Pip stands on the right, mirrored to face the verdict and the bars (the rig itself only faces right). Decorative. */
+/** Pip stands at the end, facing the verdict and the bars: the rig itself only faces right. Decorative. */
 @Composable
 private fun ProgressPip(pip: ProgressPipState, size: Dp) {
-    val mirror = Modifier.graphicsLayer { scaleX = -1f }
+    val mirror = if (LocalLayoutDirection.current == LayoutDirection.Ltr) Modifier.graphicsLayer { scaleX = -1f } else Modifier
     Box(Modifier.size(size * (399.8f / 455.5f), size), contentAlignment = Alignment.Center) {
         if (pip.runtime != null && pip.output != null) PipCompanion(pip.output, CompanionSurface.Today, size, pip.runtime, { pip.onTouch() }, mirror)
         else Image(painterResource(R.drawable.pip_preview), contentDescription = null, mirror.size(size))

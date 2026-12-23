@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.yakov103.mivu.locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,7 +54,7 @@ class CoachVoiceInput(
         _phase.value = Phase.Preparing
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, context.resources.locale.toLanguageTag())
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         try {
             release = listen(intent, listener)
@@ -127,7 +128,7 @@ class CoachVoiceInput(
         }
 
         // The default recognizer on every phone (it may use the network, as iOS allows); the on-device one is API 33
-        // and fails without an offline en-US pack.
+        // and fails without an offline pack of the language.
         private fun platform(context: Context, intent: Intent, listener: RecognitionListener): () -> Unit {
             val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
             return begin({ recognizer.setRecognitionListener(listener); recognizer.startListening(intent) }, recognizer::destroy)

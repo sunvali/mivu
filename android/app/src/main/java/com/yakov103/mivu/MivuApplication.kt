@@ -2,6 +2,7 @@ package com.yakov103.mivu
 
 import android.app.Activity
 import android.app.Application
+import android.app.NotificationManager
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.BroadcastReceiver
@@ -9,6 +10,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Bundle
@@ -175,8 +177,28 @@ class MivuApplication : Application() {
         awaitNano()
     }
 
+    private var language = ""
+
+    /** The language can change while Mivu is open: placed widgets and the notification channels follow it. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (getString(R.string.app_language) == language) return
+        language = getString(R.string.app_language)
+        nameChannels()
+        scope.launch(Dispatchers.IO) { CaloriesWidget.update(this@MivuApplication) }
+    }
+
+    /** Names the notification channels that exist in the app's language; a channel is first created with its first notification. */
+    private fun nameChannels() = scope.launch(Dispatchers.IO) {
+        val manager = getSystemService(NotificationManager::class.java)
+        for ((id, name) in mapOf(MorningReminder.CHANNEL to R.string.morning_check_in, CoachReplyNotification.CHANNEL to R.string.coach_replies_channel))
+            manager.getNotificationChannel(id)?.let { it.name = getString(name); manager.createNotificationChannel(it) }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        language = getString(R.string.app_language)
+        nameChannels() // the language may have changed while Mivu was closed
         DayCutoff.load(DiaryRepository.preferences(this))
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) { startedActivities++ }

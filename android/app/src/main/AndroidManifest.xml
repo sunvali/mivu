@@ -37,6 +37,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="Mivu"
+        android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Mivu">
@@ -137,13 +138,14 @@
             </intent-filter>
         </receiver>
         <!-- The Calories home-screen widget; the system delivers its updates, and the booked redraw targets it by class.
-             Pip's day follows the phone's clock, so a new time or zone redraws both widgets. -->
+             Pip's day follows the phone's clock, so a new time or zone redraws both widgets, as does a new language. -->
         <receiver
             android:name=".widget.CaloriesWidgetProvider"
             android:exported="false"
             android:label="@string/widget_calories_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>

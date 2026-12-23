@@ -71,7 +71,9 @@ internal fun DaySettings() {
         val time = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute) }
         SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(time.time)
     }
-    val hourLabel = { hour: Int -> clock(hour, 0, if (is24Hour) "HH" else "ha") }
+    // Where the hour is a bare "4", its minutes make it read as a time.
+    val hourSkeleton = (if (is24Hour) "HH" else "ha").let { if (DateFormat.getBestDateTimePattern(locale, it).length == 1) "Hm" else it } // not shown: patterns
+    val hourLabel = { hour: Int -> clock(hour, 0, hourSkeleton) }
 
     fun setReminder(on: Boolean) {
         if (on) denied = !NotificationManagerCompat.from(context).areNotificationsEnabled()

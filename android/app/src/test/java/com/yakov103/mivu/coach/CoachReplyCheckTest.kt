@@ -58,7 +58,7 @@ class CoachReplyCheckTest {
         // The comparison shape the rules teach passes; the same numbers in one sentence do not.
         assertTrue(general("The salad is about 300 kcal. That fits the 500 left today.", source))
         assertFalse(general("The salad, about 300 kcal, fits the 500 you have left.", source))
-        // shortcut: only English has a diary word list on Android, so any other language grounds every number.
+        // shortcut: only the shipped languages have a diary word list, so any other grounds every number.
         assertFalse(general("Aujourd'hui une pomme contient environ ~95 kcal.", source))
     }
 
@@ -70,6 +70,19 @@ class CoachReplyCheckTest {
         assertFalse(general("Per oggi hai ~3000 kcal in totale.", source))
         assertFalse(general("In der Schale sind ca. ~3000 kcal, \u00fcber den Tag.", source))
         assertTrue(general("Plain Greek yogurt has about 10 g protein per 100 g.", source))
+    }
+
+    @Test fun hedgedGeneralFactsPassInEveryShippedLanguage() {
+        for (fact in listOf("בפרוסת פיצה יש ~285 קק״ל.", "ב-Greek yogurt יש ~10 גרם חלבון.", "Una manzana mediana tiene aproximadamente 95 kcal.",
+            "El pollo a la plancha suele tener alrededor de 165 kcal.", "В яблоке примерно 95 ккал.", "Обычно в йогурте около 10 г белка.")) assertTrue(fact, general(fact, "{}"))
+        for (diary in listOf("נשארו לך ~600 קק״ל היום.", "אכלת ~1800 קק״ל.", "Hoy llevas ~1800 kcal y te quedan ~200.", "Has comido aproximadamente 1800 kcal, pero el día es largo.",
+            "Tienes aproximadamente 600 kcal y el margen es muy bueno.", "Сегодня у тебя осталось ~600 ккал.", "Вы набрали около 2000 ккал.", "Это примерно 300. ТВОЯ НОРМА ~2100 ккал."))
+            assertFalse(diary, general(diary, "{}"))
+        // An English sentence about the diary is caught inside another language too.
+        assertFalse(general("זה בסדר גמור ונשמע טעים מאוד. You have ~600 left.", "{}"))
+        // Neighbours of the shipped languages ground every number.
+        for (other in listOf("Hoje você comeu aproximadamente 1800 kcal.", "Oggi il pollo tiene ~300 kcal.", "Днес остават около 600 ккал.", "Сьогодні ~600 ккал.", "اليوم ~600 سعرة."))
+            assertFalse(other, general(other, "{}"))
     }
 
     @Test fun savedTurnsStayStrictEvenWithGeneralFacts() {

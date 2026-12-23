@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.coach
 
+import androidx.compose.foundation.layout.Box
 import com.yakov103.mivu.locale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.foundation.background
@@ -33,6 +34,7 @@ import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.CoachPick
 import com.yakov103.mivu.diary.Portions
 import com.yakov103.mivu.diary.TrackingPlan
+import com.yakov103.mivu.ui.directedBy
 import com.yakov103.mivu.ui.meal.FoodCheckMark
 import com.yakov103.mivu.ui.meal.LocalPortions
 import com.yakov103.mivu.ui.meal.PortionPills
@@ -88,13 +90,13 @@ private fun PickCard(pick: CoachPick, plan: TrackingPlan?, onHad: ((String) -> U
         Column(Modifier.fillMaxWidth().testTag("coachPick").clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val energyText = @Composable { Text(energy, style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.primary) }
             if (isLargeText()) {
-                Text(pick.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(pick.name, style = MaterialTheme.typography.bodyLarge.directedBy(pick.name), fontWeight = FontWeight.SemiBold)
                 energyText()
             } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(pick.name, Modifier.weight(1f).alignByBaseline(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Box(Modifier.weight(1f).alignByBaseline()) { Text(pick.name, style = MaterialTheme.typography.bodyLarge.directedBy(pick.name), fontWeight = FontWeight.SemiBold) }
                 Row(Modifier.alignByBaseline()) { energyText() }
             }
-            Text(pick.reason, style = MaterialTheme.typography.bodyMedium, color = secondary)
+            Text(pick.reason, style = MaterialTheme.typography.bodyMedium.directedBy(pick.reason), color = secondary)
             if (plan != null) PortionPills(counts, Modifier.padding(top = 2.dp))
             else if (macros != null) Text(macros, style = MaterialTheme.typography.bodySmall.tabular(), color = secondary)
             marks.forEach { FoodCheckMark(it) }

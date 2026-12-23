@@ -26,7 +26,7 @@ import java.util.UUID
 object CoachReplyNotification {
     const val TURN = "coachTurnID"
     const val ASKED = "coachNotificationsAsked"
-    private const val CHANNEL = "coach"
+    internal const val CHANNEL = "coach"
 
     /** Null while the turn is still running, and for turns that saved a meal: the meal notification covers those. */
     fun text(resources: Resources, turn: CoachTurn): Pair<String, String>? {

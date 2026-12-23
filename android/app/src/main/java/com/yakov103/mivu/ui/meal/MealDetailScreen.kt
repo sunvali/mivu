@@ -113,12 +113,14 @@ import com.yakov103.mivu.locale
 import com.yakov103.mivu.ui.coach.AskPip
 import com.yakov103.mivu.ui.diary.NutritionSummary
 import com.yakov103.mivu.ui.diary.fixed
+import com.yakov103.mivu.ui.directedBy
 import com.yakov103.mivu.ui.settings.PlanCopy
 import com.yakov103.mivu.ui.settings.PlanLearnMore
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.LocalDeviceZone
 import com.yakov103.mivu.ui.today.WhiteCard
 import com.yakov103.mivu.ui.today.color
+import com.yakov103.mivu.ui.today.isLargeText
 import com.yakov103.mivu.ui.today.mealTime
 import com.yakov103.mivu.ui.today.mealTitle
 import com.yakov103.mivu.ui.today.state
@@ -435,7 +437,7 @@ private fun Summary(meal: DiaryMeal, day: TrackingDay?, plan: TrackingPlan?, sam
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     WhiteCard(modifier) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(mealTitle(resources, meal), Modifier.semantics { heading(); contentDescription = mealTitle(resources, meal, spoken = true) }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(mealTitle(resources, meal), Modifier.semantics { heading(); contentDescription = mealTitle(resources, meal, spoken = true) }, style = MaterialTheme.typography.headlineSmall.directedBy(mealTitle(resources, meal)), fontWeight = FontWeight.Bold)
             if (meal.timePrecision == MealTimePrecision.dateOnly) {
                 Text(day?.localDate?.let { LocalDate.parse(it).format(pattern("EEEdMMMy", resources.locale)) } ?: stringResource(R.string.meal_historical),
                     style = MaterialTheme.typography.bodyMedium, color = secondary)
@@ -630,7 +632,30 @@ private fun FoodRow(item: FoodItem, counts: Map<FoodGroup, String>?, canDelete: 
         },
     ) {
         val secondary = MaterialTheme.colorScheme.onSurfaceVariant
-        Row(
+        val text = @Composable { m: Modifier ->
+            Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(item.displayName(resources), style = MaterialTheme.typography.bodyLarge.directedBy(item.displayName(resources)), fontWeight = FontWeight.SemiBold)
+                val details = listOfNotNull(
+                    item.portion(resources),
+                    resources.getString(R.string.estimated_nutrition).takeIf { item.provenance == NutritionProvenance.estimate },
+                    resources.getString(R.string.food_uncertain).takeIf { item.uncertain },
+                )
+                Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium.tabular(), color = secondary)
+                PortionPills(counts, Modifier.padding(top = 4.dp))
+            }
+        }
+        val actions = @Composable {
+            Text(item.kcalText(resources), style = MaterialTheme.typography.titleMedium.tabular(), fontWeight = FontWeight.Medium)
+            FilledTonalIconButton(onAskPip, Modifier.size(48.dp).testTag("askPipFood"),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MivuTheme.colors.summarySurface,
+                    contentColor = MaterialTheme.colorScheme.primary)) {
+                Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = stringResource(R.string.meal_ask_pip_about, item.name))
+            }
+            if (canRemove) IconButton(onDelete, Modifier.size(48.dp).testTag("deleteFoodRow")) {
+                Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.profiles_delete_named, item.name), tint = MaterialTheme.colorScheme.error)
+            }
+        }
+        val row =
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).heightIn(min = 64.dp)
                 .clickable(onClickLabel = editLabel, onClick = onEdit)
                 .semantics {
@@ -641,29 +666,14 @@ private fun FoodRow(item: FoodItem, counts: Map<FoodGroup, String>?, canDelete: 
                     )
                 }
                 .testTag("editItem")
-                .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(item.displayName(resources), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                val details = listOfNotNull(
-                    item.portion(resources),
-                    resources.getString(R.string.estimated_nutrition).takeIf { item.provenance == NutritionProvenance.estimate },
-                    resources.getString(R.string.food_uncertain).takeIf { item.uncertain },
-                )
-                Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium.tabular(), color = secondary)
-                PortionPills(counts, Modifier.padding(top = 4.dp))
-            }
-            Text(item.kcalText(resources), style = MaterialTheme.typography.titleMedium.tabular(), fontWeight = FontWeight.Medium)
-            FilledTonalIconButton(onAskPip, Modifier.size(48.dp).testTag("askPipFood"),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MivuTheme.colors.summarySurface,
-                    contentColor = MaterialTheme.colorScheme.primary)) {
-                Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = stringResource(R.string.meal_ask_pip_about, item.name))
-            }
-            if (canRemove) IconButton(onDelete, Modifier.size(48.dp).testTag("deleteFoodRow")) {
-                Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.profiles_delete_named, item.name), tint = MaterialTheme.colorScheme.error)
-            }
+                .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)
+        // At large text the calories and buttons would leave the food's name a few letters a line.
+        if (isLargeText()) Column(row, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            text(Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp, Alignment.End), Alignment.CenterVertically) { actions() }
+        } else Row(row, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            text(Modifier.weight(1f))
+            actions()
         }
     }
 }

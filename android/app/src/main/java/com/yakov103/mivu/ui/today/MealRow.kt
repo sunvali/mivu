@@ -51,6 +51,7 @@ import com.yakov103.mivu.diary.NutritionProvenance
 import com.yakov103.mivu.diary.SubmissionState
 import com.yakov103.mivu.diary.Portions
 import com.yakov103.mivu.diary.nutritionTotals
+import com.yakov103.mivu.ui.directedBy
 import com.yakov103.mivu.ui.meal.LocalPortions
 import com.yakov103.mivu.ui.meal.portionLine
 import com.yakov103.mivu.ui.theme.MivuTheme
@@ -154,7 +155,7 @@ fun MealRow(meal: DiaryMeal, loadPhoto: suspend (mealID: UUID, photoID: UUID) ->
     val text = @Composable { m: Modifier ->
         Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(mealTitle(resources, meal), Modifier.weight(1f, fill = false).semantics { contentDescription = mealTitle(resources, meal, spoken = true) }, style = MaterialTheme.typography.bodyLarge,
+                Text(mealTitle(resources, meal), Modifier.weight(1f, fill = false).semantics { contentDescription = mealTitle(resources, meal, spoken = true) }, style = MaterialTheme.typography.bodyLarge.directedBy(mealTitle(resources, meal)),
                     fontWeight = FontWeight.SemiBold, maxLines = if (large) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
                 if (needsReview) Box(Modifier.size(8.dp).background(MivuTheme.colors.warning, CircleShape))
             }

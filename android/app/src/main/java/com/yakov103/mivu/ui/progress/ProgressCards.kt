@@ -288,7 +288,7 @@ internal fun BurnCard(snapshot: ProgressSnapshot) {
             is BurnProgress.Estimate -> {
                 val e = burn.estimate
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("~" + number(resources, e.kcalPerDay), style = MaterialTheme.typography.displaySmall.tabular(), fontWeight = FontWeight.SemiBold, color = success)
+                    Text(resources.getString(R.string.signed_figure, "~" + number(resources, e.kcalPerDay)), style = MaterialTheme.typography.displaySmall.tabular(), fontWeight = FontWeight.SemiBold, color = success)
                     Text(stringResource(R.string.kcal_a_day), Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // Band runs 100–400 kcal; wider uncertainty draws a wider band.

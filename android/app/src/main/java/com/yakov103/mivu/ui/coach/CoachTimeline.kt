@@ -1,5 +1,7 @@
 package com.yakov103.mivu.ui.coach
 
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalResources
 import android.animation.ValueAnimator
@@ -14,7 +16,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -38,6 +40,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.unit.IntOffset
+import com.yakov103.mivu.ui.directedBy
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -173,7 +176,7 @@ fun CoachExchangeRow(
                     val text = coachReplyText(reply)
                     var reporting by rememberSaveable { mutableStateOf(false) }
                     MessageActions(text.text, { actions.reply(turn, true) }, onReport = { reporting = true }) {
-                        Text(text, it, style = MaterialTheme.typography.bodyLarge)
+                        Text(text, it, style = MaterialTheme.typography.bodyLarge.directedBy(text))
                     }
                     if (reporting) ReportReplyDialog(turn.id, text.text) { reporting = false }
                 }
@@ -224,12 +227,12 @@ private fun replyParts(text: String, hasOptions: Boolean): Pair<String, String?>
 @Composable
 private fun OptionAnswers(turn: CoachTurn, question: String?, options: List<String>, isLatest: Boolean, actions: CoachRowActions) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        question?.let { Text(coachReplyText(it), Modifier.semantics { heading() }.testTag("coachOptionQuestion"), style = MaterialTheme.typography.titleSmall) }
+        question?.let { Text(coachReplyText(it), Modifier.semantics { heading() }.testTag("coachOptionQuestion"), style = MaterialTheme.typography.titleSmall.directedBy(it)) }
         if (!isLatest) return@Column
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { option ->
                 AssistChip(onClick = { actions.answer(CoachReply.Target.Message(turn.id, true), option, turn.assistantText.orEmpty()) },
-                    label = { Text(option) },
+                    label = { Text(option, style = LocalTextStyle.current.directedBy(option)) },
                     modifier = Modifier.heightIn(min = 48.dp).testTag("coachOptionChip"))
             }
         }
@@ -281,10 +284,10 @@ private fun SwipeToReply(onReply: () -> Unit, modifier: Modifier, content: @Comp
         }
     }) {
         Icon(painterResource(R.drawable.ic_reply), null, Modifier
-            .offset { IntOffset(16.dp.roundToPx(), (arrowY - 12.dp.toPx()).roundToInt()) }
+            .align(AbsoluteAlignment.TopLeft).absoluteOffset { IntOffset(16.dp.roundToPx(), (arrowY - 12.dp.toPx()).roundToInt()) }
             .graphicsLayer { alpha = (offset.value / REPLY_THRESHOLD.toPx()).coerceIn(0f, 1f) },
             tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        content(Modifier.offset { IntOffset(offset.value.roundToInt(), 0) })
+        content(Modifier.absoluteOffset { IntOffset(offset.value.roundToInt(), 0) })
     }
 }
 
@@ -343,7 +346,7 @@ private fun InputBubble(turn: CoachTurn, loadPhoto: suspend (UUID, UUID) -> Byte
                             turn.photoIDs.forEach { id -> CoachPhoto(id, 120.dp) { loadPhoto(turn.id, id) } }
                         }
                     }
-                    if (turn.text.isNotEmpty()) Text(turn.text, style = MaterialTheme.typography.bodyLarge)
+                    if (turn.text.isNotEmpty()) Text(turn.text, style = MaterialTheme.typography.bodyLarge.directedBy(turn.text))
                 }
             }
         }
