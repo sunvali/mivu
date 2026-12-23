@@ -117,8 +117,6 @@ class CoachRowActions(
     val chooseDay: (UUID, Boolean) -> Unit,
     val answer: (com.yakov103.mivu.diary.CoachReply.Target, String, String) -> Unit,
     val finishRest: (UUID) -> Unit,
-    val seeToday: () -> Unit,
-    val seeProgress: () -> Unit,
     val turnPhoto: suspend (UUID, UUID) -> ByteArray?,
     val mealPhoto: suspend (UUID, UUID) -> ByteArray?,
     /** Quotes the person's message, or Pip's reply when true, in the composer. */
@@ -190,18 +188,6 @@ fun CoachExchangeRow(
                 // iOS turnActions: one link per handoff destination, in CoachDestination order.
                 LINKS.filterKeys { d -> exchange.receipts.any { it.destination == d } }.forEach { (destination, title) ->
                     TextButton({ actions.openDestination(destination) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(title)) }
-                }
-                if (isLatest) {
-                    val followUps = CoachReplyLines.followUps(turn)
-                    if (followUps.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        followUps.forEach { followUp ->
-                            val today = followUp == CoachReplyLines.FollowUp.today
-                            AssistChip(onClick = if (today) actions.seeToday else actions.seeProgress,
-                                label = { Text(if (today) "See today" else "See progress") },
-                                leadingIcon = { Icon(painterResource(if (today) R.drawable.ic_today else R.drawable.ic_progress), null,
-                                    Modifier.size(AssistChipDefaults.IconSize)) })
-                        }
-                    }
                 }
                 if (turn.incomplete == true) {
                     Text("Couldn't finish the rest", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

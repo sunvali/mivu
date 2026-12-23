@@ -122,7 +122,7 @@ class CoachScreenTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale ?: density.fontScale)) {
-                MivuTheme { CoachScreen(model, onOpenMeal = { opened = it }, onSeeToday = {}, onSeeProgress = {}, onOpenWorkout = { workout = it },
+                MivuTheme { CoachScreen(model, onOpenMeal = { opened = it }, onSeeToday = {}, onOpenWorkout = { workout = it },
                     onOpenDestination = { destinations += it.name },
                     onReportProblem = { reported += it }) }
             }

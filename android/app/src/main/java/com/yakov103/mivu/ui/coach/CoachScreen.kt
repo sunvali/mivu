@@ -87,7 +87,6 @@ fun CoachScreen(
     model: CoachViewModel,
     onOpenMeal: (UUID) -> Unit,
     onSeeToday: () -> Unit,
-    onSeeProgress: () -> Unit,
     /** Focus the field once, as after "Log with Pip" or an Ask Pip quote; [onFocusConsumed] clears the request. */
     focusRequested: Boolean = false,
     onFocusConsumed: () -> Unit = {},
@@ -106,6 +105,9 @@ fun CoachScreen(
     onOpenWorkout: (UUID) -> Unit = {},
     /** "Report this problem" after a failed turn: opens the feedback form with the turn's state. */
     onReportProblem: (CoachTurnState) -> Unit = {},
+    /** The model notice above the composer. */
+    onUndoModel: () -> Unit = {},
+    onDismissModelNotice: () -> Unit = {},
 ) {
     val state by model.timeline.collectAsStateWithLifecycle()
     val activity by model.activity.collectAsStateWithLifecycle()
@@ -117,14 +119,16 @@ fun CoachScreen(
     val scope = rememberCoroutineScope()
     val rows = state.exchanges.asReversed()
     val focusRequester = remember { FocusRequester() }
+    val tip = rememberReplyTip()
+    val morning = checkIn?.state?.collectAsStateWithLifecycle()?.value?.morning
     // A failed weigh-in save from the bubble, as Today's snackbar.
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(checkIn) { checkIn?.messages?.collect { snackbar.showSnackbar(it, withDismissAction = true) } }
-    val actions = remember(model, onOpenMeal, onSeeToday, onSeeProgress, onOpenDestination, onOpenWorkout, onReportProblem) {
+    val actions = remember(model, onOpenMeal, onOpenDestination, onOpenWorkout, onReportProblem, tip) {
         CoachRowActions(model::undo, onOpenMeal, { model.retry(it) }, { id, previous -> model.chooseDay(id, previous) }, model::answer,
-            model::finishRest, onSeeToday, onSeeProgress, model::turnPhoto, model::mealPhoto,
+            model::finishRest, model::turnPhoto, model::mealPhoto,
             // As iOS reply(to:), typing follows the quote.
-            reply = { turn, fromPip -> model.replyTo(turn, fromPip); focusRequester.requestFocus() },
+            reply = { turn, fromPip -> model.replyTo(turn, fromPip); tip.replied(); focusRequester.requestFocus() },
             openQuote = { reply -> openQuote(reply, model, onOpenMeal, onOpenWorkout) },
             openDestination = onOpenDestination,
             reportProblem = onReportProblem,
@@ -210,13 +214,14 @@ fun CoachScreen(
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = composerHeight).padding(horizontal = 16.dp))
         }
         // Failures show in Pip's bubble; his day chip opens Today. imePadding keeps the keyboard inside the reported height.
-        CoachComposer(model, showStarters = state.loaded && state.error == null && rows.isEmpty(), focusRequester,
+        CoachComposer(model, focusRequester,
             onOpenCamera = onOpenCamera, hasCamera = hasCamera,
             // Measured outside imePadding, so the reported height includes the keyboard.
             modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { composerHeight = with(density) { it.height.toDp() } }.imePadding(),
             connection = connection, onAgree = onAgree, onConnect = onConnect, onSeeToday = onSeeToday, onReportProblem = onReportProblem,
             notice = checkIn?.state?.collectAsStateWithLifecycle()?.value?.notice, onOfferTapped = { checkIn?.markPipOfferTapped() },
-            bubble = checkIn?.let { today -> { WeighInBubble(today) { model.updateText("My weight this morning is "); focusRequester.requestFocus() } } })
+            onUndoModel = onUndoModel, onDismissModelNotice = onDismissModelNotice, tip = tip,
+            bubble = checkIn?.takeIf { morning != null }?.let { today -> { WeighInBubble(today) { model.updateText("My weight this morning is "); focusRequester.requestFocus() } } })
     }
 }
 

@@ -251,6 +251,10 @@ class CoachViewModel(
 
     /** The active day's intake chip, read after every diary change; null without an active day. */
     val coachDay: StateFlow<CoachDay?> = _coachDay.asStateFlow()
+    private val _promptDiary = MutableStateFlow<QuickPromptDiary?>(null)
+
+    /** What the quick prompts read from the diary, after every change; null until the first read. */
+    val promptDiary: StateFlow<QuickPromptDiary?> = _promptDiary.asStateFlow()
     // shortcut: the photo wording only knows this model's last send; a retried or relaunched turn reads "Counting that up…".
     private var sentWithPhotos = false
     private var photoTurn: UUID? = null
@@ -300,6 +304,9 @@ class CoachViewModel(
         draft?.let(::prefill)
         return started
     }
+
+    /** A re-log chip: the foods to send, quoting the saved meal so Coach copies it exactly. */
+    fun relog(text: String, meal: CoachReply) { if (!_sending.value) store(_draft.value.copy(text = text.take(MAX_TEXT), reply = meal)) }
 
     fun cancelReply() { if (!_sending.value) store(_draft.value.copy(reply = null)) }
 
@@ -677,6 +684,8 @@ class CoachViewModel(
     }
 
     private suspend fun readCoachDay() {
+        // A failed read only costs the chips.
+        _promptDiary.value = try { read { quickPromptDiary() } } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
         _coachDay.value = try {
             read { coachDay() }
         } catch (e: CancellationException) {

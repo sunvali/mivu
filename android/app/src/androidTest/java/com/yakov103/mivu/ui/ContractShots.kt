@@ -50,6 +50,7 @@ import com.yakov103.mivu.analysis.AvailableModel
 import com.yakov103.mivu.coach.CoachWrite
 import com.yakov103.mivu.connection.AccountState
 import com.yakov103.mivu.connection.ConnectionState
+import com.yakov103.mivu.connection.ModelNotice
 import com.yakov103.mivu.diary.CoachCaptureContext
 import com.yakov103.mivu.diary.CoachClarification
 import com.yakov103.mivu.diary.CoachQuestion
@@ -197,10 +198,10 @@ class ContractShots {
         return mealID
     }
 
-    private fun coach(dark: Boolean = false, scale: Float = 1f): CoachViewModel {
+    private fun coach(dark: Boolean = false, scale: Float = 1f, connection: ConnectionState = connected): CoachViewModel {
         val model = CoachViewModel(repository, profileID, drain = {}, connected = MutableStateFlow(true), activity = MutableStateFlow(null), saved = SavedStateHandle(),
             prepare = { com.yakov103.mivu.ui.composer.preparePhoto(context.contentResolver, it, File(context.cacheDir, "coach-shots")) })
-        host(dark, scale) { CoachScreen(model, onOpenMeal = {}, onSeeToday = {}, onSeeProgress = {}, connection = connected) }
+        host(dark, scale) { CoachScreen(model, onOpenMeal = {}, onSeeToday = {}, connection = connection) }
         compose.waitUntil(10_000) { model.timeline.value.loaded }
         return model
     }
@@ -225,6 +226,29 @@ class ContractShots {
     @Test fun tilesLight() = tiles(false, 1f, "photo-tiles-light")
     @Test fun tilesDark() = tiles(true, 1f, "photo-tiles-dark")
     @Test fun tilesFont2() = tiles(false, 2f, "photo-tiles-font2")
+
+    // ---- 0b. quick prompts, the reply tip and the model notice
+    private fun prompts(dark: Boolean, scale: Float, name: String) {
+        logFood("Oatmeal with banana", now.minus(3, ChronoUnit.HOURS), "Oatmeal with banana", food("Oatmeal", 310.0))
+        coach(dark, scale); waitForTag("coachQuickPrompts"); shot(name)
+    }
+    @Test fun promptsLight() = prompts(false, 1f, "prompts-light")
+    @Test fun promptsDark() = prompts(true, 1f, "prompts-dark")
+    @Test fun promptsFont2() = prompts(false, 2f, "prompts-font2")
+    @Test fun promptsEmptyDay() { coach(); waitForTag("coachQuickPrompts"); shot("prompts-empty-day") }
+    @Test fun promptsCollapsed() {
+        coach(); waitForTag("coachSuggestionsToggle")
+        compose.onNodeWithTag("coachSuggestionsToggle").performClick(); Thread.sleep(500); shot("prompts-collapsed")
+        compose.onNodeWithTag("coachSuggestionsToggle").performClick()
+    }
+    private fun notice(kind: ModelNotice.Kind, dark: Boolean, scale: Float, name: String) {
+        coach(dark, scale, connected.copy(modelNotice = ModelNotice(kind, "GPT-6.1 Sol", "GPT-6.2 Sol", "sol".takeIf { kind != ModelNotice.Kind.Reanswering })))
+        waitForTag("modelNotice"); shot(name)
+    }
+    @Test fun noticeChanged() = notice(ModelNotice.Kind.Changed, false, 1f, "notice-changed-light")
+    @Test fun noticeUpgradedDark() = notice(ModelNotice.Kind.Upgraded, true, 1f, "notice-upgraded-dark")
+    @Test fun noticeUpgradedFont2() = notice(ModelNotice.Kind.Upgraded, false, 2f, "notice-upgraded-font2")
+    @Test fun noticeReanswering() = notice(ModelNotice.Kind.Reanswering, false, 1f, "notice-reanswering-light")
 
     // ---- 1. option chips
     private fun seedOptionQuestion() {

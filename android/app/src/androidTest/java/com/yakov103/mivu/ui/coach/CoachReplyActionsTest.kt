@@ -104,7 +104,7 @@ class CoachReplyActionsTest {
     private fun launch() {
         model = CoachViewModel(repository, profileID, drain = {}, connected = MutableStateFlow(false),
             activity = MutableStateFlow<Pair<UUID, CoachActivity>?>(null), saved = SavedStateHandle())
-        compose.setContent { MivuTheme { CoachScreen(model, onOpenMeal = {}, onSeeToday = {}, onSeeProgress = {}) } }
+        compose.setContent { MivuTheme { CoachScreen(model, onOpenMeal = {}, onSeeToday = {}) } }
         compose.waitUntil(10_000) { model.timeline.value.loaded }
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("Saved — about 430 kcal.")).fetchSemanticsNodes().isNotEmpty() }
     }

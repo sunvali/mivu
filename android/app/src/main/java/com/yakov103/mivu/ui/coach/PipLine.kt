@@ -1,5 +1,7 @@
 package com.yakov103.mivu.ui.coach
 
+import androidx.annotation.StringRes
+import com.yakov103.mivu.R
 import com.yakov103.mivu.coach.CoachReplyLines
 import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DayCompleteness
@@ -14,13 +16,18 @@ import java.util.Locale
 /** What Pip says beside the Coach composer (iOS `PipLine`). Pure, so the copy is pinned by tests rather than by the view. */
 sealed interface PipLine {
     data class Say(val text: String) : PipLine
+    /** A greeting or tip from the string resources. */
+    data class Mood(@StringRes val text: Int) : PipLine
     data class Working(val text: String) : PipLine
     data class Problem(val text: String, val detail: String?, val canRetry: Boolean) : PipLine
     data object Connect : PipLine
 
     companion object {
+        val replyTip = Mood(R.string.pip_reply_tip)
+
         fun current(hour: Int, mealsLogged: Boolean, typing: Boolean, connected: Boolean, processing: Boolean, withPhotos: Boolean,
                     recovery: Boolean, error: String?, turnState: CoachTurnState?, onDevice: Boolean, nanoMissing: Boolean = false,
+                    chips: Boolean = false, tip: Boolean = false,
                     /** What Pip noticed today: it takes the greeting's place until the first meal. */
                     notice: String? = null): PipLine? {
             if (recovery) return when (turnState) {
@@ -40,7 +47,17 @@ sealed interface PipLine {
                 else -> Connect
             }
             if (typing) return null
+            // The swipe has no visible control, so Pip names it while he has nothing else to say.
+            if (tip) return replyTip
             if (notice != null && !mealsLogged) return Say(notice)
+            // Beside the quick prompts Pip keeps to a short mood line, so the bubble never repeats the chips.
+            if (chips) return Mood(if (mealsLogged) R.string.pip_chips_logged else when (hour) {
+                in 4..10 -> R.string.pip_chips_morning
+                in 11..14 -> R.string.pip_chips_lunch
+                in 15..17 -> R.string.pip_chips_snack
+                in 18..21 -> R.string.pip_chips_dinner
+                else -> R.string.pip_chips_other
+            })
             if (mealsLogged) return Say("Anything else to log?")
             return Say(when (hour) {
                 in 4..10 -> "Morning! What’s for breakfast?"

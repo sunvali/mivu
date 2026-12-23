@@ -4,6 +4,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -93,7 +94,7 @@ fun CoachReceiptCard(
             presentation.committedMacros?.let { macros ->
                 // "Carbs 62 g · Protein 14 g · Fat 13 g", each part in its Today colour.
                 val colors = listOf(MivuTheme.colors.carbs, MivuTheme.colors.protein, MivuTheme.colors.fat)
-                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     macros.split(" · ").forEachIndexed { i, part ->
                         Text(part, style = MaterialTheme.typography.labelMedium.tabular(), fontWeight = FontWeight.Medium, color = colors[i])
                     }

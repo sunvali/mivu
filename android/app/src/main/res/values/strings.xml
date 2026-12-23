@@ -137,6 +137,69 @@
     <string name="coach_photo_attached">Attached photo %1$d</string>
     <string name="coach_photo_retake">Retake photo %1$d</string>
     <string name="coach_photo_remove">Remove photo %1$d</string>
+    <!-- Coach quick prompts: chips above the message box. An ellipsis means the chip fills the box for the person to finish;
+         a question is sent as it reads. Keep titles to about 18 characters. -->
+    <string name="prompt_log_breakfast">Log breakfast…</string>
+    <string name="prompt_log_lunch">Log lunch…</string>
+    <string name="prompt_log_dinner">Log dinner…</string>
+    <string name="prompt_log_snack">Log a snack…</string>
+    <string name="prompt_log_weight">Log weight…</string>
+    <string name="prompt_same_breakfast">Same breakfast</string>
+    <string name="prompt_same_lunch">Same lunch</string>
+    <string name="prompt_same_dinner">Same dinner</string>
+    <string name="prompt_usual_breakfast">Usual breakfast</string>
+    <string name="prompt_usual_lunch">Usual lunch</string>
+    <string name="prompt_usual_dinner">Usual dinner</string>
+    <string name="prompt_smaller_portion">Smaller portion…</string>
+    <string name="prompt_add_drink">Add a drink…</string>
+    <string name="prompt_what_to_eat">What should I eat?</string>
+    <string name="prompt_what_to_order">What to order?</string>
+    <string name="prompt_which_better">Which is better?</string>
+    <string name="prompt_yesterday">How was yesterday?</string>
+    <string name="prompt_calories_left">Calories left?</string>
+    <string name="prompt_balanced">Was it balanced?</string>
+    <string name="prompt_protein">Protein ideas?</string>
+    <string name="prompt_weekly_trend">Weekly trend?</string>
+    <!-- What a chip writes into the message box. A trailing space, kept by the quotes, waits for the person's words. -->
+    <string name="prompt_breakfast_fill">"For breakfast I had "</string>
+    <string name="prompt_lunch_fill">"For lunch I had "</string>
+    <string name="prompt_dinner_fill">"For dinner I had "</string>
+    <string name="prompt_snack_fill">"For a snack I had "</string>
+    <string name="prompt_breakfast_foods">For breakfast I had %1$s</string>
+    <string name="prompt_lunch_foods">For lunch I had %1$s</string>
+    <string name="prompt_dinner_foods">For dinner I had %1$s</string>
+    <string name="prompt_weight_fill">"My weight this morning is "</string>
+    <string name="prompt_breakfast_smaller">"Make breakfast a smaller portion: "</string>
+    <string name="prompt_lunch_smaller">"Make lunch a smaller portion: "</string>
+    <string name="prompt_dinner_smaller">"Make dinner a smaller portion: "</string>
+    <string name="prompt_breakfast_drink">"Add a drink to breakfast: "</string>
+    <string name="prompt_lunch_drink">"Add a drink to lunch: "</string>
+    <string name="prompt_dinner_drink">"Add a drink to dinner: "</string>
+    <string name="prompt_what_to_eat_fill">"What should I eat next? "</string>
+    <string name="prompt_what_to_order_fill">What should I order?</string>
+    <string name="prompt_which_better_fill">"Which is better: "</string>
+    <string name="prompt_relog_quote">%1$s · %2$s kcal</string>
+    <string name="prompt_spoken_calories">%1$s, %2$s calories</string>
+    <!-- TalkBack reads these after "double-tap to". -->
+    <string name="prompt_hint_camera">open the camera</string>
+    <string name="prompt_hint_fill">fill the message</string>
+    <string name="suggestions_show">Show suggestions</string>
+    <string name="suggestions_hide">Hide suggestions</string>
+    <string name="suggestion_hide">Hide this suggestion</string>
+    <string name="suggestions_setting_detail">Quick prompts above the Coach message box.</string>
+    <!-- Pip beside the quick prompts: short, so his bubble never repeats the chips. -->
+    <string name="pip_chips_logged">Anything else?</string>
+    <string name="pip_chips_morning">Morning!</string>
+    <string name="pip_chips_lunch">Lunch time?</string>
+    <string name="pip_chips_snack">Snack time?</string>
+    <string name="pip_chips_dinner">Dinner time?</string>
+    <string name="pip_chips_other">Hi again!</string>
+    <string name="pip_reply_tip">Swipe right to reply.</string>
+    <!-- A model change, above the message box. -->
+    <string name="model_notice_changed">Now using %1$s (was %2$s)</string>
+    <string name="model_notice_reanswering">Switched to %1$s · answering again</string>
+    <string name="undo">Undo</string>
+    <string name="dismiss">Dismiss</string>
     <!-- Meal notification: food names, then calories, then macros. Amounts arrive formatted. -->
     <string name="meal_notification_two">%1$s and %2$s</string>
     <string name="meal_notification_more">%1$s, %2$s and %3$d more</string>
