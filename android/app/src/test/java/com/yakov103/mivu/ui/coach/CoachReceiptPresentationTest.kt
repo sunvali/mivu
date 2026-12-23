@@ -158,6 +158,16 @@ class CoachReceiptPresentationTest {
         val submission = MealSubmission(UUID.randomUUID(), 2, "", emptyList(), true, SubmissionState.awaitingReview)
         val reviewing = saved.meal.copy(submissions = listOf(submission.copy(proposal = AnalysisOutput(1, UUID.randomUUID(), saved.meal.id, submission.id, 2,
             listOf(item.copy(id = UUID.randomUUID()))))))
-        assertEquals("still in the meal until the review is accepted", listOf(mark), row(CoachReceiptTarget.Meal(reviewing, "2026-10-24")).checks)
+        val kept = row(CoachReceiptTarget.Meal(reviewing, "2026-10-24"))
+        assertEquals("still in the meal until the review is accepted", listOf(mark) to false, kept.checks to kept.removed)
+        assertTrue("the row says why it has no mark", row(CoachReceiptTarget.Meal(meal(emptyList()), "2026-10-24")).removed)
+
+        val half = saved.meal.copy(submissions = listOf(submission.copy(proposal = AnalysisOutput(1, UUID.randomUUID(), saved.meal.id, submission.id, 2,
+            listOf(toast.copy(nutrition = NutritionValues(80.0, 14.0), checks = null))))))
+        val neverSaved = saved.meal.copy(items = emptyList(), revision = 0)
+        listOf(CoachReceiptTarget.Meal(half, "2026-10-24") to "a correction not accepted changes nothing",
+            CoachReceiptTarget.Meal(neverSaved, "2026-10-24") to "a meal never saved lost no food").forEach { (target, why) ->
+            assertEquals(why, Triple(listOf(mark), mapOf(FoodGroup.carb to "2"), false), Triple(row(target).checks, counts(target), row(target).removed))
+        }
     }
 }

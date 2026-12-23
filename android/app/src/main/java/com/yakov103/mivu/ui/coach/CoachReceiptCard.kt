@@ -143,10 +143,11 @@ private fun title(receipt: CoachCommittedReceipt) = receipt.items.take(3).joinTo
 @Composable
 private fun Details(presentation: CoachReceiptPresentation) {
     val rows = presentation.itemRows
+    val removed = stringResource(R.string.coach_food_removed)
     // Today's plan only for a card of today's records; an earlier day's card stays in grams.
     val display = LocalPortions.current
     val plan = display.shown.takeIf { presentation.receipt.dayID.let { it != null && it == display.dayID } }
-    val marked = plan != null || rows.any { it.checks.isNotEmpty() }
+    val marked = plan != null || rows.any { it.checks.isNotEmpty() || it.removed }
     var opened by rememberSaveable(presentation.receipt.operationKey) { mutableStateOf(false) }
     val open = opened || marked
     Column(Modifier.animateContentSize()) {
@@ -164,7 +165,7 @@ private fun Details(presentation: CoachReceiptPresentation) {
         if (open) rows.forEach { row ->
             val counts = plan?.let { Portions.counts(row.groups, row.nutrition, it.sizes) }
             val spoken = (listOf(row.name, row.amount, if (row.kcal == "—") "calories unknown" else row.kcal + " calories") + portionTexts(counts) +
-                row.checks.mapNotNull { check -> check.label?.let { stringResource(it) } }).joinToString(", ")
+                row.checks.mapNotNull { check -> check.label?.let { stringResource(it) } } + listOfNotNull(removed.takeIf { row.removed })).joinToString(", ")
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).clearAndSetSemantics { contentDescription = spoken }.testTag("coachReceiptFood"),
                 verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -177,6 +178,7 @@ private fun Details(presentation: CoachReceiptPresentation) {
                 }
                 PortionPills(counts)
                 row.checks.forEach { FoodCheckMark(it) }
+                if (row.removed) Text(removed, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

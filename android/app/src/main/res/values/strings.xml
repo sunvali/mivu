@@ -221,6 +221,7 @@
     <string name="food_check_contains_gluten">Contains gluten</string>
     <string name="food_check_may_contain_gluten">May contain gluten</string>
     <string name="food_check_no_gluten_expected">No gluten expected</string>
+    <string name="coach_food_removed">Removed</string>
     <string name="food_check_open">Show why and let you change it</string>
     <string name="food_check_set_by_you">You marked this yourself.</string>
     <string name="food_check_mark_yourself">Mark it yourself</string>

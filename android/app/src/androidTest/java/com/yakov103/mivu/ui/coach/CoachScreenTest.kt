@@ -65,6 +65,7 @@ import com.yakov103.mivu.diary.applyCoachWrites
 import com.yakov103.mivu.diary.captureCoachSubmission
 import com.yakov103.mivu.diary.coachPage
 import com.yakov103.mivu.diary.failCoachTurn
+import com.yakov103.mivu.diary.deleteItem
 import com.yakov103.mivu.diary.finishCoachTurn
 import com.yakov103.mivu.diary.scaleMeal
 import com.yakov103.mivu.diary.startDay
@@ -251,6 +252,33 @@ class CoachScreenTest {
         compose.waitUntil(10_000) { this.latest().text == "Hummus" }
         assertEquals(CoachReply(CoachReply.Target.Message(latest.id, true), "Saved \u2014 about **300** kcal.\nWhat is \u201chummos\u201d?"), this.latest().submissionManifest?.reply)
         compose.waitUntil(5_000) { drains > 0 }
+    }
+
+    @Test fun aFoodDeletedFromItsMealSaysRemovedOnTheCard() {
+        start()
+        val bread = food().copy(id = UUID.randomUUID(), name = "Synthetic bread", checks = listOf(FoodCheck("gluten", FoodCheck.Level.contains, "Synthetic.")))
+        val t = turn()
+        val mealID = db().applyCoachWrites(t.id, listOf(CoachWrite.Food(today, listOf(food(), bread), null)), at = now).single().mealID!!
+        db().transaction(null) { it.finishCoachTurn(t.id, "Saved.") }
+        launch()
+        fun row(end: String) = compose.onAllNodes(hasContentDescription("Synthetic bread, 1 bowl, 427 calories, $end")).fetchSemanticsNodes().isNotEmpty()
+        compose.waitUntil(10_000) { row("Contains gluten") }
+        val meal = db().read { it.mealWithoutPhotoBytes(mealID) }!!
+        db().deleteItem(mealID, meal.items.first { it.name == bread.name }.id, meal.revision)
+        compose.waitUntil(10_000) { row("Removed") }
+        compose.onNode(hasContentDescription("Synthetic oatmeal, 1 bowl, 427 calories")).assertExists()
+    }
+
+    @Test fun turningOnCeliacWarnsUnderPicksAlreadyOnScreen() {
+        start()
+        val t = turn("What should I order?")
+        db().transaction(null) { it.finishCoachTurn(t.id, "The soup fits best today.", picks = listOf("Synthetic soup", "Synthetic salad").map { name ->
+            CoachPick(name, "Warm and light.", NutritionValues(260.0, 38.0, 16.0, 5.0)) }) }
+        launch()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("coachPickHad").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("coachPicksKitchen").assertCountEquals(0)
+        db().head().profile.let { db().updateProfile(it.withDietTags(listOf("Celiac")), it) }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("coachPicksKitchen").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun picksShowAsEstimatesAndIHadThisAsksCoachToLogOne() {
