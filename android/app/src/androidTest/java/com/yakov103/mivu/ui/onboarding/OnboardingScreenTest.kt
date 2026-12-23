@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
@@ -517,7 +519,8 @@ class OnboardingScreenTest {
         val suggested = TrackingPlan.suggestedBudget(estimate(), TrackingPlan.DEFAULT_SIZES)
         compose.onNodeWithTag("onboardingPortions-carb").performScrollTo().assertTextEquals(fieldText(suggested.carb))
         compose.onNodeWithTag("onboardingPortions-protein").performScrollTo().performTextReplacement("4.5")
-        compose.onNodeWithTag("onboardingDietitianPlan").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        // Not a touch: the keyboard may still be opening, and the page then scrolls back to the field.
+        compose.onNodeWithTag("onboardingDietitianPlan").performScrollTo().assertHeightIsAtLeast(48.dp).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(20_000) { sentPlan }
         val db = repository!!.database(id)
         val goal = db.goal(LocalDate.now(ZoneId.of(db.head().profile.timeZoneID)).toString(), exact = true)!!

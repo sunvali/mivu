@@ -48,9 +48,14 @@ import com.yakov103.mivu.diary.DayCompleteness
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.FoodItem
+import com.yakov103.mivu.diary.GoalRecord
 import com.yakov103.mivu.diary.NutritionProvenance
 import com.yakov103.mivu.diary.NutritionValues
+import com.yakov103.mivu.diary.PortionValues
 import com.yakov103.mivu.diary.TrackingDay
+import com.yakov103.mivu.diary.TrackingPlan
+import com.yakov103.mivu.diary.goal
+import com.yakov103.mivu.diary.setGoals
 import com.yakov103.mivu.ui.MivuApp
 import com.yakov103.mivu.ui.coach.AskPip
 import com.yakov103.mivu.ui.theme.MivuTheme
@@ -58,6 +63,7 @@ import com.yakov103.mivu.ui.today.TodayFixture
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
@@ -159,6 +165,19 @@ class DiaryScreenTest {
         // A skipped day with no meals.
         pill(seeded.today.minusDays(2)).performClick()
         waitForText("No meals recorded for this day.")
+    }
+
+    @Test fun aDayBeforeTheSwitchToPortionsStaysInGrams() {
+        val seeded = launchDiary()
+        val db = repository!!.database(seeded.profileID)
+        val today = seeded.today.toString()
+        val existing = db.goal(today, exact = true)
+        db.setGoals(GoalRecord(existing?.id ?: UUID.randomUUID(), today, ZoneId.systemDefault().id, existing?.revision ?: 0,
+            NutritionValues(1800.0, 90.0, 65.0, 15.0), null, false, TrackingPlan(TrackingPlan.PORTIONS, PortionValues(6.0, 5.0, 3.0))), existing?.revision)
+        waitFor(hasTestTag("portionTiles"))
+        pill(seeded.today.minusDays(1)).performClick()
+        waitForText("Oat porridge")
+        compose.onNodeWithTag("portionTiles").assertDoesNotExist()
     }
 
     @Test fun longPressingAHistoryMealDeletesItAfterConfirmation() {

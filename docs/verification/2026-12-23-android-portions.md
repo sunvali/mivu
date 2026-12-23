@@ -1,6 +1,6 @@
 # Android portions tracking
 
-Port of iOS #202. Product source `82b723ea04ab29534b6a8b584ae83f0b9a5086ed` (on `main` at `ff37790e`), emulator `Mivu_LaneB` (Pixel 8, API 37), debug build, synthetic data only.
+Port of iOS #202. Product source `70f6cc8c485a5f390411d652ba3f698f47a05860` (on `main` at `600fdd92`), emulator `Mivu_LaneB` (Pixel 8, API 37), debug build, synthetic data only.
 
 ## What works
 
@@ -15,14 +15,17 @@ Port of iOS #202. Product source `82b723ea04ab29534b6a8b584ae83f0b9a5086ed` (on 
 
 ## Tests
 
-- Unit, at the product source: `./gradlew :app:testDebugUnitTest`: 564 tests, 0 failed.
-- Lint, at `fdc29c332d8745607ed62e86b2696c589b1dd4d3`: 0 errors.
-- Emulator, at `fdc29c332d8745607ed62e86b2696c589b1dd4d3`, only the classes this change touches: `PortionsFlowTest`, `MealEditorsTest`,
+- Unit, at the product source: `./gradlew :app:testDebugUnitTest`: 569 tests, 0 failed.
+- Lint, at the product source: 0 errors.
+- Emulator, at `fdc29c332d8745607ed62e86b2696c589b1dd4d3` (on `main` at `ff37790e`), only the classes this change touches: `PortionsFlowTest`, `MealEditorsTest`,
   `TodayScreenTest`, `OnboardingScreenTest`, `CoachEngineTest`: 95 run, 93 passed. `theFloorIsStatedWhenAPaceWouldGoUnderIt` and
   `leavingTheTargetsDropsTheAnswerOnItsWay` timed out in the height, weight and birth-year steps, which this change does not touch. Both pass
   alone (2 run, 2 passed). It is the intermittent setup timeout on record since 2026-11-30; its cause is still not known.
-- The product source adds one fix on top (a hidden invalid number no longer blocks saving goals), covered by
-  `GoalEditorValuesTest.switchingNeverLeavesAnUnsavableNumberInAHiddenField`. The emulator classes were not run again for it.
+- A later fix (a hidden invalid number no longer blocks saving goals) is covered by
+  `GoalEditorValuesTest.switchingNeverLeavesAnUnsavableNumberInAHiddenField`.
+- Emulator, at the product source: `PortionsFlowTest` 3/3, `TodayScreenTest` 20/20, `DiaryScreenTest` 14/14. `OnboardingScreenTest.trackInPortionsSuggestsABudgetAndSendsThePlanToPip`
+  first timed out, and once more in 6 runs: the keyboard finished opening after the test had scrolled to the button, the page went back to the
+  field and the touch missed. The test now clicks without a touch and passed 8 times in a row. The app did not change.
 - No full emulator suite was run.
 
 ## Reviews
@@ -30,7 +33,10 @@ Port of iOS #202. Product source `82b723ea04ab29534b6a8b584ae83f0b9a5086ed` (on 
 - UX/UI: the screenshots in `android-portions/` (light, dark, font scale 2.0): ship, nothing blocking. Taken from its suggestions: the "Counts as" chips tell
   TalkBack that several can be picked, and a meal's portions take one row each at large text. Kept as on iOS: the Coach card's gram line stays
   above the portions. The screenshots predate both changes.
-- Senior QA: @@QA@@
+- Senior QA: pass with two bugs. Medium: a hidden invalid number blocked Save; fixed here. Low, kept as on iOS: with a budget that is not a half (1.25), the shown
+  budget is rounded but "over" is not ("8 of 1½, 7 over"). Checked by hand: blank and zero budgets, the suggested budget, going over, rotation,
+  the discard question and a relaunch. Not reached by hand but covered by tests: "Counts as", the grams switch, switching back to grams
+  (`PortionsFlowTest`) and an earlier day staying in grams (`DiaryScreenTest.aDayBeforeTheSwitchToPortionsStaysInGrams`).
 
 ## Blocked (owner)
 
