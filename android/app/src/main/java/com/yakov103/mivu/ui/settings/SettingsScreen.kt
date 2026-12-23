@@ -1,5 +1,11 @@
 package com.yakov103.mivu.ui.settings
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.compose.ui.platform.LocalResources
+import com.yakov103.mivu.locale
 import com.yakov103.mivu.ui.coach.rememberCoachPreferences
 import androidx.compose.material3.Switch
 import androidx.compose.foundation.selection.toggleable
@@ -144,6 +150,17 @@ fun SettingsScreen(
                         Switch(coach.suggestionsEnabled, onCheckedChange = null)
                     }
                     SettingsRow(stringResource(R.string.settings_backup_export), R.drawable.ic_ios_share, onClick = onOpenBackup)
+                }
+            }
+            WhiteCard {
+                // Android 13 keeps a language per app; before it Mivu follows the phone's.
+                SettingsRow(stringResource(R.string.settings_language), R.drawable.ic_language, modifier = Modifier.testTag("languageSettings"), onClick = {
+                    context.tryStart(if (Build.VERSION.SDK_INT >= 33) Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                        else Intent(Settings.ACTION_LOCALE_SETTINGS))
+                }) {
+                    val shown = LocalResources.current.locale
+                    Text(shown.getDisplayLanguage(shown).replaceFirstChar { it.titlecase(shown) }, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             WhiteCard(onClick = onOpenConnection) {

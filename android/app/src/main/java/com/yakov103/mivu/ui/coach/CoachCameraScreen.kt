@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.coach
 
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import android.Manifest
@@ -24,7 +25,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -222,7 +223,7 @@ fun CoachCameraScreen(
                 }, coordinateTransformer = transformer)
             focus?.let { at ->
                 val half = with(LocalDensity.current) { 36.dp.toPx() }
-                Box(Modifier.offset { IntOffset((at.x - half).roundToInt(), (at.y - half).roundToInt()) }.size(72.dp)
+                Box(Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { IntOffset((at.x - half).roundToInt(), (at.y - half).roundToInt()) }.size(72.dp)
                     .alpha(focusFade.value).border(1.5.dp, Color.Yellow).testTag("cameraFocusMark"))
             }
         }

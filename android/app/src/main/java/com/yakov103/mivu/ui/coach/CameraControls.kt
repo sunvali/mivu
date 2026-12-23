@@ -1,5 +1,8 @@
 package com.yakov103.mivu.ui.coach
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import java.util.Locale
 import java.text.NumberFormat
 import androidx.compose.ui.res.stringResource
@@ -127,24 +130,27 @@ fun CameraLensBar(zoom: Float, lenses: List<Float>, onZoom: (Float) -> Unit, onZ
     val dial by animateFloatAsState(if (sliding) 1f else 0f, tween(if (sliding) 150 else 300), label = "dial")
     val measurer = rememberTextMeasurer()
     val resources = LocalResources.current
-    Row(Modifier.testTag(LENS_BAR_TAG)
-        .drawBehind { if (dial > 0f) drawZoomDial(zoom, lenses, measurer, dial, resources.locale) }
-        .pointerInput(Unit) {
-            detectHorizontalDragGestures(onDragStart = { sliding = true }, onDragEnd = { sliding = false }, onDragCancel = { sliding = false }) { change, amount ->
-                change.consume()
-                onZoomBy(slideZoom(1f, amount.toDp().value))
-            }
-        },
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (lens in lenses) {
-            val active = lens == current
-            val spoken = stringResource(R.string.camera_zoom, zoomText(lens, resources.locale))
-            Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(50)).background(Scrim)
-                .clickable { onZoom(lens) }.padding(horizontal = 6.dp)
-                .semantics { contentDescription = spoken; selected = active },
-                contentAlignment = Alignment.Center) {
-                Text(if (active) "${zoomText(zoom, resources.locale)}×" else zoomText(lens, resources.locale), color = if (active) Color.Yellow else Color.White,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
+    // Widest to longest runs left to right in every language, as the dial and the finger do.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(Modifier.testTag(LENS_BAR_TAG)
+            .drawBehind { if (dial > 0f) drawZoomDial(zoom, lenses, measurer, dial, resources.locale) }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(onDragStart = { sliding = true }, onDragEnd = { sliding = false }, onDragCancel = { sliding = false }) { change, amount ->
+                    change.consume()
+                    onZoomBy(slideZoom(1f, amount.toDp().value))
+                }
+            },
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (lens in lenses) {
+                val active = lens == current
+                val spoken = stringResource(R.string.camera_zoom, zoomText(lens, resources.locale))
+                Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(50)).background(Scrim)
+                    .clickable { onZoom(lens) }.padding(horizontal = 6.dp)
+                    .semantics { contentDescription = spoken; selected = active },
+                    contentAlignment = Alignment.Center) {
+                    Text(if (active) "${zoomText(zoom, resources.locale)}×" else zoomText(lens, resources.locale), color = if (active) Color.Yellow else Color.White,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
+                }
             }
         }
     }

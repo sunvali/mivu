@@ -103,6 +103,8 @@
     <string name="unit_medium">medium</string>
     <string name="unit_tbsp">tbsp</string>
     <string name="unit_tsp">tsp</string>
+    <!-- A figure with a sign beside it ("~1,360", "1,240+"). A right-to-left language keeps the sign on its side with \u2066…\u2069. -->
+    <string name="signed_figure">%1$s</string>
     <!-- Date patterns (java.time letters): each language orders its own. -->
     <string name="date_month_day">MMM d</string>
     <string name="date_month_day_year">MMM d, yyyy</string>
@@ -1278,6 +1280,8 @@
     <string name="progress_log_to_begin">Log a meal or weigh in to begin</string>
 
     <!-- Date patterns (java.time letters): day of the month, one-letter weekday, short month. -->
+    <!-- A week inside one month, "Dec 14 – 20": its first and its last day. Name the month once, where the language puts it. -->
+    <string name="progress_date_week_start">MMM d</string>
     <string name="progress_date_day">d</string>
     <string name="progress_date_weekday_narrow">EEEEE</string>
     <string name="progress_date_month">MMM</string>
@@ -1683,6 +1687,7 @@
     <string name="settings_redo_setup">Redo setup with Pip</string>
     <string name="settings_backup_export">Backup &amp; export</string>
     <!-- Settings row and screen: which AI answers Coach -->
+    <string name="settings_language">App language</string>
     <string name="settings_coach_ai">Coach AI</string>
     <!-- Settings value: the ChatGPT plan can't be used in Mivu -->
     <string name="settings_plan_unavailable">Plan unavailable</string>

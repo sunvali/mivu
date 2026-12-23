@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.yakov103.mivu.R
 import com.yakov103.mivu.ui.settings.MivuLinks
+import com.yakov103.mivu.ui.typedTextStyle
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -211,7 +212,7 @@ fun ReportReplyDialog(turnID: UUID, reply: String, onDismiss: () -> Unit) {
                         }
                     }
                 }
-                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().testTag("reportNote"), label = { Text(stringResource(R.string.coach_report_note)) })
+                OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().testTag("reportNote"), textStyle = typedTextStyle(), label = { Text(stringResource(R.string.coach_report_note)) })
                 if (failed) Text(stringResource(R.string.coach_report_failed), color = MaterialTheme.colorScheme.error)
             }
         },

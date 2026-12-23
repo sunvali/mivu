@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -73,7 +74,9 @@ import com.yakov103.mivu.progress.ProgressRange
 import com.yakov103.mivu.progress.ProgressSnapshot
 import com.yakov103.mivu.progress.kcal
 import com.yakov103.mivu.ui.coach.AskPip
+import com.yakov103.mivu.ui.directedBy
 import com.yakov103.mivu.ui.meal.FoodCheckMark
+import com.yakov103.mivu.ui.today.isLargeText
 import com.yakov103.mivu.ui.today.tabular
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -253,16 +256,24 @@ private fun Pager(model: ProgressDetailViewModel) {
         val startPattern = if (start.take(4) == it.end.take(4)) R.string.date_month_day else R.string.date_month_day_year
         "${format(resources, start, startPattern)} – ${format(resources, it.end, R.string.date_month_day_year)}"
     }.orEmpty()
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(model::earlier, Modifier.heightIn(min = 48.dp).testTag("progressDetailEarlier"), enabled = window?.hasEarlier == true) {
-            Icon(painterResource(R.drawable.ic_chevron_left), contentDescription = null)
-            Text(stringResource(R.string.progress_earlier))
-        }
-        Text(dates, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+    val title = @Composable { m: Modifier ->
+        Text(dates, m, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        TextButton(model::later, Modifier.heightIn(min = 48.dp).testTag("progressDetailLater"), enabled = window != null && window.end < window.today) {
-            Text(stringResource(R.string.progress_later))
-            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
+    }
+    val large = isLargeText()
+    Column(Modifier.fillMaxWidth()) {
+        // Between the two buttons large text would have a letter's width.
+        if (large) title(Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(model::earlier, Modifier.heightIn(min = 48.dp).testTag("progressDetailEarlier"), enabled = window?.hasEarlier == true) {
+                Icon(painterResource(R.drawable.ic_chevron_left), contentDescription = null)
+                Text(stringResource(R.string.progress_earlier))
+            }
+            if (large) Spacer(Modifier.weight(1f)) else title(Modifier.weight(1f))
+            TextButton(model::later, Modifier.heightIn(min = 48.dp).testTag("progressDetailLater"), enabled = window != null && window.end < window.today) {
+                Text(stringResource(R.string.progress_later))
+                Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
+            }
         }
     }
 }
@@ -319,7 +330,7 @@ private fun LazyListScope.content(
             ProgressInsights.slopePerDay(snapshot.loadedTrend)?.let { slope ->
                 item(key = "change") {
                     val format = NumberFormat.getNumberInstance(LocalResources.current.locale).apply { minimumFractionDigits = 2; maximumFractionDigits = 2 }
-                    DayRow(stringResource(R.string.weight_change_title), stringResource(R.string.kg_a_week, format.format(slope * 7)))
+                    DayRow(stringResource(R.string.weight_change_title), stringResource(R.string.kg_a_week, stringResource(R.string.signed_figure, format.format(slope * 7))))
                 }
             }
             item(key = "footer") { Footnote(stringResource(R.string.progress_burn_formula)) }
@@ -339,7 +350,7 @@ private fun LazyListScope.content(
                 item(key = date) { SectionTitle(format(LocalResources.current, date, R.string.date_weekday_day_month)) }
                 items(foods.withIndex().toList(), key = { "$date-${it.index}" }) { (_, food) ->
                     Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 6.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-                        Text(food.name, style = MaterialTheme.typography.bodyLarge)
+                        Text(food.name, style = MaterialTheme.typography.bodyLarge.directedBy(food.name))
                         FoodCheckMark(food.check)
                     }
                 }

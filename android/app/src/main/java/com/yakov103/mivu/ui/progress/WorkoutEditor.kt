@@ -62,6 +62,7 @@ import com.yakov103.mivu.diary.WorkoutSession
 import com.yakov103.mivu.locale
 import com.yakov103.mivu.ui.CaptureDialog
 import com.yakov103.mivu.ui.coach.AskPip
+import com.yakov103.mivu.ui.directedBy
 import com.yakov103.mivu.ui.today.isLargeText
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -240,7 +241,7 @@ fun WorkoutDetailScreen(
                     if (session.exercises.isEmpty()) Text(stringResource(R.string.workout_no_exercises), style = body)
                     session.exercises.forEach { exercise ->
                         Column(Modifier.semantics(mergeDescendants = true) {}) {
-                            Text(exercise.name, style = MaterialTheme.typography.titleMedium)
+                            Text(exercise.name, style = MaterialTheme.typography.titleMedium.directedBy(exercise.name))
                             exercise.sets.forEachIndexed { i, set ->
                                 val load = set.loadKg
                                 Text(if (load == null) pluralStringResource(R.plurals.workout_set_bodyweight, set.repetitions, i + 1, set.repetitions)

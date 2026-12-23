@@ -80,6 +80,7 @@ import com.yakov103.mivu.ui.MeasureRuler
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.isLargeText
 import com.yakov103.mivu.ui.today.tabular
+import com.yakov103.mivu.ui.typedTextStyle
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -180,7 +181,7 @@ private fun DescribeSection(
 ) {
     SectionTitle(stringResource(R.string.manual_describe_title))
     OutlinedTextField(
-        text, onText, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("manualDescribe"), enabled = !asking, minLines = 1, maxLines = 4,
+        text, onText, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("manualDescribe"), textStyle = typedTextStyle(), enabled = !asking, minLines = 1, maxLines = 4,
         label = { Text(stringResource(R.string.manual_describe_label)) }, placeholder = { Text(stringResource(R.string.manual_describe_example)) },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     )
@@ -332,7 +333,7 @@ private fun Field(
     var focused by remember { mutableStateOf(false) }
     OutlinedTextField(
         value, onChange, modifier.testTag(tag).onFocusChanged { if (focused && !it.isFocused) onLeave(); focused = it.isFocused }, enabled = enabled, singleLine = true,
-        label = { Text(label) },
+        textStyle = typedTextStyle(), label = { Text(label) },
         isError = error != null,
         supportingText = (error ?: hint)?.let { { Text(it) } },
         keyboardOptions = keyboard,

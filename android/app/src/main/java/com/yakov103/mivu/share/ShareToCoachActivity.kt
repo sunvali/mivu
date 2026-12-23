@@ -68,6 +68,7 @@ import com.yakov103.mivu.ui.coach.photoImportLine
 import com.yakov103.mivu.ui.composer.MealComposerViewModel.Companion.MAX_PHOTOS
 import com.yakov103.mivu.ui.composer.preparePhoto
 import com.yakov103.mivu.ui.theme.MivuTheme
+import com.yakov103.mivu.ui.typedTextStyle
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -311,7 +312,7 @@ internal fun ShareSheet(model: ShareViewModel, onClose: () -> Unit, onOpenMivu: 
                 Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            OutlinedTextField(text, model::setText, Modifier.fillMaxWidth().testTag("shareText"), enabled = !sending, minLines = 3, maxLines = 8,
+            OutlinedTextField(text, model::setText, Modifier.fillMaxWidth().testTag("shareText"), textStyle = typedTextStyle(), enabled = !sending, minLines = 3, maxLines = 8,
                 placeholder = { Text(stringResource(R.string.share_message)) })
             outcome?.takeIf { it == TellCoachOutcome.Failed || it == TellCoachOutcome.NeedsSetup }?.let {
                 Text(stringResource(it.line), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)

@@ -54,6 +54,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yakov103.mivu.R
+import com.yakov103.mivu.ui.typedTextStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -139,7 +140,7 @@ fun FeedbackScreen(
                         Modifier.heightIn(min = 48.dp).semantics { role = Role.RadioButton }.testTag("feedbackKind${option.name}"))
                 }
             }
-            OutlinedTextField(form.message, { form.message = it }, Modifier.fillMaxWidth().testTag("feedbackMessage"), minLines = 5, maxLines = 10,
+            OutlinedTextField(form.message, { form.message = it }, Modifier.fillMaxWidth().testTag("feedbackMessage"), textStyle = typedTextStyle(), minLines = 5, maxLines = 10,
                 label = { Text(stringResource(R.string.feedback_message)) }, placeholder = { Text(stringResource(form.kind.prompt)) }, isError = form.overLimit,
                 supportingText = if (form.count > FeedbackReport.MESSAGE_LIMIT - 400) {
                     { Text(pluralStringResource(R.plurals.feedback_count, FeedbackReport.MESSAGE_LIMIT, form.count, FeedbackReport.MESSAGE_LIMIT),

@@ -288,7 +288,7 @@ internal fun BurnCard(snapshot: ProgressSnapshot) {
             is BurnProgress.Estimate -> {
                 val e = burn.estimate
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("~" + number(resources, e.kcalPerDay), style = MaterialTheme.typography.displaySmall.tabular(), fontWeight = FontWeight.SemiBold, color = success)
+                    Text(resources.getString(R.string.signed_figure, "~" + number(resources, e.kcalPerDay)), style = MaterialTheme.typography.displaySmall.tabular(), fontWeight = FontWeight.SemiBold, color = success)
                     Text(stringResource(R.string.kcal_a_day), Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // Band runs 100–400 kcal; wider uncertainty draws a wider band.
@@ -325,11 +325,16 @@ internal fun DayRow(title: String, value: String, band: ProgressBand? = null, is
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Surface(Modifier.size(10.dp), shape = RoundedCornerShape(3.dp), color = swatch) {}
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
-            if (isTravelDay) TravelDayIcon()
+        val figures = @Composable { Text(value, style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        val large = LocalDensity.current.fontScale >= 1.5f
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
+                if (isTravelDay) TravelDayIcon()
+            }
+            if (large) figures()
         }
-        Text(value, style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!large) figures()
     }
 }
 
@@ -346,10 +351,13 @@ internal fun CalendarRowView(row: ProgressCalendarRow) {
             .clearAndSetSemantics { contentDescription = spoken },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        val large = LocalDensity.current.fontScale >= 1.5f
+        val logged = @Composable { Text(stringResource(R.string.progress_row_logged, row.logged, row.total), style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Row {
             Text(row.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.progress_row_logged, row.logged, row.total), style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!large) logged()
         }
+        if (large) logged()
         val dots = row.dots
         if (dots != null) CalendarDots(dots)
         else LinearProgressIndicator({ row.logged.toFloat() / maxOf(row.total, 1) }, Modifier.fillMaxWidth(), strokeCap = StrokeCap.Round,

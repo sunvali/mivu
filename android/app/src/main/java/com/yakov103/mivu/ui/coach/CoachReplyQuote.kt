@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.CoachReply
+import com.yakov103.mivu.ui.directedBy
 import com.yakov103.mivu.ui.today.isLargeText
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -122,7 +123,7 @@ fun CoachReplyBar(reply: CoachReply, onCancel: () -> Unit, modifier: Modifier = 
         ) {
             Text(stringResource(reply.composerTitle), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = accent)
             // One line, two at large text sizes.
-            Text(reply.excerpt, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(reply.excerpt, style = MaterialTheme.typography.bodySmall.directedBy(reply.excerpt), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = if (isLargeText()) 2 else 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton(onCancel, Modifier.size(48.dp)) {
@@ -153,7 +154,7 @@ fun CoachSentQuote(reply: CoachReply, onOpen: (() -> Unit)?) {
         Box(Modifier.width(3.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.7f), CircleShape))
         Column(Modifier.padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(stringResource(reply.author), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Color.White)
-            Text(reply.excerpt, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f),
+            Text(reply.excerpt, style = MaterialTheme.typography.bodySmall.directedBy(reply.excerpt), color = Color.White.copy(alpha = 0.8f),
                 maxLines = if (isLargeText()) 3 else 2, overflow = TextOverflow.Ellipsis)
         }
     }

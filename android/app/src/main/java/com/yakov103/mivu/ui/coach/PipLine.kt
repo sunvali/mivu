@@ -82,7 +82,7 @@ fun coachDayChip(resources: Resources, localDate: String, today: String, kcal: D
     val day = CoachReplyLines.dayLabel(resources, localDate, today)
     val title = CoachReplyLines.dayLabel(resources, localDate, today, title = true)
     val whole = NumberFormat.getIntegerInstance(resources.locale)
-    val eaten = kcal?.let { whole.format(it) + if (kcalPartial) "+" else "" } ?: if (mealsLogged) "—" else "0"
+    val eaten = kcal?.let { whole.format(it).let { n -> if (kcalPartial) resources.getString(R.string.signed_figure, "$n+") else n } } ?: if (mealsLogged) "—" else "0"
     val spokenEaten = kcal?.let { whole.format(it).let { n -> if (kcalPartial) resources.getString(R.string.coach_chip_at_least, n) else n } }
         ?: if (mealsLogged) resources.getString(R.string.unknown) else "0"
     val target = goal?.let { whole.format(it) }

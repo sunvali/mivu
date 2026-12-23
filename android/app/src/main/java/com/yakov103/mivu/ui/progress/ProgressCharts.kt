@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +41,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.yakov103.mivu.R
 import com.yakov103.mivu.locale
 import com.yakov103.mivu.progress.ProgressBand
@@ -278,7 +282,8 @@ internal fun MacroDonut(protein: Double?, carbs: Double?, fat: Double?, averageK
         Canvas(Modifier.size(size)) { ring(parts, total, track) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(averageKcal?.let { integer.format(it) } ?: "—",
-                style = MaterialTheme.typography.titleLarge.tabularBold())
+                Modifier.widthIn(max = size - 36.dp), style = MaterialTheme.typography.titleLarge.tabularBold(), maxLines = 1, // stays inside the ring at large text
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize))
             Text(stringResource(R.string.kcal_unit), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -308,8 +313,10 @@ internal fun CalendarDots(dots: List<ProgressCalendarDot>, modifier: Modifier = 
     val fills = dots.map { (it as? ProgressCalendarDot.Logged)?.let { dot -> bandColor(dot.band) ?: muted } }
     Canvas(modifier.height(18.dp).fillMaxWidth()) {
         val d = 18.dp.toPx(); val step = d + 6.dp.toPx()
+        // The days run left to right in every language; the row of them stands at the start of the text.
+        val left = if (layoutDirection == LayoutDirection.Rtl) size.width - (dots.size * step - 6.dp.toPx()) else 0f
         dots.forEachIndexed { i, dot ->
-            val center = Offset(i * step + d / 2, d / 2)
+            val center = Offset(left + i * step + d / 2, d / 2)
             when (dot) {
                 ProgressCalendarDot.Outside -> Unit
                 ProgressCalendarDot.NoLog -> drawCircle(rule, d / 2 - 0.5.dp.toPx(), center,

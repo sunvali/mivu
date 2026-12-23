@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var language = ""
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,6 +42,9 @@ class MainActivity : ComponentActivity() {
         app.watchNetworkForCoach()
         // Each time Mivu comes on screen or another profile opens: Health Connect answers only the app on screen.
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { app.repository.bootstrapState.collect { if (it is Bootstrap.Ready) app.syncHealth() } } }
+        // Screen models hold text they already worded; in a new language they start again from the diary.
+        language = getString(R.string.app_language)
+        if (savedInstanceState != null && savedInstanceState.getString(LANGUAGE) != language) viewModelStore.clear()
         enableEdgeToEdge()
         val coach = CoachHooks(
             drain = { app.drainCoach(retryWaiting = it) },
@@ -69,6 +73,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putString(LANGUAGE, language)
         (application as MivuApplication).quickRequest.value?.let { outState.putString(PENDING_QUICK, it.name) }
     }
 
@@ -95,6 +100,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val LANGUAGE = "language"
         const val PENDING_QUICK = "pendingQuickAction"
     }
 }

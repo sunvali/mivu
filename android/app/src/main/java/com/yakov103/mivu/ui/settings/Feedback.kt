@@ -11,8 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.CoachTurnState
+import com.yakov103.mivu.locale
 import com.yakov103.mivu.ui.coach.postJson
-import java.util.Locale
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -51,7 +51,7 @@ data class FeedbackDiagnostics(val appVersion: String, val build: String, val os
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
             val model = Build.MODEL.let { if (it.startsWith(Build.MANUFACTURER, ignoreCase = true)) it else "${Build.MANUFACTURER} $it" }
             return FeedbackDiagnostics(info.versionName ?: "?", info.longVersionCode.toString(), "Android ${Build.VERSION.RELEASE}",
-                model, Locale.getDefault().language)
+                model, context.resources.locale.language)
         }
     }
 }

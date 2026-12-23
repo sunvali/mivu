@@ -45,6 +45,8 @@ import com.yakov103.mivu.coach.CoachCommittedReceipt
 import com.yakov103.mivu.diary.CoachReceiptTarget
 import com.yakov103.mivu.diary.CoachUndoState
 import com.yakov103.mivu.diary.Portions
+import com.yakov103.mivu.ui.closedArrow
+import com.yakov103.mivu.ui.directedBy
 import com.yakov103.mivu.ui.meal.FoodCheckMark
 import com.yakov103.mivu.ui.meal.LocalPortions
 import com.yakov103.mivu.ui.meal.PortionPills
@@ -162,7 +164,7 @@ private fun Details(presentation: CoachReceiptPresentation) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(details, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Icon(painterResource(R.drawable.ic_arrow_drop_down), null, Modifier.rotate(if (open) 0f else -90f),
+            Icon(painterResource(R.drawable.ic_arrow_drop_down), null, Modifier.rotate(if (open) 0f else closedArrow()),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (open) rows.forEach { row ->
@@ -174,7 +176,7 @@ private fun Details(presentation: CoachReceiptPresentation) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Name and amount share what the calories leave, so a long name gets the whole row.
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(row.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium)
+                        Text(row.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium.directedBy(row.name))
                         Text(row.amount, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(row.kcal, style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)

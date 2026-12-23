@@ -50,6 +50,7 @@ import com.yakov103.mivu.diary.zoneOrNull
 import com.yakov103.mivu.locale
 import com.yakov103.mivu.ui.DialogSystemBarIcons
 import com.yakov103.mivu.ui.today.WhiteCard
+import com.yakov103.mivu.ui.typedTextStyle
 import java.text.Collator
 import java.time.Instant
 import java.util.Locale
@@ -114,7 +115,7 @@ internal fun TimeZonePicker(selected: String?, onChoose: (String) -> Unit, onBac
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("timeZoneSearch"),
-                label = { Text(stringResource(R.string.time_zone_search)) }, singleLine = true)
+                textStyle = typedTextStyle(), label = { Text(stringResource(R.string.time_zone_search)) }, singleLine = true)
             // Opens at the chosen city; a search starts at its first match.
             val list = key(query) { rememberLazyListState(if (query.isEmpty()) all.indexOfFirst { it.id == current }.coerceAtLeast(0) else 0) }
             LazyColumn(Modifier.fillMaxSize(), list) {

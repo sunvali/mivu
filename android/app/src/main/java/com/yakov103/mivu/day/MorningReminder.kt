@@ -32,7 +32,7 @@ object MorningReminder {
     const val MINUTES = "morningReminderMinutes"
     const val ACTION = "com.yakov103.mivu.action.MORNING_REMINDER"
     const val REQUEST = 4
-    private const val CHANNEL = "morning"
+    internal const val CHANNEL = "morning"
     private const val NOTIFICATION_ID = 4
     private const val WINDOW_MS = 10 * 60_000L
 

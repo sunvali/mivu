@@ -61,6 +61,7 @@ import com.yakov103.mivu.ui.manual.dayDate
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.SampleBanner
 import com.yakov103.mivu.ui.today.decode
+import com.yakov103.mivu.ui.typedTextStyle
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -92,7 +93,7 @@ fun MealComposerScreen(
         SampleBanner()
         SectionTitle(stringResource(R.string.composer_details), Modifier.padding(top = 8.dp))
         OutlinedTextField(
-            model.text, model::updateText, Modifier.fillMaxWidth().testTag("mealText"), enabled = enabled,
+            model.text, model::updateText, Modifier.fillMaxWidth().testTag("mealText"), textStyle = typedTextStyle(), enabled = enabled,
             placeholder = { Text(stringResource(R.string.composer_placeholder)) },
             supportingText = { Text(stringResource(R.string.composer_hint)) },
             minLines = 4, maxLines = 10,

@@ -59,6 +59,7 @@ import com.yakov103.mivu.diary.CoachSegmentSummary
 import com.yakov103.mivu.coach.CoachReplyLines
 import android.icu.text.TimeZoneFormat
 import android.icu.util.TimeZone
+import com.yakov103.mivu.ui.directedBy
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -207,7 +208,7 @@ private fun Row(row: CoachSegmentSummary, zone: ZoneId, onClick: () -> Unit) {
     ) {
         Text(CoachReplyLines.dayTitle(resources, row.displayLocalDate, zone.id), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text(captureLabel(resources, row), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(row.preview, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(row.preview, style = MaterialTheme.typography.bodyLarge.directedBy(row.preview), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
