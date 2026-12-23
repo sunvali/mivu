@@ -106,13 +106,20 @@ data class GoalEditorValues(
     /** The plan to save: none for a person who never chose one; otherwise the budget and sizes stay whichever kind is on. */
     private val plan get() = if ((original ?: inEffect)?.plan == null && !countsPortions) null else TrackingPlan(kind, numbers(budget), numbers(sizes))
 
-    /** Switches how the person tracks. Portions suggests a budget the first time, and never drops targets the date has not saved yet. */
+    /**
+     * Switches how the person tracks. Portions suggests a budget the first time, and never drops targets the date has not saved yet.
+     * A number that cannot be saved goes back to the saved one as its field leaves the screen, or it would block Save unseen.
+     */
     fun select(kind: String): GoalEditorValues {
-        if (kind != TrackingPlan.PORTIONS) return copy(kind = kind)
+        val saved = original ?: inEffect
+        if (kind != TrackingPlan.PORTIONS) return copy(kind = kind,
+            budget = budget.mapValues { (group, text) -> if (validBudget(text)) text else fieldText(saved?.plan?.budget?.get(group)) },
+            sizes = sizes.mapValues { (group, text) -> if (validSize(text)) text else fieldText((saved?.plan?.sizes ?: TrackingPlan.DEFAULT_SIZES)[group]) })
         val earlier = inEffect?.targets
         fun kept(text: String, value: Double?) = text.ifEmpty { fieldText(value) }
-        val next = copy(kind = kind, kcal = kept(kcal, earlier?.kcal), carbs = kept(carbs, earlier?.carbs), protein = kept(protein, earlier?.protein),
-            fat = kept(fat, earlier?.fat))
+        fun hidden(text: String, unsaved: Double?, value: Double?) = if (validOptional(text)) kept(text, unsaved) else fieldText(value)
+        val next = copy(kind = kind, kcal = kept(kcal, earlier?.kcal), carbs = hidden(carbs, earlier?.carbs, saved?.targets?.carbs),
+            protein = hidden(protein, earlier?.protein, saved?.targets?.protein), fat = hidden(fat, earlier?.fat, saved?.targets?.fat))
         return if (budget.values.any { it.isNotEmpty() }) next
             else next.copy(budget = texts(TrackingPlan.suggestedBudget(next.targets, numbers(sizes))))
     }

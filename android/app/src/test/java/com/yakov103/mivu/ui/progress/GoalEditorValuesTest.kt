@@ -86,6 +86,16 @@ class GoalEditorValuesTest {
         assertFalse(on.copy(sizes = on.sizes + (FoodGroup.fat to "0.05")).valid)
     }
 
+    @Test fun switchingNeverLeavesAnUnsavableNumberInAHiddenField() {
+        val on = GoalEditorValues.of(grams.copy(plan = plan), "2026-01-01")
+        val off = on.copy(budget = on.budget + (FoodGroup.carb to "101"), sizes = on.sizes + (FoodGroup.protein to "0")).select("calories")
+        assertTrue(off.valid)
+        assertEquals(plan.copy(kind = "calories"), off.record("UTC").plan)
+        val back = off.copy(carbs = "1.2.3").select("portions")
+        assertTrue(back.valid)
+        assertEquals(grams.targets, back.record("UTC").targets)
+    }
+
     @Test fun aNewDateCarriesThePlanInEffect() {
         val portions = GoalEditorValues.of(null, "2026-02-01", grams.copy(plan = plan))
         assertEquals("a portions day starts from the goal in effect", grams.targets to plan, portions.record("UTC").run { targets to plan })
