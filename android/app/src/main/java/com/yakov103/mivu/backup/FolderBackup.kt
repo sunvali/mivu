@@ -11,6 +11,7 @@ import com.yakov103.mivu.diary.SwiftJson
 import com.yakov103.mivu.diary.SwiftUUID
 import com.yakov103.mivu.diary.isVerifiedSuccessor
 import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -199,7 +200,10 @@ class FolderBackup(
         directory.mkdirs()
         val file = metadata(profileID)
         val fresh = File(directory, "${file.name}.new")
-        fresh.writeText(SwiftJson.encodeToString(Configuration.serializer(), configuration))
+        FileOutputStream(fresh).use {
+            it.write(SwiftJson.encodeToString(Configuration.serializer(), configuration).encodeToByteArray())
+            it.fd.sync() // before the rename, so losing power leaves the old settings rather than an empty file
+        }
         if (!fresh.renameTo(file)) throw DiaryError.InvalidData("backup settings")
         version.update { it + 1 }
     }
