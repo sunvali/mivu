@@ -136,6 +136,8 @@ struct ProgressBucketChart: View {
                 AxisValueLabel(format: axisFormat)
             }
         }
+        // Seven day names must fit side by side; larger ones run into each other.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .chartYAxis(.hidden)
         .environment(\.timeZone, TimeZone(identifier: zone) ?? .gmt)
         .modifier(DaySelection(selection: unit == .day ? selection : nil))
