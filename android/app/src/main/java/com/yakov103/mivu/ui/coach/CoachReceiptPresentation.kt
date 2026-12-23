@@ -149,11 +149,11 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
             receipt.mealID != null || receipt.workoutID != null || write(receipt).let { it.startsWith("delete_weight/") || it.startsWith("undo/") }
 
         private val us = DecimalFormatSymbols(Locale.US)
-        private fun whole(value: Double): String = DecimalFormat("#,##0", us).apply { roundingMode = RoundingMode.HALF_EVEN }.format(value)
+        internal fun whole(value: Double): String = DecimalFormat("#,##0", us).apply { roundingMode = RoundingMode.HALF_EVEN }.format(value)
         private fun energy(value: Double) = whole(value) + " kcal"
         /** Swift `.number.grouping(.never)`: every significant digit, no grouping. */
         private fun plain(value: Double): String = BigDecimal(value.toString()).stripTrailingZeros().toPlainString()
-        private fun macros(carbs: Double?, protein: Double?, fat: Double?): String {
+        internal fun macros(carbs: Double?, protein: Double?, fat: Double?): String {
             fun grams(value: Double?) = value?.let { CoachReplyLines.number(it) + " g" } ?: "unknown"
             return "Carbs ${grams(carbs)} · Protein ${grams(protein)} · Fat ${grams(fat)}"
         }

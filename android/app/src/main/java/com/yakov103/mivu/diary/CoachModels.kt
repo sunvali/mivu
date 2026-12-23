@@ -8,7 +8,6 @@ import java.util.UUID
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonElement
 
 // Ports of the Codable types in ios/Mivu/Coach/CoachModels.swift and CoachTools.swift (CoachClarification).
 
@@ -54,8 +53,21 @@ data class CoachTurn(
     val incomplete: Boolean? = null,
     /** Error case from the last failed run; never user or model text. */
     val failureReason: String? = null,
-    /** Pip's suggested options (iOS cards), written once when the turn completes; kept for iOS, not shown here yet. */
-    val picks: JsonElement? = null,
+    /** Options Pip suggested in this reply, shown as cards; written once, when the turn completes. */
+    val picks: List<CoachPick>? = null,
+)
+
+/**
+ * One option Pip suggested before a meal: an estimate for a typical serving that nobody has eaten. It lives on its Coach
+ * turn and never counts toward a day.
+ */
+@Serializable
+data class CoachPick(
+    val name: String,
+    val reason: String,
+    val nutrition: NutritionValues,
+    val checks: List<FoodCheck>? = null,
+    val groups: List<String>? = null,
 )
 
 @Serializable

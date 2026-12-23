@@ -4,6 +4,7 @@ import android.content.Context
 import com.yakov103.mivu.coach.CoachWrite
 import com.yakov103.mivu.diary.CoachCaptureContext
 import com.yakov103.mivu.diary.CoachClarification
+import com.yakov103.mivu.diary.CoachPick
 import com.yakov103.mivu.diary.CoachQuestion
 import com.yakov103.mivu.diary.CoachReply
 import com.yakov103.mivu.diary.CoachSubmissionPayload
@@ -103,6 +104,26 @@ object CoachFixture {
         db.transaction(null) { it.finishCoachTurn(logged.id, "Saved. 1 protein and 1 carb. 4 protein, 5 carb and 3 fat left today.") }
         db.close()
         return receipt.mealID!!
+    }
+
+    /** Three synthetic dishes under Pip's reply, with gluten marks for a [celiac] diary or portion groups for a [portions] one. */
+    fun picks(context: Context, celiac: Boolean = false, portions: Boolean = false) {
+        val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
+        if (portions) portions(context)
+        val id = if (portions) UUID.fromString(DiaryRepository.preferences(context).getString("selectedProfile", null)) else TodayFixture.diary(context)
+        val db = DiaryRepository(context).database(id)
+        if (!portions) db.startDay(now.minus(3, ChronoUnit.HOURS), db.head().revision)
+        if (celiac) db.head().profile.let { db.updateProfile(it.withDietTags(listOf("Celiac")), it) }
+        fun pick(name: String, reason: String, nutrition: NutritionValues, level: FoodCheck.Level, why: String, vararg groups: String) = CoachPick(name, reason, nutrition,
+            if (celiac) listOf(FoodCheck("gluten", level, why)) else null, if (portions) groups.toList() else null)
+        val asked = turn(db, "What should I order?", now.minus(5, ChronoUnit.MINUTES))
+        db.transaction(null) {
+            it.finishCoachTurn(asked.id, "The grilled chicken salad fits best today.", picks = listOf(
+                pick("Grilled chicken salad", "High in protein and light.", NutritionValues(420.0, 18.0, 38.0, 20.0), FoodCheck.Level.may, "The dressing can contain gluten.", "protein"),
+                pick("Margherita pizza", "A treat that still fits today.", NutritionValues(780.0, 96.0, 30.0, 28.0), FoodCheck.Level.contains, "Pizza dough is made with wheat.", "carb", "protein"),
+                pick("Lentil soup", "Warm, filling and light.", NutritionValues(260.0, 38.0, 16.0, 5.0), FoodCheck.Level.may, "The kitchen is unknown.", "carb")))
+        }
+        db.close()
     }
 
     /** Thirty finished exchanges to browse, for Jump to latest. */

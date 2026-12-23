@@ -1,6 +1,9 @@
 package com.yakov103.mivu.coach
 
 import android.content.Context
+import com.yakov103.mivu.diary.finishCoachTurn
+import com.yakov103.mivu.diary.updateProfile
+import com.yakov103.mivu.diary.CoachReply
 import androidx.test.core.app.ApplicationProvider
 import com.yakov103.mivu.analysis.OnDeviceInference
 import com.yakov103.mivu.analysis.ResponsesClient
@@ -131,7 +134,7 @@ class CoachEngineTest {
         val meal = db.snapshot().meals.single()
         assertEquals(listOf("fixture-model"), meal.items.map { it.estimatedBy })
         val first = script.inputs[0]
-        assertEquals(CoachInferenceInput.Message(CoachInferenceInput.Role.developer, CoachEngine.STABLE_RULES), first[0])
+        assertEquals(CoachInferenceInput.Message(CoachInferenceInput.Role.developer, CoachEngine.STABLE_RULES + CoachPicks.INSTRUCTION), first[0])
         assertTrue((first[1] as CoachInferenceInput.Message).text.startsWith("The app language is English. The captured local clock is "))
         assertEquals(CoachInferenceInput.Message(CoachInferenceInput.Role.user, t.text), first.last())
         // The next round replays the call and answers it with the receipt.
@@ -509,5 +512,48 @@ class CoachEngineTest {
         val asking = Script(result(text = "You have 4 protein left."))
         run(asking, turn("What is left?").id)
         assertTrue("the context carries what is left today", "\"dayLeft\":{\"carb\":5" in asking.inputs[0].filterIsInstance<CoachInferenceInput.Message>().joinToString { it.text })
+    }
+
+    private val salmon = """{"name":"Grilled salmon","reason":"High in protein and light.","kcal":520,"carbs":20,"protein":38,"fat":30}"""
+    private val salad = """{"name":"Caesar salad","reason":"Lighter, leaves room for dinner.","kcal":350,"carbs":14,"protein":12,"fat":27}"""
+
+    /** iOS picksAreStoredEchoedAndGroundTheReply, aLaterTurnReadsThePicksFromHistoryAndFromAReply, completedTurnKeepsItsPicksAndARetryClearsThem. */
+    @Test fun picksAreStoredGroundTheReplyAndReachLaterTurns() {
+        val asked = turn("What should I order?")
+        // 520 appears nowhere but in the echoed options, so the reply shows only if the echo grounds it.
+        val script = Script(result(call("suggest_options", """{"options":[$salmon,$salad]}""")), result(text = "Go for the salmon at 520 kcal."))
+        val done = run(script, asked.id)
+        assertTrue("\"suggest_options\"" in script.tools)
+        assertEquals("Go for the salmon at 520 kcal.", done.assistantText)
+        assertEquals(listOf("Grilled salmon", "Caesar salad"), done.picks!!.map { it.name })
+        assertTrue("nothing was eaten", done.receipts.isEmpty() && db.snapshot().meals.isEmpty())
+        assertTrue("\"logged\":false" in script.inputs[1].last().json().toString().replace("\\", ""))
+
+        val line = "[picks Grilled salmon | kcal 520 carbs 20 protein 38 fat 30; Caesar salad | kcal 350 carbs 14 protein 12 fat 27]"
+        val h = db.head()
+        val tapped = db.captureCoachSubmission(CoachSubmissionPayload(UUID.randomUUID(), "I had Grilled salmon", emptyList(),
+            CoachCaptureContext(at, "UTC", h.activeDayID, h.previousDayConfirmedAt, h.activeConversationSegmentID),
+            reply = CoachReply(CoachReply.Target.Message(asked.id, fromPip = true), "Go for the salmon.")), h.revision)
+        val context = db.coachInferenceContext(tapped.id)
+        assertEquals(line, context.recentTurns.last().receipts)
+        assertEquals(line, context.replyTo?.turn?.receipts)
+
+        val snapshot = db.snapshot()
+        val archive = ByteArrayOutputStream().also { DiaryArchive.encode(snapshot, it) }.toByteArray()
+        assertEquals("the cards survive a backup", snapshot, DiaryArchive.decode(archive.inputStream(), profile.id))
+        db.transaction(null) { it.finishCoachTurn(asked.id, "Completed again") }
+        assertEquals("completing again keeps the cards", 2, stored(asked.id).picks?.size)
+        db.transaction(null) { it.failCoachTurn(asked.id, CoachTurnState.needsRetry) }
+        assertNull("a retry starts clean", stored(asked.id).picks)
+    }
+
+    @Test fun anUnmarkedOptionIsAskedForAgainWhenGlutenIsWatched() {
+        db.head().profile.let { db.updateProfile(it.withDietTags(listOf("Celiac")), it) }
+        fun marked(option: String) = option.dropLast(1) + ""","checks":[{"about":"gluten","level":"may","reason":"The kitchen is unknown."}]}"""
+        val script = Script(result(call("suggest_options", """{"options":[$salmon,${marked(salad)}]}""")),
+            result(call("suggest_options", """{"options":[${marked(salmon)},${marked(salad)}]}""", id = "again")), result(text = "Go for the salmon."))
+        val done = run(script, turn("What should I order?").id)
+        assertEquals(3, script.inputs.size)
+        assertTrue(done.picks!!.all { it.checks!!.single().level == FoodCheck.Level.may })
     }
 }

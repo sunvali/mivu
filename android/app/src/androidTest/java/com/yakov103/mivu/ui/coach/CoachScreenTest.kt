@@ -1,6 +1,11 @@
 package com.yakov103.mivu.ui.coach
 
 import android.content.Context
+import com.yakov103.mivu.diary.updateProfile
+import com.yakov103.mivu.diary.CoachPick
+import com.yakov103.mivu.diary.FoodCheck
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -244,6 +249,29 @@ class CoachScreenTest {
         compose.waitUntil(10_000) { this.latest().text == "Hummus" }
         assertEquals(CoachReply(CoachReply.Target.Message(latest.id, true), "Saved \u2014 about **300** kcal.\nWhat is \u201chummos\u201d?"), this.latest().submissionManifest?.reply)
         compose.waitUntil(5_000) { drains > 0 }
+    }
+
+    @Test fun picksShowAsEstimatesAndIHadThisAsksCoachToLogOne() {
+        start()
+        db().head().profile.let { db().updateProfile(it.withDietTags(listOf("Celiac")), it) }
+        fun suggest(first: String): CoachTurn = turn("What should I order?").also { t ->
+            fun pick(name: String, kcal: Double?) = CoachPick(name, "High in protein and light.", NutritionValues(kcal, 18.0, 38.0, 20.0),
+                listOf(FoodCheck("gluten", FoodCheck.Level.may, "The dressing can contain gluten.")))
+            db().transaction(null) { it.finishCoachTurn(t.id, "The salad fits best today.", picks = listOf(pick(first, 420.0), pick("Synthetic soup", null))) }
+        }
+        suggest("Synthetic older dish"); val latest = suggest("Synthetic salad")
+        launch(fontScale = 2f)
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("coachPickHad").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("coachPick").assertCountEquals(4) // the older cards stay
+        compose.onAllNodesWithTag("coachPickHad").assertCountEquals(2) // and only the latest can be logged
+        compose.onNode(hasContentDescription("Synthetic salad, About 420 calories, High in protein and light., Carbs 18 g · Protein 38 g · Fat 20 g, May contain gluten")).assertExists()
+        compose.onAllNodesWithTag("coachPicksKitchen").assertCountEquals(2)
+        assertTrue("suggesting logs nothing", db().snapshot().meals.isEmpty())
+        compose.onNode(hasTestTag("coachPickHad") and hasContentDescription("I had Synthetic salad")).assertHeightIsAtLeast(48.dp)
+            .performSemanticsAction(SemanticsActions.OnClick) // the composer may cover it at this size
+        compose.waitUntil(10_000) { this.latest().text == "I had Synthetic salad" }
+        assertEquals(CoachReply(CoachReply.Target.Message(latest.id, true), "The salad fits best today."), this.latest().submissionManifest?.reply)
+        compose.waitUntil(5_000) { drains > 0 && compose.onAllNodesWithTag("coachPickHad").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun portionQuestionAboutARecordShowsNoRecordChips() {

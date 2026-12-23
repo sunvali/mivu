@@ -127,6 +127,8 @@ fun CoachScreen(
             openQuote = { reply -> openQuote(reply, model, onOpenMeal, onOpenWorkout) },
             openDestination = onOpenDestination,
             reportProblem = onReportProblem,
+            // The first card can sit a screen above the end, so show what the tap logged.
+            had = { turn, message -> model.answer(CoachReply.Target.Message(turn.id, fromPip = true), message, turn.assistantText.orEmpty()); model.jumpToLatest() },
         )
     }
 
@@ -181,7 +183,7 @@ fun CoachScreen(
             ) {
                 items(rows, key = { it.turn.id }) { exchange ->
                     CoachExchangeRow(exchange, isLatest = exchange.turn.id == state.latestID,
-                        activity = activity?.takeIf { it.first == exchange.turn.id }?.second, days = state.days, actions = actions, undoing = undoing,
+                        activity = activity?.takeIf { it.first == exchange.turn.id }?.second, days = state.days, watching = state.watching, actions = actions, undoing = undoing,
                         highlighted = exchange.turn.id == state.highlighted, provider = connection.provider, account = connection.account)
                 }
             }

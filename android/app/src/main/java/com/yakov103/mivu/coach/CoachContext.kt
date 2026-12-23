@@ -418,7 +418,9 @@ private fun DiaryDatabase.Tx.receiptLine(receipts: List<CoachReceipt>): String? 
 }
 
 private fun DiaryDatabase.Tx.contextTurn(turn: CoachTurn) = CoachContext.Turn(turn.id, turn.capturedAt, coachBoundedText(turn.text, 1024),
-    turn.assistantText?.let { coachBoundedText(it, 1024) }, receiptLine(turn.receipts))
+    turn.assistantText?.let { coachBoundedText(it, 1024) },
+    // What the reply holds besides its words, for the model: saved records, and the options Pip suggested.
+    listOfNotNull(receiptLine(turn.receipts), turn.picks?.let { coachBoundedText(CoachPicks.line(it), 1024) }).joinToString("\n").ifEmpty { null })
 
 internal fun DiaryDatabase.Tx.mealRow(id: UUID): DiaryMeal =
     boundedRecords("meal", DiaryMeal.serializer(), "id = ?", listOf(id.key), "ordinal", 1).firstOrNull() ?: throw DiaryError.NotFound
