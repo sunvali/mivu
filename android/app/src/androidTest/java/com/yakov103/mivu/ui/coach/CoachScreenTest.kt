@@ -271,11 +271,16 @@ class CoachScreenTest {
         compose.onNode(hasContentDescription("Synthetic salad, About 420 calories, High in protein and light., Carbs 18 g · Protein 38 g · Fat 20 g, May contain gluten")).assertExists()
         compose.onAllNodesWithTag("coachPicksKitchen").onFirst().assertExists()
         assertTrue("suggesting logs nothing", db().snapshot().meals.isEmpty())
+        compose.onNodeWithTag("coachTimeline").performTouchInput { swipeDown(centerY, centerY + 300f, 2_000) } // the first card sits above the end
+        compose.onNodeWithContentDescription("Jump to latest").assertIsDisplayed()
         compose.onNode(hasTestTag("coachPickHad") and hasContentDescription("I had Synthetic salad")).assertHeightIsAtLeast(48.dp)
             .performSemanticsAction(SemanticsActions.OnClick) // the composer may cover it at this size
         compose.waitUntil(10_000) { this.latest().text == "I had Synthetic salad" }
         assertEquals(CoachReply(CoachReply.Target.Message(latest.id, true), "The salad fits best today."), this.latest().submissionManifest?.reply)
         compose.waitUntil(5_000) { drains > 0 && compose.onAllNodesWithTag("coachPickHad").fetchSemanticsNodes().isEmpty() }
+        waitForText("I had Synthetic salad")
+        // The reader lands on what the tap sent, not on a Jump to latest button.
+        compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription("Jump to latest")).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun portionQuestionAboutARecordShowsNoRecordChips() {
