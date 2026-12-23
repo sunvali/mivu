@@ -63,8 +63,6 @@ android {
     }
 
     buildTypes {
-        // en-XA accents every string from resources and lengthens it, ar-XB mirrors the screen: plain English there is text left in code.
-        debug { isPseudoLocalesEnabled = true }
         release {
             // The smoke build is always debug-signed, even with upload keys set, so Play rejects it if uploaded.
             signingConfig = if (mivuTestBuildType == "release") signingConfigs.getByName("debug") else signingConfigs.findByName("upload")
