@@ -5,11 +5,11 @@ import Testing
 
 @Suite @MainActor struct CoachStoreTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
-    private func fixture() async throws -> (DiaryStore, DiaryProfile, URL) {
+    private func fixture(startingAt start: Date? = nil) async throws -> (DiaryStore, DiaryProfile, URL) {
         let root = URL.temporaryDirectory.appending(path: "Coach-" + UUID().uuidString)
         let clock = now
         let store = DiaryStore(directory: root, currentTime: { clock }); let profile = DiaryProfile(name: "Synthetic")
-        _ = try await store.createProfile(profile); _ = try await store.startDay(at: now)
+        _ = try await store.createProfile(profile); _ = try await store.startDay(at: start ?? now)
         return (store, profile, root)
     }
     private func food(_ name: String, _ quantity: Double, _ calories: Double) -> FoodItem {
@@ -522,8 +522,7 @@ import Testing
         #expect(try await reload.snapshotForExport() == saved)
     }
     @Test func morningWeightStartsCurrentDayAndGuardedCorrectionKeepsManualTime() async throws {
-        let (store, profile, root) = try await fixture(); defer { try? FileManager.default.removeItem(at: root) }
-        _ = try await store.startDay(at: now.addingTimeInterval(-86400))
+        let (store, profile, root) = try await fixture(startingAt: now.addingTimeInterval(-86400)); defer { try? FileManager.default.removeItem(at: root) }
         let turn = try await capturedTurn(store, text: "Morning weight", photos: [], at: now, expectedProfileID: profile.id)
         _ = try await store.applyCoachWrites([.weight(date: "2027-01-15", value: 70, unit: "kg", revision: nil)], turnID: turn.id, epoch: store.selectionEpoch(expectedProfileID: profile.id), expectedProfileID: profile.id)
         let saved = try await store.snapshotForExport(), first = try #require(saved.weights.first)

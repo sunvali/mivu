@@ -14,7 +14,8 @@ import XCTest
         XCTAssertTrue(addNote.waitForExistence(timeout: 10))
         // The toast hides itself after 5 seconds, so use it before any slower wait.
         XCTAssertGreaterThanOrEqual(addNote.frame.height, 44)
-        XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
+        // The Duo has no tab bar there; the meal row below proves Today on both.
+        if app.tabBars.firstMatch.exists { XCTAssertTrue(app.tabBars.buttons["Today"].isSelected) }
         addNote.tap()
         XCTAssertTrue(app.textFields["mealText"].waitForExistence(timeout: 5))
         app.buttons["Cancel"].tap()
@@ -144,10 +145,12 @@ import XCTest
         for (place, step) in [("Control Center", "Swipe down from the top-right corner."),
                               ("Action button", "Open Settings and tap Action Button."),
                               ("Lock Screen", "Remove one of the bottom buttons, then tap +.")] {
-            app.segmentedControls["snapItPlace"].buttons[place].tap()
+            let places = app.segmentedControls["snapItPlace"]
+            // Only when scrolled: at the top this swipe closes the sheet.
+            if !places.exists || !places.isHittable { app.swipeDown() }
+            places.buttons[place].tap()
             if !app.staticTexts[step].waitForExistence(timeout: 2) { app.swipeUp() }
             XCTAssertTrue(app.staticTexts[step].waitForExistence(timeout: 5), "\(place) steps are listed")
-            app.swipeDown()
         }
         app.buttons["doneSnapItShortcuts"].tap()
         XCTAssertTrue(app.buttons["doneSettings"].waitForExistence(timeout: 5))

@@ -187,9 +187,10 @@ import Testing
         #expect(boundaryB != a1 && b.changes.coachLatestChanged)
         let repeated = try f.database.startDay(at: f.instant.addingTimeInterval(86400), expected: f.head(), maximumBytes: f.maximum)
         #expect(repeated.head == b.head && repeated.head.activeConversationSegmentID == boundaryB)
+        // An earlier clock (westward travel) opens the next date; it never goes back to the first day.
         let a = try f.database.startDay(at: f.instant, expected: f.head(), maximumBytes: f.maximum)
         let a2 = try #require(a.head.activeConversationSegmentID)
-        #expect(a.value.id == f.source.days[0].id && a2 != a1 && a2 != boundaryB)
+        #expect(a.value.localDate == DiaryWeek.adding(1, to: b.value.localDate) && a2 != a1 && a2 != boundaryB)
         #expect(try f.rows("SELECT * FROM coach_index") == oldIndex)
         let empty = try f.database.coachPage(.latest, expectedProfileID: f.owner).latestEmptySegment
         #expect(empty?.segmentID == a2)
