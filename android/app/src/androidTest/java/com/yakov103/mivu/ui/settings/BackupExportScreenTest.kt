@@ -205,7 +205,7 @@ class BackupExportScreenTest {
         picked(stored)
         restore()
         waitFor("Restore Sample?")
-        compose.onNodeWithText("Replace Sample with Sample (1 meals). Older or deleted records cannot overwrite newer changes.").assertExists()
+        compose.onNodeWithText("Replace Sample with Sample (1 meal). Older or deleted records cannot overwrite newer changes.").assertExists()
         compose.onNodeWithText("Cancel").performClick()
         compose.waitUntil(5_000) { leftovers().isEmpty() }
         assertEquals(stored, db.snapshot())
@@ -282,7 +282,7 @@ class BackupExportScreenTest {
         picked(incoming)
         restore()
         waitFor("Restore Travel diary?")
-        compose.onNodeWithText("Import Travel diary (1 meals) as a separate private local diary. The selected profile is preserved.").assertExists()
+        compose.onNodeWithText("Import Travel diary (1 meal) as a separate private local diary. The selected profile is preserved.").assertExists()
         compose.onNodeWithText("Restore diary").performClick()
         compose.waitUntil(15_000) { repository.bootstrapState.value == Bootstrap.Ready(incoming.profile.id) }
         assertEquals(incoming, repository.database(incoming.profile.id).snapshot())

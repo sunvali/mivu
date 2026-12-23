@@ -143,7 +143,8 @@ class OnboardingScreenTest {
     private fun waitForText(text: String) = waitFor(hasText(text, substring = true))
     private fun heading(text: String) = hasText(text) and isHeading()
 
-    private fun next() = compose.onNodeWithTag("onboardingNext").performClick()
+    // Not a touch: a keyboard still sliding in moves the button out from under it, which cancels the tap.
+    private fun next() { compose.onNodeWithTag("onboardingNext").assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick) }
 
     /** Hello through Your goal with synthetic answers (sex skipped); ends on the goal step with the target typed. */
     private fun answer(heightCm: String = "170", weightKg: String = "74", targetKg: String = "68") {

@@ -19,7 +19,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import com.yakov103.mivu.coach.CoachWrite
@@ -265,7 +267,7 @@ class CoachHistoryScreenTest {
         val latest = visits(1).single() // chat on another day: the latest conversation
         launchApp(tab = null)
         waitFor(hasText("Overnight oats"))
-        compose.onNodeWithText("Overnight oats").performClick()
+        compose.onNode(hasTestTag("mealRow") and hasAnyDescendant(hasText("Overnight oats"))).performScrollTo().performSemanticsAction(SemanticsActions.OnClick) // the Snap It bar may cover its centre
         waitFor(hasTestTag("mealAskPip"))
         compose.onNodeWithTag("mealAskPip").performClick()
         compose.waitUntil(10_000) { model().timeline.value.exchanges.any { it.turn.id == latest.id } }

@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.TrackingPlan
 import com.yakov103.mivu.diary.goal
@@ -112,6 +113,8 @@ class PortionsFlowTest {
         val db = repository.database(profileID)
         assertEquals(db.goal("2026-01-01")!!.run { targets to plan }, db.goal(today, exact = true)!!.run { targets to plan })
 
+        // The tabs hide while the keyboard is up, and it can still be on its way.
+        compose.waitUntil(10_000) { Espresso.closeSoftKeyboard(); compose.onAllNodes(hasText("Today") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasText("Today") and hasClickAction()).performClick()
         waitFor(hasTestTag("portionTiles"))
         openGoals()

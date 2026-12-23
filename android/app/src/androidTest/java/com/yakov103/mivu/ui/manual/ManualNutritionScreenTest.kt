@@ -156,8 +156,8 @@ class ManualNutritionScreenTest {
         compose.onAllNodesWithText("Enter a food name.").assertCountEquals(0)
         compose.onNodeWithTag("manualFoodName").performClick()
         compose.onAllNodesWithText("Enter a food name.").assertCountEquals(0) // not while typing
-        compose.onNodeWithTag("manualCalories").performClick()
-        compose.onNodeWithText("Enter a food name.").assertIsDisplayed()
+        compose.onNodeWithTag("manualCalories").performScrollTo().performClick() // the keyboard covers it at first
+        compose.onNodeWithText("Enter a food name.").performScrollTo().assertIsDisplayed()
         enter("manualCalories", "95")
         compose.onAllNodesWithText("Unknown").assertCountEquals(3)
     }
