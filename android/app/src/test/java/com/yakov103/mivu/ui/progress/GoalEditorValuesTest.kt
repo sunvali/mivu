@@ -82,6 +82,8 @@ class GoalEditorValuesTest {
         assertEquals(TrackingPlan("portions", PortionValues(10.0, 5.0, 6.0)), on.record("UTC").plan)
         val again = on.copy(budget = on.budget + (FoodGroup.carb to "4")).select("calories").select("portions")
         assertEquals("4", again.budget[FoodGroup.carb])
+        assertEquals("without a saved budget the suggested one returns", on.budget,
+            on.copy(budget = on.budget + (FoodGroup.carb to "200")).select("calories").select("portions").budget)
         assertFalse(on.copy(budget = on.budget + (FoodGroup.carb to "101")).valid)
         assertFalse(on.copy(sizes = on.sizes + (FoodGroup.fat to "0.05")).valid)
     }

@@ -112,9 +112,12 @@ data class GoalEditorValues(
      */
     fun select(kind: String): GoalEditorValues {
         val saved = original ?: inEffect
-        if (kind != TrackingPlan.PORTIONS) return copy(kind = kind,
-            budget = budget.mapValues { (group, text) -> if (validBudget(text)) text else fieldText(saved?.plan?.budget?.get(group)) },
-            sizes = sizes.mapValues { (group, text) -> if (validSize(text)) text else fieldText((saved?.plan?.sizes ?: TrackingPlan.DEFAULT_SIZES)[group]) })
+        if (kind != TrackingPlan.PORTIONS) {
+            val sizes = sizes.mapValues { (group, text) -> if (validSize(text)) text else fieldText((saved?.plan?.sizes ?: TrackingPlan.DEFAULT_SIZES)[group]) }
+            // Without a saved plan the fields held the suggestion.
+            val budgets = saved?.plan?.budget ?: TrackingPlan.suggestedBudget(targets, numbers(sizes))
+            return copy(kind = kind, sizes = sizes, budget = budget.mapValues { (group, text) -> if (validBudget(text)) text else fieldText(budgets[group]) })
+        }
         val earlier = inEffect?.targets
         fun kept(text: String, value: Double?) = text.ifEmpty { fieldText(value) }
         fun hidden(text: String, unsaved: Double?, value: Double?) = if (validOptional(text)) kept(text, unsaved) else fieldText(value)

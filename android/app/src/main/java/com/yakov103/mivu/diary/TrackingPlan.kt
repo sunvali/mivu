@@ -107,8 +107,8 @@ object Portions {
         return if (halves % 2 == 0) whole else if (halves == 1) "½" else "$whole½"
     }
 
-    /** Budget minus the number shown, so "3 of 5" always reads "2 left"; negative when over. */
-    fun gap(used: Double, budget: Double) = budget - half(used)
+    /** The budget shown minus the count shown, so "3 of 5" always reads "2 left"; negative when over. */
+    fun gap(used: Double, budget: Double) = half(budget) - half(used)
 
     /** A tap on a group chip in the food editor: the group switches, and switching the last one off leaves a free food. */
     fun toggling(group: FoodGroup, groups: List<String>?): List<String> {

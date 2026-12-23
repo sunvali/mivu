@@ -55,6 +55,8 @@ class PortionsTest {
 
     @Test fun whatIsLeftFollowsTheNumberShown() {
         assertEquals(listOf(2.0, 2.0, -0.5, 0.0), listOf(Portions.gap(3.0, 5.0), Portions.gap(3.2, 5.0), Portions.gap(3.5, 3.0), Portions.gap(3.0, 3.0)))
+        assertEquals("from the budget shown: 8 of 1½ is 6½ over, 1½ of 1½ is not over", listOf(-6.5, 0.0, 0.0),
+            listOf(Portions.gap(8.0, 1.25), Portions.gap(1.5, 1.25), Portions.gap(1.0, 1.2)))
         assertEquals(CoachPortions(PortionValues(1.0, 1.0, 0.0), PortionValues(1.0, 3.5, 0.0), PortionValues(5.0, -0.5, null)),
             CoachPortions.of(PortionValues(1.1, 0.9, 0.1), PortionValues(1.1, 3.4, 0.2), PortionValues(6.0, 3.0, null)))
     }

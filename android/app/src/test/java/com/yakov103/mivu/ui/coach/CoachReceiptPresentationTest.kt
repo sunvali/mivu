@@ -2,14 +2,18 @@ package com.yakov103.mivu.ui.coach
 
 import com.yakov103.mivu.coach.CoachCommittedItem
 import com.yakov103.mivu.coach.CoachCommittedReceipt
+import com.yakov103.mivu.diary.AnalysisOutput
 import com.yakov103.mivu.diary.CoachReceiptTarget
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.FoodCheck
+import com.yakov103.mivu.diary.FoodGroup
 import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.MealSubmission
 import com.yakov103.mivu.diary.NutritionProvenance
 import com.yakov103.mivu.diary.NutritionValues
+import com.yakov103.mivu.diary.Portions
 import com.yakov103.mivu.diary.SubmissionState
+import com.yakov103.mivu.diary.TrackingPlan
 import java.time.Instant
 import java.util.Locale
 import java.util.UUID
@@ -138,5 +142,34 @@ class CoachReceiptPresentationTest {
         val deletedFood = CoachReceiptPresentation(receipt, CoachReceiptTarget.Meal(meal(emptyList()), "2026-10-24"))
         assertTrue("a deleted food must not get Pip's old mark back", deletedFood.itemRows.single().checks.isEmpty())
         assertTrue(CoachReceiptPresentation(receipt, CoachReceiptTarget.Unavailable).itemRows.single().checks.isEmpty())
+    }
+
+    @Test fun aDeletedFoodCountsNoPortionsAndAReviewNeverHidesASavedFoodsMark() {
+        val mark = FoodCheck("gluten", FoodCheck.Level.contains, "Synthetic.")
+        val toast = item.copy(checks = listOf(mark), groups = listOf("carb"))
+        val receipt = receipt(listOf(committed(toast).copy(checks = toast.checks, groups = toast.groups)))
+        fun row(target: CoachReceiptTarget) = CoachReceiptPresentation(receipt, target).itemRows.single()
+        fun counts(target: CoachReceiptTarget) = row(target).let { Portions.counts(it.groups, it.nutrition, TrackingPlan.DEFAULT_SIZES) }
+        val saved = CoachReceiptTarget.Meal(meal(listOf(toast)), "2026-10-24")
+        listOf(saved, CoachReceiptTarget.Loading, CoachReceiptTarget.Failed).forEach { assertEquals(mapOf(FoodGroup.carb to "2"), counts(it)) }
+        assertNull("deleted from the meal", counts(CoachReceiptTarget.Meal(meal(emptyList()), "2026-10-24")))
+        assertNull("the whole meal is gone", counts(CoachReceiptTarget.Unavailable))
+        assertNull("the meal's own grouping, never the receipt's", row(CoachReceiptTarget.Meal(meal(listOf(toast.copy(groups = null))), "2026-10-24")).groups)
+        val submission = MealSubmission(UUID.randomUUID(), 2, "", emptyList(), true, SubmissionState.awaitingReview)
+        val reviewing = saved.meal.copy(submissions = listOf(submission.copy(proposal = AnalysisOutput(1, UUID.randomUUID(), saved.meal.id, submission.id, 2,
+            listOf(item.copy(id = UUID.randomUUID()))))))
+        val kept = row(CoachReceiptTarget.Meal(reviewing, "2026-10-24"))
+        assertEquals("still in the meal until the review is accepted", listOf(mark) to false, kept.checks to kept.removed)
+        assertTrue("the row says why it has no mark", row(CoachReceiptTarget.Meal(meal(emptyList()), "2026-10-24")).removed)
+
+        val half = saved.meal.copy(submissions = listOf(submission.copy(proposal = AnalysisOutput(1, UUID.randomUUID(), saved.meal.id, submission.id, 2,
+            listOf(toast.copy(nutrition = NutritionValues(80.0, 14.0), checks = null))))))
+        val proposal = CoachReceiptPresentation(receipt.copy(submissionState = SubmissionState.awaitingReview), CoachReceiptTarget.Meal(half, "2026-10-24")).itemRows.single()
+        assertEquals("the correction's own card shows what it proposes", emptyList<FoodCheck>() to NutritionValues(80.0, 14.0), proposal.checks to proposal.nutrition)
+        val neverSaved = saved.meal.copy(items = emptyList(), revision = 0)
+        listOf(CoachReceiptTarget.Meal(half, "2026-10-24") to "a correction not accepted changes nothing",
+            CoachReceiptTarget.Meal(neverSaved, "2026-10-24") to "a meal never saved lost no food").forEach { (target, why) ->
+            assertEquals(why, Triple(listOf(mark), mapOf(FoodGroup.carb to "2"), false), Triple(row(target).checks, counts(target), row(target).removed))
+        }
     }
 }

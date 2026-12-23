@@ -18,8 +18,9 @@ import java.util.Locale
 // receipt recorded, and how the record it points at stands now.
 
 data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val target: CoachReceiptTarget) {
+    /** [removed]: the meal is still there without this food, so its row says why it has no mark. */
     data class ItemRow(val name: String, val amount: String, val kcal: String, val checks: List<FoodCheck> = emptyList(),
-        val groups: List<String>? = null, val nutrition: NutritionValues = NutritionValues())
+        val groups: List<String>? = null, val nutrition: NutritionValues = NutritionValues(), val removed: Boolean = false)
 
     /** A whole record the Coach deleted; its card only offers Undo. */
     val isRemoval: Boolean get() = REMOVALS.keys.any { write(receipt).startsWith(it) }
@@ -110,9 +111,12 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
     }
 
     val itemRows: List<ItemRow> get() {
-        // The meal's marks and groups as they are now: a corrected one must never linger on the card, nor an old mark come back once the food is deleted.
+        // The meal's marks and groups as they are now: a corrected one must never linger on the card, nor an old one come back once the food is deleted.
+        // A saved food stays as it is until its correction is accepted, except on that correction's own card; a proposed one brings its own. A meal never saved has lost no food.
         val live = when (target) {
-            is CoachReceiptTarget.Meal -> current(target.meal)
+            is CoachReceiptTarget.Meal -> current(target.meal).let {
+                if (receipt.submissionState == SubmissionState.awaitingReview) target.meal.items + it else it + target.meal.items
+            }.takeIf { target.meal.revision > 0 || it.isNotEmpty() }
             CoachReceiptTarget.Unavailable -> emptyList()
             else -> null
         }?.associateBy { it.id }
@@ -120,7 +124,8 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
             val now = live?.get(it.itemID)
             ItemRow(it.name, "${plain(it.quantity)} ${it.unit}", it.nutrition?.kcal?.let(::whole) ?: "—",
                 (if (live == null) it.checks else now?.checks).orEmpty().filter { c -> c.label != null },
-                now?.groups ?: it.groups, now?.nutrition ?: it.nutrition ?: NutritionValues())
+                if (live == null) it.groups else now?.groups, (if (live == null) it.nutrition else now?.nutrition) ?: NutritionValues(),
+                removed = target is CoachReceiptTarget.Meal && live != null && now == null)
         }
     }
 
