@@ -2,6 +2,10 @@
 
 package com.yakov103.mivu.ui.coach
 
+import kotlinx.coroutines.flow.update
+import com.yakov103.mivu.diary.DayReview
+import com.yakov103.mivu.diary.skipReviewedDays
+import com.yakov103.mivu.diary.undoDaySkip
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -532,6 +536,26 @@ class CoachViewModel(
         viewModelScope.launch {
             try { act { undoCoachChange(operationKey) } } finally { _undoing.value -= operationKey }
         }
+    }
+
+    /** Days unticked on a card of missed days, by turn: kept here so scrolling the card away does not tick them again. */
+    private val _keptDays = MutableStateFlow(emptyMap<UUID, Set<String>>())
+    val keptDays: StateFlow<Map<UUID, Set<String>>> = _keptDays.asStateFlow()
+    fun keepDays(turnID: UUID, dates: List<String>, keep: Boolean) = _keptDays.update { all ->
+        val kept = all[turnID].orEmpty()
+        all + (turnID to if (keep) kept + dates else kept - dates.toSet())
+    }
+
+    /** Skips the ticked days of a card; a direct diary edit, not a chat exchange. */
+    fun skipReviewedDays(turnID: UUID): Unit = changeDays(turnID, skip = true) { it.skipReviewedDays(turnID, _keptDays.value[turnID].orEmpty()) }
+    fun undoDaySkip(turnID: UUID): Unit = changeDays(turnID, skip = false) { it.undoDaySkip(turnID) }
+
+    /** Does nothing when it is already done: a card that has not refreshed yet can send the same tap twice. */
+    private fun changeDays(turnID: UUID, skip: Boolean, work: (DiaryDatabase) -> Unit) {
+        val key = DayReview.operationKey(turnID)
+        if (key in _undoing.value) return
+        _undoing.value += key
+        viewModelScope.launch { try { act { if ((coachTurn(turnID)?.dayReview?.outcome != null) != skip) work(this) } } finally { _undoing.value -= key } }
     }
 
     fun retry(turnID: UUID) = viewModelScope.launch { if (act { retryCoachTurn(turnID) }) { tryAgain(turnID); drain(false) } }

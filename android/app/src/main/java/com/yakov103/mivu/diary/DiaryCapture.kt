@@ -99,7 +99,8 @@ fun DiaryDatabase.Tx.failCoachTurn(turnID: UUID, state: CoachTurnState, needsDay
 
 /** iOS `finishCoachTurn` (`completeCoachTurn`): the turn is completed with its reply; receipts are untouched. */
 fun DiaryDatabase.Tx.finishCoachTurn(turnID: UUID, assistantText: String, question: CoachQuestion? = null, incomplete: Boolean? = null,
-    picks: List<CoachPick>? = null) = updateCoachTurn(turnID, CoachTurnState.completed, assistantText, question, incomplete, picks = picks)
+    picks: List<CoachPick>? = null, dayReview: DayReview? = null) =
+    updateCoachTurn(turnID, CoachTurnState.completed, assistantText, question, incomplete, picks = picks, dayReview = dayReview)
 
 /**
  * iOS `settle`: a turn the engine left captured or analyzing after a failure ends with its saved-food summary or a Try

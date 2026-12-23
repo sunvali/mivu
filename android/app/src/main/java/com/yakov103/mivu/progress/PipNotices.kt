@@ -18,8 +18,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-// Port of ios/Mivu/Progress/PipNotices.swift. The half-logged notice and the welcome-back offer need Coach's skip_days,
-// so they arrive with it (parity row coach-skip-days).
+// Port of ios/Mivu/Progress/PipNotices.swift.
 
 /** One thing Pip can say about the person's own diary. Every number is a count the detector made, never a model's. */
 @Serializable
@@ -31,6 +30,8 @@ sealed interface PipNotice {
     @Serializable @SerialName("weekdayDrift") data class WeekdayDrift(val weekday: DayOfWeek, val over: Boolean) : PipNotice
     @Serializable @SerialName("lateDinners") data class LateDinners(val count: Int) : PipNotice
     @Serializable @SerialName("lateFirstMeal") data class LateFirstMeal(val count: Int) : PipNotice
+    /** Recent days with under half of their calorie target logged. */
+    @Serializable @SerialName("halfLogged") data class HalfLogged(val count: Int) : PipNotice
     @Serializable @SerialName("proteinShort") data class ProteinShort(val short: Int, val days: Int) : PipNotice
 
     val isWin: Boolean get() = this is WelcomeBack || this is BestWeek || this is BetterWeek
@@ -49,6 +50,8 @@ class PipNoticeInput(
     val zone: ZoneId,
     /** The weekend where the person lives. */
     val weekend: Set<DayOfWeek>,
+    /** Half-logged days among the last 14 that the person has neither skipped nor called real. */
+    val halfLogged: Int = 0,
 )
 
 /** Rule-based observations. Pure, so every threshold is pinned by tests and a server worker could run the same rules. */
@@ -65,7 +68,8 @@ object PipNotices {
         if (newest == null || ProgressInsights.days(newest, input.today) >= 4) return listOf(PipNotice.WelcomeBack)
         val days = dates.map { closed[it.toString()] }
         val weeks = days.chunked(7).reversed()
-        return listOfNotNull(bestWeek(weeks), betterWeek(weeks), weekendDrift(dates, days, today, input.weekend),
+        // Half-logged days come ahead of the drifts, which they would bend.
+        return listOfNotNull(bestWeek(weeks), betterWeek(weeks), PipNotice.HalfLogged(input.halfLogged).takeIf { it.count >= 3 }, weekendDrift(dates, days, today, input.weekend),
             weekdayDrift(days, today.dayOfWeek), lateDinners(dates, days, input), lateFirstMeal(dates, days, input), proteinShort(days))
     }
 
@@ -219,6 +223,7 @@ fun PipNotice.text(resources: Resources): String = when (this) {
         resources.getStringArray(if (over) R.array.pip_notice_weekday_over else R.array.pip_notice_weekday_under)[weekday.value - 1]
     is PipNotice.LateDinners -> resources.getString(R.string.pip_notice_late_dinners, count)
     is PipNotice.LateFirstMeal -> resources.getString(R.string.pip_notice_late_first_meal, count)
+    is PipNotice.HalfLogged -> resources.getQuantityString(R.plurals.pip_notice_half_logged, count, count)
     is PipNotice.ProteinShort -> resources.getString(R.string.pip_notice_protein_short, short, days)
 }
 
@@ -228,7 +233,9 @@ data class PipOffer(val title: String, val message: String)
 /** Good weeks need no next step. */
 fun PipNotice.offer(resources: Resources): PipOffer? {
     val (title, message) = when (this) {
-        PipNotice.WelcomeBack, is PipNotice.BestWeek, is PipNotice.BetterWeek -> return null
+        is PipNotice.BestWeek, is PipNotice.BetterWeek -> return null
+        PipNotice.WelcomeBack -> R.string.pip_offer_welcome_back to R.string.pip_offer_welcome_back_message
+        is PipNotice.HalfLogged -> R.string.pip_offer_half_logged to R.string.pip_offer_half_logged_message
         is PipNotice.WeekendDrift -> if (over) R.string.pip_offer_weekend_over to R.string.pip_offer_weekend_over_message
             else R.string.pip_offer_weekend_under to R.string.pip_offer_weekend_under_message
         is PipNotice.WeekdayDrift -> if (over) R.string.pip_offer_weekday_over to R.string.pip_offer_weekday_over_message

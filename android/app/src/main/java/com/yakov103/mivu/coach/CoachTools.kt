@@ -8,6 +8,7 @@ import com.yakov103.mivu.diary.CoachReply
 import com.yakov103.mivu.diary.DayCompleteness
 import com.yakov103.mivu.diary.FoodCheck
 import com.yakov103.mivu.diary.FoodGroup
+import com.yakov103.mivu.diary.DayReview
 import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.FoodWatch
 import com.yakov103.mivu.diary.NutritionProvenance
@@ -85,6 +86,8 @@ sealed interface CoachCommand {
     data class Meal(val id: UUID) : CoachCommand
     data class Meals(val date: String, val afterMealID: UUID?) : CoachCommand
     data class FindMeals(val query: String, val from: String?, val to: String?) : CoachCommand
+    /** Missed or half-logged days to show as a list; nothing is skipped. */
+    data class ReviewDays(val from: String?, val to: String?) : CoachCommand
     data class Lookup(val query: String) : CoachCommand
     data class Progress(val endingOn: String, val days: Int) : CoachCommand
     data class Workout(val id: UUID) : CoachCommand
@@ -135,7 +138,7 @@ object CoachTools {
      * With no argument, the base contract shared with iOS (`fixtures/coach/tools.json`). The engine passes the subjects the
      * person's diet chips make Pip check: that adds the chip switch to update_preferences, and `checks` on foods when there
      * is a subject. [portions] adds `groups` on foods, for a person whose goal counts in portions. [picks] adds
-     * suggest_options, which only the engine sends.
+     * suggest_options, review_days and skip_days, which only the engine sends.
      */
     fun declarations(checking: List<String>? = null, portions: Boolean = false, picks: Boolean = false): JsonObject {
         val string = mapOf("type" to "string")
@@ -176,7 +179,11 @@ object CoachTools {
         ) + manualSchemas(food, mealTitle, checks + groups, dietChips = checking != null) + (if (!picks) emptyList() else listOf(
             Triple("suggest_options", CoachPicks.TOOL_DESCRIPTION, obj(mapOf("options" to mapOf("type" to "array", "maxItems" to 4, "items" to obj(
                 checks + groups + mapOf("name" to string, "reason" to string, "kcal" to number, "carbs" to number, "protein" to number, "fat" to number),
-                listOf("name", "reason", "kcal", "carbs", "protein", "fat")))), listOf("options")))))
+                listOf("name", "reason", "kcal", "carbs", "protein", "fat")))), listOf("options"))),
+            Triple("review_days", DayReview.REVIEW_DESCRIPTION, obj(mapOf("from_date" to string, "to_date" to string), emptyList())),
+            Triple("skip_days", DayReview.SKIP_DESCRIPTION, obj(mapOf("only_unfinished" to mapOf("type" to "boolean"), "from_date" to string,
+                "to_date" to string, "keep_dates" to mapOf("type" to "array", "items" to string)), listOf("only_unfinished"))),
+        ))
         val tools = schemas.map { (name, description, parameters) ->
             mapOf("type" to "function", "name" to name, "description" to description, "parameters" to parameters, "strict" to true)
         }
@@ -220,6 +227,15 @@ object CoachTools {
             else i++
         }
         return true
+    }
+
+    /** Optional inclusive local dates, in order. */
+    internal fun dayPeriod(args: Args): Pair<String?, String?> {
+        fun date(key: String) = if (!args.present(key)) null else args.text(key)?.takeIf(::validLocalDate) ?: invalid()
+        val from = date("from_date")
+        val to = date("to_date")
+        if (from != null && to != null && from > to) invalid()
+        return from to to
     }
 
     private val isoInstant = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})""")
@@ -391,6 +407,11 @@ object CoachTools {
                 val query = string("query").takeIf { it.atMost(100) } ?: invalid()
                 fun optionalDate(key: String) = if (args.present(key)) date(key) else null
                 CoachCommand.FindMeals(query, optionalDate("from_date"), optionalDate("to_date"))
+            }
+            "review_days" -> {
+                args.keys(setOf("from_date", "to_date"), emptySet())
+                val (from, to) = dayPeriod(args)
+                CoachCommand.ReviewDays(from, to)
             }
             "correct_item" -> {
                 args.keys(setOf("meal_id", "item_id", "expected_revision", "quantity"), setOf("meal_id", "item_id", "expected_revision", "quantity"))

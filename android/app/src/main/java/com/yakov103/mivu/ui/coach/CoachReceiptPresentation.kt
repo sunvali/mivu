@@ -150,8 +150,12 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
         private fun write(receipt: CoachCommittedReceipt) = receipt.operationKey.substringAfter('/', "")
 
         /** Decided by the receipt alone, so a card never vanishes while undo availability reloads. */
-        fun showsCard(receipt: CoachCommittedReceipt): Boolean =
-            receipt.mealID != null || receipt.workoutID != null || write(receipt).let { it.startsWith("delete_weight/") || it.startsWith("undo/") }
+        fun showsCard(receipt: CoachCommittedReceipt): Boolean {
+            val write = write(receipt)
+            // Days that count again have no record to open; the card of days already shows them.
+            if (write.startsWith("undo/") && "/skip_days" in write) return false
+            return receipt.mealID != null || receipt.workoutID != null || write.startsWith("delete_weight/") || write.startsWith("undo/")
+        }
 
         private val us = DecimalFormatSymbols(Locale.US)
         internal fun whole(value: Double): String = DecimalFormat("#,##0", us).apply { roundingMode = RoundingMode.HALF_EVEN }.format(value)

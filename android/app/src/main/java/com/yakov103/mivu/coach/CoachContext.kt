@@ -229,7 +229,8 @@ internal fun DiaryDatabase.Tx.coachInferenceContext(turnID: UUID): CoachContext 
         ?.let { t -> t.question?.copy(originalText = coachBoundedText(t.text, 1024)) }
     val recent = previous.reversed().map { contextTurn(it) }.toMutableList()
     while (size(ListSerializer(CoachContext.Turn.serializer()), recent) > 8192) recent.removeAt(0)
-    val days = boundedRecords("day", TrackingDay.serializer(), null, emptyList(), "ordinal DESC, id DESC", 14).reversed()
+    val days = boundedRecords("day", TrackingDay.serializer(), "$SHOWN_DAY OR id = ?",
+        listOf(head.activeDayID?.key.orEmpty()), "ordinal DESC, id DESC", 14).reversed()
     val activeDayID = work.resolvedDayID ?: work.activeDayID
     val date = diaryDateLabel(work.capturedAt, work.captureTimeZoneID)
     val goal = boundedRecords("goal", GoalRecord.serializer(), "json_extract(CAST(payload AS TEXT), '$.effectiveLocalDate') <= ?",
@@ -419,8 +420,9 @@ private fun DiaryDatabase.Tx.receiptLine(receipts: List<CoachReceipt>): String? 
 
 private fun DiaryDatabase.Tx.contextTurn(turn: CoachTurn) = CoachContext.Turn(turn.id, turn.capturedAt, coachBoundedText(turn.text, 1024),
     turn.assistantText?.let { coachBoundedText(it, 1024) },
-    // What the reply holds besides its words, for the model: saved records, and the options Pip suggested.
-    listOfNotNull(receiptLine(turn.receipts), turn.picks?.let { coachBoundedText(CoachPicks.line(it), 1024) }).joinToString("\n").ifEmpty { null })
+    // What the reply holds besides its words, for the model: saved records, the options Pip suggested, and days to skip.
+    listOfNotNull(receiptLine(turn.receipts), turn.picks?.let { coachBoundedText(CoachPicks.line(it), 1024) },
+        turn.dayReview?.let { coachBoundedText(it.line(turn.id), 1024) }).joinToString("\n").ifEmpty { null })
 
 internal fun DiaryDatabase.Tx.mealRow(id: UUID): DiaryMeal =
     boundedRecords("meal", DiaryMeal.serializer(), "id = ?", listOf(id.key), "ordinal", 1).firstOrNull() ?: throw DiaryError.NotFound
@@ -430,6 +432,11 @@ internal fun DiaryDatabase.Tx.mealItems(id: UUID): List<FoodItem> =
 
 private fun <T> DiaryDatabase.Tx.byID(table: String, serializer: KSerializer<T>, id: UUID): T =
     boundedRecords(table, serializer, "id = ?", listOf(id.key), "ordinal", 1).firstOrNull() ?: throw DiaryError.NotFound
+
+/** Skipping a gap adds a row per empty day; such rows would crowd real days out of any recent-days list. */
+private const val SHOWN_DAY = "json_extract(CAST(payload AS TEXT), '$.completeness') != 'untracked' OR " +
+    "EXISTS (SELECT 1 FROM meal c WHERE c.parent = day.id) OR EXISTS (SELECT 1 FROM weight c WHERE c.parent = day.id) OR " +
+    "EXISTS (SELECT 1 FROM workout c WHERE c.parent = day.id)"
 
 internal fun DiaryDatabase.Tx.count(sql: String, args: List<String>) = query(sql, args) { it.moveToFirst(); it.getInt(0) }
 

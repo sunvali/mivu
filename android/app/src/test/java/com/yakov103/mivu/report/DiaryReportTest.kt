@@ -57,6 +57,13 @@ class DiaryReportTest {
         assertEquals(22, report.calendarDayCount)
     }
 
+    @Test fun aSkippedDayWithoutRecordsIsNoRow() {
+        val fed = day("2026-10-01").copy(completeness = DayCompleteness.untracked)
+        val empty = day("2026-10-02").copy(completeness = DayCompleteness.untracked)
+        assertEquals(listOf("2026-10-01", "2026-10-03"),
+            DiaryReport(snapshot(listOf(fed, empty, day("2026-10-03")), listOf(meal(fed, "Soup", 100.0))), null, null).days.map { it.localDate })
+    }
+
     @Test fun legacyWeightWithoutADayUsesItsMeasuredDate() {
         val weight = WeightEntry(UUID.randomUUID(), null, Instant.parse("2026-10-21T23:30:00Z"), 72.4, "kg")
         val report = DiaryReport(snapshot(emptyList(), weights = listOf(weight)), "2026-10-21", "2026-10-21")

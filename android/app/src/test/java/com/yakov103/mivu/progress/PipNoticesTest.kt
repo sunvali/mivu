@@ -10,6 +10,7 @@ import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.RecentMeal
 import com.yakov103.mivu.progress.PipNotice.BestWeek
 import com.yakov103.mivu.progress.PipNotice.BetterWeek
+import com.yakov103.mivu.progress.PipNotice.HalfLogged
 import com.yakov103.mivu.progress.PipNotice.LateDinners
 import com.yakov103.mivu.progress.PipNotice.LateFirstMeal
 import com.yakov103.mivu.progress.PipNotice.ProteinShort
@@ -61,8 +62,8 @@ class PipNoticesTest {
             precision, emptyList(), emptyList(), emptyList(), timeZoneID = zone))
     }
     private fun found(reports: List<CoachDailyProgress> = reports(), meals: List<RecentMeal> = emptyList(), loggedDays: Int = 30,
-        weekend: Set<DayOfWeek> = us, today: String = this.today) =
-        PipNotices.candidates(PipNoticeInput(today, reports, meals, loggedDays, ZoneOffset.UTC, weekend))
+        weekend: Set<DayOfWeek> = us, today: String = this.today, halfLogged: Int = 0) =
+        PipNotices.candidates(PipNoticeInput(today, reports, meals, loggedDays, ZoneOffset.UTC, weekend, halfLogged))
 
     @Test fun steadyDiaryHasNothingToSay() = assertEquals(none, found())
 
@@ -91,6 +92,12 @@ class PipNoticesTest {
         assertEquals(none, found(reports { weeks(listOf(5, 4, 7, 7), it) }))
         // Last week too thin to compare against.
         assertEquals(none, found(reports { if (it in 11..14) missing(it) else weeks(listOf(5, 0, 7, 7), it) }))
+    }
+
+    @Test fun halfLoggedDaysComeBeforeTheDriftsFromThree() {
+        val drift = reports { if (it in listOf(7, 14, 21)) day(it, kcal = 2600.0) else null }
+        assertEquals(listOf(HalfLogged(3), WeekdayDrift(THURSDAY, true)), found(drift, halfLogged = 3))
+        assertEquals(listOf(WeekdayDrift(THURSDAY, true)), found(drift, halfLogged = 2))
     }
 
     @Test fun weekdayDriftAtThreeOfFour() {

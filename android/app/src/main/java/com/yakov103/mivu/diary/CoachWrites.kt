@@ -83,6 +83,7 @@ private class CoachBatch(val turn: CoachTurn, val at: Instant) {
 }
 
 @Serializable private data class Deleted(val id: UUID, val deleted: Boolean = true)
+@Suppress("PropertyName") @Serializable private data class DaysUndone(val counted_again: List<String>, val undone: Boolean = true)
 @Serializable private data class Queued(val queued: Boolean = true, val turnID: UUID)
 @Serializable private data class Handoff(val destination: CoachDestination, val completed: Boolean = false)
 @Serializable internal data class PreferencesResult(val profile: DiaryProfile, val diaryRevision: Int)
@@ -252,7 +253,11 @@ private fun DiaryDatabase.Tx.validateCoachWrite(write: CoachWrite, turn: CoachTu
                 if (wakingDateLabel(turn.capturedAt, zone) != wakingDateLabel(at, head.profile.timeZoneID) || !ordered) throw DiaryError.AmbiguousDay
             }
             is CoachManualEdit.Coverage -> diaryDateOnlyInstant(e.date, zone)
-            is CoachManualEdit.Undo -> if (isHeldDelete(e.operationKey)) {
+            // The receipt needs a day to belong to, even when there is nothing to skip.
+            is CoachManualEdit.SkipDays -> if (head.activeDayID == null) throw DiaryError.NotFound
+            is CoachManualEdit.Undo -> if (DayReview.turnID(e.operationKey) != null) {
+                if (DayReview.turnID(e.operationKey)?.let(::coachTurnWithoutPhotos)?.dayReview?.outcome == null) throw DiaryError.StaleRevision
+            } else if (isHeldDelete(e.operationKey)) {
                 if (!deletedUndoUsable(e.operationKey, at, turn)) throw DiaryError.StaleRevision
             } else {
                 val undo = coachUndo(e.operationKey) ?: throw CoachError.InvalidArguments
@@ -517,11 +522,16 @@ private fun DiaryDatabase.Tx.applyManual(edit: CoachManualEdit, batch: CoachBatc
             receipt.copy(dayID = day.id, resultJSON = coachJSON(TrackingDay.serializer(), day))
         }
         is CoachManualEdit.Coverage -> {
-            val day = coachDay(edit.date, turn, activateIfEmpty = false, exact = true).copy(completeness = edit.completeness)
+            val found = coachDay(edit.date, turn, activateIfEmpty = false, exact = true)
+            val day = found.copy(completeness = if (edit.completeness == DayCompleteness.unknown) countedAgain(found.id) else edit.completeness)
             putDay(day)
             receipt.copy(dayID = day.id, resultJSON = coachJSON(TrackingDay.serializer(), day))
         }
-        is CoachManualEdit.Undo -> if (isHeldDelete(edit.operationKey)) when (val restored = undoDeleted(edit.operationKey)) {
+        is CoachManualEdit.SkipDays -> receipt.copy(dayID = head.activeDayID,
+            resultJSON = skipDays(edit.from, edit.to, edit.onlyUnfinished, edit.keep.toSet(), turn.id, batch.at))
+        is CoachManualEdit.Undo -> DayReview.turnID(edit.operationKey)?.let { id -> receipt.copy(dayID = head.activeDayID,
+            resultJSON = coachJSON(DaysUndone.serializer(), DaysUndone(DayReview.modelDates(undoDaySkip(id))))) }
+        ?: if (isHeldDelete(edit.operationKey)) when (val restored = undoDeleted(edit.operationKey)) {
             is Restored.Meal -> mealReceipt(restored.id)
             is Restored.Weight -> weight(restored.id).let {
                 receipt.copy(dayID = weightReceiptDay(it).id, weightID = it.id, resultJSON = coachJSON(WeightEntry.serializer(), it))

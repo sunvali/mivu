@@ -65,6 +65,18 @@ class CoachToolsTest {
         assertEquals(canonical(golden).toString(), canonical(ours).toString())
     }
 
+    @Test fun dayToolsStayOutOfTheSharedContract() {
+        val names = { engine: Boolean -> CoachTools.declarations(picks = engine)["tools"]!!.jsonArray.map { it.jsonObject["name"]!!.jsonPrimitive.content } }
+        assertEquals(listOf("review_days", "skip_days", "suggest_options"), (names(true) - names(false).toSet()).sorted())
+    }
+
+    @Test fun badDayArgumentsAreRejected() {
+        rejects("review_days", """{"from_date":"2026-11-09","to_date":"2026-11-01"}""")
+        listOf("{}", """{"only_unfinished":"yes"}""", """{"only_unfinished":false}""", """{"only_unfinished":false,"from_date":"2026-11-02"}""",
+            """{"only_unfinished":true,"from_date":"2026-11-09","to_date":"2026-11-01"}""", """{"only_unfinished":true,"keep_dates":["someday"]}""",
+            """{"only_unfinished":true,"day":"x"}""").forEach { rejects("skip_days", it) }
+    }
+
     @Serializable private data class Case(val tool: String, val arguments: String, val target: String, val fingerprint: String)
     @Serializable private data class Fingerprints(val meals: List<CoachContext.Meal>, val workouts: List<WorkoutSession>, val cases: List<Case>)
 
