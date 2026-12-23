@@ -399,7 +399,12 @@ class CoachComposerTest {
         compose.onNodeWithTag("modelNoticeUndo").assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(1, undone)
         type("Synthetic toast")
+        compose.onNodeWithContentDescription("Send").assertIsEnabled()
+        // The save starts and ends between two frames, as on a busy phone: the screen never sees `sending`.
+        compose.mainClock.autoAdvance = false
         send()
+        compose.waitUntil(10_000) { turns().size == 1 && !model.sending.value }
+        compose.mainClock.autoAdvance = true
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("modelNotice").fetchSemanticsNodes().isEmpty() }
     }
 

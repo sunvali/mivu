@@ -249,7 +249,8 @@ fun CoachComposer(
         tipSeen = true
         tip.seen()
     }
-    LaunchedEffect(sending) { if (sending) { tip.end(); onDismissModelNotice() } }
+    // Not from `sending`, which a quick save turns on and off between two frames.
+    LaunchedEffect(model) { model.saves.collect { tip.end(); onDismissModelNotice() } }
     val addPhotos = { if (hasCamera) onOpenCamera(null) else picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
     val use: (QuickPrompt) -> Unit = { prompt ->
         when (val action = prompt.action) {
