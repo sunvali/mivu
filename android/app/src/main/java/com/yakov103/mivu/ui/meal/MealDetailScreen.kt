@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -75,6 +76,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -89,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yakov103.mivu.R
 import com.yakov103.mivu.analysis.OnDeviceInference
+import com.yakov103.mivu.connection.AccountState
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.MealPhoto
@@ -96,19 +99,18 @@ import com.yakov103.mivu.diary.MealSubmission
 import com.yakov103.mivu.diary.MealTimePrecision
 import com.yakov103.mivu.diary.NutritionProvenance
 import com.yakov103.mivu.diary.SubmissionState
-import com.yakov103.mivu.connection.AccountState
-import com.yakov103.mivu.ui.settings.PlanCopy
-import com.yakov103.mivu.ui.settings.PlanLearnMore
 import com.yakov103.mivu.diary.TrackingDay
 import com.yakov103.mivu.diary.hasUnresolvedInput
 import com.yakov103.mivu.diary.nutritionTotals
+import com.yakov103.mivu.ui.coach.AskPip
 import com.yakov103.mivu.ui.diary.NutritionSummary
 import com.yakov103.mivu.ui.diary.fixed
+import com.yakov103.mivu.ui.settings.PlanCopy
+import com.yakov103.mivu.ui.settings.PlanLearnMore
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.WhiteCard
 import com.yakov103.mivu.ui.today.color
 import com.yakov103.mivu.ui.today.mealTitle
-import com.yakov103.mivu.ui.coach.AskPip
 import com.yakov103.mivu.ui.today.state
 import com.yakov103.mivu.ui.today.tabular
 import com.yakov103.mivu.ui.today.title
@@ -160,7 +162,7 @@ private val DiaryMeal.pendingReview: MealSubmission?
 /**
  * Port of iOS MealDetailView in direction B: an edge-to-edge photo hero, the meal summary, a pending review, attached
  * photos and the foods, with Ask Pip pinned at the bottom. Foods open the editor; the summary adjusts the total and the
- * menu moves the meal. "Add note or photo" waits for a composer that can correct a meal.
+ * menu moves the meal. "Add note or photo" quotes the meal in Coach, which takes both; "Record history" lists what was sent.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -190,6 +192,7 @@ fun MealDetailScreen(
 
     val meal = state?.meal?.takeUnless { deleted }
     val hero = meal?.photos?.firstOrNull()
+    val addNote = { meal?.let { onAskPip(AskPip.Meal(it.id, mealTitle(it))) }; Unit }
     val list = rememberLazyListState()
     val density = LocalDensity.current
     val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -212,7 +215,7 @@ fun MealDetailScreen(
                 title = { if (collapsed) Text("Meal", Modifier.semantics { heading() }) },
                 navigationIcon = { FloatingIcon(R.drawable.ic_arrow_back, "Back", "mealBack", collapsed, onBack) },
                 actions = {
-                    if (meal != null) MealActions(meal, collapsed, busy,
+                    if (meal != null) MealActions(meal, collapsed, busy, onAddNote = addNote,
                         onMove = { moveFrom = listOf(meal.revision.toString(), meal.dayID.toString()) }, onRetry = onRetryAnalysis) {
                         deletion = Deletion.Meal(meal.revision, mealTitle(meal, spoken = true), state.day?.localDate.orEmpty())
                     }
@@ -221,7 +224,7 @@ fun MealDetailScreen(
             )
         },
         bottomBar = {
-            if (meal != null) BottomActions(meal, state.day?.takeIf { it.id == movedDayID }?.localDate, busy, { onAskPip(AskPip.Meal(meal.id, mealTitle(meal))) }) {
+            if (meal != null) BottomActions(meal, state.day?.takeIf { it.id == movedDayID }?.localDate, busy, addNote) {
                 viewModel.acceptReview(it.id, meal.revision) { onReviewed(it.id) }
             }
         },
@@ -264,13 +267,13 @@ fun MealDetailScreen(
                         else Deletion.Meal(meal.revision, mealTitle(meal, spoken = true), state.day?.localDate.orEmpty())
                     })
                 }
-                if (meal.revision > 0 && !meal.hasUnresolvedInput) item(key = "add") {
-                    FilledTonalButton(onAddFoodManually, Modifier.padding(horizontal = Gutter).heightIn(min = 48.dp).testTag("addFoodManually")) {
-                        Icon(painterResource(R.drawable.ic_add), contentDescription = null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text("Add food manually")
+                item(key = "add") {
+                    FlowRow(Modifier.padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AddButton(stringResource(R.string.meal_add_note), R.drawable.ic_photo_camera, "correctMeal", addNote)
+                        if (meal.revision > 0 && !meal.hasUnresolvedInput) AddButton("Add food manually", R.drawable.ic_add, "addFoodManually", onAddFoodManually)
                     }
                 }
+                item(key = "history") { RecordHistory(meal, state.day, Modifier.padding(horizontal = Gutter)) }
             }
         }
         // Keeps the light status-bar icons readable on a bright photo while it is under them.
@@ -327,13 +330,27 @@ private fun FloatingIcon(icon: Int, label: String, tag: String, plain: Boolean, 
     }
 }
 
-/** iOS "Meal actions": Move to another day, Retry analysis (failed or captured) and Delete meal. */
 @Composable
-private fun MealActions(meal: DiaryMeal, plain: Boolean, busy: Boolean, onMove: () -> Unit, onRetry: () -> Unit, onDelete: () -> Unit) {
+private fun AddButton(label: String, icon: Int, tag: String, onClick: () -> Unit) =
+    FilledTonalButton(onClick, Modifier.heightIn(min = 48.dp).testTag(tag)) {
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(18.dp))
+        Spacer(Modifier.size(8.dp))
+        Text(label)
+    }
+
+/** iOS "Meal actions": Add note or photo, Move to another day, Retry analysis (failed or captured) and Delete meal. */
+@Composable
+private fun MealActions(meal: DiaryMeal, plain: Boolean, busy: Boolean, onAddNote: () -> Unit, onMove: () -> Unit, onRetry: () -> Unit, onDelete: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
         FloatingIcon(R.drawable.ic_more_vert, "Meal actions", "mealActions", plain) { open = true }
         DropdownMenu(open, onDismissRequest = { open = false }, shape = RoundedCornerShape(16.dp)) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.meal_add_note)) },
+                onClick = { open = false; onAddNote() },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_photo_camera), contentDescription = null) },
+                modifier = Modifier.testTag("addNoteToMeal"),
+            )
             DropdownMenuItem(
                 text = { Text("Move to another day") },
                 onClick = { open = false; onMove() },
@@ -592,6 +609,59 @@ private fun FoodRow(item: FoodItem, canDelete: Boolean, canRemove: Boolean, onEd
             }
             if (canRemove) IconButton(onDelete, Modifier.size(48.dp).testTag("deleteFoodRow")) {
                 Icon(painterResource(R.drawable.ic_delete), contentDescription = "Delete ${item.name}", tint = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+/** iOS "Record history": when the meal was captured, its revision and every submission with what was estimated from it. */
+@Composable
+private fun RecordHistory(meal: DiaryMeal, day: TrackingDay?, modifier: Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    WhiteCard(modifier) {
+        Column {
+            MoreDetailsToggle(open, stringResource(R.string.meal_record_history), "recordHistory", inset = 20.dp) { open = !open }
+            AnimatedVisibility(open) {
+                Column(Modifier.testTag("recordHistoryDetails").fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val zone = day?.let { runCatching { ZoneId.of(it.timeZoneID) }.getOrNull() } ?: ZoneId.systemDefault()
+                    val skeleton = if (DateFormat.is24HourFormat(LocalContext.current)) "dMMMyHHmm" else "dMMMyhmm"
+                    Fact(stringResource(R.string.meal_history_captured), meal.capturedAt.atZone(zone).format(pattern(skeleton)))
+                    Fact(stringResource(R.string.meal_history_revision), meal.revision.toDouble().amount())
+                    Text(stringResource(R.string.meal_history_note), style = MaterialTheme.typography.bodyMedium, color = secondary)
+                    if (meal.submissions.isEmpty()) Text(stringResource(R.string.meal_history_none), color = secondary)
+                    meal.submissions.forEachIndexed { index, submission -> key(submission.id) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                        Text(stringResource(R.string.meal_history_submission, index + 1), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        if (submission.text.isNotEmpty()) Text(submission.text)
+                        Fact(stringResource(R.string.meal_history_base), submission.baseRevision.toDouble().amount())
+                        Text(submission.state.title, style = MaterialTheme.typography.bodyMedium, color = submission.state.color)
+                        submission.proposal?.let { StoredProposal(it.items) }
+                    } }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Fact(label: String, value: String) = FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Text(label, Modifier.padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
+    Text(value, style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun StoredProposal(items: List<FoodItem>) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    MoreDetailsToggle(open, stringResource(R.string.meal_history_proposal), "storedProposal", inset = 0.dp) { open = !open }
+    AnimatedVisibility(open) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items.forEach { item ->
+                Column {
+                    Text(item.displayName(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text(item.portion(), style = MaterialTheme.typography.bodyMedium.tabular())
+                    Text(item.sourceCaption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }

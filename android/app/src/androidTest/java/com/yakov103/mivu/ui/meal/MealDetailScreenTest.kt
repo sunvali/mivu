@@ -2,18 +2,18 @@ package com.yakov103.mivu.ui.meal
 
 import android.content.Context
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.doubleClick
-import androidx.compose.ui.test.pinch
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -26,14 +26,20 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.yakov103.mivu.analysis.MealAnalysisWorker
 import com.yakov103.mivu.analysis.SampleAnalyzer
+import com.yakov103.mivu.diary.AnalysisOutput
+import com.yakov103.mivu.diary.CoachTurn
+import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.FoodItem
@@ -49,16 +55,14 @@ import com.yakov103.mivu.diary.deleteMeal
 import com.yakov103.mivu.diary.startDay
 import com.yakov103.mivu.ui.MivuApp
 import com.yakov103.mivu.ui.coach.AskPip
+import com.yakov103.mivu.ui.coach.CoachViewModel
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.TodayFixture
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
-import com.yakov103.mivu.diary.CoachTurn
-import com.yakov103.mivu.diary.CoachTurnState
-import com.yakov103.mivu.ui.coach.CoachViewModel
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -334,5 +338,35 @@ class MealDetailScreenTest {
         retry()
         compose.waitUntil(10_000) { coach.message.value == "This meal changed. Review it before retrying its earlier input." }
         assertTrue(db().coachTurnsWithoutPhotos().isEmpty())
+    }
+
+    @Test fun addNoteQuotesTheMealInCoach() {
+        val meal = savedMeal(food("Oats", 150.0, 5.0, 27.0, 3.0))
+        open(meal.id)
+        waitFor(hasTestTag("correctMeal"))
+        compose.onNodeWithTag("correctMeal").performScrollTo().performClick()
+        assertEquals(AskPip.Meal(meal.id, "Oats"), asked)
+        asked = null
+        compose.onNodeWithTag("mealActions").performClick()
+        compose.onNodeWithTag("addNoteToMeal").performClick()
+        assertEquals(AskPip.Meal(meal.id, "Oats"), asked)
+    }
+
+    @Test fun recordHistoryListsSubmissionsAndTheirProposals() {
+        val meal = savedMeal(food("Oats", 150.0, 5.0, 27.0, 3.0))
+        val submission = UUID.randomUUID()
+        val proposal = AnalysisOutput(1, profileID, meal.id, submission, 1, listOf(food("Oat porridge", 180.0, 6.0, 30.0, 4.0, 200.0, "g")))
+        db().transaction(null) {
+            it.putMeal(it.meal(meal.id)!!.let { m -> m.copy(submissions = m.submissions +
+                MealSubmission(submission, 1, "with milk", emptyList(), true, SubmissionState.awaitingReview, proposal)) })
+        }
+        open(meal.id)
+        waitFor(hasTestTag("mealActions"))
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("recordHistory"))
+        compose.onNodeWithTag("recordHistory").performClick()
+        compose.onNodeWithText("Submission 2").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("with milk").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("storedProposal").performSemanticsAction(SemanticsActions.OnClick) // the pinned bar may cover its centre
+        waitFor(hasText("Oat porridge") and hasAnyAncestor(hasTestTag("recordHistoryDetails")))
     }
 }

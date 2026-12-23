@@ -1,7 +1,10 @@
 package com.yakov103.mivu.ui.manual
 
 import com.yakov103.mivu.diary.DiaryError
+import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.NutritionProvenance
+import com.yakov103.mivu.diary.NutritionValues
+import com.yakov103.mivu.diary.SwiftJson
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -22,7 +25,7 @@ class ManualNutritionDraftTest {
     @Test fun zeroAmountRejected() {
         val draft = ManualNutritionDraft(name = "Oats", quantity = "0", kcal = "240")
         assertThrows(DiaryError.InvalidData::class.java) { draft.item(id) }
-        assertEquals("Enter an amount greater than 0.", draft.amountError)
+        assertNull(draft.amount)
     }
 
     @Test fun noNutrientRejected() {
@@ -46,7 +49,60 @@ class ManualNutritionDraftTest {
         assertEquals(mapOf("kcal" to NutritionProvenance.user, "fat" to NutritionProvenance.user), item.nutrientSources)
         assertEquals(NutritionProvenance.user, item.provenance)
         assertEquals("Entered manually", item.reference)
-        assertEquals("serving", item.unit)
-        assertEquals(1.0, item.quantity, 0.0)
+        assertEquals("g", item.unit)
+        assertEquals(100.0, item.quantity, 0.0)
+    }
+
+    // iOS ManualNutritionDraftTests: amountScalesKnownNutrientsWithoutDrift, typedNutrientIsForTheCurrentAmount,
+    // unitSwitchKeepsTotalsAndRebases, recentFoodKeepsItsSourcesUntilEdited.
+    @Test fun amountScalesKnownNutrientsWithoutDrift() {
+        var draft = ManualNutritionDraft(name = "Rice", kcal = "130", carbs = "28.2", fat = "0")
+        for (amount in listOf("35", "7", "", "0", "255", "150")) draft = draft.withAmount(amount)
+        assertEquals("195", draft.kcal)
+        assertEquals("42.3", draft.carbs)
+        assertEquals("", draft.protein) // unknown stays unknown
+        assertEquals("0", draft.fat) // a known zero stays zero
+        assertEquals("130", draft.withAmount("100").kcal)
+        assertEquals("28.2", draft.withAmount("100").carbs)
+    }
+
+    @Test fun typedNutrientIsForTheCurrentAmount() {
+        val draft = ManualNutritionDraft(name = "Rice", kcal = "130").withAmount("200").copy(kcal = "300")
+        assertEquals("150", draft.withAmount("100").kcal)
+        // Typed while the amount is mid-edit: it still holds for the last whole amount.
+        assertEquals("50", draft.withAmount("").copy(kcal = "100").withAmount("100").kcal)
+    }
+
+    @Test fun unitSwitchKeepsTotalsAndRebases() {
+        val draft = ManualNutritionDraft(name = "Bread", kcal = "250").withAmount("200").withUnit("piece")
+        assertEquals("piece", draft.unit)
+        assertEquals("1", draft.quantity)
+        assertEquals("500", draft.kcal)
+        assertEquals("1000", draft.withAmount("2").kcal)
+    }
+
+    @Test fun recentFoodKeepsItsSourcesUntilEdited() {
+        val food = FoodItem(UUID.randomUUID(), "Skyr", 150.0, "g", NutritionValues(90.0, 6.0, 16.5, null), NutritionProvenance.confirmedLabel, "Label", false,
+            mapOf("kcal" to NutritionProvenance.confirmedLabel, "protein" to NutritionProvenance.estimate))
+        val used = ManualNutritionDraft().using(food)
+        assertEquals(listOf("Skyr", "150", "g", "90", "6", "16.5", ""), used.run { listOf(name, quantity, unit, kcal, carbs, protein, fat) })
+        val scaled = used.withAmount("300").item(id)
+        assertEquals(180.0, scaled.nutrition.kcal!!, 0.0)
+        assertEquals(NutritionProvenance.confirmedLabel, scaled.provenance)
+        assertEquals("Label", scaled.reference)
+        assertEquals(NutritionProvenance.estimate, scaled.nutrientSources["protein"])
+        val edited = used.copy(kcal = "95").withAmount("300").item(id)
+        assertEquals(NutritionProvenance.user, edited.nutrientSources["kcal"])
+        assertEquals(NutritionProvenance.confirmedLabel, edited.nutrientSources["carbs"])
+        val rewritten = used.copy(kcal = "95", carbs = "7", protein = "17").item(id)
+        assertEquals(NutritionProvenance.user, rewritten.provenance)
+        assertEquals("Entered manually", rewritten.reference)
+    }
+
+    @Test fun draftSurvivesProcessDeathWithItsBasis() {
+        val draft = ManualNutritionDraft(name = "Rice", kcal = "1e400", carbs = "28.2").withAmount("0.5")
+        val restored = SwiftJson.decodeFromString(ManualNutritionDraft.serializer(), SwiftJson.encodeToString(ManualNutritionDraft.serializer(), draft))
+        assertEquals(draft, restored)
+        assertEquals("28.2", restored.withAmount("100").carbs)
     }
 }

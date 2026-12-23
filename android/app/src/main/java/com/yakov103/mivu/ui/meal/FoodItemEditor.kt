@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -309,16 +310,20 @@ internal fun KcalFigure(kcal: Double?, tag: String, missing: String? = null) {
 }
 
 @Composable
-internal fun MoreDetailsToggle(expanded: Boolean, title: String = "More details", tag: String = "foodMoreDetails", onToggle: () -> Unit) {
+internal fun MoreDetailsToggle(
+    expanded: Boolean, title: String = "More details", tag: String = "foodMoreDetails",
+    /** Inside a card: that card's side padding, so the title lines up with the rest of it. */
+    inset: Dp? = null, onToggle: () -> Unit,
+) {
     val angle by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
     Surface(
         onToggle,
-        Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp).testTag(tag)
+        Modifier.fillMaxWidth().padding(top = if (inset == null) 8.dp else 0.dp).heightIn(min = 48.dp).testTag(tag)
             .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed"; role = Role.Button },
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
     ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = inset ?: 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null, Modifier.rotate(angle))
         }

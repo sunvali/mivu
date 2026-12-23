@@ -83,4 +83,16 @@ class DiaryQueriesTest {
         assertEquals(DayCompleteness.untracked, day.completeness)
         assertEquals(DayStatus.Skipped, dayStatus(listOf(day), db.head().activeDayID, hasSavedFood = false))
     }
+
+    // iOS ManualNutritionTransactionTests/recentFoodsAreNewestSavedItemsOncePerName.
+    @Test fun recentFoodsAreNewestSavedItemsOncePerName() {
+        val day = addDay("2026-10-21")
+        fun named(name: String, kcal: Double?) = item(0.0).copy(name = name, nutrition = NutritionValues(kcal = kcal))
+        addMeal(day, 1, items = listOf(named("Rice", 100.0), named("Egg", 70.0)))
+        addMeal(day, 1, items = listOf(named(" rice ", 200.0), named("Mystery", null)))
+        addMeal(day, 0, state = SubmissionState.analyzing)
+        assertEquals(listOf(" rice " to 200.0, "Egg" to 70.0), db.recentFoods().map { it.name to it.nutrition.kcal })
+        addMeal(day, 1, items = (1..9).map { named("Food $it", 1.0) })
+        assertEquals((1..8).map { "Food $it" }, db.recentFoods().map { it.name })
+    }
 }

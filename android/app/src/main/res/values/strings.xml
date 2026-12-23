@@ -7,4 +7,35 @@
     <string name="shortcut_coach_long">Opens Mivu Coach, ready for a question.</string>
     <string name="widget_calories_label">Calories</string>
     <string name="widget_calories_description">Today\'s calories, with Snap It and Coach one tap away.</string>
+
+    <!-- Manual food entry -->
+    <string name="manual_recent_foods">Recent foods</string>
+    <string name="manual_amount">Amount</string>
+    <string name="manual_unit">Unit</string>
+    <string name="manual_amount_invalid">Enter an amount greater than 0.</string>
+    <string name="manual_nutrient_invalid">Enter a number from 0 to 10,000,000.</string>
+    <string name="manual_nutrition_for_amount">Nutrition for this amount</string>
+    <string name="manual_footer">Enter at least one nutrient. Leave unknown values blank; zero means a known zero. Saved as entered manually.</string>
+    <string name="manual_footer_recent">Values from your earlier log keep their source until you change them. Leave unknown values blank; zero means a known zero.</string>
+    <!-- The live summary under the amount: calories, and grams of each macro. -->
+    <string name="manual_kcal">%1$s kcal</string>
+    <string name="manual_protein_grams">Protein %1$s g</string>
+    <string name="manual_carbs_grams">Carbs %1$s g</string>
+    <string name="manual_fat_grams">Fat %1$s g</string>
+    <!-- Food units after a quantity. -->
+    <string name="unit_g">g</string>
+    <string name="unit_ml">ml</string>
+    <string name="unit_serving">serving</string>
+    <string name="unit_piece">piece</string>
+
+    <!-- Meal detail -->
+    <string name="meal_add_note">Add note or photo</string>
+    <string name="meal_record_history">Record history</string>
+    <string name="meal_history_captured">Captured on this phone</string>
+    <string name="meal_history_revision">Current revision</string>
+    <string name="meal_history_note">Saved submissions are shown below. Individual change times and before-and-after values are not recorded.</string>
+    <string name="meal_history_none">No saved submissions.</string>
+    <string name="meal_history_submission">Submission %1$d</string>
+    <string name="meal_history_base">Based on revision</string>
+    <string name="meal_history_proposal">Stored proposal</string>
 </resources>

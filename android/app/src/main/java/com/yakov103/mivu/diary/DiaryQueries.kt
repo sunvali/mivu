@@ -12,15 +12,18 @@ import kotlinx.serialization.Serializable
 
 @Serializable enum class DayStatus { @SerialName("open") Open, @SerialName("closed") Closed, @SerialName("skipped") Skipped }
 
-/** One date of a week; [day] is null when nothing was recorded. Several days sharing a date (zones) are combined. */
+/** One date of a week; [days] is empty when nothing was recorded. Several days sharing a date (zones) are combined. */
 data class DiaryDaySummary(
-    val day: TrackingDay?,
+    val days: List<TrackingDay>,
     val localDate: String,
     val mealCount: Int,
     val savedMealCount: Int,
     val pendingMealCount: Int,
     val totals: NutritionTotals,
-)
+) {
+    /** The day that entries added to this date go to. */
+    val day: TrackingDay? get() = days.firstOrNull()
+}
 
 data class DayDetail(
     val day: TrackingDay,
@@ -28,7 +31,10 @@ data class DayDetail(
     val workouts: List<WorkoutSession>,
     val weight: WeightEntry?,
     val goal: GoalRecord?,
-)
+) {
+    /** This tracking day's own intake; a date can hold several days. */
+    val totals: NutritionTotals get() = dayNutritionTotals(meals, day.completeness == DayCompleteness.complete)
+}
 
 /** Null when there are no days (iOS returns nil), so callers can tell "nothing recorded" from "skipped". */
 fun dayStatus(days: List<TrackingDay>, activeDayID: UUID?, hasSavedFood: Boolean): DayStatus? = when {
@@ -55,7 +61,7 @@ fun DiaryDatabase.Tx.diaryWeek(from: String, through: String): List<DiaryDaySumm
 private fun DiaryDatabase.Tx.daySummary(date: String, days: List<TrackingDay>): DiaryDaySummary {
     val meals = days.flatMap { dayMeals(it.id) }
     val totals = dailyProgress(days, meals, emptyList(), emptyList(), date).foodTotals ?: nutritionTotals(emptyList())
-    return DiaryDaySummary(days.firstOrNull(), date, meals.size, meals.count { it.revision > 0 }, meals.count { it.hasUnresolvedInput }, totals)
+    return DiaryDaySummary(days, date, meals.size, meals.count { it.revision > 0 }, meals.count { it.hasUnresolvedInput }, totals)
 }
 
 /** iOS `DiaryViewModel.MorningRecap`: the last recorded day before the active one and that day's kcal goal. */
@@ -100,4 +106,20 @@ fun DiaryDatabase.Tx.dayMealsWithCoachState(dayID: UUID): List<DiaryMeal> {
             "AND json_extract(CAST(t.payload AS TEXT), '$.state') != 'completed' ORDER BY t.ordinal LIMIT 200", listOf(dayID.swift),
     ) { c -> buildMap { while (c.moveToNext()) CoachTurnState.entries.firstOrNull { it.name == c.getString(1) }?.let { put(UUID.fromString(c.getString(0)), it) } } } // the newest turn wins
     return dayMeals(dayID).map { m -> m.copy(coachState = states[m.id]) }
+}
+
+/** iOS `recentFoods`: saved foods from the latest 40 meals, newest first and once per name, for one-tap manual entry. */
+fun DiaryDatabase.recentFoods(limit: Int = 8): List<FoodItem> = read { tx ->
+    // Item rows hold committed values only; pending analysis lives in submissions.
+    tx.query("SELECT i.payload FROM item i JOIN (SELECT id, ordinal FROM meal ORDER BY ordinal DESC, id DESC LIMIT 40) m ON m.id = i.parent " +
+        "ORDER BY m.ordinal DESC, m.id DESC, i.ordinal", emptyList()) { c ->
+        val names = mutableSetOf<String>()
+        buildList {
+            while (size < limit && c.moveToNext()) {
+                val item = SwiftJson.decodeFromString(FoodItem.serializer(), c.getBlob(0).decodeToString())
+                val n = item.nutrition
+                if (item.quantity > 0 && listOf(n.kcal, n.carbs, n.protein, n.fat).any { it != null } && names.add(item.name.trim().lowercase())) add(item)
+            }
+        }
+    }
 }

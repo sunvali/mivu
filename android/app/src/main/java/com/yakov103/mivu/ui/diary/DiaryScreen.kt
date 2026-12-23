@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
@@ -54,11 +55,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yakov103.mivu.R
+import com.yakov103.mivu.diary.WorkoutSession
 import com.yakov103.mivu.ui.coach.AskPip
 import com.yakov103.mivu.ui.progress.title
-import com.yakov103.mivu.diary.WorkoutSession
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.MealCard
+import com.yakov103.mivu.ui.today.SavedReceipt
 import com.yakov103.mivu.ui.today.WhiteCard
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -68,7 +70,7 @@ private val Gutter = 16.dp
 
 /**
  * Port of iOS HistoryView in Material 3 Expressive direction B: a week strip over the selected day's summary, meals and
- * workouts, with weight and workout entry for that day. "Log meal" for a past day waits for a day-targeted composer.
+ * workouts, with manual food, weight and workout entry for that day.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,6 +83,8 @@ fun DiaryScreen(
     onAddWeight: (dayID: UUID) -> Unit = {},
     onAddWorkout: (localDate: String, dayID: UUID) -> Unit = { _, _ -> },
     onOpenWorkout: (UUID) -> Unit = {},
+    /** Logging stays at Coach's latest messages, while [onAskPip] goes to the day's conversation. */
+    onLogWithPip: (AskPip) -> Unit = onAskPip,
 ) {
     val state = viewModel.state.collectAsStateWithLifecycle().value
     val snackbar = remember { SnackbarHostState() }
@@ -104,7 +108,7 @@ fun DiaryScreen(
                         // Logging starts with Pip (iOS #186): the recorded day is quoted in Coach.
                         if (!viewModel.sampleMode) DropdownMenuItem(
                             text = { Text("Log with Pip") },
-                            onClick = { addMenu = false; state?.let { onAskPip(AskPip.Day(it.recordedDayID, it.selected.toString())) } },
+                            onClick = { addMenu = false; state?.let { onLogWithPip(AskPip.Day(it.recordedDayID, it.selected.toString())) } },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = null) },
                             modifier = Modifier.testTag("logWithPipForDay"),
                         )
@@ -147,9 +151,12 @@ fun DiaryScreen(
 
 @Composable
 private fun DiaryContent(state: DiaryUiState, viewModel: DiaryViewModel, onOpenMeal: (UUID) -> Unit, onOpenWorkout: (UUID) -> Unit) {
-    val detail = state.detail
+    val receipt = viewModel.receipt.collectAsStateWithLifecycle().value?.takeIf { id -> state.details.any { d -> d.meals.any { it.id == id } } }
+    val list = rememberLazyListState()
+    LaunchedEffect(receipt) { if (receipt != null) list.animateScrollToItem(0) }
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = list,
         contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -158,18 +165,20 @@ private fun DiaryContent(state: DiaryUiState, viewModel: DiaryViewModel, onOpenM
         }
         val padded = Modifier.padding(horizontal = Gutter)
         state.error?.let { error -> item(key = "error") { LoadFailure(error, viewModel::retry, padded) } }
+        if (receipt != null) item(key = "receipt") { SavedReceipt(null, { onOpenMeal(receipt) }, padded, "savedDayMealReceipt") }
         when {
-            state.error == null && (state.week == null || (state.recordedDayID != null && detail == null)) -> item(key = "loading") {
+            state.error == null && (state.week == null || (state.recordedDayID != null && state.details.isEmpty())) -> item(key = "loading") {
                 Box(Modifier.fillMaxWidth().heightIn(min = 120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             }
             state.week != null && state.recordedDayID == null -> item(key = "nothing") { NothingLogged(dayTitle(state.selected), padded) }
-            detail != null -> {
-                item(key = "summary") {
-                    DaySummaryCard(dayTitle(state.selected), detail, state.week!!.getValue(state.selected).totals, state.activeDayID,
-                        { skip -> viewModel.setSkipped(detail.day.id, skip) }, padded)
+            // Each of the date's days is whole: its summary, then its own meals and workouts.
+            else -> state.details.forEach { detail ->
+                val day = detail.day.id
+                item(key = "summary-$day") {
+                    DaySummaryCard(dayTitle(state.selected), detail, state.activeDayID, { skip -> viewModel.setSkipped(day, skip) }, padded)
                 }
-                item(key = "mealsHeader") { SectionHeader("Meals", padded) }
-                if (detail.meals.isEmpty()) item(key = "noMeals") {
+                item(key = "mealsHeader-$day") { SectionHeader("Meals", padded) }
+                if (detail.meals.isEmpty()) item(key = "noMeals-$day") {
                     WhiteCard(padded) {
                         Text("No meals recorded for this day.", Modifier.padding(20.dp), style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -179,7 +188,7 @@ private fun DiaryContent(state: DiaryUiState, viewModel: DiaryViewModel, onOpenM
                     MealCard(meal, viewModel::photoBytes, { onOpenMeal(meal.id) }, viewModel::deleteMeal, padded.testTag("historyMeal"))
                 }
                 if (detail.workouts.isNotEmpty()) {
-                    item(key = "workoutsHeader") { SectionHeader("Workouts", padded) }
+                    item(key = "workoutsHeader-$day") { SectionHeader("Workouts", padded) }
                     items(detail.workouts.sortedBy { it.performedAt }, key = { it.id }) { WorkoutRow(it, padded) { onOpenWorkout(it.id) } }
                 }
             }

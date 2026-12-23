@@ -89,6 +89,7 @@ import com.yakov103.mivu.ui.today.TodayScreen
 import com.yakov103.mivu.ui.coach.CoachCameraScreen
 import com.yakov103.mivu.ui.coach.CoachModelMenu
 import com.yakov103.mivu.ui.coach.CoachScreen
+import com.yakov103.mivu.ui.coach.CoachSeekTarget
 import com.yakov103.mivu.ui.coach.CoachViewModel
 import com.yakov103.mivu.ui.coach.CoachHistoryScreen
 import com.yakov103.mivu.ui.coach.CoachHistoryWindow
@@ -387,12 +388,21 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     onEditGoals = { navController.navigate(Route.Goals) },
                 )
             }
-            composable<Route.Diary> {
+            composable<Route.Diary> { entry ->
                 val diary = viewModel(key = "diary-$profileID") { DiaryViewModel(repository, profileID, SampleMode.enabled) }
+                val saved by entry.savedStateHandle.getStateFlow<String?>(SAVED_MEAL_ID, null).collectAsStateWithLifecycle()
+                LaunchedEffect(saved) {
+                    saved?.let { diary.showReceipt(UUID.fromString(it)); entry.savedStateHandle[SAVED_MEAL_ID] = null }
+                }
                 DiaryScreen(
                     diary,
                     onOpenMeal = { navController.navigate(Route.MealDetail(it.toString())) },
-                    onAskPip = { askPip(it); selectTab(Route.Coach) },
+                    onAskPip = { ask ->
+                        askPip(ask)
+                        (ask as? AskPip.Day)?.dayID?.let { coach.seek(CoachSeekTarget.Day(it)) }
+                        selectTab(Route.Coach)
+                    },
+                    onLogWithPip = { askPip(it); selectTab(Route.Coach) },
                     onEnterNutrition = { navController.navigate(Route.ManualEntry(it.toString(), null)) },
                     onProfile = { navController.navigate(Route.Settings) },
                     onAddWeight = { navController.navigate(Route.WeightEditor(dayID = it.toString())) },
