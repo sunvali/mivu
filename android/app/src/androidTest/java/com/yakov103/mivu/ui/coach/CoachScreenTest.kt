@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipe
@@ -115,7 +116,7 @@ class CoachScreenTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale ?: density.fontScale)) {
                 MivuTheme { CoachScreen(model, onOpenMeal = { opened = it }, onSeeToday = {}, onSeeProgress = {}, onOpenWorkout = { workout = it },
-                    onOpenConnection = { destinations += "connection" }, onOpenSettings = { destinations += "settings" },
+                    onOpenDestination = { destinations += it.name },
                     onReportProblem = { reported += it }) }
             }
         }
@@ -442,23 +443,26 @@ class CoachScreenTest {
         db().transaction(null) { it.finishCoachTurn(t.id, reply) }
     }
 
-    @Test fun connectionReceiptOpensConnection() {
+    @Test fun settingsReceiptsOpenTheirScreen() {
         start()
         handoff(CoachDestination.settings, "Synthetic settings reply")
+        handoff(CoachDestination.profiles, "Synthetic profiles reply")
+        handoff(CoachDestination.backup, "Synthetic backup reply")
         handoff(CoachDestination.connection, "Synthetic connection reply")
         launch()
         waitForText("Synthetic connection reply")
-        compose.onNodeWithText("Open ChatGPT connection").assertHeightIsAtLeast(48.dp).performClick()
-        compose.onNodeWithText("Open Settings").assertHeightIsAtLeast(48.dp).performClick()
-        assertEquals(listOf("connection", "settings"), destinations)
+        for (link in listOf("Open ChatGPT connection", "Open backup and Files", "Open local profiles", "Open Settings")) {
+            compose.onNodeWithTag("coachTimeline").performScrollToNode(hasText(link))
+            compose.onNodeWithText(link).assertHeightIsAtLeast(48.dp).performClick()
+        }
+        assertEquals(listOf("connection", "backup", "profiles", "settings"), destinations)
     }
 
     @Test fun unsupportedDestinationShowsNoLink() {
         start()
-        handoff(CoachDestination.profiles, "Synthetic profiles reply")
+        handoff(CoachDestination.nutritionSource, "Synthetic source reply")
         launch()
-        waitForText("Synthetic profiles reply")
-        compose.onNodeWithText("Open local profiles").assertDoesNotExist()
+        waitForText("Synthetic source reply")
         compose.onNodeWithText("Open Settings").assertDoesNotExist()
         compose.onNodeWithText("Open ChatGPT connection").assertDoesNotExist()
     }

@@ -116,6 +116,7 @@ import com.yakov103.mivu.ui.progress.ProgressScreen
 import com.yakov103.mivu.ui.progress.ProgressViewModel
 import com.yakov103.mivu.ui.today.TodayViewModel
 import com.yakov103.mivu.diary.Bootstrap
+import com.yakov103.mivu.diary.CoachDestination
 import com.yakov103.mivu.diary.DiaryProfile
 import com.yakov103.mivu.diary.DiaryRepository
 import java.util.UUID
@@ -485,8 +486,14 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     connection = connectionState,
                     onAgree = { connection?.recordConsent() },
                     onConnect = connect,
-                    onOpenConnection = { navController.navigate(Route.Connection) },
-                    onOpenSettings = { navController.navigate(Route.Settings) },
+                    onOpenDestination = {
+                        navController.navigate(when (it) {
+                            CoachDestination.connection -> Route.Connection
+                            CoachDestination.profiles -> Route.Profiles
+                            CoachDestination.backup -> Route.BackupExport
+                            CoachDestination.settings, CoachDestination.nutritionSource -> Route.Settings
+                        })
+                    },
                     checkIn = today, // the weigh-in bubble is Today's check-in
                     onOpenWorkout = { navController.navigate(Route.WorkoutDetail(it.toString())) },
                     onReportProblem = { navController.navigate(Route.Feedback(FeedbackKind.Bug.name, FeedbackContext.of(it).code)) },

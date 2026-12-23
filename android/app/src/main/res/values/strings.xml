@@ -198,4 +198,10 @@
     <!-- The name a new diary gets, with its number. -->
     <string name="choose_new_name">Diary %1$d</string>
     <string name="choose_backup">Have a backup?</string>
+
+    <!-- Links under a Coach reply that needs the person to finish something in Settings -->
+    <string name="coach_open_settings">Open Settings</string>
+    <string name="coach_open_profiles">Open local profiles</string>
+    <string name="coach_open_connection">Open ChatGPT connection</string>
+    <string name="coach_open_backup">Open backup and Files</string>
 </resources>

@@ -79,6 +79,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -183,7 +184,7 @@ fun CoachExchangeRow(
                 if (options != null) OptionAnswers(turn, parts.second, options, isLatest, actions)
                 // iOS turnActions: one link per handoff destination, in CoachDestination order.
                 LINKS.filterKeys { d -> exchange.receipts.any { it.destination == d } }.forEach { (destination, title) ->
-                    TextButton({ actions.openDestination(destination) }, Modifier.heightIn(min = 48.dp)) { Text(title) }
+                    TextButton({ actions.openDestination(destination) }, Modifier.heightIn(min = 48.dp)) { Text(stringResource(title)) }
                 }
                 if (isLatest) {
                     val followUps = CoachReplyLines.followUps(turn)
@@ -374,8 +375,9 @@ private fun TurnChoices(turn: CoachTurn, days: Map<UUID, String>, actions: Coach
     }
 }
 
-// shortcut: profiles, nutrition source and backup have no Android screen yet, so their handoffs show no link; add them with those screens.
-private val LINKS = mapOf(CoachDestination.settings to "Open Settings", CoachDestination.connection to "Open ChatGPT connection")
+// shortcut: nutrition source has no Android screen yet, so its handoff shows no link; add it with that screen.
+private val LINKS = mapOf(CoachDestination.settings to R.string.coach_open_settings, CoachDestination.profiles to R.string.coach_open_profiles,
+    CoachDestination.connection to R.string.coach_open_connection, CoachDestination.backup to R.string.coach_open_backup)
 
 private val RETRYABLE = setOf(CoachTurnState.waitingForConnection, CoachTurnState.waitingForNetwork, CoachTurnState.needsRetry,
     CoachTurnState.needsClarification)

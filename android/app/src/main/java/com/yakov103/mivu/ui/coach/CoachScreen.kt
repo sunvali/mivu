@@ -99,8 +99,7 @@ fun CoachScreen(
     onAgree: () -> Unit = {},
     onConnect: () -> Unit = {},
     /** A receipt's handoff links: the Coach AI screen and Settings. */
-    onOpenConnection: () -> Unit = {},
-    onOpenSettings: () -> Unit = {},
+    onOpenDestination: (CoachDestination) -> Unit = {},
     /** Today's model, for the morning weigh-in bubble; dismissal and skip are shared with Today. */
     checkIn: TodayViewModel? = null,
     /** A quoted workout opens its detail (#45). */
@@ -120,13 +119,13 @@ fun CoachScreen(
     // A failed weigh-in save from the bubble, as Today's snackbar.
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(checkIn) { checkIn?.messages?.collect { snackbar.showSnackbar(it, withDismissAction = true) } }
-    val actions = remember(model, onOpenMeal, onSeeToday, onSeeProgress, onOpenConnection, onOpenSettings, onOpenWorkout, onReportProblem) {
+    val actions = remember(model, onOpenMeal, onSeeToday, onSeeProgress, onOpenDestination, onOpenWorkout, onReportProblem) {
         CoachRowActions(model::undo, onOpenMeal, { model.retry(it) }, { id, previous -> model.chooseDay(id, previous) }, model::answer,
             model::finishRest, onSeeToday, onSeeProgress, model::turnPhoto, model::mealPhoto,
             // As iOS reply(to:), typing follows the quote.
             reply = { turn, fromPip -> model.replyTo(turn, fromPip); focusRequester.requestFocus() },
             openQuote = { reply -> openQuote(reply, model, onOpenMeal, onOpenWorkout) },
-            openDestination = { if (it == CoachDestination.connection) onOpenConnection() else onOpenSettings() },
+            openDestination = onOpenDestination,
             reportProblem = onReportProblem,
         )
     }
