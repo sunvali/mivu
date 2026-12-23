@@ -238,7 +238,7 @@ private fun AmountCard(draft: ManualNutritionDraft, enabled: Boolean, onChange: 
             // A fresh ruler per unit, so its marks start clean.
             key(draft.unit) {
                 MeasureRuler(stringResource(R.string.manual_amount), draft.quantity, { onChange(draft.withAmount(it.removeSuffix(".0"))) }, 0.0..end, if (mass) 5.0 else 0.5,
-                    resources.shownUnit(draft.unit), if (mass) 100.0 else 1.0, "manualAmount", feedbackEvery = if (mass) 10 else 2, enabled = enabled, decimal = true)
+                    resources.shownUnit(draft.unit, draft.amount ?: 1.0), if (mass) 100.0 else 1.0, "manualAmount", feedbackEvery = if (mass) 10 else 2, enabled = enabled, decimal = true)
             }
             if (draft.amount == null) Text(stringResource(R.string.manual_amount_invalid), Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
@@ -262,7 +262,7 @@ private fun AmountCard(draft: ManualNutritionDraft, enabled: Boolean, onChange: 
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (if (mass) listOf(50.0, 100.0, 150.0, 200.0, 300.0) else listOf(0.5, 1.0, 1.5, 2.0)).forEach { value ->
                     val text = ManualNutritionDraft.text(value, 2)
-                    val spoken = stringResource(R.string.amount_unit, text, resources.shownUnit(draft.unit))
+                    val spoken = stringResource(R.string.amount_unit, text, resources.shownUnit(draft.unit, value))
                     FilterChip(draft.amount == value, { focus.clearFocus(); onChange(draft.withAmount(text)) },
                         { Text(when (value) { 0.5 -> "½"; 1.5 -> "1½"; else -> text }) },
                         Modifier.heightIn(min = 48.dp).testTag("manualPreset-$text").semantics { contentDescription = spoken }, enabled)

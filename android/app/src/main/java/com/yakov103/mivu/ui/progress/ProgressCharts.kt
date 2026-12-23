@@ -176,7 +176,9 @@ internal fun BucketChart(
             previous = target
         }
         labels.forEach { (i, text) ->
-            val layout = measurer.measure(text, labelStyle)
+            // "Сегодня" at large text would run into the letter beside it.
+            val fit = minOf(1f, slot * 1.2f / measurer.measure(text, labelStyle).size.width)
+            val layout = measurer.measure(text, if (range == ProgressRange.Week && fit < 1f) labelStyle.copy(fontSize = (labelStyle.fontSize.toPx() * fit).toSp()) else labelStyle)
             val x = (i * slot + slot / 2 - layout.size.width / 2f).coerceIn(0f, size.width - layout.size.width)
             drawText(layout, topLeft = Offset(x, chart + 4.dp.toPx()))
         }

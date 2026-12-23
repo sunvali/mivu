@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -72,16 +73,22 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yakov103.mivu.R
+import com.yakov103.mivu.locale
 import com.yakov103.mivu.ui.progress.progressNumber
+import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -244,6 +251,9 @@ private fun Readout(title: String, text: String, onTextChange: (String) -> Unit,
         else {
             var field by remember { mutableStateOf(TextFieldValue(text)) }
             LaunchedEffect(text) { if (field.text != text) field = TextFieldValue(text, TextRange(text.length)) }
+            // The text keeps its "." for the model; the language's own decimal sign takes its place on screen.
+            val point = DecimalFormatSymbols.getInstance(LocalResources.current.locale).decimalSeparator
+            val decimalSign = remember(point) { VisualTransformation { TransformedText(AnnotatedString(it.text.replace('.', point)), OffsetMapping.Identity) } }
             var focused by remember { mutableStateOf(false) }
             // Selecting the whole number on focus lets typing replace it, like a scale's display. A frame later, because
             // the tap that focuses the field puts the cursor under the finger right after.
@@ -261,7 +271,7 @@ private fun Readout(title: String, text: String, onTextChange: (String) -> Unit,
                 Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).width(IntrinsicSize.Min).testTag(tag)
                     .semantics { contentDescription = "$title, $unit".trimEnd(',', ' ') }
                     .onFocusChanged { focused = it.isFocused },
-                enabled = enabled, singleLine = true, textStyle = numberStyle,
+                enabled = enabled, singleLine = true, textStyle = numberStyle, visualTransformation = decimalSign,
                 keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 decorationBox = { inner ->

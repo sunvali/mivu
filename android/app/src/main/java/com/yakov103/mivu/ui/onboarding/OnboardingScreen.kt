@@ -140,6 +140,7 @@ import com.yakov103.mivu.ui.meal.FoodWatchNote
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.KG_PER_LB
 import com.yakov103.mivu.ui.today.WhiteCard
+import com.yakov103.mivu.ui.today.isLargeText
 import com.yakov103.mivu.ui.typedTextStyle
 import java.text.NumberFormat
 import java.time.Instant
@@ -680,7 +681,7 @@ private fun WeightRuler(title: String, text: String, onChange: (String) -> Unit,
 @Composable
 private fun UnitPicker(label: String, metric: Boolean, metricLabel: String, imperialLabel: String, tag: String, onMetric: (Boolean) -> Unit) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = 240.dp).fillMaxWidth().semantics { contentDescription = label }) {
+        SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = if (isLargeText()) Dp.Unspecified else 240.dp).fillMaxWidth().semantics { contentDescription = label }) {
             listOf(true to metricLabel, false to imperialLabel).forEachIndexed { i, (isMetric, name) ->
                 SegmentedButton(metric == isMetric, { onMetric(isMetric) }, SegmentedButtonDefaults.itemShape(i, 2),
                     Modifier.heightIn(min = 48.dp).testTag("$tag-${if (isMetric) "metric" else "imperial"}")) { Text(name) }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -238,6 +239,11 @@ internal fun MoreRow(tag: String, @DrawableRes icon: Int, title: String, value: 
             // Stacked at large text: a cut "No marked foods" must never read as "No".
             if (LocalDensity.current.fontScale >= 1.5f) Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge)
+                Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else if (LocalResources.current.locale.language != "en") FlowRow(Modifier.weight(1f).padding(vertical = 8.dp),
+                Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                // Longer languages move the value under the title instead of cutting it.
+                Text(title, Modifier.padding(end = 12.dp), style = MaterialTheme.typography.bodyLarge)
                 Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 Text(title, style = MaterialTheme.typography.bodyLarge)

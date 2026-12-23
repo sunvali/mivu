@@ -92,9 +92,12 @@
     <string name="unit_cups">כוסות</string>
     <string name="unit_servings">מנות</string>
     <string name="unit_bowl">קערה</string>
+    <string name="unit_bowls">קערות</string>
     <string name="unit_medium">בינוני</string>
     <string name="unit_tbsp">כף</string>
+    <string name="unit_tbsps">כפות</string>
     <string name="unit_tsp">כפית</string>
+    <string name="unit_tsps">כפיות</string>
     <string name="signed_figure">⁦%1$s⁩</string>
     <string name="date_month_day">d בMMM</string>
     <string name="date_month_day_year">d בMMM yyyy</string>

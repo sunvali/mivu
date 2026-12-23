@@ -100,9 +100,12 @@
     <string name="unit_cups">cups</string>
     <string name="unit_servings">servings</string>
     <string name="unit_bowl">bowl</string>
+    <string name="unit_bowls">bowls</string>
     <string name="unit_medium">medium</string>
     <string name="unit_tbsp">tbsp</string>
+    <string name="unit_tbsps">tbsp</string>
     <string name="unit_tsp">tsp</string>
+    <string name="unit_tsps">tsp</string>
     <!-- A figure with a sign beside it ("~1,360", "1,240+"). A right-to-left language keeps the sign on its side with \u2066…\u2069. -->
     <string name="signed_figure">%1$s</string>
     <!-- Date patterns (java.time letters): each language orders its own. -->

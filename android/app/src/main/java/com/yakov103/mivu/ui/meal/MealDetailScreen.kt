@@ -148,7 +148,7 @@ private fun FoodItem.displayName(resources: Resources) =
     if (provenance == NutritionProvenance.sample) resources.getString(R.string.food_sample_apple) else name
 private fun Double.amount(locale: Locale): String = NumberFormat.getNumberInstance(locale).format(this)
 private fun FoodItem.portion(resources: Resources) =
-    resources.getString(R.string.amount_unit, quantity.amount(resources.locale), resources.shownUnit(unit))
+    resources.getString(R.string.amount_unit, quantity.amount(resources.locale), resources.shownUnit(unit, quantity))
 private fun FoodItem.kcalText(resources: Resources) = resources.getString(R.string.amount_kcal, nutrition.kcal?.fixed(0, resources.locale) ?: "—")
 
 /** A food's stored reference: the ones Mivu wrote are shown in the app's language, the rest as saved. */

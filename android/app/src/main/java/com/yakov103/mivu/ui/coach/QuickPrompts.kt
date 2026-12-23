@@ -183,7 +183,7 @@ object QuickPrompts {
         val kcal = nutritionTotals(source.items).kcal ?: return null
         // Sent in the person's voice, so units and numbers read as the screen does.
         val amount = NumberFormat.getNumberInstance(resources.locale).apply { maximumFractionDigits = 2 }
-        val foods = source.items.joinToString { "${it.name.trim()} ${amount.format(it.quantity)} ${resources.shownUnit(it.unit)}" }
+        val foods = source.items.joinToString { "${it.name.trim()} ${amount.format(it.quantity)} ${resources.shownUnit(it.unit, it.quantity)}" }
         return QuickPrompt("relog", if (yesterday != null) slot.sameTitle else slot.usualTitle, null,
             QuickPrompt.Action.Relog(source, foods, slot.fillFoods), kcal.roundToInt())
     }
