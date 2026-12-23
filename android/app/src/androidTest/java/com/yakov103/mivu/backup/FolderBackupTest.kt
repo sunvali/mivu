@@ -83,7 +83,7 @@ class FolderBackupTest {
         save()
         assertEquals("an unchanged diary is not written again", 1_000L, status().savedAt)
         log(81.0); save()
-        assertEquals(2, copy("a").weights.size)
+        assertEquals(81.0, copy("a").weights.single().value, 0.0)
         assertEquals(2_000L, status().savedAt)
     }
 
@@ -92,7 +92,7 @@ class FolderBackupTest {
         folders.getValue("a").broken = true
         log(81.0); save()
         assertEquals(FolderBackupStatus(true, 1_000, Problem.Pending), status())
-        assertEquals("the last good copy is still there", 1, copy("a").weights.size)
+        assertEquals("the last good copy is still there", 80.0, copy("a").weights.single().value, 0.0)
         backup = make() // the app was restarted
         assertEquals(Problem.Pending, status().problem)
         val gone = folders.remove("a")!!
@@ -101,7 +101,7 @@ class FolderBackupTest {
         folders["a"] = gone.apply { broken = false }
         save()
         assertNull(status().problem)
-        assertEquals(2, copy("a").weights.size)
+        assertEquals(81.0, copy("a").weights.single().value, 0.0)
     }
 
     @Test fun aNewerOrUnrelatedCopyIsNeverOverwritten() {
@@ -140,7 +140,7 @@ class FolderBackupTest {
         folders.getValue("b").broken = false
         save()
         assertFalse(file("a").exists())
-        assertEquals(1, copy("b").weights.size)
+        assertEquals(80.0, copy("b").weights.single().value, 0.0)
         assertEquals(FolderBackupStatus(true, 1_000), status())
     }
 
@@ -162,6 +162,6 @@ class FolderBackupTest {
         log(81.0)
         select("a"); save()
         assertNotNull(status().savedAt)
-        assertEquals(2, copy("a").weights.size)
+        assertEquals(81.0, copy("a").weights.single().value, 0.0)
     }
 }
