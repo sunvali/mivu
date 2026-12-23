@@ -102,7 +102,7 @@ class AppShellTest {
         val gone = UUID.randomUUID().toString()
         DiaryRepository.preferences(context).edit().putString("selectedProfile", gone).commit()
         launch(DiaryRepository(context))
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Choose a diary") and isHeading()).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Welcome back") and isHeading()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Diary B").assertIsDisplayed()
         assertEquals(gone, DiaryRepository.preferences(context).getString("selectedProfile", null))
         compose.onNodeWithText("Diary A").performClick()
