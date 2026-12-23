@@ -189,6 +189,8 @@ class TodayScreenTest {
         launch()
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("Thinking… ·", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithText("Captured", substring = true).assertCountEquals(0)
+        // Its food is not known yet: energy and the three macros are dashes, spoken as "Unknown".
+        compose.onAllNodes(hasContentDescription("Unknown"), useUnmergedTree = true).assertCountEquals(4)
         val db = repository!!.database(id)
         val turn = db.coachTurnsWithoutPhotos().single()
         db.transaction(null) { it.finishCoachTurn(turn.id, "Done") }

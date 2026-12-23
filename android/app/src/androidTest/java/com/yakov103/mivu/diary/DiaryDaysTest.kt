@@ -55,6 +55,13 @@ class DiaryDaysTest {
         assertEquals("2026-10-23", wakingDateLabel(Instant.parse("2026-10-24T09:30:00Z"), zone)) // 05:30
     }
 
+    @Test fun wakingDateFollowsTheLocalClockAcrossDaylightSavingChanges() {
+        val zone = "America/New_York"
+        // 04:30 on the spring-forward morning is past the cutoff; 03:30 on the fall-back morning is not.
+        assertEquals("2027-03-14", wakingDateLabel(Instant.parse("2027-03-14T08:30:00Z"), zone))
+        assertEquals("2027-11-06", wakingDateLabel(Instant.parse("2027-11-07T08:30:00Z"), zone))
+    }
+
     @Test fun rollOverStartsOneDayAfterTheCutoff() {
         val yesterday = db.startDay(Instant.parse("2026-10-23T16:00:00Z"), db.head().revision)
         assertNull(db.rollOverDay(Instant.parse("2026-10-24T07:59:00Z"))) // 03:59

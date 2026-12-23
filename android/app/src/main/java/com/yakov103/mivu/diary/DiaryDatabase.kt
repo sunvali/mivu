@@ -107,6 +107,8 @@ class DiaryDatabase private constructor(private val db: SQLiteDatabase, private 
                     "undone INTEGER NOT NULL DEFAULT 0)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS coach_undo_deleted_photo (id TEXT PRIMARY KEY, parent TEXT NOT NULL " +
                     "REFERENCES coach_undo_deleted(operationKey) ON DELETE CASCADE, bytes BLOB NOT NULL)")
+                // Device-local lineage anchor; never archived.
+                db.execSQL("CREATE TABLE IF NOT EXISTS lineage_anchor (id INTEGER PRIMARY KEY CHECK(id = 1), token TEXT NOT NULL)")
                 // Housekeeping only: a failed purge leaves the copies hidden, and the diary still opens.
                 runCatching { db.purgeDeletedUndo(Instant.now()) }
                 // Coach timeline pages seek by ordinal, so a 10,000-turn diary reads only the page's rows.
@@ -453,7 +455,7 @@ class DiaryDatabase private constructor(private val db: SQLiteDatabase, private 
                 beforeCommit?.invoke()
                 if (tx.head.profile.id != profileID) throw DiaryError.WrongOwner
                 val next = tx.head.copy(revision = original.revision + 1,
-                    lineage = (original.lineage ?: emptyList()).takeLast(255) + UUID.randomUUID())
+                    lineage = successorLineage(original.lineage, lineageAnchor()))
                 verify(next)
                 writeHead(next)
                 committed = true
@@ -507,6 +509,9 @@ class DiaryDatabase private constructor(private val db: SQLiteDatabase, private 
         val head = Head(snapshot.revision.toLong(), snapshot.lineage, snapshot.profile, snapshot.activeDayID,
             snapshot.previousDayConfirmedAt, snapshot.activeConversationSegmentID)
         writeHead(head)
+        snapshot.lineage?.lastOrNull()?.let {
+            db.execSQL("INSERT OR REPLACE INTO lineage_anchor(id, token) VALUES (1, ?)", arrayOf(it.key))
+        }
         Tx(head).rebuildCoachSegments()
     }.also { notifyCommit() }
 
@@ -550,6 +555,10 @@ class DiaryDatabase private constructor(private val db: SQLiteDatabase, private 
 
     private fun exists(table: String, id: UUID) =
         db.rawQuery("SELECT 1 FROM $table WHERE id = ?", arrayOf(id.key)).use { it.moveToFirst() }
+
+    /** The head this diary was imported or restored at, kept in its lineage so the source device can restore later. */
+    private fun lineageAnchor(): UUID? = db.rawQuery("SELECT token FROM lineage_anchor WHERE id = 1", null)
+        .use { if (it.moveToFirst()) UUID.fromString(it.getString(0)) else null }
 
     private fun readHead(): Head? = db.rawQuery("SELECT payload FROM head WHERE id = 1", null).use {
         if (!it.moveToFirst()) return null

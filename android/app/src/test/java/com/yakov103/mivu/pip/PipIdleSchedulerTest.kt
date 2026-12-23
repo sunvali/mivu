@@ -74,4 +74,13 @@ class PipIdleSchedulerTest {
         val fresh = scheduler.next(input, input, CompanionSurface.Today).first
         assertTrue(fresh != Beat.CurlUp && fresh != Beat.HugTail)
     }
+
+    @Test fun resetForgetsTheCurl() {
+        val scheduler = PipIdleScheduler(Random(7))
+        var now = start + 95_000
+        while (scheduler.next(start, now, CompanionSurface.Today).first != Beat.CurlUp) now += 3_000
+        scheduler.reset()
+        val beats = List(10) { now += 3_000; scheduler.next(start, now, CompanionSurface.Today).first }
+        assertTrue("an awake Pip idles fully again", beats.any { it != Beat.Blink && it != Beat.DoubleBlink && it != Beat.EarFlick })
+    }
 }

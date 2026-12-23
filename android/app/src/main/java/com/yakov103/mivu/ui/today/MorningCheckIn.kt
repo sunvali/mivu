@@ -153,14 +153,15 @@ fun MorningCheckInCard(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(wakingDayTitle(recap.previous.localDate, relativeTo = state.localDate),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val kcal = recap.previous.totals.kcal ?: 0.0
+                    // Unknown while a meal waits for its estimate: a dash, not a false 0.
+                    val kcal = recap.previous.totals.kcal
                     val whole = NumberFormat.getIntegerInstance()
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(whole.format(kcal), style = MaterialTheme.typography.headlineSmall.tabular(), fontWeight = FontWeight.Bold)
+                        Text(kcal?.let(whole::format) ?: "—", Modifier.speaksUnknown(kcal == null), style = MaterialTheme.typography.headlineSmall.tabular(), fontWeight = FontWeight.Bold)
                         Text(recap.targetKcal?.let { "of ${whole.format(it)} kcal" } ?: "kcal", Modifier.padding(bottom = 3.dp),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    recap.targetKcal?.takeIf { it > 0 }?.let { target ->
+                    if (kcal != null) recap.targetKcal?.takeIf { it > 0 }?.let { target ->
                         LinearProgressIndicator(
                             progress = { minOf(kcal / target, 1.0).toFloat() },
                             modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Intake toward that day's goal" },

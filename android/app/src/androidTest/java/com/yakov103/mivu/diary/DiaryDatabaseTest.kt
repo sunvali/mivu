@@ -87,13 +87,14 @@ class DiaryDatabaseTest {
         assertEquals(after.revision.toInt(), db.snapshot().revision)
     }
 
-    @Test fun lineageKeepsTheLast255PlusTheNewEntry() {
+    @Test fun lineageKeepsItsAnchorsAndTheNewestEntries() {
         val long = List(256) { UUID.randomUUID() }
         db.replaceAll(fixture.copy(lineage = long))
         db.transaction(db.head().revision) { it.putWeight(weight()) }
         val lineage = db.head().lineage!!
         assertEquals(256, lineage.size)
-        assertEquals(long.drop(1), lineage.dropLast(1))
+        // The root, the second entry and the head this diary was imported at stay; the oldest other entry goes.
+        assertEquals(long.take(2) + long.last() + long.subList(3, 255), lineage.dropLast(1))
     }
 
     @Test fun onCommitRunsOnlyAfterAWriteCommits() {

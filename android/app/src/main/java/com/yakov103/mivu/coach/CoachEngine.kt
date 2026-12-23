@@ -37,6 +37,7 @@ import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
@@ -453,7 +454,7 @@ class CoachEngine(
             val today = wakingDateLabel(capturedAt, zone, cutoffHour)
             val hour = capturedAt.atZone(runCatching { ZoneId.of(zone, ZoneId.SHORT_IDS) }.getOrDefault(ZoneId.of("GMT"))).hour
             if (hour !in cutoffHour until cutoffHour + 3) return "The current waking day is $today; log new intake to it unless the person names another day."
-            val previous = wakingDateLabel(capturedAt.minusSeconds(86_400), zone, cutoffHour)
+            val previous = LocalDate.parse(today).minusDays(1)
             return "This was captured early in the morning, so choose the waking day from the food without asking: late-night intake such as alcohol, fast food or party snacks belongs to the night before ($previous); breakfast or anything else belongs to $today."
         }
 

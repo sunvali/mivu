@@ -374,6 +374,7 @@ private fun Intake(state: TodayUiState, modifier: Modifier = Modifier) {
         ) { kcal ->
             Text(
                 kcal,
+                Modifier.speaksUnknown(state.kcal == null),
                 style = MaterialTheme.typography.displayMedium.tabular().copy(fontSize = 52.sp, lineHeight = 58.sp, letterSpacing = (-2).sp),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,

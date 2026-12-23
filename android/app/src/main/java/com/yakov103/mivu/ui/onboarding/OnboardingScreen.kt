@@ -338,11 +338,13 @@ class OnboardingViewModel(
     fun go(next: Step) {
         val forward = next.ordinal > step.ordinal
         if (next == Step.goal && targetText.isEmpty()) targetText = weightText
+        // Leaving the targets drops any ChatGPT answer still on its way; it was asked for the old answers.
+        ask?.cancel(); ask = null; asking = false
         step = next
         when (next) {
             Step.height -> react(CompanionPose.Attentive)
             Step.results -> if (forward) showEstimate()
-            else -> if (forward) react(CompanionPose.Saved)
+            else -> react(if (forward) CompanionPose.Saved else CompanionPose.Resting) // back leaves thinking or recovery
         }
     }
 
@@ -353,8 +355,6 @@ class OnboardingViewModel(
 
     private fun showEstimate() {
         val answers = answers ?: return
-        // iOS sends a fresh request each time: a reply for earlier answers must not win.
-        ask?.cancel(); asking = false
         show(answers.estimate(thisYear)); explanation = null; askFailed = false
         if (connection.value.tunesTargets) askChatGPT() else react(CompanionPose.Saved)
     }

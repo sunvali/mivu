@@ -139,4 +139,7 @@
     <string name="meal_notification_macros">Protein %1$s · Carbs %2$s · Fat %3$s</string>
     <string name="meal_notification_unrecognized">Couldn\'t recognize your meal</string>
     <string name="meal_notification_unrecognized_detail">Tap to add a note so Mivu can log it.</string>
+
+    <!-- Spoken instead of the dash shown while calories or a nutrient are not known. -->
+    <string name="value_unknown">Unknown</string>
 </resources>

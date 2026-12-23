@@ -36,6 +36,7 @@ import com.yakov103.mivu.diary.WorkoutSession
 import com.yakov103.mivu.diary.dailyProgress
 import com.yakov103.mivu.diary.diaryDateLabel
 import com.yakov103.mivu.diary.deleteMeal
+import com.yakov103.mivu.diary.hasUnresolvedInput
 import com.yakov103.mivu.diary.moveMeal
 import com.yakov103.mivu.diary.wakingDayTitle
 import com.yakov103.mivu.diary.dayMealsWithCoachState
@@ -401,7 +402,8 @@ internal fun todayUiState(
     fun grams(value: Double?) = value?.let { "${it.text()} g" }
 
     val progress = day?.let { dailyProgress(listOf(it), meals, goals, workouts, it.localDate) }
-    val totals = (progress?.foodTotals ?: nutritionTotals(emptyList())).zeroIfEmpty
+    // 0 only when nothing is logged or waiting; a pending meal keeps the total unknown.
+    val totals = (progress?.foodTotals ?: nutritionTotals(emptyList())).let { if (meals.any { m -> m.hasUnresolvedInput }) it else it.zeroIfEmpty }
     val goal = progress?.goal?.targets?.kcal?.let { target ->
         val recorded = progress.foodTotals?.kcal
         val left = progress.remainingFromRecorded.kcal
