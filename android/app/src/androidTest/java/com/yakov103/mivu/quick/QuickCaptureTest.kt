@@ -130,7 +130,7 @@ class QuickCaptureTest {
         runBlocking { app.repository.bootstrap() }
         assertTrue(app.repository.bootstrapState.value is Bootstrap.Choose)
         ActivityScenario.launch<MainActivity>(quickIntent(app, QuickAction.SnapIt)).use {
-            waitFor(hasText("Choose a diary"))
+            waitFor(hasText("Welcome back"))
             assertTrue(!exists(camera))
             compose.onNodeWithText("My diary").performClick()
             waitFor(camera)

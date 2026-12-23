@@ -203,8 +203,10 @@ class PipObservationsTest {
         for (text in letters) for (word in listOf("streak", "in a row", "running", "only", "missed", "fail", "bad", "cheat", "should", "kcal")) {
             assertFalse("$text says $word", word in text.lowercase())
         }
-        for (text in everyNotice.flatMap { n -> listOf(n.text(resources)) + n.offer(resources).let { listOfNotNull(it?.title, it?.message) } }) {
-            for (word in listOf("bad", "cheat", "fail", "streak", "skip")) assertFalse("$text says $word", word in text.lowercase())
+        for (notice in everyNotice) for (text in listOf(notice.text(resources)) + notice.offer(resources).let { listOfNotNull(it?.title, it?.message) }) {
+            // Skipping a day is the app's word for leaving it out; skipping meals would be blame.
+            val banned = listOf("bad", "cheat", "fail", "streak") + if (notice is PipNotice.WelcomeBack || notice is PipNotice.HalfLogged) emptyList() else listOf("skip")
+            for (word in banned) assertFalse("$text says $word", word in text.lowercase())
         }
         assertEquals("Your average weight is down 1.0 lb from the week before.", Line.Weight(-0.45359237).text(resources, "lb"))
     }
