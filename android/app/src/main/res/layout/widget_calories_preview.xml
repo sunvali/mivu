@@ -13,11 +13,11 @@
         android:layout_width="wrap_content"
         android:layout_height="76dp"
         android:layout_gravity="bottom|end"
-        android:layout_margin="10dp"
+        android:layout_margin="6dp"
         android:adjustViewBounds="true"
         android:importantForAccessibility="no"
         android:scaleType="fitEnd"
-        android:src="@drawable/pip_wave" />
+        android:src="@drawable/pip_yum" />
 
     <LinearLayout
         android:layout_width="match_parent"

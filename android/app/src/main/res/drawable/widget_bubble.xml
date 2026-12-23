@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pip's speech bubble: a neutral tint, not the buttons' teal (iOS SpeechBubble); the tail is widget_bubble_tail. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/widget_bubble" />
+    <corners android:radius="16dp" />
+</shape>

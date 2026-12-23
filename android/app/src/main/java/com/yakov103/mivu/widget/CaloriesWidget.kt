@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.util.SizeF
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.edit
@@ -15,46 +16,47 @@ import com.yakov103.mivu.R
 import com.yakov103.mivu.quick.QuickAction
 import com.yakov103.mivu.quick.quickIntent
 import java.text.NumberFormat
+import java.time.ZoneId
 import kotlin.math.roundToLong
 import kotlinx.serialization.json.Json
 
 // Port of ios/MivuWidgets/CaloriesWidget.swift (home-screen families) with platform RemoteViews.
 
-/** The Calories widget: draws the stored [WidgetSnapshot], never the diary. */
+/** The home-screen widgets: Calories here and [PipWidget]. They draw the stored [WidgetSnapshot], never the diary. */
 object CaloriesWidget {
     private const val PREFS = "widget"
     private const val KEY = "caloriesSnapshot"
-    private const val ROLLOVER_REQUEST = 20
+    private const val REDRAW_REQUEST = 20
     private const val WINDOW_MS = 10 * 60_000L
 
     fun stored(context: Context): WidgetSnapshot? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
         ?.let { runCatching { Json.decodeFromString(WidgetSnapshot.serializer(), it) }.getOrNull() }
 
-    /** Stores [snapshot], redraws every placed widget and books the rollover. */
+    /** Stores [snapshot], redraws every placed widget and books the next change. */
     fun publish(context: Context, snapshot: WidgetSnapshot) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit(commit = true) {
             putString(KEY, Json.encodeToString(WidgetSnapshot.serializer(), snapshot))
         }
-        update(context, ids(context))
+        update(context)
     }
 
-    internal fun ids(context: Context): IntArray =
-        AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, CaloriesWidgetProvider::class.java))
-
-    /** Draws [ids] from the stored snapshot; an inexact alarm redraws them once the waking day ends, as iOS's second entry. */
-    internal fun update(context: Context, ids: IntArray) {
-        if (ids.isEmpty()) return
-        val now = System.currentTimeMillis()
-        val snapshot = stored(context)
-        AppWidgetManager.getInstance(context).updateAppWidget(ids, views(context, snapshot, now))
+    /**
+     * Draws every placed widget from the stored snapshot, and books one inexact alarm for the next change of Pip's mood or
+     * of the day; that redraw books the one after it. Six to ten a day, so Pip lives while the app is closed.
+     */
+    internal fun update(context: Context, now: Long = System.currentTimeMillis()) {
+        val widgets = AppWidgetManager.getInstance(context)
         val alarms = context.getSystemService(AlarmManager::class.java)
-        val rollover = PendingIntent.getBroadcast(context, ROLLOVER_REQUEST,
-            Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setClass(context, CaloriesWidgetProvider::class.java)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids(context)),
+        val redraw = PendingIntent.getBroadcast(context, REDRAW_REQUEST, Intent(context, CaloriesWidgetProvider::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val calories = widgets.getAppWidgetIds(ComponentName(context, CaloriesWidgetProvider::class.java))
+        val pip = widgets.getAppWidgetIds(ComponentName(context, PipWidgetProvider::class.java))
+        if (calories.isEmpty() && pip.isEmpty()) return alarms.cancel(redraw)
+        val snapshot = stored(context)
+        if (calories.isNotEmpty()) widgets.updateAppWidget(calories, views(context, snapshot, now))
+        if (pip.isNotEmpty()) widgets.updateAppWidget(pip, PipWidget.views(context, snapshot, now))
         // RTC, not a wakeup: a sleeping screen shows nothing, so the redraw can wait for the phone to wake.
-        if (snapshot != null && snapshot.rolloverAt > now) alarms.setWindow(AlarmManager.RTC, snapshot.rolloverAt, WINDOW_MS, rollover)
-        else alarms.cancel(rollover)
+        PipMood.nextChange(snapshot, now, ZoneId.systemDefault())?.let { alarms.setWindow(AlarmManager.RTC, it, WINDOW_MS, redraw) } ?: alarms.cancel(redraw)
     }
 
     /**
@@ -63,47 +65,75 @@ object CaloriesWidget {
      */
     fun views(context: Context, snapshot: WidgetSnapshot?, nowMillis: Long): RemoteViews = RemoteViews(mapOf(
         SizeF(110f, 110f) to small(context, snapshot, nowMillis),
-        SizeF(320f, 110f) to medium(context, snapshot, nowMillis),
+        // Pip's line stands on his head, so a shorter widget leaves it out.
+        SizeF(320f, 110f) to medium(context, snapshot, nowMillis, bubble = false),
+        SizeF(320f, 168f) to medium(context, snapshot, nowMillis),
     ))
 
     internal fun small(context: Context, snapshot: WidgetSnapshot?, nowMillis: Long) =
         layout(context, R.layout.widget_calories_small, snapshot, nowMillis, barDp = 64f)
 
-    internal fun medium(context: Context, snapshot: WidgetSnapshot?, nowMillis: Long) =
+    internal fun medium(context: Context, snapshot: WidgetSnapshot?, nowMillis: Long, bubble: Boolean = true) =
         layout(context, R.layout.widget_calories_medium, snapshot, nowMillis, barDp = 200f).apply {
             setOnClickPendingIntent(R.id.widget_snap_it, open(context, QuickAction.SnapIt, 22))
             setOnClickPendingIntent(R.id.widget_coach, open(context, QuickAction.OpenCoach, 23))
             setViewVisibility(R.id.widget_actions, if (snapshot?.hasDiary == true) View.VISIBLE else View.GONE)
+            // At large text the figure, the bar and the buttons need its line.
+            setViewVisibility(R.id.widget_eyebrow, if (context.resources.configuration.fontScale > 1.3f) View.GONE else View.VISIBLE)
+            setViewVisibility(R.id.widget_bubble, if (bubble && snapshot?.hasDiary == true) View.VISIBLE else View.GONE)
+            showLine(context, PipMood.choose(snapshot?.at(nowMillis), nowMillis, ZoneId.systemDefault()), 12f)
         }
 
     private fun layout(context: Context, id: Int, stored: WidgetSnapshot?, nowMillis: Long, barDp: Float) =
         RemoteViews(context.packageName, id).apply {
             setOnClickPendingIntent(android.R.id.background, open(context, QuickAction.Today, 21))
-            val snapshot = stored?.takeIf { it.hasDiary }?.let { if (nowMillis >= it.rolloverAt) it.afterRollover() else it }
+            val snapshot = stored?.takeIf { it.hasDiary }?.at(nowMillis)
             val shown = { visible: Boolean -> if (visible) View.VISIBLE else View.GONE }
+            setImageViewResource(R.id.widget_pip, PipMood.choose(snapshot, nowMillis, ZoneId.systemDefault()).pose)
             setViewVisibility(R.id.widget_setup, shown(snapshot == null))
             setViewVisibility(R.id.widget_figure, shown(snapshot != null))
             setViewVisibility(R.id.widget_bar, shown(snapshot?.target != null))
             setViewVisibility(R.id.widget_set_target, shown(snapshot != null && snapshot.target == null))
+            for (id in listOf(R.id.widget_set_target, R.id.widget_setup_body)) capText(context, id, 12f)
             if (snapshot == null) return@apply
             val target = snapshot.target
             setTextViewText(R.id.widget_eaten, kcal(snapshot.eaten))
             setTextViewText(R.id.widget_goal, target?.let { "of ${kcal(it)} kcal" } ?: "kcal recorded")
-            setContentDescription(R.id.widget_figure,
-                target?.let { "${kcal(snapshot.eaten)} of ${kcal(it)} calories eaten" } ?: "${kcal(snapshot.eaten)} calories eaten")
+            setContentDescription(R.id.widget_figure, spokenCalories(context, snapshot))
             // As iOS, anything eaten shows at least a 6 dp sliver.
             val fraction = maxOf(snapshot.ringFraction, if (snapshot.eaten > 0) 6 / barDp.toDouble() else 0.0)
             setProgressBar(R.id.widget_bar, 1000, (fraction * 1000).roundToLong().toInt(), false)
         }
 
-    private fun open(context: Context, action: QuickAction, request: Int) =
+    internal fun open(context: Context, action: QuickAction, request: Int) =
         PendingIntent.getActivity(context, request, quickIntent(context, action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     // Swift `Int(value.rounded()).formatted()`: grouped whole kilocalories.
-    private fun kcal(value: Double) = NumberFormat.getIntegerInstance().format(value.roundToLong())
+    internal fun kcal(value: Double) = NumberFormat.getIntegerInstance().format(value.roundToLong())
 }
 
+/** Pip's line in [R.id.widget_line]. */
+internal fun RemoteViews.showLine(context: Context, mood: PipMood, sp: Float) {
+    setTextViewText(R.id.widget_line, context.getString(mood.line))
+    capText(context, R.id.widget_line, sp)
+}
+
+/** Text beside Pip grows only as far as iOS lets widget type: past this size it cannot share a fixed widget with him. */
+internal fun RemoteViews.capText(context: Context, view: Int, sp: Float) =
+    setTextViewTextSize(view, TypedValue.COMPLEX_UNIT_DIP, sp * minOf(context.resources.configuration.fontScale, 1.15f))
+
+internal fun spokenCalories(context: Context, snapshot: WidgetSnapshot): String = snapshot.target
+    ?.let { context.getString(R.string.widget_calories_spoken, CaloriesWidget.kcal(snapshot.eaten), CaloriesWidget.kcal(it)) }
+    ?: context.getString(R.string.widget_calories_spoken_no_target, CaloriesWidget.kcal(snapshot.eaten))
+
+/**
+ * Every broadcast redraws both widgets: the system's own, the booked change, and a new clock or time zone, since Pip's day
+ * follows the phone's clock. It reads one small preference, never the diary, so it stays quick.
+ */
 class CaloriesWidgetProvider : AppWidgetProvider() {
-    // Reads one small preference, never the diary, so the system's update broadcast stays quick.
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = CaloriesWidget.update(context, ids)
+    override fun onReceive(context: Context, intent: Intent) = CaloriesWidget.update(context)
+}
+
+class PipWidgetProvider : AppWidgetProvider() {
+    override fun onReceive(context: Context, intent: Intent) = CaloriesWidget.update(context)
 }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No updatePeriodMillis: the app publishes on every diary change and an alarm zeroes the figure at the day cutoff.
+<!-- No updatePeriodMillis: the app publishes on every diary change and an alarm redraws it when Pip's mood or the day changes.
      maxResizeWidth is about four phone cells (a four-cell widget measured 373 dp on a Pixel grid). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_calories_description"

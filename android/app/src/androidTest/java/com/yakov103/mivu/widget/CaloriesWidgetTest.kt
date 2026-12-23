@@ -95,6 +95,8 @@ class CaloriesWidgetTest {
 
     private fun small(snapshot: WidgetSnapshot?, at: Long = now) = apply(CaloriesWidget.small(app, snapshot, at), 110, 110)
     private fun medium(snapshot: WidgetSnapshot?) = apply(CaloriesWidget.medium(app, snapshot, now), 330, 180)
+    private fun pip(snapshot: WidgetSnapshot?, pipDp: Float = 92f, at: Long = now, sideDp: Int = 179) =
+        apply(PipWidget.layout(app, snapshot, at, pipDp), sideDp, sideDp)
     private fun View.visibleWords(): List<CharSequence> = if (visibility != View.VISIBLE) emptyList()
         else listOfNotNull((this as? TextView)?.text, contentDescription) + (this as? ViewGroup)?.children?.flatMap { it.visibleWords() }.orEmpty()
     private fun View.text(id: Int) = findViewById<TextView>(id).text.toString()
@@ -110,13 +112,40 @@ class CaloriesWidgetTest {
         assertFalse(view.findViewById<View>(R.id.widget_pip).isImportantForAccessibility)
     }
 
-    @Test fun initialLayoutShowsNoNumbers() {
-        val info = AppWidgetManager.getInstance(app).getInstalledProvidersForPackage(app.packageName, null)
-            .single { it.provider.className == CaloriesWidgetProvider::class.java.name }
-        val root = LayoutInflater.from(app).inflate(info.initialLayout, FrameLayout(app), false)
-        val words = root.visibleWords().joinToString(" ")
-        assertFalse(words, words.any(Char::isDigit))
-        assertTrue(words, "Set up Mivu" in words)
+    @Test fun initialLayoutsShowNoNumbers() {
+        val providers = AppWidgetManager.getInstance(app).getInstalledProvidersForPackage(app.packageName, null)
+        assertEquals(setOf("Calories", "Pip"), providers.map { it.loadLabel(app.packageManager) }.toSet())
+        for (info in providers) {
+            val root = LayoutInflater.from(app).inflate(info.initialLayout, FrameLayout(app), false)
+            val words = root.visibleWords().joinToString(" ")
+            assertFalse(words, words.any(Char::isDigit))
+            assertTrue(words, "Set up Mivu" in words)
+        }
+    }
+
+    @Test fun mediumAndPipWidgetSayPipsLine() {
+        // Logged a moment ago, so his mood does not depend on the hour of the test.
+        val fresh = day.copy(lastLoggedAt = now)
+        val medium = medium(fresh)
+        assertEquals("Yum! Meal saved.", medium.text(R.id.widget_line))
+        assertTrue(medium.shown(R.id.widget_line))
+        assertFalse(medium(null).shown(R.id.widget_line))
+        assertFalse(apply(CaloriesWidget.medium(app, fresh, now, bubble = false), 330, 110).shown(R.id.widget_line))
+        val pip = pip(fresh)
+        assertEquals("Yum! Meal saved.", pip.text(R.id.widget_line))
+        assertEquals("1,360", pip.text(R.id.widget_ring_eaten))
+        assertEquals("1,360 of 2,100 calories eaten", pip.findViewById<View>(R.id.widget_ring).contentDescription)
+    }
+
+    @Test fun pipWidgetFitsItsStates() {
+        val noTarget = pip(day.copy(target = null))
+        assertTrue(noTarget.shown(R.id.widget_figure) && !noTarget.shown(R.id.widget_ring))
+        val setup = pip(null)
+        assertTrue(setup.shown(R.id.widget_setup_title) && !setup.shown(R.id.widget_line) && !setup.shown(R.id.widget_ring))
+        val compact = pip(day, pipDp = 56f, sideDp = 110)
+        assertTrue(compact.shown(R.id.widget_line) && !compact.shown(R.id.widget_ring))
+        assertTrue("Pip leaves room for two lines", compact.findViewById<View>(R.id.widget_pip).height <= 60 * density)
+        assertEquals("0", pip(day, at = day.rolloverAt).text(R.id.widget_ring_eaten))
     }
 
     @Test fun largeTextShrinksInsteadOfClipping() {
@@ -180,6 +209,8 @@ class CaloriesWidgetTest {
         assertEquals(2100.0, snapshot.target!!, 0.0)
         assertEquals("1,360", small(snapshot).text(R.id.widget_eaten))
         assertTrue(snapshot.rolloverAt > System.currentTimeMillis())
+        // The meal the seed logged last, so Pip is glad of it.
+        assertTrue(snapshot.writtenAt - snapshot.lastLoggedAt!! in 0..60_000)
     }
 
     @Test fun snapshotFollowsADiaryWrite() {

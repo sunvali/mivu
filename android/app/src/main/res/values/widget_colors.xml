@@ -9,4 +9,5 @@
     <color name="widget_accent_track">#29006D75</color>
     <color name="widget_action_text">#FFFFFF</color>
     <color name="widget_summary_surface">#EAF5F3</color>
+    <color name="widget_bubble">#12142023</color>
 </resources>
