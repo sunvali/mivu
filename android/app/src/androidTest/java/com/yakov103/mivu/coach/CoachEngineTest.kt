@@ -152,7 +152,7 @@ class CoachEngineTest {
         val done = runBlocking { CoachEngine(db, script::infer, pipNotice = { note }).run(t.id) }
         assertEquals("Protein was short on 9 of your last 12 logged days.", done.assistantText)
         val messages = script.inputs[0].filterIsInstance<CoachInferenceInput.Message>()
-        assertEquals("The leading rules stay cacheable", CoachEngine.STABLE_RULES, messages[0].text)
+        assertEquals("The leading rules stay cacheable", CoachEngine.STABLE_RULES + CoachPicks.INSTRUCTION, messages[0].text)
         assertTrue(messages[1].text.contains("Pip's note for the person today: \"$note\" The app computed it from their diary; they may not have seen it. Context: "))
         // Without one the message is exactly what it was.
         val plain = Script(result(text = "Nothing yet."))
@@ -282,10 +282,10 @@ class CoachEngineTest {
         assertEquals(listOf("Synthetic toast"), db.snapshot().meals.single().items.map { it.name })
     }
 
-    /** An iOS-only tool Android has not ported is refused like any unknown one; nothing in its batch saves. */
+    /** An unknown tool is refused; nothing in its batch saves. */
     @Test fun unknownToolIsReturnedForCorrection() {
         val t = turn()
-        val script = Script(result(call("suggest_options", "{}"), call("log_food", logFood)),
+        val script = Script(result(call("synthetic_tool", "{}"), call("log_food", logFood)),
             { assertEquals(0, stored(t.id).receipts.size); result(call("log_food", logFood, "fixed"))() }, result(text = "Logged."))
         val done = run(script, t.id)
         assertEquals(listOf("""{"saved":false,"error":"CoachError.InvalidTool"""", """{"saved":false,"error":"CoachError.InvalidTool""""),

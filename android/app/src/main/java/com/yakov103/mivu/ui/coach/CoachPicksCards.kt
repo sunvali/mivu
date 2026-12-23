@@ -80,7 +80,7 @@ private fun PickCard(pick: CoachPick, plan: TrackingPlan?, onHad: ((String) -> U
     val spoken = (listOf(pick.name, kcal?.let { stringResource(R.string.picks_about_calories, it) } ?: energy, pick.reason) +
         portions.ifEmpty { listOfNotNull(macros) } + marks.map { stringResource(it.label!!) }).joinToString(", ")
     Column(Modifier.fillMaxWidth().background(MivuTheme.colors.summarySurface, RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }.testTag("coachPick"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().testTag("coachPick").clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val energyText = @Composable { Text(energy, style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.primary) }
             if (isLargeText()) {
                 Text(pick.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
