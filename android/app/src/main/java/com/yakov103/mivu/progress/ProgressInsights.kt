@@ -186,6 +186,10 @@ object ProgressInsights {
 
     private fun format(date: LocalDate, pattern: String) = date.format(DateTimeFormatter.ofPattern(pattern, Locale.US))
 
+    /** "Nov 30 – Dec 6": a week's first and last day, with the month named once when they share it. */
+    fun weekTitle(first: LocalDate, last: LocalDate): String =
+        format(first, "MMM d") + " – " + format(last, if (first.month == last.month && first.year == last.year) "d" else "MMM d")
+
     /** Newest first. Week and Month show Monday weeks as dots; 3M and Year show months as counts. */
     fun calendarRows(days: List<CoachDailyProgress>, range: ProgressRange): List<ProgressCalendarRow> {
         val byWeek = range == ProgressRange.Week || range == ProgressRange.Month
@@ -197,9 +201,7 @@ object ProgressInsights {
             val dots = (0L until 7L).map { offset ->
                 members.firstOrNull { it.first == start.plusDays(offset) }?.let { dot(it.second) } ?: ProgressCalendarDot.Outside
             }
-            val end = start.plusDays(6)
-            val title = format(start, "MMM d") + " – " + format(end, if (start.month == end.month && start.year == end.year) "d" else "MMM d")
-            ProgressCalendarRow(title, dots, logged, members.size)
+            ProgressCalendarRow(weekTitle(start, start.plusDays(6)), dots, logged, members.size)
         }
     }
 

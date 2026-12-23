@@ -20,7 +20,9 @@ sealed interface PipLine {
 
     companion object {
         fun current(hour: Int, mealsLogged: Boolean, typing: Boolean, connected: Boolean, processing: Boolean, withPhotos: Boolean,
-                    recovery: Boolean, error: String?, turnState: CoachTurnState?, onDevice: Boolean, nanoMissing: Boolean = false): PipLine? {
+                    recovery: Boolean, error: String?, turnState: CoachTurnState?, onDevice: Boolean, nanoMissing: Boolean = false,
+                    /** What Pip noticed today: it takes the greeting's place until the first meal. */
+                    notice: String? = null): PipLine? {
             if (recovery) return when (turnState) {
                 CoachTurnState.waitingForConnection -> Connect
                 CoachTurnState.waitingForNetwork -> Problem(if (onDevice) "I'll finish this when you're back in Mivu."
@@ -38,6 +40,7 @@ sealed interface PipLine {
                 else -> Connect
             }
             if (typing) return null
+            if (notice != null && !mealsLogged) return Say(notice)
             if (mealsLogged) return Say("Anything else to log?")
             return Say(when (hour) {
                 in 4..10 -> "Morning! What’s for breakfast?"

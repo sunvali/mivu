@@ -2,6 +2,9 @@ package com.yakov103.mivu.ui.today
 
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import com.yakov103.mivu.progress.WeeklyLetter
+import com.yakov103.mivu.ui.progress.WeeklyLetterSheet
 import com.yakov103.mivu.ui.settings.MivuLinks
 import com.yakov103.mivu.ui.settings.PlanCopy
 import androidx.compose.ui.platform.LocalUriHandler
@@ -130,6 +133,8 @@ fun TodayScreen(
     onLogMeal: () -> Unit,
     onAddWeight: () -> Unit = {},
     onEditGoals: () -> Unit = {},
+    /** Sends Pip's offer to Coach under one ID per offer, so a retry cannot send it twice; null when nothing can answer. */
+    onPipOffer: (suspend (message: String, id: UUID) -> Boolean)? = null,
 ) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(it, withDismissAction = true) } }
@@ -142,6 +147,11 @@ fun TodayScreen(
     val pip = rememberTodayPip(viewModel, viewport)
     // The receipt and a read failure are inserted above the summary: bring them into view.
     LaunchedEffect(state.savedReceipt != null, loadFailed) { if (state.savedReceipt != null || loadFailed) list.animateScrollToItem(0) }
+    val scope = rememberCoroutineScope()
+    val offerID by rememberSaveable(state.activeDayID) { mutableStateOf(UUID.randomUUID().toString()) }
+    val offerFailed = stringResource(R.string.pip_offer_failed)
+    var openLetter by rememberSaveable { mutableStateOf<WeeklyLetter?>(null) }
+    openLetter?.let { WeeklyLetterSheet(it) { openLetter = null } }
     // As iOS safeAreaBar: the bar floats over the list, which pads its end by the bar's height and fades into it.
     var barHeight by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
@@ -160,8 +170,13 @@ fun TodayScreen(
             // Inserted after a rollover, removed on the first meal or Close: the list fades it and slides the rest.
             state.morning?.let { morning ->
                 item(key = "morning") {
+                    state.letter?.let { LaunchedEffect(it.end, state.activeDayID) { viewModel.letterShown(it) } }
                     MorningCheckInCard(morning, unit, viewModel::setWeightUnit, viewModel::saveMorningWeight, viewModel::skipMorningWeight,
-                        viewModel::dismissMorning, Modifier.animateItem())
+                        viewModel::dismissMorning, Modifier.animateItem(), notice = state.notice,
+                        onOffer = onPipOffer?.let { send -> { message ->
+                            scope.launch { if (send(message, UUID.fromString(offerID))) viewModel.markPipOfferTapped() else snackbar.showSnackbar(offerFailed) }
+                        } },
+                        letter = state.letter, onLetter = { openLetter = it; viewModel.markLetterOpened(it) })
                 }
             }
             item(key = "summary") { SummaryCard(state, viewModel::startNewDay, pip, onEditGoals) }

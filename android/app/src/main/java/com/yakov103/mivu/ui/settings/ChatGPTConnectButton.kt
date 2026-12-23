@@ -50,6 +50,8 @@ object MivuLinks {
     const val PLAY_MARKET = "market://details?id=com.yakov103.mivu"
     // The referrer lets Play's console count installs that come from shares.
     const val SHARE_URL = "$PLAY_STORE&referrer=utm_source%3Dshare"
+    /** Sent with the picture of Pip's weekly letter. */
+    const val SHARE_LETTER_URL = "$PLAY_STORE&referrer=utm_source%3Dletter"
     const val FEEDBACK_URL = "https://reports.mivuapp.com/feedback"
 }
 

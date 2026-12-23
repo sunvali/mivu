@@ -4,8 +4,14 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.onClick
+import com.yakov103.mivu.progress.PipNotice
+import com.yakov103.mivu.progress.offer
+import com.yakov103.mivu.progress.text
 import com.yakov103.mivu.ui.today.tabular
 import java.time.LocalTime
 import com.yakov103.mivu.connection.AccountState
@@ -114,9 +120,11 @@ import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.decode
 import com.yakov103.mivu.ui.today.isLargeText
 import java.io.File
+import java.util.UUID
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // Port of the iOS Coach composer (ios/Mivu/Coach/CoachView.swift: companionStrip :311, composer :343, composerInput :411,
@@ -149,6 +157,9 @@ fun CoachComposer(
     onSeeToday: () -> Unit = {},
     /** "Report this problem" under a failure Mivu could not recover from; opens the feedback form. */
     onReportProblem: (CoachTurnState) -> Unit = {},
+    /** What Pip noticed today: his bubble says it and its offer leads the chips. [onOfferTapped] runs once the offer is sent. */
+    notice: PipNotice? = null,
+    onOfferTapped: () -> Unit = {},
 ) {
     val draft by model.draft.collectAsStateWithLifecycle()
     val sending by model.sending.collectAsStateWithLifecycle()
@@ -164,6 +175,12 @@ fun CoachComposer(
     var focused by remember { mutableStateOf(false) }
     val connected by model.connected.collectAsStateWithLifecycle()
     val large = isLargeText()
+    val resources = LocalResources.current
+    // Large text hides his greeting, so his observation stays on Today; without a connection the bubble asks for one.
+    val noticed = notice?.takeIf { !large && connected }
+    val offer = noticed?.offer(resources)
+    val offerID = rememberSaveable(offer?.message) { UUID.randomUUID().toString() }
+    val scope = rememberCoroutineScope()
 
     val focus = LocalFocusManager.current
     val context = LocalContext.current
@@ -188,13 +205,20 @@ fun CoachComposer(
         drawRect(Brush.verticalGradient(0f to background.copy(alpha = 0f), (56.dp.toPx() / size.height).coerceAtMost(1f) to background))
     }.padding(top = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (bubble != null && !focused && phase == CoachVoiceInput.Phase.Idle) Box(inset) { bubble() }
-        // Each starter fills the draft for review; nothing is sent until Send.
-        if (showStarters && !draft.canSend && !focused && phase == CoachVoiceInput.Phase.Idle) Row(
+        // Each starter fills the draft for review; nothing is sent until Send. Pip's offer asks right away.
+        if ((showStarters || offer != null) && !draft.canSend && !focused && phase == CoachVoiceInput.Phase.Idle) Row(
             // Scrolls under the side margins, so the last chip reads as more, not as clipped.
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            STARTERS.forEach { (title, text) ->
+            offer?.let {
+                SuggestionChip({ scope.launch { if (model.tell(it.message, UUID.fromString(offerID))) onOfferTapped() } }, { Text(it.title) },
+                    Modifier.heightIn(min = 48.dp).testTag("coachPipOffer").semantics { onClick(resources.getString(R.string.pip_offer_action), null) },
+                    enabled = !sending, shape = RoundedCornerShape(12.dp), border = null,
+                    // Tinted, so it reads as part of what he just said.
+                    colors = SuggestionChipDefaults.suggestionChipColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer))
+            }
+            if (showStarters) STARTERS.forEach { (title, text) ->
                 SuggestionChip({ model.updateText(text); focusRequester.requestFocus() }, { Text(title) },
                     Modifier.heightIn(min = 48.dp).testTag("coachStarter"), shape = RoundedCornerShape(12.dp))
             }
@@ -210,7 +234,7 @@ fun CoachComposer(
                 Column(Modifier.weight(1f)) {
                     val line = PipLine.current(LocalTime.now().hour, coachDay?.mealsLogged == true, focused, connected, pip.processing,
                         pip.withPhotos, pip.recovery, message, pip.turnState, connection.provider == CoachProvider.onDevice,
-                        connection.nanoMissing)
+                        connection.nanoMissing, noticed?.text(resources))
                         // At large sizes the greeting would crowd the conversation; status and errors still show.
                         ?.takeUnless { large && it is PipLine.Say }
                     Crossfade(line, label = "pipLine") { shown ->

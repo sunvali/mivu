@@ -210,6 +210,7 @@ fun CoachScreen(
             // Measured outside imePadding, so the reported height includes the keyboard.
             modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { composerHeight = with(density) { it.height.toDp() } }.imePadding(),
             connection = connection, onAgree = onAgree, onConnect = onConnect, onSeeToday = onSeeToday, onReportProblem = onReportProblem,
+            notice = checkIn?.state?.collectAsStateWithLifecycle()?.value?.notice, onOfferTapped = { checkIn?.markPipOfferTapped() },
             bubble = checkIn?.let { today -> { WeighInBubble(today) { model.updateText("My weight this morning is "); focusRequester.requestFocus() } } })
     }
 }

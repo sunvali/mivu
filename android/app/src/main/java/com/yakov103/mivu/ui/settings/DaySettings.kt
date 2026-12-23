@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -42,6 +43,7 @@ import com.yakov103.mivu.R
 import com.yakov103.mivu.day.MorningReminder
 import com.yakov103.mivu.diary.DayCutoff
 import com.yakov103.mivu.diary.DiaryRepository
+import com.yakov103.mivu.progress.PipNoticeStore
 import com.yakov103.mivu.ui.today.WhiteCard
 import java.util.Calendar
 import java.util.Locale
@@ -57,6 +59,7 @@ internal fun DaySettings() {
     var cutoff by remember { mutableIntStateOf(DayCutoff.hour) }
     var reminder by remember { mutableStateOf(prefs.getBoolean(MorningReminder.ENABLED, false)) }
     var minutes by remember { mutableIntStateOf(prefs.getInt(MorningReminder.MINUTES, 8 * 60)) }
+    var notices by remember { mutableStateOf(PipNoticeStore.enabled(prefs)) }
     var denied by rememberSaveable { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var choosingHour by remember { mutableStateOf(false) }
@@ -118,6 +121,11 @@ internal fun DaySettings() {
                     Text(DateFormat.getTimeFormat(context).format(time.time), style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary)
                 }
+            }
+            SettingsRow(stringResource(R.string.pip_observations), R.drawable.ic_auto_awesome,
+                modifier = Modifier.toggleable(notices, role = Role.Switch) { notices = it; prefs.edit { putBoolean(PipNoticeStore.ENABLED, it) } }
+                    .testTag("pipNoticesToggle")) {
+                Switch(notices, onCheckedChange = null)
             }
         }
     }
