@@ -126,7 +126,7 @@ fun WorkoutEditorScreen(model: WorkoutEditorViewModel, onClose: () -> Unit) {
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     EditorButton(stringResource(R.string.workout_add_set), if (e == 0) "addWorkoutSet" else "addWorkoutSet$e", enabled) {
                         setExercise(exercise.copy(sets = exercise.sets + WorkoutSetFields()))
                     }

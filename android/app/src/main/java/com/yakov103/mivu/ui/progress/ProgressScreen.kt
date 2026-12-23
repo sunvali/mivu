@@ -222,9 +222,10 @@ fun ProgressScreen(
                         onClick = { if (option != range) { model.select(option); pip.react(CompanionPose.ProgressRange) } },
                         shape = SegmentedButtonDefaults.itemShape(i, ProgressRange.entries.size),
                         modifier = Modifier.heightIn(min = 48.dp),
+                        icon = { if (!large) SegmentedButtonDefaults.Icon(option == range) }, // the check would push "Semana" out of its segment
                     ) {
                         // Four labels share the row: at 200% text they shrink to fit instead of clipping ("Mont").
-                        Text(stringResource(option.title), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = LocalTextStyle.current.fontSize))
+                        Text(stringResource(option.title), maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = LocalTextStyle.current.fontSize))
                     }
                 }
             }

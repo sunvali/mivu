@@ -57,6 +57,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -140,6 +143,7 @@ import com.yakov103.mivu.ui.meal.FoodWatchNote
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.KG_PER_LB
 import com.yakov103.mivu.ui.today.WhiteCard
+import com.yakov103.mivu.ui.today.isLargeText
 import com.yakov103.mivu.ui.typedTextStyle
 import java.text.NumberFormat
 import java.time.Instant
@@ -508,8 +512,15 @@ fun OnboardingScreen(
                     },
                 )
             }
+            val scroll = rememberScrollState()
+            val background = MaterialTheme.colorScheme.background
             Column(
-                Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                // Content that runs under the button fades out, so it reads as scrollable.
+                Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth().drawWithContent {
+                    drawContent()
+                    val top = size.height - 32.dp.toPx()
+                    if (scroll.canScrollForward) drawRect(Brush.verticalGradient(listOf(Color.Transparent, background), top), Offset(0f, top))
+                }.verticalScroll(scroll)
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -680,7 +691,7 @@ private fun WeightRuler(title: String, text: String, onChange: (String) -> Unit,
 @Composable
 private fun UnitPicker(label: String, metric: Boolean, metricLabel: String, imperialLabel: String, tag: String, onMetric: (Boolean) -> Unit) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = 240.dp).fillMaxWidth().semantics { contentDescription = label }) {
+        SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = if (isLargeText()) Dp.Unspecified else 240.dp).fillMaxWidth().semantics { contentDescription = label }) {
             listOf(true to metricLabel, false to imperialLabel).forEachIndexed { i, (isMetric, name) ->
                 SegmentedButton(metric == isMetric, { onMetric(isMetric) }, SegmentedButtonDefaults.itemShape(i, 2),
                     Modifier.heightIn(min = 48.dp).testTag("$tag-${if (isMetric) "metric" else "imperial"}")) { Text(name) }

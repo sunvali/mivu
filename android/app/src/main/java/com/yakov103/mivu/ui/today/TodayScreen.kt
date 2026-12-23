@@ -339,7 +339,7 @@ private fun DayActions(date: String, onStartNewDay: () -> Unit) {
             color = MaterialTheme.colorScheme.surface,
         ) {
             Row(Modifier.heightIn(min = 40.dp).padding(start = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(date, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(date, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Icon(painterResource(R.drawable.ic_arrow_drop_down), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -615,7 +615,7 @@ private fun BottomActions(sampleMode: Boolean, onSnapIt: () -> Unit, onLogWithPi
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(verticalAlignment = Alignment.CenterVertically) { ActionLabel(R.drawable.ic_photo_camera, stringResource(R.string.shortcut_snap_it)) }
                         // Large text stacks the buttons; the second line would leave too little of the day in view.
-                        if (!large) Text(stringResource(R.string.today_instant_photo_log), style = MaterialTheme.typography.labelMedium, modifier = Modifier.alpha(0.85f))
+                        if (!large) Text(stringResource(R.string.today_instant_photo_log), style = MaterialTheme.typography.labelMedium, modifier = Modifier.alpha(0.85f), textAlign = TextAlign.Center)
                     }
                 }
                 FilledTonalButton(if (sampleMode) onLogMeal else onLogWithPip, fill.testTag("logMeal").heightIn(min = 52.dp)) {
@@ -637,5 +637,5 @@ private fun BottomActions(sampleMode: Boolean, onSnapIt: () -> Unit, onLogWithPi
 private fun RowScope.ActionLabel(icon: Int, text: String) {
     Icon(painterResource(icon), contentDescription = null, Modifier.size(20.dp))
     Spacer(Modifier.width(8.dp))
-    Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }

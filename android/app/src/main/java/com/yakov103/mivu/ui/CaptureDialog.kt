@@ -3,6 +3,7 @@ package com.yakov103.mivu.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -19,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -37,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -46,6 +49,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
@@ -82,7 +87,7 @@ fun CaptureDialog(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title, Modifier.semantics { heading() }) },
+                title = { WholeWords(title, Modifier.semantics { heading() }) },
                 navigationIcon = {
                     IconButton(close, Modifier.testTag(closeTag), enabled = !saving) {
                         Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.cancel))
@@ -138,4 +143,17 @@ fun DialogSystemBarIcons() {
             WindowCompat.getInsetsController(it, view).run { isAppearanceLightStatusBars = lightBars; isAppearanceLightNavigationBars = lightBars }
         }
     }
+}
+
+/** A title that shrinks until its longest word fits on a line, so large text never breaks inside one. */
+@Composable
+private fun WholeWords(text: String, modifier: Modifier) = BoxWithConstraints {
+    val style = LocalTextStyle.current
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val widest = text.split(' ').maxOf { measurer.measure(it, style).size.width }
+    val scale = minOf(1f, constraints.maxWidth.toFloat() / maxOf(widest, 1))
+    // In pixels: Android scales large text less the larger it is, so a share of the sp is not that share of the width.
+    fun TextUnit.shrunk() = with(density) { (toPx() * scale * 0.98f).toSp() }
+    Text(text, modifier, style = if (scale < 1f) style.copy(fontSize = style.fontSize.shrunk(), lineHeight = style.lineHeight.shrunk()) else style)
 }

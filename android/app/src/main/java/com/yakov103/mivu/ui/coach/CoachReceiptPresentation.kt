@@ -134,7 +134,7 @@ data class CoachReceiptPresentation(val resources: Resources, val receipt: Coach
         }?.associateBy { it.id }
         return receipt.items.map {
             val now = live?.get(it.itemID)
-            ItemRow(it.name, text(R.string.amount_unit, plain(it.quantity), resources.shownUnit(it.unit)), it.nutrition?.kcal?.let(::kcal) ?: "—",
+            ItemRow(it.name, text(R.string.amount_unit, plain(it.quantity), resources.shownUnit(it.unit, it.quantity)), it.nutrition?.kcal?.let(::kcal) ?: "—",
                 (if (live == null) it.checks else now?.checks).orEmpty().filter { c -> c.label != null },
                 if (live == null) it.groups else now?.groups, (if (live == null) it.nutrition else now?.nutrition) ?: NutritionValues(),
                 removed = target is CoachReceiptTarget.Meal && live != null && now == null)

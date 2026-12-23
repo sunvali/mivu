@@ -150,7 +150,7 @@ fun DiaryDatabase.coachCommittedSummary(turnID: UUID, resources: Resources): Str
                 summaries += when {
                     receipt.itemID != null && facts.items.isNotEmpty() ->
                         if (state == SubmissionState.awaitingReview) text(R.string.receipt_estimate_ready)
-                        else text(R.string.receipt_updated, facts.items.joinToString(", ") { text(R.string.receipt_updated_item, it.name, number(it.quantity), resources.shownUnit(it.unit)) })
+                        else text(R.string.receipt_updated, facts.items.joinToString(", ") { text(R.string.receipt_updated_item, it.name, number(it.quantity), resources.shownUnit(it.unit, it.quantity)) })
                     "/scale_meal/" in key && state != SubmissionState.awaitingReview -> {
                         val before = tx.coachUndo(key)?.before?.let { known(it).toString() }
                         val names = meal.items.joinToString(", ") { it.name }
