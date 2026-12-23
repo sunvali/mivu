@@ -68,6 +68,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -288,7 +289,7 @@ private fun SummaryCard(state: TodayUiState, onStartNewDay: () -> Unit, pip: Tod
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             when {
-                state.goal != null -> Goal(state.goal, large, onRemoveWorkout)
+                state.goal != null -> Goal(state.goal, state.displayDate, large, onRemoveWorkout)
                 // As iOS `todayGoal`: without a kcal target, the way to set one.
                 state.hasDay -> TextButton(onEditGoals, Modifier.heightIn(min = 48.dp).testTag("todayGoalSummary")) {
                     Icon(painterResource(R.drawable.ic_target), contentDescription = null, Modifier.size(18.dp))
@@ -425,7 +426,7 @@ private fun Intake(state: TodayUiState, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Goal(goal: GoalSummary, large: Boolean, onRemove: (WorkoutSession) -> Unit) {
+private fun Goal(goal: GoalSummary, date: String, large: Boolean, onRemove: (WorkoutSession) -> Unit) {
     Column(Modifier.fillMaxWidth().testTag("todayGoalSummary"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val style = MaterialTheme.typography.bodyLarge.tabular()
         val target = @Composable { Text(goal.target, style = style, fontWeight = FontWeight.Medium) }
@@ -458,7 +459,7 @@ private fun Goal(goal: GoalSummary, large: Boolean, onRemove: (WorkoutSession) -
                 }
             }
         }
-        goal.overlaps.forEach { (own, cover) -> WorkoutOverlapWarning(own, cover, enabled = true) { onRemove(own) } }
+        goal.overlaps.forEach { (own, cover) -> key(own.id) { WorkoutOverlapWarning(own, date, cover, enabled = true) { onRemove(own) } } }
     }
 }
 

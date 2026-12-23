@@ -228,7 +228,7 @@ fun WorkoutDetailScreen(
                         else session.performedAt.atZone(ZoneId.of(day.timeZoneID)).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)), style = body)
                     session.healthSource?.let { Text(stringResource(R.string.health_source, it), style = body) }
                     Text(session.burnLine(number), style = body)
-                    model.coveredBy?.let { WorkoutOverlapWarning(session, it, enabled = !model.deleting) { model.delete(session) } }
+                    model.coveredBy?.let { WorkoutOverlapWarning(session, day.localDate, it, enabled = !model.deleting) { model.delete(session) } }
                     EditorSection("Exercises", Modifier.padding(top = 8.dp))
                     if (session.exercises.isEmpty()) Text("No exercise details recorded.", style = body)
                     session.exercises.forEach { exercise ->
@@ -267,10 +267,10 @@ fun WorkoutDetailScreen(
 }
 
 @Composable
-private fun DeleteConfirmation(session: WorkoutSession, localDate: String, onDismiss: () -> Unit, onDelete: () -> Unit) {
+private fun DeleteConfirmation(session: WorkoutSession, date: String, onDismiss: () -> Unit, onDelete: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete ${session.kind.title.lowercase()} workout on $localDate?") },
+        title = { Text("Delete ${session.kind.title.lowercase()} workout on $date?") },
         text = { Text(if (session.isFromHealth) stringResource(R.string.health_delete_message)
             else "This removes only this workout and its exercise details. Meals, weights and other workouts are preserved.") },
         confirmButton = {
@@ -282,21 +282,23 @@ private fun DeleteConfirmation(session: WorkoutSession, localDate: String, onDis
     )
 }
 
-/** iOS `WorkoutOverlapWarning`: a hand-entered or Coach workout that an imported one already covers; only the imported one earns calories. */
+/** iOS `WorkoutOverlapWarning`: a hand-entered or Coach workout that an imported one already covers; only the imported one earns calories. [date] names the day in the question. */
 @Composable
-internal fun WorkoutOverlapWarning(workout: WorkoutSession, coveredBy: WorkoutSession, enabled: Boolean, onRemove: () -> Unit) {
+internal fun WorkoutOverlapWarning(workout: WorkoutSession, date: String, coveredBy: WorkoutSession, enabled: Boolean, onRemove: () -> Unit) {
     val spoken = stringResource(when (workout.kind) {
         WorkoutKind.strength -> R.string.health_overlap_remove_strength
         WorkoutKind.cardio -> R.string.health_overlap_remove_cardio
         WorkoutKind.other -> R.string.health_overlap_remove_other
     })
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    if (confirming) DeleteConfirmation(workout, date, onDismiss = { confirming = false }) { confirming = false; onRemove() }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(painterResource(R.drawable.ic_error), contentDescription = null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(stringResource(R.string.health_overlap, coveredBy.healthSource.orEmpty()), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TextButton(onRemove, Modifier.heightIn(min = 48.dp).testTag("workoutOverlapRemove").semantics { contentDescription = spoken }, enabled = enabled) {
+        TextButton({ confirming = true }, Modifier.heightIn(min = 48.dp).testTag("workoutOverlapRemove").semantics { contentDescription = spoken }, enabled = enabled) {
             Text(stringResource(R.string.health_overlap_remove))
         }
     }

@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -65,10 +66,11 @@ fun HealthSettings(sync: HealthWorkoutSync, profileID: UUID, scope: CoroutineSco
     var asking by rememberSaveable { mutableStateOf(false) }
     var addToBudget by rememberSaveable { mutableStateOf(true) }
     var refused by rememberSaveable { mutableStateOf(false) }
+    var failed by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
         asking = false
         refused = !granted.containsAll(HealthConnectReader.PERMISSIONS)
-        if (!refused) scope.launch { refused = !sync.connect(profileID, addToBudget) }
+        if (!refused) scope.launch { failed = !sync.connect(profileID, addToBudget) }
     }
 
     GroupHeader(stringResource(R.string.health_connect))
@@ -81,7 +83,7 @@ fun HealthSettings(sync: HealthWorkoutSync, profileID: UUID, scope: CoroutineSco
         } else {
             SettingsRow(stringResource(R.string.health_read), R.drawable.ic_fitness_center, modifier = Modifier.testTag("healthSettingsToggle")
                 .toggleable(connected, role = Role.Switch) { on ->
-                    refused = false
+                    refused = false; failed = false
                     if (on) { addToBudget = true; asking = true } else sync.disconnect(profileID)
                 }) { Switch(connected, onCheckedChange = null) }
         }
@@ -90,8 +92,10 @@ fun HealthSettings(sync: HealthWorkoutSync, profileID: UUID, scope: CoroutineSco
         Text(stringResource(R.string.health_refused), Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyMedium)
         TextButton({ context.tryStart(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)) },
-            Modifier.heightIn(min = 48.dp).testTag("healthOpenSettings")) { Text(stringResource(R.string.health_open)) }
+            Modifier.heightIn(min = 48.dp).testTag("healthOpenSettings"), contentPadding = PaddingValues(horizontal = 4.dp)) { Text(stringResource(R.string.health_open)) }
     }
+    if (failed) Text(stringResource(R.string.health_failed), Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        style = MaterialTheme.typography.bodyMedium)
     Footnote(stringResource(R.string.health_footer))
     if (connected) Footnote(stringResource(R.string.health_none_yet))
     if (asking) ConnectSheet(addToBudget, { addToBudget = it }, onDismiss = { asking = false }) { permission.launch(HealthConnectReader.PERMISSIONS) }

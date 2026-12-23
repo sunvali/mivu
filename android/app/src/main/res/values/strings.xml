@@ -434,6 +434,7 @@
     <string name="health_continue">Continue</string>
     <string name="health_cancel">Cancel</string>
     <string name="health_refused">Mivu can\'t read your workouts yet. In Health Connect, allow Mivu to read both exercise and active calories burned, then turn this on again.</string>
+    <string name="health_failed">Couldn\'t turn this on. Try again.</string>
     <string name="health_open">Open Health Connect</string>
     <string name="health_rationale_title">How Mivu uses Health Connect</string>
     <string name="health_rationale_use">If you choose, a workout\'s active calories are added to that day\'s food budget.</string>
