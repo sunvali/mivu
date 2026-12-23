@@ -4,6 +4,7 @@ import com.yakov103.mivu.coach.CoachCommittedItem
 import com.yakov103.mivu.coach.CoachCommittedReceipt
 import com.yakov103.mivu.diary.CoachReceiptTarget
 import com.yakov103.mivu.diary.DiaryMeal
+import com.yakov103.mivu.diary.FoodCheck
 import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.MealSubmission
 import com.yakov103.mivu.diary.NutritionProvenance
@@ -121,5 +122,21 @@ class CoachReceiptPresentationTest {
     @Test fun ordinaryReceiptsKeepTheirCardRule() {
         assertFalse(CoachReceiptPresentation.showsCard(removal("start_day")))
         assertTrue(CoachReceiptPresentation.showsCard(receipt()))
+    }
+
+    @Test fun cardShowsTheMarkAsItIsNowAfterACorrection() {
+        val marked = item.copy(checks = listOf(FoodCheck("gluten", FoodCheck.Level.contains, "Synthetic."), FoodCheck("a later allergen", FoodCheck.Level.may, "Synthetic.")))
+        val receipt = receipt(listOf(committed(marked).copy(checks = marked.checks)))
+        val loading = CoachReceiptPresentation(receipt, CoachReceiptTarget.Loading)
+        assertEquals("an unknown subject shows nothing", listOf(marked.checks!![0]), loading.itemRows.single().checks)
+        val fixed = marked.copy(checks = listOf(FoodCheck("gluten", FoodCheck.Level.notExpected, "", confirmed = true)))
+        val now = CoachReceiptPresentation(receipt, CoachReceiptTarget.Meal(meal(listOf(fixed)), "2026-10-24"))
+        assertEquals(fixed.checks, now.itemRows.single().checks)
+        assertEquals("Edited later", now.changeNotice)
+        val dropped = CoachReceiptPresentation(receipt, CoachReceiptTarget.Meal(meal(listOf(item)), "2026-10-24"))
+        assertTrue(dropped.itemRows.single().checks.isEmpty())
+        val deletedFood = CoachReceiptPresentation(receipt, CoachReceiptTarget.Meal(meal(emptyList()), "2026-10-24"))
+        assertTrue("a deleted food must not get Pip's old mark back", deletedFood.itemRows.single().checks.isEmpty())
+        assertTrue(CoachReceiptPresentation(receipt, CoachReceiptTarget.Unavailable).itemRows.single().checks.isEmpty())
     }
 }

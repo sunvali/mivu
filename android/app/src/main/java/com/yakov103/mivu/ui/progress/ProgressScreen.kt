@@ -49,6 +49,7 @@ import com.yakov103.mivu.R
 import com.yakov103.mivu.coach.CoachProgress
 import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryRepository
+import com.yakov103.mivu.diary.FoodWatch
 import com.yakov103.mivu.diary.TopFood
 import com.yakov103.mivu.diary.progressRange
 import com.yakov103.mivu.diary.topFoods
@@ -94,7 +95,9 @@ sealed interface ProgressUiState {
     data object Loading : ProgressUiState
     data class Loaded(val snapshot: ProgressSnapshot, val foods: List<TopFood>, val progress: CoachProgress,
         /** Pip's letter about last week and whether it was opened; null without one. */
-        val letter: Pair<WeeklyLetter, WeeklyLetterMark>? = null) : ProgressUiState
+        val letter: Pair<WeeklyLetter, WeeklyLetterMark>? = null, val dietTags: List<String> = emptyList()) : ProgressUiState {
+        val exposures get() = progress.exposuresIn(snapshot.range)
+    }
     /** [last] is the report still on screen: a failed range switch keeps it, a new day never does (iOS `shows`). */
     data class Failed(val message: String, val last: Loaded?) : ProgressUiState
 }
@@ -144,7 +147,7 @@ class ProgressViewModel(
             val foods = db.topFoods(ProgressSnapshot.rangeStart(progress, range), progress.endLocalDate, 4)
             // With the cards, so the letter never pushes them down after they show; a failed one never fails Progress.
             val letter = runCatching { pip.letter(db) }.getOrNull()
-            ProgressUiState.Loaded(ProgressSnapshot(progress, range, zone, end), foods, progress, letter).also { last = it }
+            ProgressUiState.Loaded(ProgressSnapshot(progress, range, zone, end), foods, progress, letter, db.head().profile.dietTags).also { last = it }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -152,6 +155,9 @@ class ProgressViewModel(
         }
     }
 }
+
+/** The marked foods of the shown range; the read covers more days than it. */
+internal fun CoachProgress.exposuresIn(range: ProgressRange) = exposures.orEmpty().filter { it.localDate >= ProgressSnapshot.rangeStart(this, range) }
 
 /** iOS `dates(_:)`: "Oct 18 – Oct 24", with years beyond a month. */
 internal fun rangeDates(progress: CoachProgress, range: ProgressRange): String {
@@ -244,6 +250,15 @@ fun ProgressScreen(
                     MoreDivider()
                     MoreRow("progressTopFoods", R.drawable.ic_restaurant, "Top foods", loaded.foods.firstOrNull()?.name ?: "None yet") {
                         onOpenDetail(ProgressDetailKind.TopFoods)
+                    }
+                    if (FoodWatch.exposureSubjects(loaded.dietTags, loaded.exposures).isNotEmpty()) {
+                        MoreDivider()
+                        val days = loaded.exposures.distinctBy { it.localDate }.size
+                        // Not "None yet": unmarked foods are not gluten-free days.
+                        MoreRow("progressExposure-gluten", R.drawable.ic_warning, stringResource(R.string.exposure_title),
+                            if (days == 0) stringResource(R.string.exposure_none) else stringResource(R.string.exposure_days, days)) {
+                            onOpenDetail(ProgressDetailKind.Gluten)
+                        }
                     }
                     MoreDivider()
                     MoreRow("openWorkouts", R.drawable.ic_fitness_center, "Workouts", "${loaded.progress.workoutTotal ?: 0} recorded") {

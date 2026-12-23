@@ -139,7 +139,7 @@ class DiaryArchiveTest {
     @Test fun editedFoodDropsStaleCheck() {
         val item = decode(full).meals[0].items[3]
         assertTrue(item.checks != null && item.groups == listOf("carb", "protein"))
-        val renamed = diaryCorrectedItem(item.copy(name = "Synthetic other food"), item, emptySet())
+        val renamed = diaryCorrectedItem(item.copy(name = "Synthetic other food").droppingChecks(item), item, emptySet())
         assertEquals(null, renamed.checks)
         assertEquals(item.groups, renamed.groups)
         val resized = diaryCorrectedItem(item.copy(quantity = 3.0), item, emptySet())

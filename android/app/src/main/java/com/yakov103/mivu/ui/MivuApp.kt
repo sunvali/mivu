@@ -136,6 +136,8 @@ import com.yakov103.mivu.ui.settings.ConnectionScreen
 import com.yakov103.mivu.ui.settings.FeedbackContext
 import com.yakov103.mivu.ui.settings.FeedbackKind
 import com.yakov103.mivu.ui.settings.FeedbackScreen
+import com.yakov103.mivu.ui.settings.DiaryPreferencesScreen
+import com.yakov103.mivu.ui.settings.DiaryPreferencesViewModel
 import com.yakov103.mivu.ui.settings.SettingsScreen
 import com.yakov103.mivu.ui.settings.openCustomTab
 import com.yakov103.mivu.connection.SessionError
@@ -184,6 +186,7 @@ sealed interface Route {
     @Serializable data class WorkoutEditor(val localDate: String, val dayID: String? = null, val sessionID: String? = null) : Route
     @Serializable data class WorkoutDetail(val sessionID: String) : Route
     @Serializable data object Goals : Route
+    @Serializable data object DiaryPreferences : Route
     /** A Progress card's full screen: [kind] is a [ProgressDetailKind] and [range] the [ProgressRange] it opened on. */
     @Serializable data class ProgressDetail(val kind: String, val range: String = ProgressRange.Week.name) : Route
     /** Setup with Pip: once over a diary this launch created, and from Settings' "Redo setup with Pip". */
@@ -512,6 +515,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
             composable<Route.Settings> {
                 SettingsScreen(connectionState, onOpenConnection = { navController.navigate(Route.Connection) },
                     onOpenGoals = { navController.navigate(Route.Goals) },
+                    onOpenPreferences = { navController.navigate(Route.DiaryPreferences) },
                     onRedoSetup = { navController.navigate(Route.Onboarding) },
                     onOpenBackup = { navController.navigate(Route.BackupExport) },
                     onOpenFeedback = { navController.navigate(Route.Feedback()) },
@@ -591,6 +595,10 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
             dialog<Route.Goals>(dialogProperties = editor) {
                 GoalEditorScreen(viewModel { GoalEditorViewModel(repository, profileID) },
                     onClose = { navController.popBackStack<Route.Goals>(inclusive = true) })
+            }
+            dialog<Route.DiaryPreferences>(dialogProperties = editor) {
+                DiaryPreferencesScreen(viewModel { DiaryPreferencesViewModel(repository, profileID) },
+                    onClose = { navController.popBackStack<Route.DiaryPreferences>(inclusive = true) })
             }
             // Full screen; the screen owns back after its first step, where back is "Later".
             dialog<Route.Onboarding>(dialogProperties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {

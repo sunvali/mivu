@@ -12,6 +12,7 @@ import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryError
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.DiaryProfile
+import com.yakov103.mivu.diary.FoodCheck
 import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.GoalRecord
 import com.yakov103.mivu.diary.MealTimePrecision
@@ -128,6 +129,7 @@ data class CoachCommittedItem(
     val nutrition: NutritionValues? = null,
     val provenance: NutritionProvenance? = null,
     val uncertain: Boolean? = null,
+    val checks: List<FoodCheck>? = null,
 )
 
 /** Committed linkage for presentation. Replay continues to use CoachReceipt. */
@@ -375,7 +377,7 @@ fun coachCommittedReceipt(receipt: CoachReceipt): CoachCommittedReceipt {
         if (receipt.mealID != null && facts.mealID == receipt.mealID && facts.item != null && facts.item.id == receipt.itemID) items = listOf(facts.item)
     }
     try { validateItems(items) } catch (_: DiaryError) { return value }
-    return value.copy(items = items.map { CoachCommittedItem(it.id, it.name, it.quantity, it.unit, it.nutrition, it.provenance, it.uncertain) })
+    return value.copy(items = items.map { CoachCommittedItem(it.id, it.name, it.quantity, it.unit, it.nutrition, it.provenance, it.uncertain, it.checks) })
 }
 
 /** Marks meals removed since, from any source, so Pip never treats an old receipt as a live record. */

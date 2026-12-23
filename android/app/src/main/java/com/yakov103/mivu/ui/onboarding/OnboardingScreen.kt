@@ -123,6 +123,7 @@ import com.yakov103.mivu.ui.settings.ChatGPTConnectButton
 import com.yakov103.mivu.ui.settings.ChatGPTPlanHint
 import com.yakov103.mivu.ui.settings.ConnectStyle
 import com.yakov103.mivu.ui.settings.PlanCopy
+import com.yakov103.mivu.ui.meal.FoodWatchNote
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.KG_PER_LB
 import com.yakov103.mivu.ui.today.WhiteCard
@@ -156,8 +157,6 @@ import kotlinx.serialization.json.JsonObject
 // ChatGPT can tune them on the last screen. Saving writes the profile, weight and goal. Opens once on a diary this launch
 // created, and from Settings.
 
-/** As iOS `ProfileAbout.dietChoices`, without the pregnancy choice, which has its own place. */
-private val DietChoices = listOf("Celiac", "Gluten-free", "Lactose-free", "Vegetarian", "Vegan", "Type 1 diabetes", "Type 2 diabetes", "Crohn's", "IBS", "Nut allergy")
 
 /** One decimal, as iOS stores weights and shows pounds. */
 private fun tenth(value: Double) = (value * 10).roundToLong() / 10.0
@@ -292,7 +291,7 @@ class OnboardingViewModel(
                 heightText = shownHeight(about.heightCm, metricHeight); birthYearText = about.birthYear.toString()
                 sex = about.sex; sexChosen = true; activity = about.activity; pace = about.pace; notes = about.healthNotes
             }
-            tags = ArrayList(profile.about?.dietTags ?: profile.looseDietTags ?: emptyList())
+            tags = ArrayList(profile.dietTags)
         }
         if (weight != null && weightText == DEFAULT_WEIGHT) {
             metricWeight = weight.unit != "lb"
@@ -591,7 +590,7 @@ private fun Page(
         OnboardingViewModel.Step.diet -> {
             Header("How do you eat?", null) { pip.Show(pipSize) }
             Text("Right now", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            DietChip(OnboardingAnswers.PREGNANCY_TAG, model)
+            DietChip(OnboardingAnswers.PREGNANCY_TAG, model.dietTags, model::toggleDiet)
             if (model.holdsPregnancy) Row(
                 Modifier.fillMaxWidth().background(MivuTheme.colors.summarySurface, RoundedCornerShape(16.dp)).padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -600,7 +599,8 @@ private fun Page(
                 Text("Mivu will aim to keep your weight steady. Your doctor or midwife is the best guide for how much to eat right now.")
             }
             Text("Diet and health", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { DietChoices.forEach { DietChip(it, model) } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { ProfileAbout.dietChoices.forEach { DietChip(it, model.dietTags, model::toggleDiet) } }
+            FoodWatchNote(model.dietTags)
             OutlinedTextField(model.notes, model::updateNotes, Modifier.fillMaxWidth(), label = { Text("Other allergies, intolerances or dislikes") },
                 minLines = 2, maxLines = 5, keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }))
         }
@@ -659,9 +659,9 @@ private fun ChoiceCard(chosen: Boolean, tag: String, role: Role, onClick: () -> 
 }
 
 @Composable
-private fun DietChip(tag: String, model: OnboardingViewModel) {
-    val chosen = tag in model.dietTags
-    FilterChip(chosen, { model.toggleDiet(tag) }, label = { Text(tag) }, modifier = Modifier.heightIn(min = 48.dp).testTag("dietChip-$tag"),
+internal fun DietChip(tag: String, tags: List<String>, onToggle: (String) -> Unit) {
+    val chosen = tag in tags
+    FilterChip(chosen, { onToggle(tag) }, label = { Text(tag) }, modifier = Modifier.heightIn(min = 48.dp).testTag("dietChip-$tag"),
         leadingIcon = if (chosen) { { Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(18.dp)) } } else null)
 }
 

@@ -9,16 +9,20 @@ import com.yakov103.mivu.diary.CoachClarification
 import com.yakov103.mivu.diary.CoachSubmissionPayload
 import com.yakov103.mivu.diary.CoachTurn
 import com.yakov103.mivu.diary.CoachTurnState
+import com.yakov103.mivu.diary.DiaryArchive
 import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryProfile
+import com.yakov103.mivu.diary.FoodCheck
 import com.yakov103.mivu.diary.MealPhoto
 import com.yakov103.mivu.diary.PhotoRole
 import com.yakov103.mivu.diary.SubmissionState
+import com.yakov103.mivu.diary.progressRange
 import com.yakov103.mivu.diary.swift
 import com.yakov103.mivu.diary.applyCoachWrites
 import com.yakov103.mivu.diary.captureCoachSubmission
 import com.yakov103.mivu.diary.failCoachTurn
 import com.yakov103.mivu.diary.startDay
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.SocketTimeoutException
 import java.time.Instant
@@ -58,10 +62,12 @@ class CoachEngineTest {
     private class Script(vararg rounds: () -> CoachInferenceResult) {
         val rounds = rounds.toMutableList()
         val inputs = mutableListOf<List<CoachInferenceInput>>()
+        var tools = ""
         suspend fun infer(input: List<CoachInferenceInput>, tools: JsonObject): CoachInferenceResult {
             input.forEach { it.json() }
             assertEquals("namespace", tools["type"].toString().trim('"'))
             inputs += input
+            this.tools = tools.toString()
             // As on iOS, a script that runs out fails like a model that never finishes.
             return (rounds.removeFirstOrNull() ?: throw CoachError.LimitExceeded)()
         }
@@ -435,5 +441,27 @@ class CoachEngineTest {
         val bare = Script(result(call("set_model", """{"model":"Astra"}""")), result(text = "I can't switch models here."))
         run(bare, turn("Use Astra").id)
         assertEquals("""{"changed":false,"reason":"unavailable"}""", (bare.inputs[1].last() as CoachInferenceInput.FunctionOutput).output)
+    }
+
+    @Test fun tellingPipSwitchesTheChipThenFoodsCarryChecks() {
+        fun rules(script: Script) = script.inputs[0].filterIsInstance<CoachInferenceInput.Message>().filter { it.text.startsWith("Food checks:") }
+        val said = turn("I have celiac")
+        val switching = Script({ result(call("update_preferences", """{"expected_diary_revision":${db.head().revision},"diet_on":["Celiac"]}"""))() }, result(text = "Done."))
+        run(switching, said.id)
+        assertEquals(listOf("Celiac"), db.head().profile.dietTags)
+        assertTrue("no food check rules before the chip is on", rules(switching).isEmpty() && "\"checks\"" !in switching.tools)
+
+        val logging = Script(result(call("log_food", """{"target_local_date":"$today","items":[""" +
+            """{"name":"Synthetic toast","quantity":2,"unit":"slice","kcal":160,"carbs":30,"protein":6,"fat":2,"checks":[{"about":"gluten","level":"contains","reason":"Toast is usually wheat bread."}]},""" +
+            """{"name":"Synthetic soy sauce","quantity":10,"unit":"ml","kcal":5,"carbs":1,"protein":1,"fat":0,"checks":[{"about":"gluten","level":"may","reason":"Often brewed with wheat."}]}]}""")), result(text = "Logged."))
+        val done = run(logging, turn("Synthetic toast with soy sauce").id)
+        assertTrue("for celiac disease, strict" in rules(logging).single().text && "\"checks\"" in logging.tools)
+        val levels = listOf(FoodCheck.Level.contains, FoodCheck.Level.may)
+        val snapshot = db.snapshot()
+        assertEquals(levels, snapshot.meals.single().items.map { it.checks!!.single().level })
+        assertEquals(levels, coachCommittedReceipt(done.receipts.single()).items.map { it.checks!!.single().level })
+        val archive = ByteArrayOutputStream().also { DiaryArchive.encode(snapshot, it) }.toByteArray()
+        assertEquals("checks and chips survive a backup", snapshot, DiaryArchive.decode(archive.inputStream(), profile.id))
+        assertEquals(listOf("Synthetic toast", "Synthetic soy sauce"), db.progressRange(today, 7).exposures!!.map { it.name })
     }
 }

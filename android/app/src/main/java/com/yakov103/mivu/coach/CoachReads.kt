@@ -9,6 +9,8 @@ import com.yakov103.mivu.diary.DayStatus
 import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryError
 import com.yakov103.mivu.diary.DiaryProfile
+import com.yakov103.mivu.diary.FoodCheck
+import com.yakov103.mivu.diary.FoodExposure
 import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.GoalRecord
 import com.yakov103.mivu.diary.NutritionTotals
@@ -83,6 +85,8 @@ const val COACH_LOOKUP_UNAVAILABLE = "{\"available\":false,\"reason\":\"Nutritio
     // Progress screen only (includeDailyReports); null, so omitted, in the Coach JSON.
     val dailyReports: List<CoachDailyProgress>? = null, val displayWeights: List<CoachWeightReference>? = null,
     val latestWeight: CoachWeightReference? = null, val workoutTotal: Int? = null, val savedFoodDates: List<String>? = null,
+    /** Saved foods in the window marked as containing, or possibly containing, something watched; newest day first. */
+    val exposures: List<FoodExposure>? = null,
 )
 @Serializable private data class Goals(val exact: GoalRecord? = null, val effective: GoalRecord? = null, val diaryRevision: Int)
 @Serializable private data class Preferences(val profile: DiaryProfile, val diaryRevision: Int)
@@ -209,13 +213,23 @@ internal fun DiaryDatabase.Tx.coachProgress(
     val progress = CoachProgress(labels[0], endingOn, reports.getValue(endingOn),
         if (days == 1) null else period(endingOn, days, labels.mapNotNull { reports[it] }),
         weightProgress(endingOn, latest, complete), references.takeLast(40), workouts.map { it.second },
-        maxOf(0, references.size - 40), maxOf(0, workoutCount - 100), references.size > 40 || workoutCount > 100)
+        maxOf(0, references.size - 40), maxOf(0, workoutCount - 100), references.size > 40 || workoutCount > 100,
+        // Coach gets the newest few; the Progress screen lists a whole range.
+        exposures = exposures(labels[0], endingOn, if (includeDailyReports) 1000 else 60).ifEmpty { null })
     if (!includeDailyReports) return progress
     return progress.copy(dailyReports = labels.mapNotNull { reports[it] },
         displayWeights = labels.mapNotNull { label -> latest[label]?.let { CoachWeightReference(label, it) } },
         latestWeight = newestWeight(zone), workoutTotal = count("SELECT COUNT(*) FROM workout", emptyList()),
         savedFoodDates = labels.filter { it in savedFoodDates })
 }
+
+private fun DiaryDatabase.Tx.exposures(from: String, to: String, limit: Int): List<FoodExposure> =
+    query("SELECT $DAY_DATE, trim(json_extract(CAST(i.payload AS TEXT), '$.name')), c.value FROM item i JOIN meal m ON m.id = i.parent " +
+        "JOIN day d ON d.id = m.parent, json_each(CAST(i.payload AS TEXT), '$.checks') c WHERE json_extract(CAST(m.payload AS TEXT), '$.revision') > 0 " +
+        "AND $DAY_DATE BETWEEN ? AND ? AND json_extract(c.value, '$.level') IN ('contains', 'may') ORDER BY 1 DESC, m.ordinal DESC, i.ordinal LIMIT $limit",
+        listOf(from, to)) { c ->
+        buildList { while (c.moveToNext()) add(FoodExposure(c.getString(0), c.getString(1), SwiftJson.decodeFromString(FoodCheck.serializer(), c.getString(2)))) }
+    }
 
 /** The newest weigh-in ever, dated by its day or, when it has none, by its measured date in [zone]. */
 private fun DiaryDatabase.Tx.newestWeight(zone: String): CoachWeightReference? =

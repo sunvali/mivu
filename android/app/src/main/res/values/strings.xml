@@ -142,4 +142,30 @@
 
     <!-- Spoken instead of the dash shown while calories or a nutrient are not known. -->
     <string name="value_unknown">Unknown</string>
+    <!-- Gluten check. Never say that a food is safe. -->
+    <string name="food_check_contains_gluten">Contains gluten</string>
+    <string name="food_check_may_contain_gluten">May contain gluten</string>
+    <string name="food_check_no_gluten_expected">No gluten expected</string>
+    <string name="food_check_open">Show why and let you change it</string>
+    <string name="food_check_set_by_you">You marked this yourself.</string>
+    <string name="food_check_mark_yourself">Mark it yourself</string>
+    <string name="food_check_disclaimer">This is an estimate from the food\'s name and photo, not medical advice. Mivu cannot prove what a food contains, so check the label and follow your doctor\'s or dietitian\'s guidance.</string>
+    <string name="food_check_tell_pip">Not right? Tell Pip</string>
+    <string name="food_watch_note">Pip marks gluten on the foods it logs. It is an estimate, not medical advice, so check the label when it matters.</string>
+    <string name="exposure_title">Possible gluten</string>
+    <string name="exposure_none">No marked foods</string>
+    <string name="exposure_days">Days: %d</string>
+    <string name="exposure_empty">No marked foods in this range.</string>
+    <string name="exposure_footer">Foods marked as containing gluten, or possibly containing it. These are estimates from your log, not medical advice.</string>
+    <string name="done">Done</string>
+
+    <string name="preferences_title">Diary preferences</string>
+    <string name="preferences_how_you_eat">How you eat</string>
+    <string name="preferences_dietary">Dietary preferences and restrictions</string>
+    <string name="preferences_photo_note">A photo cannot prove that food meets a dietary restriction.</string>
+    <string name="preferences_discard">Your changes to diary preferences have not been saved.</string>
+    <string name="preferences_conflict">These settings changed while you were editing. Your draft is preserved.</string>
+    <string name="preferences_use_saved">Use latest saved settings</string>
+    <string name="preferences_load_failed">Could not load the latest profile settings. Try again.</string>
+    <string name="preferences_retry">Retry loading preferences</string>
 </resources>

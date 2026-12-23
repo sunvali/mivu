@@ -3,10 +3,12 @@ package com.yakov103.mivu.ui.progress
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
@@ -27,6 +29,7 @@ import com.yakov103.mivu.diary.CalendarDayRule
 import com.yakov103.mivu.diary.DayCompleteness
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.DiaryRepository
+import com.yakov103.mivu.diary.FoodCheck
 import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.GoalRecord
 import com.yakov103.mivu.diary.MealSubmission
@@ -40,6 +43,7 @@ import com.yakov103.mivu.diary.WorkoutKind
 import com.yakov103.mivu.diary.WorkoutSession
 import com.yakov103.mivu.diary.progressRange
 import com.yakov103.mivu.diary.startDay
+import com.yakov103.mivu.progress.ProgressRange
 import com.yakov103.mivu.ui.MivuApp
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.TodayFixture
@@ -50,6 +54,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.UUID
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -198,6 +203,25 @@ class ProgressScreenTest {
         waitForText("Synthetic oats")
     }
 
+    /** Navigation creates the model while composing; a load that finishes before that composition commits must still show. */
+    @Test fun aLoadThatFinishesDuringCompositionIsKept() {
+        val id = seed()
+        val repo = DiaryRepository(context)
+        lateinit var model: ProgressDetailViewModel
+        compose.runOnUiThread {
+            val composing = Snapshot.takeMutableSnapshot()
+            composing.enter {
+                Snapshot.notifyObjectsInitialized()
+                model = ProgressDetailViewModel(repo, id, ProgressDetailKind.TopFoods, ProgressRange.Week)
+            }
+            Thread.sleep(1_000)
+            composing.apply().check()
+        }
+        compose.waitUntil(10_000) { model.loadedWindow != null }
+        assertEquals("Synthetic oats", model.loadedWindow!!.foods.first().name)
+        repo.database(id).close()
+    }
+
     @Test fun goalsRowOpensTheGoalEditor() {
         seed()
         launchApp()
@@ -275,5 +299,31 @@ class ProgressScreenTest {
         assertEquals(5, tops.size)
         assertEquals("each legend entry on its own line", 5, tops.distinct().size)
         repo.database(id).close()
+    }
+
+    @Test fun markedFoodsOfTheRangeOpenDayByDay() {
+        seed()
+        val repo = DiaryRepository(context)
+        val id = (runBlocking { repo.bootstrap() } as Bootstrap.Ready).profileID
+        repo.database(id).apply {
+            val marked = listOf(1L, 20L).map { today.minusDays(it).toString() }
+            val days = read { it.days() }.filter { it.localDate in marked }.associateBy { it.id }
+            val meals = snapshot().meals.filter { it.dayID in days }
+            transaction(null) { tx ->
+                meals.forEach { meal ->
+                    tx.putMeal(meal.copy(items = meal.items.map {
+                        it.copy(name = "Synthetic toast ${days.getValue(meal.dayID).localDate}", checks = listOf(FoodCheck("gluten", FoodCheck.Level.may, "Synthetic.")))
+                    }))
+                }
+            }
+            close()
+        }
+        launchApp()
+        scrollTo(hasTestTag("progressExposure-gluten"))
+        compose.onNodeWithTag("progressExposure-gluten").assertTextContains("Days: 1") // the one 20 days ago is outside the week
+        openDetail("progressExposure-gluten", "Possible gluten")
+        waitForText("Synthetic toast ${today.minusDays(1)}")
+        compose.onNode(hasText("May contain gluten")).assertIsDisplayed()
+        waitForText("These are estimates from your log, not medical advice.")
     }
 }

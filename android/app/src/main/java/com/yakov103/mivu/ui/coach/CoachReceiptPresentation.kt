@@ -4,6 +4,7 @@ import com.yakov103.mivu.coach.CoachCommittedReceipt
 import com.yakov103.mivu.coach.CoachReplyLines
 import com.yakov103.mivu.diary.CoachReceiptTarget
 import com.yakov103.mivu.diary.DiaryMeal
+import com.yakov103.mivu.diary.FoodCheck
 import com.yakov103.mivu.diary.NutritionProvenance
 import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.SubmissionState
@@ -17,7 +18,7 @@ import java.util.Locale
 // receipt recorded, and how the record it points at stands now.
 
 data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val target: CoachReceiptTarget) {
-    data class ItemRow(val name: String, val amount: String, val kcal: String)
+    data class ItemRow(val name: String, val amount: String, val kcal: String, val checks: List<FoodCheck> = emptyList())
 
     /** A whole record the Coach deleted; its card only offers Undo. */
     val isRemoval: Boolean get() = REMOVALS.keys.any { write(receipt).startsWith(it) }
@@ -91,13 +92,14 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
             val meal = target.meal
             stateChanged = receipt.submissionState?.let { it != meal.state } ?: false
             if (receipt.items.isNotEmpty()) {
-                val current = if (meal.state == SubmissionState.awaitingReview) meal.submissions.lastOrNull()?.proposal?.items ?: meal.items else meal.items
+                val current = current(meal)
                 edited = receipt.itemID == null && receipt.items.size != current.size
                 edited = edited || receipt.items.any { original ->
                     val item = current.firstOrNull { it.id == original.itemID } ?: return@any true
                     original.name != item.name || original.quantity != item.quantity || original.unit != item.unit ||
                         original.nutrition?.let { it != item.nutrition } == true || original.provenance?.let { it != item.provenance } == true ||
-                        original.uncertain?.let { it != item.uncertain } == true
+                        original.uncertain?.let { it != item.uncertain } == true ||
+                        original.checks.orEmpty() != item.checks.orEmpty()
                 }
             }
         }
@@ -106,9 +108,22 @@ data class CoachReceiptPresentation(val receipt: CoachCommittedReceipt, val targ
         return if (stateChanged) "Status changed later" else null
     }
 
-    val itemRows: List<ItemRow> get() = receipt.items.map {
-        ItemRow(it.name, "${plain(it.quantity)} ${it.unit}", it.nutrition?.kcal?.let(::whole) ?: "—")
+    val itemRows: List<ItemRow> get() {
+        // The meal's marks as they are now: a corrected mark must never linger on the card, nor come back once the food is deleted.
+        val live = when (target) {
+            is CoachReceiptTarget.Meal -> current(target.meal)
+            CoachReceiptTarget.Unavailable -> emptyList()
+            else -> null
+        }?.associateBy { it.id }
+        return receipt.items.map {
+            ItemRow(it.name, "${plain(it.quantity)} ${it.unit}", it.nutrition?.kcal?.let(::whole) ?: "—",
+                (if (live == null) it.checks else live[it.itemID]?.checks).orEmpty().filter { c -> c.label != null })
+        }
     }
+
+    /** The meal's foods, or the proposed ones while it waits for review. */
+    private fun current(meal: DiaryMeal) =
+        if (meal.state == SubmissionState.awaitingReview) meal.submissions.lastOrNull()?.proposal?.items ?: meal.items else meal.items
 
     val weightLabel: String? get() {
         if (receipt.weightID == null || "/delete_weight/" in receipt.operationKey) return null

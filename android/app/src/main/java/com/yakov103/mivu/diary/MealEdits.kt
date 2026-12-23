@@ -167,8 +167,6 @@ internal fun diaryCorrectedItem(item: FoodItem, previous: FoodItem, explicitNutr
         provenance = if (explicitNutrients.isEmpty()) previous.provenance else NutritionProvenance.user,
         reference = previous.reference,
         uncertain = previous.uncertain || sources.values.any { it == NutritionProvenance.sample || it == NutritionProvenance.estimate },
-        // A renamed food is another food: Pip's checks were for the old name (iOS FoodItem.droppingChecks). Groups stay.
-        checks = if (item.name == previous.name) item.checks else null,
     )
 }
 

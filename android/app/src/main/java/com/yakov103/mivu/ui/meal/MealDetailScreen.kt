@@ -103,6 +103,7 @@ import com.yakov103.mivu.diary.TrackingDay
 import com.yakov103.mivu.diary.hasUnresolvedInput
 import com.yakov103.mivu.diary.nutritionTotals
 import com.yakov103.mivu.ui.coach.AskPip
+import com.yakov103.mivu.diary.shownChecks
 import com.yakov103.mivu.ui.diary.NutritionSummary
 import com.yakov103.mivu.ui.diary.fixed
 import com.yakov103.mivu.ui.settings.PlanCopy
@@ -184,6 +185,8 @@ fun MealDetailScreen(
     var deletion by remember { mutableStateOf<Deletion?>(null) }
     var viewing by rememberSaveable { mutableStateOf<String?>(null) }
     // The revision (and for a move, the day) each sheet opened with; null while it is closed.
+    /** The food whose marks are open. */
+    var checking by rememberSaveable { mutableStateOf<String?>(null) }
     var scaleRevision by rememberSaveable { mutableStateOf<Int?>(null) }
     var moveFrom by rememberSaveable { mutableStateOf<List<String>?>(null) }
     val movedDayID by viewModel.movedDayID.collectAsStateWithLifecycle()
@@ -209,7 +212,7 @@ fun MealDetailScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // While the editor or a sheet is open its own window shows the snackbar.
-        snackbarHost = { if (editing == null && scaleRevision == null && moveFrom == null) SnackbarHost(snackbar) },
+        snackbarHost = { if (editing == null && scaleRevision == null && moveFrom == null && checking == null) SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { if (collapsed) Text("Meal", Modifier.semantics { heading() }) },
@@ -261,7 +264,7 @@ fun MealDetailScreen(
                 }
                 item(key = "foodsHeader") { SectionHeader("Foods") }
                 item(key = "foods") {
-                    FoodsCard(meal, busy, onEdit = { viewModel.edit(it, meal.revision, null) }, onAskPip = { onAskPip(askFood(meal, it, state.day)) }, onDelete = {
+                    FoodsCard(meal, busy, onEdit = { viewModel.edit(it, meal.revision, null) }, onAskPip = { onAskPip(askFood(meal, it, state.day)) }, onCheck = { checking = it.id.toString() }, onDelete = {
                         // A meal's only food deletes the meal, as the food editor does.
                         deletion = if (meal.items.size > 1) Deletion.Food(it, meal.revision)
                         else Deletion.Meal(meal.revision, mealTitle(meal, spoken = true), state.day?.localDate.orEmpty())
@@ -296,6 +299,11 @@ fun MealDetailScreen(
                 if (several) viewModel.deleteItem(editing.item.id, editing.revision) else viewModel.deleteMeal(editing.revision)
             },
         )
+    }
+    // The food as the meal has it now, so a correction made elsewhere shows in the open sheet.
+    meal?.items?.firstOrNull { it.id.toString() == checking }?.takeIf { it.shownChecks.isNotEmpty() }?.let { item ->
+        FoodCheckSheet(item, busy, snackbar, onSet = { check, level -> viewModel.setCheck(item.id, check, level) { checking = null } },
+            onTellPip = { checking = null; onAskPip(askFood(meal, item, state.day)) }, onDismiss = { checking = null })
     }
     // Each sheet stays open, with what was typed or picked, until its write succeeds; a stale meal moves it to the reload.
     if (meal != null) scaleRevision?.let { revision ->
@@ -532,7 +540,7 @@ private fun AttachedPhoto(photo: MealPhoto, busy: Boolean, load: suspend (UUID) 
  * right to Ask Pip.
  */
 @Composable
-private fun FoodsCard(meal: DiaryMeal, busy: Boolean, onEdit: (FoodItem) -> Unit, onAskPip: (FoodItem) -> Unit, onDelete: (FoodItem) -> Unit) {
+private fun FoodsCard(meal: DiaryMeal, busy: Boolean, onEdit: (FoodItem) -> Unit, onAskPip: (FoodItem) -> Unit, onCheck: (FoodItem) -> Unit, onDelete: (FoodItem) -> Unit) {
     WhiteCard(Modifier.padding(horizontal = Gutter)) {
         Column {
             if (meal.items.isEmpty()) Text("No saved items yet", Modifier.padding(20.dp), style = MaterialTheme.typography.bodyLarge,
@@ -543,6 +551,7 @@ private fun FoodsCard(meal: DiaryMeal, busy: Boolean, onEdit: (FoodItem) -> Unit
                 key(item.id) {
                     if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                     FoodRow(item, canSwipe, saved && !busy, { onEdit(item) }, { onAskPip(item) }, { onDelete(item) })
+                    FoodCheckButton(item, { onCheck(item) }, Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp))
                 }
             }
         }

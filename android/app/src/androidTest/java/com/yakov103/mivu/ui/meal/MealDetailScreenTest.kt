@@ -10,6 +10,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
@@ -42,6 +44,7 @@ import com.yakov103.mivu.diary.CoachTurn
 import com.yakov103.mivu.diary.CoachTurnState
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.DiaryRepository
+import com.yakov103.mivu.diary.FoodCheck
 import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.MealPhoto
 import com.yakov103.mivu.diary.MealSubmission
@@ -368,5 +371,26 @@ class MealDetailScreenTest {
         compose.onNodeWithText("with milk").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("storedProposal").performSemanticsAction(SemanticsActions.OnClick) // the pinned bar may cover its centre
         waitFor(hasText("Oat porridge") and hasAnyAncestor(hasTestTag("recordHistoryDetails")))
+    }
+
+    @Test fun glutenMarkOpensItsReasonAndKeepsALevelSetByHand() {
+        val bread = food("Synthetic bread", 160.0, 6.0, 30.0, 2.0).copy(provenance = NutritionProvenance.estimate,
+            checks = listOf(FoodCheck("gluten", FoodCheck.Level.contains, "Bread is usually made with wheat.")))
+        val meal = savedMeal(bread, food("Honey", 74.0, 0.4, 13.0, 3.8))
+        open(meal.id)
+        waitFor(hasTestTag("foodCheckMark"))
+        compose.onNodeWithTag("foodCheckMark").performScrollTo().assertHeightIsAtLeast(48.dp).assertTextEquals("Contains gluten").performClick()
+        waitFor(hasTestTag("foodCheckReason"))
+        compose.onNodeWithText("Bread is usually made with wheat.").assertIsDisplayed()
+        compose.onNodeWithTag("foodCheckSet-contains").assertIsSelected()
+        compose.onNodeWithTag("foodCheckSet-none").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        waitGone(hasTestTag("foodCheckReason"))
+        waitFor(hasText("No gluten expected"))
+        val saved = meal(meal.id)!!.items[0]
+        assertEquals("only the mark changes", bread.copy(checks = listOf(FoodCheck("gluten", FoodCheck.Level.notExpected, "", confirmed = true))), saved.copy(nutritionBasis = null))
+        compose.onNodeWithTag("foodCheckMark").performScrollTo().performClick()
+        waitFor(hasText("You marked this yourself."))
+        compose.onNodeWithTag("foodCheckTellPip").performScrollTo().performClick()
+        assertEquals(bread.id, (asked as AskPip.Food).itemID)
     }
 }

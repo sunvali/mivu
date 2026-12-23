@@ -10,7 +10,9 @@ import com.yakov103.mivu.diary.DiaryDatabase
 import com.yakov103.mivu.diary.DiaryError
 import com.yakov103.mivu.diary.DiaryMeal
 import com.yakov103.mivu.diary.DiaryRepository
+import com.yakov103.mivu.diary.FoodCheck
 import com.yakov103.mivu.diary.FoodItem
+import com.yakov103.mivu.diary.droppingChecks
 import com.yakov103.mivu.diary.SubmissionState
 import com.yakov103.mivu.diary.TrackingDay
 import com.yakov103.mivu.diary.atHead
@@ -141,7 +143,16 @@ class MealDetailViewModel(
                 updateEdit(edit.rebased(latest, meal.revision))
                 null
             }
-        }) { it.editItem(mealID, item, edit.explicitNutrients, edit.submissionID, edit.revision) }
+        }) { it.editItem(mealID, item.droppingChecks(edit.item), edit.explicitNutrients, edit.submissionID, edit.revision) }
+    }
+
+    /** The person's own level for one check; the food's nutrition and amount stay as they are. */
+    fun setCheck(itemID: UUID, check: FoodCheck, level: FoodCheck.Level, onDone: () -> Unit) {
+        // The food as it is now, not as it was when the sheet opened, so nothing else is written back.
+        val meal = _state.value?.meal
+        val item = meal?.items?.firstOrNull { it.id == itemID } ?: return onDone()
+        val updated = item.copy(checks = item.checks?.map { if (it.about == check.about) FoodCheck(it.about, level, "", confirmed = true) else it })
+        change(onDone) { it.editItem(mealID, updated, emptySet(), expectedRevision = meal.revision) }
     }
 
     /** [onStale] gets the reloaded meal revision so the open sheet can try again; [onDone] runs once it is saved. */

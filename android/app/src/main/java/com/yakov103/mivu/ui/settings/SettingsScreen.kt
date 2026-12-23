@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -82,6 +83,7 @@ fun SettingsScreen(
     onOpenConnection: () -> Unit,
     onBack: () -> Unit,
     onOpenGoals: () -> Unit = {},
+    onOpenPreferences: () -> Unit = {},
     onRedoSetup: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
     onOpenFeedback: () -> Unit = {},
@@ -112,6 +114,7 @@ fun SettingsScreen(
             WhiteCard {
                 Column {
                     SettingsRow("Goals", R.drawable.ic_target, onClick = onOpenGoals)
+                    SettingsRow(stringResource(R.string.preferences_title), R.drawable.ic_eco, modifier = Modifier.testTag("diaryPreferences"), onClick = onOpenPreferences)
                     SettingsRow("Redo setup with Pip", R.drawable.ic_pets, onClick = onRedoSetup)
                     SettingsRow("Pip stickers", R.drawable.ic_sticker, modifier = Modifier.testTag("pipStickers"), onClick = { stickers = true })
                     SettingsRow("Backup & export", R.drawable.ic_ios_share, onClick = onOpenBackup)
