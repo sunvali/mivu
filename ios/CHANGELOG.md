@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.13.0](https://github.com/sunvali/mivu/compare/ios-v1.12.0...ios-v1.13.0) (2026-12-23)
+
+
+### Features
+
+* **pip:** live 3D Pip on Today, Coach, Progress and onboarding ([#229](https://github.com/sunvali/mivu/issues/229)) ([6116cb3](https://github.com/sunvali/mivu/commit/6116cb3b259e04049b39ef2c3f6f2d5414b48e73))
+
+
+### Bug Fixes
+
+* **camera:** start the Snap It camera reliably after shortcuts and interruptions ([#207](https://github.com/sunvali/mivu/issues/207)) ([70600e6](https://github.com/sunvali/mivu/commit/70600e661a7bab9b36bb8cd3bef3f49fb4420ed7))
+
 ## [1.12.0](https://github.com/sunvali/mivu/compare/ios-v1.11.0...ios-v1.12.0) (2026-12-20)
 
 
