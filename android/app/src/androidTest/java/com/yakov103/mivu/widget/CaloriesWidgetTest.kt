@@ -29,6 +29,7 @@ import com.yakov103.mivu.ui.today.TodayFixture
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -174,6 +175,21 @@ class CaloriesWidgetTest {
             assertEquals(label, button.text.toString())
             assertTrue(view.shown(id) && button.hasOnClickListeners())
             assertTrue("$label is ${button.height / density} dp high", button.height >= 48 * density - 0.5f)
+        }
+    }
+
+    // The launcher of this test speaks English, so any text or direction left to the layout would show it.
+    @Test fun aLauncherInAnotherLanguageShowsMivusOwn() {
+        val hebrew = app.createConfigurationContext(Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag("he-IL")) })
+        val views = listOf(CaloriesWidget.small(hebrew, day, now), CaloriesWidget.medium(hebrew, day, now), PipWidget.layout(hebrew, day.copy(target = null), now),
+            CaloriesWidget.small(hebrew, null, now), CaloriesWidget.small(hebrew, day.copy(target = null), now)).map { apply(it, 330, 180) }
+        for (view in views) {
+            val words = view.visibleWords().joinToString(" ").replace(Regex("Snap It|Mivu"), "") // names in every language
+            assertFalse(words, words.any { it in 'a'..'z' })
+            val pip = view.findViewById<View>(R.id.widget_pip)
+            assertEquals(View.LAYOUT_DIRECTION_RTL, pip.layoutDirection)
+            assertEquals(-1f, pip.scaleX, 0f)
+            assertTrue("Pip stands on the left", generateSequence(pip) { it.parent as? View }.sumOf { it.left } < 20 * density)
         }
     }
 

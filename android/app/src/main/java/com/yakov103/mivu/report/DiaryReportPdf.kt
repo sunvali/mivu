@@ -10,10 +10,14 @@ import android.graphics.pdf.PdfDocument
 import android.text.TextPaint
 import android.text.TextUtils
 import android.text.format.DateFormat
+import android.view.View
+import androidx.compose.ui.text.style.TextDirection
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.shownUnit
 import com.yakov103.mivu.locale
+import com.yakov103.mivu.ui.contentDirection
 import java.io.ByteArrayOutputStream
+import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
@@ -47,15 +51,20 @@ private fun DiaryReport.render(total: Int): Pair<ByteArray, Int> {
     var pages = 0
     var y = MARGIN
     val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    val rightToLeft = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
     fun canvas(): Canvas = page!!.canvas
+    /** Positions are written left to right and mirrored here; the weight chart is not, since time runs left to right. */
+    fun place(left: Float, width: Float) = if (rightToLeft) PAGE_WIDTH - left - width else left
 
-    fun draw(text: String, size: Float, weight: Int, color: Int, x: Float, top: Float, width: Float, alignRight: Boolean = false) {
+    fun draw(text: String, size: Float, weight: Int, color: Int, x: Float, top: Float, width: Float, alignRight: Boolean = false, shrink: Boolean = false) {
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = size; this.color = color; typeface = Typeface.create(Typeface.DEFAULT, weight, false)
         }
+        // Mivu's own words shrink before they are cut: some languages need more room.
+        if (shrink) paint.textSize *= (width / paint.measureText(text)).coerceIn(0.75f, 1f)
         // drawText has no line breaks; a pasted multi-line meal name reads as one line.
-        val shown = TextUtils.ellipsize(text.lines().joinToString(" "), paint, width, TextUtils.TruncateAt.END).toString()
-        val left = if (alignRight) x + width - paint.measureText(shown) else x
+        val shown = directed(TextUtils.ellipsize(text.lines().joinToString(" "), paint, width, TextUtils.TruncateAt.END).toString())
+        val left = place(x, width) + if (alignRight != rightToLeft) width - paint.measureText(shown) else 0f
         canvas().drawText(shown, left, top - paint.ascent(), paint)
     }
     fun rect(color: Int, left: Float, top: Float, width: Float, height: Float, radius: Float = 0f) {
@@ -89,17 +98,17 @@ private fun DiaryReport.render(total: Int): Pair<ByteArray, Int> {
     newPage()
     draw("MIVU", 9f, 900, ACCENT, MARGIN, 44f, WIDTH - 90)
     draw(resources.getString(R.string.report_title), 22f, 700, INK, MARGIN, 58f, WIDTH - 90)
-    draw(resources.getString(R.string.report_subtitle, profileName, rangeTitle), 10f, 400, SECONDARY, MARGIN, 90f, WIDTH - 90)
+    draw(resources.getString(R.string.report_subtitle, profileName, rangeTitle), 10f, 400, SECONDARY, MARGIN, 90f, WIDTH, shrink = true)
     rect(RULE, MARGIN, 116f, WIDTH, 0.75f)
     y = 136f
 
     val tileWidth = (WIDTH - 18) / 4
     summaryTiles.forEachIndexed { index, (title, value, detail) ->
         val left = MARGIN + index * (tileWidth + 6)
-        rect(TILE, left, y, tileWidth, 58f, 8f)
-        draw(title, 8.5f, 600, SECONDARY, left + 8, y + 7, tileWidth - 16)
+        rect(TILE, place(left, tileWidth), y, tileWidth, 58f, 8f)
+        draw(title, 8.5f, 600, SECONDARY, left + 8, y + 7, tileWidth - 16, shrink = true)
         draw(value, 15f, 700, INK, left + 8, y + 20, tileWidth - 16)
-        draw(detail, 8.5f, 400, SECONDARY, left + 8, y + 40, tileWidth - 16)
+        draw(detail, 8.5f, 400, SECONDARY, left + 8, y + 40, tileWidth - 16, shrink = true)
     }
     y += 70
 
@@ -129,7 +138,7 @@ private fun DiaryReport.render(total: Int): Pair<ByteArray, Int> {
     for (day in days) {
         row(listOf(dayTitle(resources, day.localDate), whole(resources, day.totals.kcal), whole(resources, day.target?.kcal),
             whole(resources, day.totals.protein), whole(resources, day.totals.carbs), whole(resources, day.totals.fat),
-            day.weight?.let { resources.getString(R.string.amount_unit, number(it.value), resources.shownUnit(it.unit)) } ?: "—"), 120f,
+            day.weight?.let { resources.getString(R.string.amount_unit, decimal(it.value), resources.shownUnit(it.unit)) } ?: "—"), 120f,
             if (day.isOver) mapOf(1 to OVER) else emptyMap())
     }
     y += 8
@@ -159,6 +168,9 @@ private fun DiaryReport.render(total: Int): Pair<ByteArray, Int> {
     return out.toByteArray() to pages
 }
 
+/** Text takes its own direction, so a food name reads right inside its cell; numbers and "82.4 → 81.8" read left to right. */
+private fun directed(text: String) = (if (contentDirection(text) == TextDirection.Rtl) "\u200f" else "\u200e") + text
+
 private val DiaryReport.Day.isOver get() = (totals.kcal ?: 0.0) > (target?.kcal ?: Double.POSITIVE_INFINITY)
 
 private val DiaryReport.summaryTiles: List<Triple<String, String, String>>
@@ -169,7 +181,8 @@ private val DiaryReport.summaryTiles: List<Triple<String, String, String>>
         val first = weights.firstOrNull()?.entry
         val last = weights.lastOrNull()?.entry
         val change = if (first != null && last != null && weights.size > 1 && first.unit == last.unit)
-            resources.getString(R.string.amount_unit, "${if (last.value < first.value) "−" else "+"}${number(abs(last.value - first.value))}",
+            resources.getString(R.string.amount_unit,
+                resources.getString(R.string.signed_figure, "${if (last.value < first.value) "−" else "+"}${decimal(abs(last.value - first.value))}"),
                 resources.shownUnit(last.unit)) else "—"
         val noTarget = resources.getString(R.string.report_no_target)
         return listOf(
@@ -182,7 +195,7 @@ private val DiaryReport.summaryTiles: List<Triple<String, String, String>>
                 resources.getString(R.string.report_days_logged_value, logged.size, calendarDayCount),
                 resources.getString(R.string.report_days_logged_detail)),
             Triple(resources.getString(R.string.weight_change_title), change,
-                if (first != null && last != null) "${number(first.value)} → ${number(last.value)}"
+                if (first != null && last != null) "${decimal(first.value)} → ${decimal(last.value)}"
                 else resources.getString(R.string.report_no_weigh_ins)),
         )
     }
@@ -195,6 +208,9 @@ private val DiaryReport.rangeTitle: String
         return if (first == last) dayTitle(resources, first)
         else resources.getString(R.string.report_date_range, dayTitle(resources, first), dayTitle(resources, last))
     }
+
+/** [DiaryReport.number], which the CSV keeps machine-readable, with the language's decimal sign. */
+private fun DiaryReport.decimal(value: Double) = number(value).replace('.', DecimalFormatSymbols.getInstance(resources.locale).decimalSeparator)
 
 private fun whole(resources: Resources, value: Double?) =
     value?.let { NumberFormat.getIntegerInstance(resources.locale).format(it.roundToLong()) } ?: "—"

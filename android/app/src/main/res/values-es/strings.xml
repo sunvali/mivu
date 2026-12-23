@@ -1574,6 +1574,8 @@
     <string name="report_col_calories">Calorías (kcal)</string>
     <string name="report_col_calorie_target">Meta de calorías (kcal)</string>
     <string name="report_col_protein_target">Meta de proteínas (g)</string>
+    <string name="report_file_range">%1$s a %2$s</string>
+    <string name="report_file_empty">vacío</string>
     <string name="report_file_pdf">Informe de Mivu %1$s.pdf</string>
     <string name="report_file_meals">Comidas de Mivu %1$s.csv</string>
     <string name="report_file_days">Días de Mivu %1$s.csv</string>

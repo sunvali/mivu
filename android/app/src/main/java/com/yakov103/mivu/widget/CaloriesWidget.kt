@@ -76,6 +76,7 @@ object CaloriesWidget {
 
     internal fun medium(context: Context, snapshot: WidgetSnapshot?, nowMillis: Long, bubble: Boolean = true) =
         layout(context, R.layout.widget_calories_medium, snapshot, nowMillis, barDp = 200f).apply {
+            showTexts(context, R.id.widget_eyebrow to R.string.today_title, R.id.widget_snap_it to R.string.shortcut_snap_it, R.id.widget_coach to R.string.shortcut_coach)
             setOnClickPendingIntent(R.id.widget_snap_it, open(context, QuickAction.SnapIt, 22))
             setOnClickPendingIntent(R.id.widget_coach, open(context, QuickAction.OpenCoach, 23))
             setViewVisibility(R.id.widget_actions, if (snapshot?.hasDiary == true) View.VISIBLE else View.GONE)
@@ -88,6 +89,8 @@ object CaloriesWidget {
     private fun layout(context: Context, id: Int, stored: WidgetSnapshot?, nowMillis: Long, barDp: Float) =
         RemoteViews(context.packageName, id).apply {
             setOnClickPendingIntent(android.R.id.background, open(context, QuickAction.Today, 21))
+            speakAppLanguage(context)
+            showTexts(context, R.id.widget_set_target to R.string.widget_set_target)
             val snapshot = stored?.takeIf { it.hasDiary }?.at(nowMillis)
             val shown = { visible: Boolean -> if (visible) View.VISIBLE else View.GONE }
             setImageViewResource(R.id.widget_pip, PipMood.choose(snapshot, nowMillis, ZoneId.systemDefault()).pose)
@@ -113,6 +116,20 @@ object CaloriesWidget {
     // Swift `Int(value.rounded()).formatted()`: grouped whole kilocalories.
     internal fun kcal(context: Context, value: Double) = NumberFormat.getIntegerInstance(context.resources.locale).format(value.roundToLong())
 }
+
+/**
+ * A launcher draws a widget in the phone's language and direction, so the ones picked for Mivu alone are set here. Pip looks
+ * at the figures beside him, so he turns with the layout, as iOS `flipsForRightToLeftLayoutDirection`.
+ */
+internal fun RemoteViews.speakAppLanguage(context: Context) {
+    val direction = context.resources.configuration.layoutDirection
+    setInt(android.R.id.background, "setLayoutDirection", direction)
+    setFloat(R.id.widget_pip, "setScaleX", if (direction == View.LAYOUT_DIRECTION_RTL) -1f else 1f)
+    showTexts(context, R.id.widget_setup_title to R.string.widget_setup_title, R.id.widget_setup_body to R.string.widget_setup_body)
+}
+
+internal fun RemoteViews.showTexts(context: Context, vararg texts: Pair<Int, Int>) =
+    texts.forEach { (view, text) -> setTextViewText(view, context.getString(text)) }
 
 /** Pip's line in [R.id.widget_line]. */
 internal fun RemoteViews.showLine(context: Context, mood: PipMood, sp: Float) {

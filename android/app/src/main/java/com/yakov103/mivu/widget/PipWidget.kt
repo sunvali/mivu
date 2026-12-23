@@ -25,6 +25,8 @@ object PipWidget {
     internal fun layout(context: Context, stored: WidgetSnapshot?, now: Long, pipDp: Float = 92f) =
         RemoteViews(context.packageName, R.layout.widget_pip).apply {
             setOnClickPendingIntent(android.R.id.background, CaloriesWidget.open(context, QuickAction.Today, 21))
+            speakAppLanguage(context)
+            showTexts(context, R.id.widget_kcal to R.string.widget_kcal)
             val snapshot = stored?.takeIf { it.hasDiary }?.at(now)
             val mood = PipMood.choose(snapshot, now, ZoneId.systemDefault())
             val compact = pipDp < 92f

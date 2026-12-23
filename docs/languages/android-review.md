@@ -208,6 +208,8 @@ native speaker. Everything else is copied from the iOS app. `/` separates plural
 | `export_saving` | Saving export | שומרים את הייצוא | Guardando la exportación | Сохраняем экспорт |
 | `export_working` | Preparing… | מכינים… | Preparando… | Готовим… |
 | `export_restoring` | Restoring diary | משחזרים את היומן | Restaurando el diario | Восстанавливаем дневник |
+| `report_file_range` | %1$s to %2$s | %1$s to %2$s | %1$s a %2$s | %1$s – %2$s |
+| `report_file_empty` | empty | empty | vacío | пусто |
 | `report_file_pdf` | Mivu report %1$s.pdf | Mivu report %1$s.pdf | Informe de Mivu %1$s.pdf | Отчёт Mivu %1$s.pdf |
 | `report_file_meals` | Mivu meals %1$s.csv | Mivu meals %1$s.csv | Comidas de Mivu %1$s.csv | Приёмы пищи Mivu %1$s.csv |
 | `report_file_days` | Mivu days %1$s.csv | Mivu days %1$s.csv | Días de Mivu %1$s.csv | Дни Mivu %1$s.csv |

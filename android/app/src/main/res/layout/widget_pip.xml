@@ -57,6 +57,7 @@
             android:layout_height="match_parent"
             android:importantForAccessibility="no"
             android:indeterminate="false"
+            android:layoutDirection="ltr"
             android:max="1000"
             android:progressDrawable="@drawable/widget_ring"
             android:rotation="-90" />
@@ -93,6 +94,7 @@
             android:autoSizeMinTextSize="12dp" />
 
         <TextView
+            android:id="@+id/widget_kcal"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/widget_kcal"
