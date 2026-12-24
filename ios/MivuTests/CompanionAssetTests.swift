@@ -227,6 +227,34 @@ import UIKit
         #expect(rig.superview === newContainer)
     }
 
+    /// Folding the Duo builds a new container while the old one still gets updates; Progress then showed an empty space.
+    @Test(arguments: [true, false]) func outgoingContainerNeverLeavesTheNewOneEmpty(newIsOnScreen: Bool) throws {
+        let renderer = try #require(PipRenderer.shared), rig = PipRigView(renderer: renderer)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        let old = CompanionRigHost.Container(rig: rig), new = CompanionRigHost.Container(rig: rig)
+        if newIsOnScreen { window.addSubview(new) }
+        CompanionRigHost.update(rig, in: old)
+        CompanionRigHost.dismantleUIView(old, coordinator: rig)
+        if !newIsOnScreen { window.addSubview(new) }
+        #expect(rig.superview === new && rig.window != nil)
+    }
+
+    @Test func containerThatNeverReachesTheScreenLeavesHimWhereHeIs() throws {
+        let renderer = try #require(PipRenderer.shared), rig = PipRigView(renderer: renderer)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        let shown = CompanionRigHost.Container(rig: rig)
+        window.addSubview(shown)
+        let dropped = CompanionRigHost.Container(rig: rig)
+        CompanionRigHost.dismantleUIView(dropped, coordinator: rig)
+        #expect(rig.superview === shown)
+    }
+
     @Test func interruptionBeforeFirstFrameDropsTheCanceledReaction() async throws {
         let runtime = try await ready()
         await runtime.apply(output(.saved, reaction: UUID()), darkMode: false)
