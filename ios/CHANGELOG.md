@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.13.1](https://github.com/sunvali/mivu/compare/ios-v1.13.0...ios-v1.13.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **ios:** keep gluten marks, portions, goals and backup messages true ([#239](https://github.com/sunvali/mivu/issues/239)) ([1b8e2c8](https://github.com/sunvali/mivu/commit/1b8e2c8ad56abd4b5be39ca67e5c1c56a21d58d2))
+* **pip:** keep Pip on Progress after folding and show him larger on the closed Duo ([#251](https://github.com/sunvali/mivu/issues/251)) ([61fc628](https://github.com/sunvali/mivu/commit/61fc628cab168bf71c54ae207d1595201679e012))
+
 ## [1.13.0](https://github.com/sunvali/mivu/compare/ios-v1.12.0...ios-v1.13.0) (2026-12-23)
 
 
