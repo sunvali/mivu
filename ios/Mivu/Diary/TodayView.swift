@@ -1068,7 +1068,7 @@ struct TodayView: View {
     private var companion: some View {
         // 186 keeps the hero's old height; taller pushes the first meal row under the floating Log meal bar.
         CompanionView(presentation: companionOutput, darkMode: colorScheme == .dark,
-                      size: isShort ? 68 : typeSize.isAccessibilitySize ? 144 : 186, runtime: companionRuntime, onTouch: onCompanionTouch)
+                      size: typeSize.isAccessibilitySize ? (isShort ? 68 : 144) : isShort ? 120 : 186, runtime: companionRuntime, onTouch: onCompanionTouch)
             .onScrollVisibilityChange(threshold: 0.5) { visible in
                 companionVisible = visible; reportCompanionContext()
             }

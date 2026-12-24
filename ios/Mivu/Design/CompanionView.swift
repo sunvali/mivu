@@ -48,12 +48,12 @@ struct CompanionRigHost: UIViewRepresentable {
     let rig: PipRigView
 
     func makeCoordinator() -> PipRigView { rig }
-    func makeUIView(context: Context) -> UIView {
-        let container = UIView()
-        Self.install(rig, in: container)
-        return container
+    func makeUIView(context: Context) -> UIView { Container(rig: rig) }
+    func updateUIView(_ view: UIView, context: Context) { Self.update(rig, in: view) }
+    /// A fold swaps the layout, and the container on its way out still gets updates: it must not take him back from the new one.
+    static func update(_ rig: PipRigView, in container: UIView) {
+        if rig.window == nil { install(rig, in: container) }
     }
-    func updateUIView(_ view: UIView, context: Context) { Self.install(rig, in: view) }
     static func install(_ rig: PipRigView, in container: UIView) {
         guard rig.superview !== container else { return }
         rig.removeFromSuperview()
@@ -67,5 +67,20 @@ struct CompanionRigHost: UIViewRepresentable {
     static func dismantleUIView(_ view: UIView, coordinator: PipRigView) {
         guard coordinator.superview === view else { return }
         coordinator.removeFromSuperview()
+    }
+
+    /// Whichever container reaches the screen holds him, even if another one took him while both were still off it.
+    final class Container: UIView {
+        private let rig: PipRigView
+        init(rig: PipRigView) {
+            self.rig = rig
+            super.init(frame: .zero)
+            CompanionRigHost.update(rig, in: self)
+        }
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window != nil { CompanionRigHost.install(rig, in: self) }
+        }
     }
 }
