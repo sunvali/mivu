@@ -195,7 +195,7 @@ import UIKit
         #expect(shown(.unavailable).marks.isEmpty && shown(.unavailable).pills.isEmpty, "the whole meal is gone")
         #expect(removed(meal([egg])) && CoachReceiptPresentation.spoken(CoachReceiptPresentation(receipt: receipt, target: meal([egg])).itemRows[0]).hasSuffix("Removed"), "the row says why it has no mark")
         var half = rice
-        half.nutrition = NutritionValues(kcal: 100, carbs: 22.5); half.checks = nil
+        half.nutrition = NutritionValues(kcal: 100, carbs: 22.5); half.checks = nil; half.groups = []
         // In turn: saved, proposed for a new meal, saved beside a review, saved under an unaccepted correction, never saved and waiting again, not known.
         for target in [meal([rice]), meal([], review: [rice], revision: 0), meal([rice], review: [egg]), meal([rice], review: [half]), meal([], revision: 0), .loading, .failed] {
             #expect(!removed(target))
@@ -204,7 +204,7 @@ import UIKit
         var correction = receipt
         correction.submissionState = .awaitingReview
         let proposal = CoachReceiptPresentation(receipt: correction, target: meal([rice], review: [half]))
-        #expect(proposal.itemRows[0].checks.isEmpty && proposal.itemGroups[0].nutrition == half.nutrition && proposal.itemGroups[0].groups == nil, "the correction's own card shows what it proposes")
+        #expect(proposal.itemRows[0].checks.isEmpty && proposal.itemGroups[0].nutrition == half.nutrition && proposal.itemGroups[0].groups == [], "the correction's own card shows what it proposes")
         rice.groups = nil
         #expect(CoachReceiptPresentation(receipt: receipt, target: meal([rice])).itemGroups[0].groups == nil, "the meal's own grouping, never the receipt's")
     }

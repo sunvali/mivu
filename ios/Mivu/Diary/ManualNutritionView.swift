@@ -242,7 +242,7 @@ struct ManualNutritionView: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(isMass ? [50, 100, 150, 200, 300] : [0.5, 1, 1.5, 2], id: \.self) { (value: Double) in
-                    let label = value == 0.5 ? "½" : value == 1.5 ? "1½" : value.formatted(.number.grouping(.never))
+                    let label = value == 0.5 || value == 1.5 ? Portions.shown(value) : value.formatted(.number.grouping(.never))
                     Button {
                         draft.setAmount(value.formatted(.number.precision(.fractionLength(0...2)).grouping(.never))); editingField = nil; chipTaps += 1
                     } label: { chip(label, selected: draft.amount == value).monospacedDigit() }

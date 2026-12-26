@@ -30,18 +30,24 @@ struct CoachDayReviewView: View {
 
     var body: some View {
         Group {
-            if let outcome = review.outcome { done(outcome) } else { list }
+            if let outcome = review.outcome { done(outcome) } else if days.isEmpty { done(.init()) } else { list }
         }
-        .disabled(coach.isChangingDays(turnID))
+        // Not `disabled`, which would dim the new card for the moment it ignores taps.
+        .allowsHitTesting(!coach.isChangingDays(turnID))
         .modifier(DiarySummaryCardStyle(padding: 14))
         .accessibilityElement(children: .contain).accessibilityIdentifier("coachDayReview")
     }
 
     // MARK: Choosing
 
+    /// The listed days still worth asking about: one the person has filled in since is theirs.
+    private var days: [DayReview.Day] {
+        let settled = coach.settledDays(turnID)
+        return review.days.filter { !settled.contains($0.localDate) }
+    }
     private var list: some View {
-        let kept = coach.keptDays(turnID), logged = review.days.filter { $0.mealCount > 0 }, empty = review.days.filter { $0.mealCount == 0 }.map(\.localDate)
-        let count = review.days.filter { !kept.contains($0.localDate) }.count
+        let kept = coach.keptDays(turnID), logged = days.filter { $0.mealCount > 0 }, empty = days.filter { $0.mealCount == 0 }.map(\.localDate)
+        let count = days.filter { !kept.contains($0.localDate) }.count
         return VStack(alignment: .leading, spacing: 0) {
             Text("Days to skip", comment: "Heading of the card listing days with little or nothing logged; skipped days stay out of averages")
                 .font(.headline).foregroundStyle(Color.diaryText).accessibilityAddTraits(.isHeader)

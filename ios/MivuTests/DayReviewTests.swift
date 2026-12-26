@@ -230,9 +230,13 @@ private actor SkipReplies {
         let (turn, _) = try await ask(f, "review_days", #"{"from_date":null,"to_date":null}"#, reply: "Untick any that were real.")
         let diary = DiaryViewModel(store: f.store); await diary.load(createDefaultProfile: false)
         let coach = CoachViewModel(diary: diary, connection: ChatGPTConnection())
-        for _ in 0..<2 { _ = await coach.skipReviewedDays(turn.id); #expect(diary.errorMessage == nil) }
+        func settle() async {
+            #expect(coach.isChangingDays(turn.id), "the swapped card ignores the rest of a double tap")
+            while coach.isChangingDays(turn.id) { try? await Task.sleep(for: .milliseconds(20)) }
+        }
+        for _ in 0..<2 { _ = await coach.skipReviewedDays(turn.id); await settle(); #expect(diary.errorMessage == nil) }
         #expect(try await exportedTurn(f.store, turnID: turn.id, expectedProfileID: f.id).dayReview?.outcome != nil)
-        for _ in 0..<2 { _ = await coach.undoDaySkip(turn.id); #expect(diary.errorMessage == nil) }
+        for _ in 0..<2 { _ = await coach.undoDaySkip(turn.id); await settle(); #expect(diary.errorMessage == nil) }
         #expect(try await exportedTurn(f.store, turnID: turn.id, expectedProfileID: f.id).dayReview?.outcome == nil)
     }
 

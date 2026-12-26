@@ -47,7 +47,7 @@ import Testing
     @Test func portionsShowToTheNearestHalf() {
         #expect(Portions.shown(0.24) == "0")
         #expect(Portions.shown(0.25) == "½")
-        #expect(Portions.shown(1.5) == "1½")
+        #expect(Portions.shown(1.5) == "\u{2066}1½\u{2069}")
         #expect(Portions.shown(3) == "3")
     }
 
@@ -247,7 +247,7 @@ import Testing
     }
 
     @Test func whatIsLeftFollowsTheBudgetShown() {
-        #expect(Portions.spoken(.carb, used: 8, budget: 1.25) == "Carb portions, 8 of 1½, 6½ over")
+        #expect(Portions.spoken(.carb, used: 8, budget: 1.25) == "Carb portions, 8 of \u{2066}1½\u{2069}, \u{2066}6½\u{2069} over")
         #expect(Portions.caption(used: 1.5, budget: 1.25) == "0 left" && !Portions.isOver(used: 1.5, budget: 1.25), "1½ of 1½ is not over")
         #expect(Portions.caption(used: 1, budget: 1.2) == "0 left")
         let pip = CoachPortions(meal: nil, used: PortionValues(carb: 8, protein: 1, fat: 3), budget: PortionValues(carb: 1.25, protein: 5, fat: nil))
@@ -255,7 +255,7 @@ import Testing
     }
 
     @Test func tileReadsAsOneSentence() {
-        #expect(Portions.spoken(.fat, used: 3.5, budget: 3) == "Fat portions, 3½ of 3, ½ over")
+        #expect(Portions.spoken(.fat, used: 3.5, budget: 3) == "Fat portions, \u{2066}3½\u{2069} of 3, ½ over")
         #expect(Portions.spoken(.protein, used: 1, budget: nil) == "Protein portions, 1", "no plural to get wrong for one or a half")
     }
 

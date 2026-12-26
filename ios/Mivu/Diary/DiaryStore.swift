@@ -197,6 +197,14 @@ actor DiaryStore {
         try validateOwnership(expectedSelection, profileID: expectedSelection.identity.profileID)
         return value
     }
+    /// Whether a meal on any day was captured after `date`, other than `mealID`.
+    func hasMealCaptured(after date: Date, excluding mealID: UUID?, expectedProfileID: UUID) throws -> Bool {
+        let database = try pagedConnection(expectedProfileID: expectedProfileID).database
+        return try database.domainRead(expectedProfileID: expectedProfileID) { _ in
+            try database.mutationInteger("SELECT EXISTS(SELECT 1 FROM meal WHERE json_extract(CAST(payload AS TEXT), '$.capturedAt') > ? AND id != ?)",
+                                         [.real(date.timeIntervalSinceReferenceDate), .text(mealID?.uuidString ?? "")]) == 1
+        }
+    }
     func coachLatestExchange(expectedSelection: DiarySelectionOwnership) throws -> CoachExchangeSummary? {
         try validateOwnership(expectedSelection, profileID: expectedSelection.identity.profileID)
         let value = try pagedConnection(expectedProfileID: expectedSelection.identity.profileID).database.coachLatestExchange(expectedIdentity: expectedSelection.identity)
@@ -566,6 +574,15 @@ actor DiaryStore {
     func halfLoggedDayCount(expectedProfileID: UUID) throws -> Int {
         let from = DiaryReport.shift(wakingDateLabel(currentTime(), zone: try diaryHead(expectedProfileID: expectedProfileID).profile.timeZoneID), by: -14)
         return try dayReview(from: from, to: nil, expectedProfileID: expectedProfileID).days.filter { $0.mealCount > 0 }.count
+    }
+    /// By turn, the listed days its card no longer offers.
+    func settledDays(_ reviews: [UUID: DayReview], expectedProfileID: UUID) throws -> [UUID: Set<String>] {
+        guard !reviews.isEmpty else { return [:] }
+        let database = try pagedConnection(expectedProfileID: expectedProfileID).database
+        return try database.domainRead(expectedProfileID: expectedProfileID) { head in
+            let transaction = DiaryTransaction(database: database, head: head)
+            return try reviews.mapValues { try transaction.settledDays($0, now: currentTime()) }
+        }
     }
     /// The list card's button: skips its days except `keep`, leaving any that changed since the list was made.
     func skipReviewedDays(turnID: UUID, keep: Set<String>, expectedProfileID: UUID) throws {

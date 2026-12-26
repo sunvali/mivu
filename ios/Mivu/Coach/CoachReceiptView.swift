@@ -139,8 +139,9 @@ struct CoachReceiptPresentation: Equatable {
             let proposed = meal.state == .awaitingReview ? meal.submissions.last?.proposal?.items ?? [] : []
             // A meal never saved has no foods of its own yet, so none was deleted.
             guard meal.isSaved || !proposed.isEmpty else { return nil }
-            // A saved food stays as it is until its correction is accepted.
-            return Dictionary((meal.items + proposed).map { ($0.id, $0) }, uniquingKeysWith: { saved, _ in saved })
+            // A saved food stays as it is until its correction is accepted, except on that correction's own card.
+            let isProposal = receipt.submissionState == .awaitingReview
+            return Dictionary((meal.items + proposed).map { ($0.id, $0) }, uniquingKeysWith: { saved, proposed in isProposal ? proposed : saved })
         case .unavailable: return [:]
         default: return nil
         }
