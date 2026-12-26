@@ -60,6 +60,9 @@ class LiveBody(private val stage: PipStage) : PipBody {
     override fun look(point: Pair<Float, Float>?) = tell { motion.look(point); wake() }
     override fun blink(double: Boolean) = tell { motion.blink(double); wake() }
 
+    /** The still picture is gone from under him, so he may move: until then the two show the same pose and nobody sees double. */
+    fun seen() = tell { seen = true; wake() }
+
     fun setDark(dark: Boolean) = tell { if (this.dark != dark) { this.dark = dark; show() } }
     fun setCalm(calm: Boolean) = tell { motion.calm = calm }
 
@@ -99,6 +102,7 @@ class LiveBody(private val stage: PipStage) : PipBody {
         var width = 0
         var height = 0
         private var surface: EGLSurface? = null
+        var seen = false
         private var scheduled = false
         private var last = 0L
 
@@ -108,9 +112,10 @@ class LiveBody(private val stage: PipStage) : PipBody {
             this.box = box
             this.width = width
             this.height = height
+            seen = false
+            if (!motion.isPlaying && !motion.isAsleep) motion.rest(motion.stance) // the pose of the still picture
             guard { surface = stage.renderer.surface(texture) }
             show()
-            wake()
         }
 
         fun detach(texture: SurfaceTexture) {
@@ -122,7 +127,7 @@ class LiveBody(private val stage: PipStage) : PipBody {
 
         /** Runs him until he is still again. Without a picture to draw into he waits, so a greeting is never spent unseen. */
         fun wake() {
-            if (scheduled || !live || surface == null) return
+            if (scheduled || !live || !seen || surface == null) return
             scheduled = true
             last = 0
             Choreographer.getInstance().postFrameCallback(this)

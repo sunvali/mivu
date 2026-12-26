@@ -395,7 +395,7 @@ private fun ModelNoticeBar(notice: ModelNotice, modifier: Modifier, onUndo: () -
 private fun CoachPip(model: CoachViewModel, output: CompanionOutput, width: Dp) {
     val runtime = rememberCompanionRuntime()
     PipCompanion(output, CompanionSurface.Coach, width, runtime, { if (!model.touchPip(it)) runtime?.earTwitch() },
-        Modifier.absolutePadding(left = 18.dp).offset(y = 3.dp))
+        Modifier.absolutePadding(left = 24.dp).offset(y = 1.dp))
 }
 
 /** Pip's speech (iOS pipBubble): the corner nearest Pip stays tight so the bubble reads as his. */

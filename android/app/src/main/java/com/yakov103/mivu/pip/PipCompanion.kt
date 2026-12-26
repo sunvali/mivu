@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -45,6 +46,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
@@ -128,6 +130,7 @@ private fun LivePip(body: LiveBody, surface: CompanionSurface, modifier: Modifie
     val crop = surface.stance.frame
     val stage = surface.stance.stage
     var shown by remember(body, surface) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     Box(modifier) {
         if (!shown) Still(surface, Modifier.fillMaxSize(), live = true)
         key(body, surface) {
@@ -135,7 +138,11 @@ private fun LivePip(body: LiveBody, surface: CompanionSurface, modifier: Modifie
                 Overflow(context, crop, stage).apply {
                     addView(TextureView(context).apply {
                         isOpaque = false
-                        surfaceTextureListener = body.listener(stage) { shown = it }
+                        surfaceTextureListener = body.listener(stage) {
+                            // The still picture leaves with the next frame.
+                            if (it && !shown) scope.launch { withFrameNanos {}; body.seen() }
+                            shown = it
+                        }
                     })
                 }
             }, Modifier.fillMaxSize())
