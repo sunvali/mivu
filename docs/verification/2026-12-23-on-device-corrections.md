@@ -11,7 +11,9 @@ Coach stayed on the older message it had opened.
 ## What changed
 
 - A fix started from a food changes that food's amount or calories, removes it, or says it can't. It never logs another.
-- A correction typed without tapping a food follows the same rules once a saved food is named.
+- A correction typed without tapping a food follows the same rules once a saved food is named. When it could mean two
+  foods, names another food than the tapped one, or is about an earlier meal, it is declined.
+- The card of a removed food shows its meal instead of "Record unavailable".
 - Sending always shows the newest message.
 - A question such as "Calories left?" gets today's recorded numbers from the app, or says a calorie target is needed.
 - Suggestions and offers the on-device model can't act on are hidden.
@@ -20,19 +22,21 @@ Coach stayed on the older message it had opened.
 
 ## Source and environment
 
-- **Source:** the `fix/on-device-corrections` working tree on `main` at `0c91479e`; the SHA is recorded once committed.
+- **Source:** `d6ca4f72a50fcfc542f986f01c12a5c30ebedbe0`, on `main` at `f26d2226`. The commits after it change only docs.
 - **Simulators:** iPhone 18 Pro, iOS 27.0 (`6D4352DE`), and iPhone Duo, iOS 27.1 (`27E372AE`). Synthetic diary only.
 
 ## Checks
 
 | Check | Result |
 | --- | --- |
-| 14 suites, final code, iPhone: correction, inference, quick prompts, reply lines, activity, amount edit, scale, recovery, receipt, engine, flow, journey, batch, language | 256 tests, 0 failed |
+| 14 related suites on the Duo, `74f820c1` | 260 tests, 0 failed |
+| 8 suites on the Duo, final source, for the one-line card change after it | 178 tests, 0 failed |
 | `scripts/ci/languages.py check` | passed |
-| `scripts/ci/smoke.py`, iPhone, final code | passed in 101 s after restarting the simulator. The run before it failed at line 18 (the photo screen did not open within 3 s), and the unit runner then hung |
-| `scripts/ci/smoke.py`, Duo closed | **failed** at `SmokeUITests.swift:31`, a tab button is not tappable; untouched `main` at `0c91479e` fails at the same line |
+| `scripts/ci/smoke.py`, iPhone, 2026-12-23, before the update to this `main` | passed in 101 s after restarting the simulator. The run before it failed at line 18 (the photo screen did not open within 3 s), and the unit runner then hung |
+| `scripts/ci/smoke.py`, Duo closed, 2026-12-23 | **failed** at `SmokeUITests.swift:31`, a tab button is not tappable; untouched `main` at `0c91479e` fails at the same line |
 
-By hand with the real on-device model, starting from "Two eggs and toast with butter" (287 kcal):
+By hand with the real on-device model, starting from "Two eggs and toast with butter" (287 kcal). The first table is from
+2026-12-23. The second repeats the main steps on 2026-12-26 at `74f820c1`, after `main` changed the receipt cards.
 
 | Message | iPhone | Duo |
 | --- | --- | --- |
@@ -43,6 +47,12 @@ By hand with the real on-device model, starting from "Two eggs and toast with bu
 | After logging eggs, toast and a banana: "make it three eggs" | 2 → 3 pieces, 225 kcal | same, closed |
 | "Calories left?" | today's total (no goal set) | same, closed and open |
 
+| Typed in Coach, 2026-12-26 | iPhone | Duo, closed |
+| --- | --- | --- |
+| "make it three eggs" | 287 → 357 kcal | same |
+| "delete the butter" | "Removed butter.", 253 kcal; the older card marks it Removed | same |
+| "calories left?" | 253 kcal, and to set a target | same |
+
 ## Reviews
 
 - **UX review:** ship, nothing blocking. Its wording points were taken: a removal names the food, the decline says what
@@ -50,6 +60,10 @@ By hand with the real on-device model, starting from "Two eggs and toast with bu
 - **QA pass:** found that "make it three eggs" was refused when eggs were saved in pieces. Fixed: a counted food is its own unit
   (`aCountedFoodCanBeItsOwnUnit`), checked with the real model in four languages and again by hand on both simulators.
   Keep on the remove question no longer answers in English only. Fixes from a tapped food never logged a second one.
+
+- **Final code review:** found six ways a correction could change the wrong food or number, such as "the calories are
+  wrong, I only had 1 slice" saving 1 kcal, or "delete the chicken" picking one of two chicken dishes. All are now
+  declined, each with a test that failed first.
 
 ## Limits
 
