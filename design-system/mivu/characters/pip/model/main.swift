@@ -41,6 +41,52 @@ case "stills": // the app's still pictures: the resting frame itself, so nothing
                  "\(app)/Assets.xcassets/Companion/Pip/\(name).imageset/pip\(dark ? "-dark" : "").png")
         }
     }
+case "android": // <assets> <res> <fixture.json>: Android's own copies of the mesh, the gestures as data, and the stills; and a few moments for its tests
+    let assets = args[2], res = args[3], rest = PipControls(), names = Mirror(reflecting: rest).children.map { $0.label! }
+    func number(_ value: Float) -> Any { NSDecimalNumber(string: "\(value)") }
+    func changes(_ pose: PipControls) -> [String: Any] {
+        Dictionary(uniqueKeysWithValues: names.indices.filter { pose[$0] != rest[$0] }.map { (names[$0], number(pose[$0])) })
+    }
+    func write(_ value: Any, _ path: String) throws { try JSONSerialization.data(withJSONObject: value, options: .sortedKeys).write(to: URL(fileURLWithPath: path)) }
+    let gestures = PipGestureLibrary.all.map { gesture -> [String: Any] in
+        ["name": gesture.name, "loops": gesture.loops, "sleeps": gesture.sleeps, "wakes": gesture.wakes, "beats": gesture.beats.map { beat -> [String: Any] in
+            var out: [String: Any] = ["at": beat.at, "pose": changes(beat.pose)]
+            if beat.hop != 0 { out["hop"] = number(beat.hop) }
+            if beat.spin != 0 { out["spin"] = number(beat.spin) }
+            if beat.hearts != 0 { out["hearts"] = beat.hearts }
+            if beat.blinks { out["blinks"] = true }
+            return out
+        }]
+    }
+    try write(["controls": names, "rest": (0..<PipControls.count).map { number(rest[$0]) }, "gestures": gestures,
+               "stances": ["standing": PipControls.standing, "sitting": .sitting, "peeking": .peeking, "presenting": .presenting, "asleep": .asleep].mapValues(changes)], assets + "/pip-live.json")
+    try? FileManager.default.removeItem(atPath: assets + "/pip.mesh")
+    try FileManager.default.copyItem(atPath: app + "/Resources/Characters/pip/pip.mesh", toPath: assets + "/pip.mesh")
+
+    for (name, stance) in [("pip_live_today", PipMotion.Stance.sitting), ("pip_live_progress", .presenting), ("pip_live_coach", .peeking)] {
+        let frame = switch stance { // as `PipRigView.frame(for:)`
+        case .sitting: CGRect(x: -2.39, y: -0.24, width: 4.05, height: 4.6)
+        case .presenting: CGRect(x: -2.30, y: -0.24, width: 4.93, height: 5.6)
+        case .peeking: CGRect(x: -2.05, y: 1.39, width: 3.95, height: 4.1)
+        }
+        for dark in [false, true] {
+            save(pip.image(of: PipMotion(skeleton: pip.skeleton, stance: stance), frame: frame, height: 560, dark: dark)!, "\(res)/drawable\(dark ? "-night" : "")-nodpi/\(name).png")
+        }
+    }
+
+    let joints: [PipJoint] = [.head, .earTipLeft, .pawLeft, .pawRight, .footLeft, .tail5, .scarfB, .card]
+    let cases: [(String, PipMotion.Stance)] = [("saved", .sitting), ("day-complete", .sitting), ("curl-up", .sitting), ("greeting-morning", .sitting), ("presenting-cheer", .presenting), ("progress-tap-tail-chase", .presenting), ("attentive", .peeking)]
+    try write(cases.map { name, stance -> [String: Any] in
+        var motion = PipMotion(skeleton: pip.skeleton, stance: stance)
+        motion.play(PipGestureLibrary.named(name))
+        if name == "attentive" { motion.look(at: CGPoint(x: 0.5, y: 0.8)) }
+        return ["gesture": name, "stance": "\(stance)", "moments": (0..<6).map { _ -> [String: Any] in
+            for _ in 0..<40 { motion.advance(1.0 / 60) }
+            let bones = motion.skeleton.matrices(stretch: motion.controls.stretch)
+            return ["controls": (0..<PipControls.count).map { number(motion.controls[$0]) }, "particles": motion.particles.count,
+                    "bones": Dictionary(uniqueKeysWithValues: joints.map { joint in ("\(joint)", (0..<4).flatMap { c in (0..<3).map { r in number(bones[joint.rawValue][c][r]) } }) })]
+        }]
+    }, args[4])
 default: // <out.png> <gesture>...: twelve moments of each, one row a gesture
     let names = args.dropFirst(2), side = 300, sheet = CGContext(data: nil, width: side * 12, height: side * names.count, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     for (row, name) in names.enumerated() {
