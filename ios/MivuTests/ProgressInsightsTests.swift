@@ -239,6 +239,19 @@ import Testing
         #expect(ProgressSnapshot(progress: progress, range: .week, zone: "UTC", today: "2026-10-23").shortEvidence == "2 of 3 days near your target")
     }
 
+    /// On the first day nothing is judged yet, whatever the goal; only a missing goal may be asked for.
+    @Test(arguments: [(2100.0 as Double?, "Log a full day to see how close you land"), (nil, "Set a calorie goal to see how close you land")])
+    func theFirstDayAsksForAGoalOnlyWhenNoneIsSet(target: Double?, line: String) {
+        let goal = GoalRecord(effectiveLocalDate: "2026-10-23", timeZoneID: "UTC", targets: NutritionValues(kcal: target), goalWeightKg: nil, exerciseCreditEnabled: false)
+        let today = DailyProgress(localDate: "2026-10-23", status: .open, foodTotals: day("2026-10-23", kcal: 600).foodTotals, goal: goal,
+                                  remainingFromRecorded: NutritionValues(), workoutCount: 0, estimatedBurnKcal: nil, exerciseAdjustedKcalRemaining: nil)
+        let weekly = WeightProgress(endLocalDate: "2026-10-23", currentSevenDayAverageKg: nil, currentSevenDayObservedCount: 0,
+                                    changeFromSevenDaysAgoKg: nil, changeFromThirtyDaysAgoKg: nil, plateau: .insufficientData)
+        let progress = CoachProgress(startLocalDate: "2026-10-23", endLocalDate: "2026-10-23", daily: today, period: nil, weight: weekly, weights: [], workouts: [],
+                                     omittedWeightCount: 0, omittedWorkoutCount: 0, truncated: false, dailyReports: [today], displayWeights: [])
+        #expect(ProgressSnapshot(progress: progress, range: .week, zone: "UTC", today: "2026-10-23").shortEvidence == line)
+    }
+
     @Test func macroLinesReadInPlainWords() {
         #expect(ProgressInsights.plainMacro(215, goal: 140) == "215 g a day · 75 g over goal")
         #expect(ProgressInsights.plainMacro(100, goal: 140) == "100 g a day · 40 g under goal")

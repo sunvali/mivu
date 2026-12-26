@@ -1,3 +1,4 @@
+import UIKit
 import Foundation
 import Testing
 @testable import Mivu
@@ -48,6 +49,16 @@ import Testing
         #expect(Portions.shown(0.25) == "½")
         #expect(Portions.shown(1.5) == "1½")
         #expect(Portions.shown(3) == "3")
+    }
+
+    /// Hebrew reads right to left, and a bare "6½" there shows as "½6".
+    @Test func aHalfStaysAfterItsNumberInHebrew() {
+        let style = NSMutableParagraphStyle(); style.baseWritingDirection = .rightToLeft
+        for text in [Portions.shown(6.5), "נותרו \(Portions.shown(6.5))"] {
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.paragraphStyle: style]))
+            func x(_ part: String) -> CGFloat { CTLineGetOffsetForStringIndex(line, (text as NSString).range(of: part).location, nil) }
+            #expect(x("6") < x("½"), "6½ must not read as ½6")
+        }
     }
 
     @Test func totalsAddBeforeRounding() {

@@ -42,6 +42,22 @@ import XCTest
         XCTAssertEqual(skip.label, "Skip 10 days")
     }
 
+    /// The card swaps its buttons in place, so the second tap of a double tap must not reverse the first.
+    func testDoubleTapOnUndoOnlyUndoes() {
+        let app = launch()
+        send("Detect missing or half days and make them ignored", in: app)
+        let undo = app.buttons["coachDayReviewUndo"], done = app.staticTexts["coachDayReviewDone"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 20))
+        let spot = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: undo.frame.midX, dy: undo.frame.midY))
+        print("UNDO", undo.frame)
+        spot.doubleTap()
+        XCTAssertTrue(app.staticTexts["Undone. These days count again."].waitForExistence(timeout: 10))
+        print("SKIP", app.buttons["coachDayReviewSkip"].frame, app.buttons.matching(identifier: "coachDayReviewRow").allElementsBoundByIndex.map { "\($0.frame) \($0.isSelected)" })
+        XCTAssertFalse(done.waitForExistence(timeout: 2))
+        XCTAssertEqual(app.buttons["coachDayReviewSkip"].label, "Skip 10 days")
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+    }
+
     func testDetectAndIgnoreSkipsAtOnce() {
         let app = launch()
         send("Detect missing or half days and make them ignored", in: app)

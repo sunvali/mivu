@@ -891,6 +891,7 @@ private final class CoachNavigationReadFence: Sendable {
     func setDays(_ dates: [String], kept: Bool, turnID: UUID) {
         if kept { keptDays[turnID, default: []].formUnion(dates) } else { keptDays[turnID, default: []].subtract(dates) }
     }
+    func settledDays(_ turnID: UUID) -> Set<String> { [] }
     func isChangingDays(_ turnID: UUID) -> Bool { changingDays.contains(turnID) }
     /// Skips the ticked days of a list card; a direct diary edit, not a chat exchange.
     func skipReviewedDays(_ turnID: UUID) async -> Bool {

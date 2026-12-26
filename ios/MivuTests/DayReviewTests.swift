@@ -193,6 +193,49 @@ private actor SkipReplies {
         #expect(!CoachReceiptPresentation.showsCard(receipt))
     }
 
+    /// A day the person counted by hand, or logged food on that is still being read, is theirs: the card drops it and never skips it.
+    @Test func theCardLeavesDaysThePersonFilledInSince() async throws {
+        let f = try await fixture(gap); defer { try? FileManager.default.removeItem(at: f.root) }
+        let (turn, _) = try await ask(f, "review_days", #"{"from_date":null,"to_date":null}"#, reply: "Untick any that were real.")
+        let days = try await f.store.snapshotForExport().days
+        let counted = try #require(days.first { $0.localDate == "2027-01-09" }), late = try #require(days.first { $0.localDate == "2027-01-13" })
+        let diary = DiaryViewModel(store: f.store); await diary.load(createDefaultProfile: false)
+        let coach = CoachViewModel(diary: diary, connection: ChatGPTConnection()); await coach.loadTimelineIfNeeded()
+        #expect(coach.settledDays(turn.id).isEmpty)
+
+        try await f.store.setCompleteness(dayID: counted.id, .complete, expectedProfileID: f.id)
+        _ = try await capturedMeal(f.store, text: "Dinner", photos: [], reviewFirst: false, dayID: late.id, at: now, expectedProfileID: f.id)
+        await coach.refreshLinks()
+        #expect(coach.settledDays(turn.id) == ["2027-01-09", "2027-01-13"])
+
+        try await f.store.skipReviewedDays(turnID: turn.id, keep: [], expectedProfileID: f.id)
+        #expect(try await exportedTurn(f.store, turnID: turn.id, expectedProfileID: f.id).dayReview?.outcome?.skipped == ["2027-01-10", "2027-01-11", "2027-01-14"])
+        let after = try await completeness(f)
+        #expect(after["2027-01-09"] == .complete && after["2027-01-13"] == .unknown)
+    }
+
+    /// Days named in words may hold a day counted by hand; after Undo the card can still skip it again.
+    @Test func undoneDaysCanBeSkippedAgainFromTheCard() async throws {
+        let f = try await fixture(["2027-01-12": .kept(2_100), "2027-01-13": .kcal(999)]); defer { try? FileManager.default.removeItem(at: f.root) }
+        let (turn, _) = try await ask(f, "skip_days", #"{"only_unfinished":false,"from_date":"2027-01-12","to_date":"2027-01-13"}"#, reply: "Done.")
+        try await f.store.undoDaySkip(turnID: turn.id, expectedProfileID: f.id)
+        #expect(try await completeness(f)["2027-01-12"] == .complete)
+        try await f.store.skipReviewedDays(turnID: turn.id, keep: [], expectedProfileID: f.id)
+        #expect(try await exportedTurn(f.store, turnID: turn.id, expectedProfileID: f.id).dayReview?.outcome?.skipped == ["2027-01-12", "2027-01-13"])
+    }
+
+    /// A card that has not refreshed yet can send the same tap twice.
+    @Test func repeatingAFinishedSkipOrUndoIsNotAnError() async throws {
+        let f = try await fixture(gap); defer { try? FileManager.default.removeItem(at: f.root) }
+        let (turn, _) = try await ask(f, "review_days", #"{"from_date":null,"to_date":null}"#, reply: "Untick any that were real.")
+        let diary = DiaryViewModel(store: f.store); await diary.load(createDefaultProfile: false)
+        let coach = CoachViewModel(diary: diary, connection: ChatGPTConnection())
+        for _ in 0..<2 { _ = await coach.skipReviewedDays(turn.id); #expect(diary.errorMessage == nil) }
+        #expect(try await exportedTurn(f.store, turnID: turn.id, expectedProfileID: f.id).dayReview?.outcome != nil)
+        for _ in 0..<2 { _ = await coach.undoDaySkip(turn.id); #expect(diary.errorMessage == nil) }
+        #expect(try await exportedTurn(f.store, turnID: turn.id, expectedProfileID: f.id).dayReview?.outcome == nil)
+    }
+
     /// A row the skip added may have gained records or a mention in the chat; removing it then would break them and every later export.
     @Test func undoKeepsAnAddedDayThatIsInUse() async throws {
         let f = try await fixture(gap); defer { try? FileManager.default.removeItem(at: f.root) }

@@ -201,6 +201,10 @@ import UIKit
             #expect(!removed(target))
             #expect(shown(target).marks == ["No gluten expected"] && shown(target).pills == [.counted(.carb, "3")])
         }
+        var correction = receipt
+        correction.submissionState = .awaitingReview
+        let proposal = CoachReceiptPresentation(receipt: correction, target: meal([rice], review: [half]))
+        #expect(proposal.itemRows[0].checks.isEmpty && proposal.itemGroups[0].nutrition == half.nutrition && proposal.itemGroups[0].groups == nil, "the correction's own card shows what it proposes")
         rice.groups = nil
         #expect(CoachReceiptPresentation(receipt: receipt, target: meal([rice])).itemGroups[0].groups == nil, "the meal's own grouping, never the receipt's")
     }
