@@ -12,7 +12,7 @@ extension DiaryTransaction {
         var hasUnknownKcal = false
         var isSkipped: Bool { !rows.isEmpty && rows.allSatisfy { $0.completeness == .untracked } }
         var isConfirmed: Bool { rows.contains { $0.completeness == .complete } }
-        var listed: DayReview.Day { .init(localDate: localDate, mealCount: mealCount, kcal: hasUnknownKcal ? nil : countedKcal) }
+        var listed: DayReview.Day { .init(localDate: localDate, mealCount: mealCount, kcal: hasUnknownKcal ? nil : countedKcal, counted: isConfirmed ? true : nil, pending: isPending ? true : nil) }
     }
     /// Every date from `from` through `to`, oldest first, whether or not a day exists for it.
     private func loggedDays(from: String, to: String) throws -> [LoggedDay] {
@@ -119,13 +119,19 @@ extension DiaryTransaction {
             average_kcal_before: review.outcome?.averageBefore?.rounded(), average_kcal_after: review.outcome?.averageAfter?.rounded()))
     }
 
-    /// The list card's button. A day that changed since the list was made, or was skipped elsewhere, is left alone.
+    /// The listed days that changed since the list was made, or were skipped elsewhere: the card leaves them alone.
+    func settledDays(_ review: DayReview, now: Date) throws -> Set<String> {
+        guard let first = review.days.first?.localDate, let last = review.days.last?.localDate else { return [] }
+        let live = try dayReview(from: first, to: last, onlyUnfinished: false, now: now).days
+        return Set(review.days.filter { !live.contains($0) }.map(\.localDate))
+    }
+
+    /// The list card's button.
     func skipReviewedDays(turnID: UUID, keep: Set<String>, now: Date) throws {
         guard var turn = try self.turn(id: turnID), var review = turn.dayReview else { throw DiaryError.notFound }
-        guard review.outcome == nil, let first = review.days.first?.localDate, let last = review.days.last?.localDate else { throw DiaryError.staleRevision }
-        let live = try dayReview(from: first, to: last, onlyUnfinished: false, now: now).days
-        let listed = review.days
-        review.days.removeAll { !live.contains($0) }
+        guard review.outcome == nil else { throw DiaryError.staleRevision }
+        let listed = review.days, settled = try settledDays(review, now: now)
+        review.days.removeAll { settled.contains($0.localDate) }
         review = try commitSkip(review, keep: keep, turn: turn, now: now)
         review.days = listed
         turn.dayReview = review; try saveTurn(turn)

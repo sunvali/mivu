@@ -195,12 +195,20 @@ import UIKit
         #expect(shown(.unavailable).marks.isEmpty && shown(.unavailable).pills.isEmpty, "the whole meal is gone")
         #expect(removed(meal([egg])) && CoachReceiptPresentation.spoken(CoachReceiptPresentation(receipt: receipt, target: meal([egg])).itemRows[0]).hasSuffix("Removed"), "the row says why it has no mark")
         var half = rice
-        half.nutrition = NutritionValues(kcal: 100, carbs: 22.5); half.checks = nil
+        half.nutrition = NutritionValues(kcal: 100, carbs: 22.5); half.checks = nil; half.groups = []
         // In turn: saved, proposed for a new meal, saved beside a review, saved under an unaccepted correction, never saved and waiting again, not known.
         for target in [meal([rice]), meal([], review: [rice], revision: 0), meal([rice], review: [egg]), meal([rice], review: [half]), meal([], revision: 0), .loading, .failed] {
             #expect(!removed(target))
             #expect(shown(target).marks == ["No gluten expected"] && shown(target).pills == [.counted(.carb, "3")])
         }
+        let reviewing = meal([rice], review: [half])
+        guard case .meal(let waiting, _) = reviewing else { return }
+        func reviewed(turnID: UUID) -> CoachReceiptPresentation {
+            CoachReceiptPresentation(receipt: CoachCommittedReceipt(operationKey: "correction", turnID: turnID, mealID: receipt.mealID, committedRevision: 1, items: [logged], submissionState: .awaitingReview), target: reviewing)
+        }
+        #expect(reviewed(turnID: UUID()).itemRows[0].checks == [mark], "an accepted review keeps the saved mark while a later one waits")
+        let proposal = reviewed(turnID: waiting.submissions[0].id)
+        #expect(proposal.itemRows[0].checks.isEmpty && proposal.itemGroups[0].nutrition == half.nutrition && proposal.itemGroups[0].groups == [], "the correction's own card shows what it proposes")
         rice.groups = nil
         #expect(CoachReceiptPresentation(receipt: receipt, target: meal([rice])).itemGroups[0].groups == nil, "the meal's own grouping, never the receipt's")
     }

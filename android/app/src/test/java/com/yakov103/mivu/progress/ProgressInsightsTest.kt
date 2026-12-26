@@ -245,7 +245,7 @@ class ProgressInsightsTest {
     @Test fun aFirstDayWithAGoalIsNotAskedToSetOne() {
         fun line(target: Double?) = ProgressSnapshot(progress(listOf(day("2026-10-23", 900.0, target = target).copy(status = DayStatus.Open)), emptyList(),
             weekly.copy(endLocalDate = "2026-10-23")), ProgressRange.Week, "UTC", "2026-10-23").shortEvidence(TestResources.english)
-        assertEquals("Finish your first day to see how close you land", line(2100.0))
+        assertEquals("Log a full day to see how close you land", line(2100.0))
         assertEquals("Set a calorie goal to see how close you land", line(null))
     }
 

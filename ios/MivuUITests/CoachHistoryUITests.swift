@@ -342,6 +342,17 @@ import XCTest
         remove.tap()
         XCTAssertTrue(photo.waitForNonExistence(timeout: 5))
     }
+    func testTappingTheMiddleOfADraftPhotoKeepsIt() {
+        let app = launchHistory()
+        app.buttons["coachPhotos"].tap()
+        XCTAssertTrue(app.buttons["syntheticPhoto"].waitForExistence(timeout: 5))
+        app.buttons["syntheticPhoto"].tap()
+        let photo = app.buttons["Retake photo 1"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 5))
+        // The 60-point tile sits at the button's bottom leading corner.
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1)).withOffset(CGVector(dx: 30, dy: -30)).tap()
+        XCTAssertTrue(app.buttons["coachCameraLibrary"].waitForExistence(timeout: 5), "A tap on the photo opens it for a retake")
+    }
     func testYesterdayLunchCorrectionShowsCommittedTotalAndTargetDate() throws {
         let app = launchHistory()
         let before = try fixtureFacts(app)

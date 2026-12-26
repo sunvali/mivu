@@ -20,7 +20,7 @@ enum CoachReplyLines {
         let label = daily.localDate == today ? String(localized: "Today") : daily.localDate
         guard let eaten = daily.foodTotals?.kcal, eaten > 0 else { return String(localized: "There's no food recorded for \(daily.localDate) yet.") }
         // Each clause wraps the line so far, so a translation can reorder it.
-        var line = daily.goal?.targets.kcal.map { String(localized: "\(label): \(number(eaten)) of \(number($0)) kcal") } ?? String(localized: "\(label): \(number(eaten)) kcal")
+        var line = daily.goal?.targets.kcal.map { String(localized: "\(label): \(number(eaten, step: 1)) of \(number($0)) kcal") } ?? String(localized: "\(label): \(number(eaten, step: 1)) kcal")
         if let remaining = daily.remainingFromRecorded.kcal {
             line = remaining >= 0 ? String(localized: "\(line), about \(number(remaining, step: 10)) left") : String(localized: "\(line), about \(number(-remaining, step: 10)) over")
         }
@@ -48,6 +48,7 @@ enum CoachReplyLines {
 
     /// Inline Markdown for emphasis only; links are dropped so model text cannot add tappable destinations.
     nonisolated static func attributed(_ text: String) -> AttributedString {
+        let text = text.replacing(/[0-9]+½/) { "\u{2066}\($0.output)\u{2069}" } // isolated, or Hebrew shows ½1
         var reply = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
         for run in reply.runs where run.link != nil { reply[run.range].link = nil }
         return reply

@@ -1083,7 +1083,7 @@
         <item quantity="other">%1$d de %2$d días cerca de tu meta</item>
     </plurals>
     <string name="progress_set_calorie_goal">Define un objetivo de calorías para ver cuánto te acercas</string>
-    <string name="progress_finish_first_day">Termina tu primer día para ver cuánto te acercas</string>
+    <string name="progress_first_day_with_goal">Registra un día completo para ver cuánto te acercas</string>
     <string name="progress_log_to_begin">Registra una comida o pésate para empezar</string>
     <string name="progress_date_week_start">d</string>
     <string name="progress_date_day">d MMM</string>

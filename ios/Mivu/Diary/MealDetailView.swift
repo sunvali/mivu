@@ -849,7 +849,7 @@ private struct FoodItemEditor: View {
     }
     private var portionChips: some View {
         HStack(spacing: 8) {
-            ForEach([(0.5, "½×", String(localized: "Half")), (1, "1×", String(localized: "Original")), (1.5, "1½×", String(localized: "One and a half")), (2, "2×", String(localized: "Double"))], id: \.0) { factor, title, spoken in
+            ForEach([(0.5, "½×", String(localized: "Half")), (1, "1×", String(localized: "Original")), (1.5, "\(Portions.shown(1.5))×", String(localized: "One and a half")), (2, "2×", String(localized: "Double"))], id: \.0) { factor, title, spoken in
                 let value = draft.item.quantity * factor
                 let selected = draft.number(draft.quantity) == value
                 Button {

@@ -297,7 +297,7 @@ class ProgressSnapshot(progress: CoachProgress, val range: ProgressRange, val zo
             resources.getString(when {
                 loggedDays == 0 -> R.string.progress_log_to_begin
                 target == null -> R.string.progress_set_calorie_goal
-                else -> R.string.progress_finish_first_day
+                else -> R.string.progress_first_day_with_goal
             })
     }
 

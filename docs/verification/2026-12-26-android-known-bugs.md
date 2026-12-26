@@ -6,7 +6,7 @@ The items under "Open, not blockers" in the [closed-test check](2026-12-23-andro
 | --- | --- | --- |
 | 1, 2 Deleted and restored diary | Health Connect stays off, also when the app stopped in the middle of the delete. Coach shows nothing of the deleted diary | `ProfilesScreenTest.aRestoredDiaryStartsWithoutWhatTheDeletedOneLeft`, `HealthWorkoutSyncTest.aDeleteCutShortDoesNotReconnectTheRestoredDiary` |
 | 3, 4 Phone held sideways | Tabs stand in a side rail; Today's buttons and Coach's composer stand beside the content; Connect is reachable at every text size | `SidewaysTest` (4) |
-| 5 First day with a goal | "Finish your first day to see how close you land" | `ProgressInsightsTest` |
+| 5 First day with a goal | "Log a full day to see how close you land" | `ProgressInsightsTest` |
 | 6 Folder backup | "Turn off folder backup" keeps the copy; the same folder can be chosen again and continues it; deleting the diary still removes our copy | `FolderBackupTest`, `FolderBackupSectionTest` |
 | 8 Dates | One style per screen language, for example "Dec 23, 2026" and "Thursday, Dec 24" in English | `DateStyleTest`, `ProgressScreenTest`, `MealDetailScreenTest`, `EditorsTest` |
 | 10 Adjust total | An unchanged total leaves the meal alone | `MealEditorsTest.savingAnUnchangedTotalLeavesTheMealAlone` |

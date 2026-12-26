@@ -730,7 +730,7 @@ struct CoachView: View {
                     }
                     .font(.caption).accessibilityIdentifier("coachAppleLimits")
                 } else if coach.connection.provider == .apple {
-                    Text("Apple Intelligence on iPhone only logs meals and changes amounts, with lower accuracy. Choose ChatGPT in Settings → Coach AI for more.")
+                    Text("Apple Intelligence on iPhone only logs meals and makes simple fixes, with lower accuracy. Choose ChatGPT in Settings → Coach AI for more.")
                         .font(.caption).foregroundStyle(Color.diarySecondary).accessibilityIdentifier("coachAppleLimits")
                 } else if coach.connection.planAuthorized {
                     HStack(spacing: 4) {
@@ -1079,17 +1079,17 @@ struct CoachView: View {
                     let remove = { _ = Task { try? await coach.attachmentDraft.remove(photo.id) } }
                     ZStack(alignment: .topTrailing) {
                         Button { openCamera(replacing: photo.id) } label: { CoachDraftThumbnail(id: photo.id, data: photo.data, limiter: coach.diary.photoWorkLimiter) }
-                        .padding(.top, 8).padding(.trailing, 8)
+                        .padding(.top, 8).padding(.trailing, 20)
                         .contextMenu {
                             Button("Retake", systemImage: "camera") { openCamera(replacing: photo.id) }
                             Button("Remove", systemImage: "trash", role: .destructive, action: remove)
                         }
                         .accessibilityLabel("Retake photo \(index + 1)").accessibilitySortPriority(1)
-                        // The badge looks small; its target is the full 44 points. A fixed size keeps it on the tile's corner at large text.
+                        // The badge looks small; its target is the full 44 points, reaching out past the tile so the photo's middle stays free. A fixed size keeps it on the tile's corner at large text.
                         Button(action: remove) {
                             Image(systemName: "xmark.circle.fill").font(.system(size: 22)).symbolRenderingMode(.palette)
                                 .foregroundStyle(.white, .black.opacity(0.6))
-                                .frame(width: 44, height: 44, alignment: .topTrailing).contentShape(.rect)
+                                .padding(.trailing, 12).frame(width: 44, height: 44, alignment: .topTrailing).contentShape(.rect)
                         }
                         .accessibilityLabel("Remove photo \(index + 1)")
                     }

@@ -1083,7 +1083,7 @@
         <item quantity="other">%1$d מתוך %2$d ימים קרובים ליעד</item>
     </plurals>
     <string name="progress_set_calorie_goal">כדאי להגדיר יעד קלוריות כדי לראות עד כמה קרובים אליו</string>
-    <string name="progress_finish_first_day">כדי לראות עד כמה קרובים ליעד צריך לסיים את היום הראשון</string>
+    <string name="progress_first_day_with_goal">כדי לראות עד כמה קרובים ליעד צריך לרשום יום מלא</string>
     <string name="progress_log_to_begin">כדי להתחיל, אפשר לרשום ארוחה או משקל</string>
     <string name="progress_date_week_start">d</string>
     <string name="progress_date_day">d בMMM</string>

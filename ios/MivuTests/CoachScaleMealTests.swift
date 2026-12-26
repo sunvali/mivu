@@ -114,4 +114,16 @@ private actor ScaleReplies {
         let done = try await CoachEngine(store: store, infer: { _, _ in try await replies.next() }).run(turnID: turn.id, expectedProfileID: profile.id)
         #expect(done.assistantText == "Updated Rice, Herbs: 400 → 200 kcal. Herbs has no calories set, so it isn't counted.")
     }
+    @Test(arguments: [(#""quantity":1,"unit":"piece""#, "Updated Sauce to 1 piece."), (#""nutrients":[{"nutrient":"kcal","value":160}]"#, "Updated Sauce: 245 → 160 kcal.")])
+    func foodSummaryNamesOnlyTheChangedFood(_ change: (json: String, text: String)) async throws {
+        let (store, profile, meal, root) = try await fixture(pair); defer { try? FileManager.default.removeItem(at: root) }
+        let turn = try await capturedTurn(store, text: "Fix the sauce", photos: [], at: now, expectedProfileID: profile.id)
+        let ids = #""meal_id":"\#(meal.id)","item_id":"\#(meal.items[1].id)","expected_revision":\#(meal.revision)"#
+        func result(_ calls: [CoachToolCall]) -> CoachInferenceResult { CoachInferenceResult(model: "fixture", text: "Done", calls: calls, outputItems: []) }
+        let replies = ScaleReplies([
+            result([CoachToolCall(id: "get", callID: "get", name: "get_meal", namespace: "mivu", arguments: #"{"meal_id":"\#(meal.id)"}"#)]),
+            result([CoachToolCall(id: "fix", callID: "fix", name: "edit_item", namespace: "mivu", arguments: "{\(ids),\(change.json)}")]), result([])])
+        let done = try await CoachEngine(store: store, infer: { _, _ in try await replies.next() }).run(turnID: turn.id, expectedProfileID: profile.id)
+        #expect(done.assistantText == change.text)
+    }
 }

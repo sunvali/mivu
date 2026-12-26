@@ -1283,7 +1283,7 @@
         <item quantity="other">%1$d of %2$d days near your target</item>
     </plurals>
     <string name="progress_set_calorie_goal">Set a calorie goal to see how close you land</string>
-    <string name="progress_finish_first_day">Finish your first day to see how close you land</string>
+    <string name="progress_first_day_with_goal">Log a full day to see how close you land</string>
     <string name="progress_log_to_begin">Log a meal or weigh in to begin</string>
 
     <!-- Date patterns (java.time letters): day of the month, one-letter weekday, short month. -->

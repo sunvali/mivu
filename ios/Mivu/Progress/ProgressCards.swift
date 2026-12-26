@@ -70,7 +70,8 @@ struct ProgressSnapshot {
         case let .caloriesOnTrack(near, logged), let .caloriesOff(near, logged):
             return String(localized: "\(near) of \(logged) days near your target")
         case .notEnoughData:
-            return loggedDays > 0 ? String(localized: "Set a calorie goal to see how close you land") : String(localized: "Log a meal or weigh in to begin")
+            guard loggedDays > 0 else { return String(localized: "Log a meal or weigh in to begin") }
+            return target == nil ? String(localized: "Set a calorie goal to see how close you land") : String(localized: "Log a full day to see how close you land")
         }
     }
 }

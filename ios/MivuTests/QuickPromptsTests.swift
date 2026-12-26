@@ -187,8 +187,15 @@ struct QuickPromptsTests {
     /// The camera chip is for before a meal, and only where Coach can answer with options.
     @Test func orderChipNeedsAnUnloggedSlotAndACoachThatSuggests() {
         #expect(!QuickPrompts.choose(input(hour: 13, todaysMeals: [meal(hour: 12)], limit: 9)).map(\.id).contains("ask.order"))
-        #expect(QuickPrompts.choose(input(hour: 13, canSuggest: false)).map(\.id) == ["ask.calories", "log.slot", "log.weight", "ask.eat"])
         #expect(!QuickPrompts.choose(input(hour: 13, hidden: ["ask.order"])).map(\.id).contains("ask.order"))
+    }
+
+    /// The on-device model only logs food and says what is left, so nothing else is offered.
+    @Test func onDeviceCoachOffersOnlyWhatItCanDo() {
+        #expect(QuickPrompts.choose(input(hour: 13, limit: 9, canSuggest: false)).map(\.id) == ["ask.calories", "log.slot"])
+        #expect(QuickPrompts.choose(input(hour: 9, limit: 9, notice: .proteinShort(short: 9, days: 12), canSuggest: false)).map(\.id) == ["ask.calories", "log.slot"])
+        let dinner = meal(hour: 19)
+        #expect(QuickPrompts.choose(input(hour: 19, todaysMeals: [dinner], proteinEaten: 5, proteinTarget: 100, latest: .meal(id: dinner.id, items: committed(dinner), localDate: "2026-11-17"), limit: 9, canSuggest: false)).map(\.id) == ["ask.calories", "add.drink"])
     }
 
     @Test func weighInAndMorningCardHideTheWeightChip() {

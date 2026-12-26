@@ -61,12 +61,11 @@ Suites that passed here and are named in [parity](../parity.md): `SampleAnalyzer
 
 ## Open, not blockers
 
-Items 1 to 6, 8, 10 and 11 were fixed on 2026-12-26 on Android ([record](2026-12-26-android-known-bugs.md)); the rest keep their
-numbers. Item 5 is still open on iOS.
+Items 1 to 6, 8, 10 and 11 were fixed on 2026-12-26 on Android ([record](2026-12-26-android-known-bugs.md)), items 5 and 12 on
+iOS ([record](2026-12-26-ios-small-diary-bugs.md)). Still open, with their old numbers:
 
 - 7. A past day with nothing logged has no manual "+"; without ChatGPT a person must log on another day and move the meal.
 - 9. The widget can differ from the app by 1 kcal when a total ends in exactly .5 (iOS too).
-- 12. iOS probably shows the same reversed halves in Hebrew: its formatter joins them the same way. Not checked on a device.
 
 ## Reviews
 
