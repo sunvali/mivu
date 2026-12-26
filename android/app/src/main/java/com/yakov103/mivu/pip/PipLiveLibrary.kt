@@ -19,7 +19,7 @@ enum class PipStance(val frame: PipFrameBox) {
     Presenting(PipFrameBox(-2.30f, -0.24f, 4.93f, 5.6f));
 
     /** The frame, and room for what reaches past it: raised paws, hops and hearts. */
-    val stage = (if (name == "Peeking") 0f else 0.2f).let { below -> PipFrameBox(frame.x - 0.9f, frame.y - below, frame.width + 1.8f, frame.height + below + 1.5f) }
+    val stage = (if (name == "Peeking") 0f else 0.2f).let { below -> PipFrameBox(frame.x - 0.9f, frame.y - below, frame.width + 1.8f, frame.height + below + 1.5f) } // not shown: his stance
 }
 
 /** A part of Pip's world in model units, y up from [y]. */

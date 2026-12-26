@@ -389,27 +389,28 @@ class PipLiveMotion(private val library: PipLiveLibrary, val skeleton: PipSkelet
 
         /** Eyes are quickest and start first, then the face, the head, the body, the paws, and the tail last. The numbers are iOS's. */
         val SPRINGS: Array<Spring> = Array(N) { Spring(30f, 0.85f) }.also { all ->
-            fun set(spring: Spring, controls: String) { for (c in controls.split(' ')) all[Control.valueOf(c).ordinal] = spring }
-            set(Spring(17f, 0.62f), "x z")
-            set(Spring(20f, 0.50f), "y")
-            set(Spring(17f, 0.66f), "pitch roll turn")
-            set(Spring(18f, 0.58f), "bend side twist")
-            set(Spring(24f, 0.32f), "stretch")
-            set(Spring(19f, 0.66f, 0.03), "yaw nod")
-            set(Spring(17f, 0.55f), "tilt")
-            set(Spring(24f, 0.45f), "earLeft earRight")
-            set(Spring(12f, 0.55f), "tailYaw tailLift tailCurl tailRoll")
-            set(Spring(19f, 0.60f), "armLeft armRight foreLeft foreRight")
-            set(Spring(21f, 0.66f), "reachLeft reachRight")
-            set(Spring(18f, 0.38f), "pawLeft pawRight")
-            set(Spring(20f, 0.80f), "gripLeft gripRight fours seated curled")
-            set(Spring(22f, 0.75f), "footLeftX footLeftY footLeftZ footRightX footRightY footRightZ toeLeft toeRight")
-            set(Spring(52f, 0.95f, 0.07), "gazeX gazeY")
-            set(Spring(42f, 0.95f, 0.02), "lidLeft lidRight smileLeft smileRight")
-            set(Spring(28f, 0.50f, 0.03), "browLeft browRight worry wide")
-            set(Spring(30f, 0.62f), "mouthOpen mood round")
-            set(Spring(9f, 1f), "blush wag")
-            set(Spring(26f, 0.62f), "liftLeft liftRight")
+            fun set(spring: Spring, vararg controls: Control) { for (c in controls) all[c.ordinal] = spring }
+            set(Spring(17f, 0.62f), Control.x, Control.z)
+            set(Spring(20f, 0.50f), Control.y)
+            set(Spring(17f, 0.66f), Control.pitch, Control.roll, Control.turn)
+            set(Spring(18f, 0.58f), Control.bend, Control.side, Control.twist)
+            set(Spring(24f, 0.32f), Control.stretch)
+            set(Spring(19f, 0.66f, 0.03), Control.yaw, Control.nod)
+            set(Spring(17f, 0.55f), Control.tilt)
+            set(Spring(24f, 0.45f), Control.earLeft, Control.earRight)
+            set(Spring(12f, 0.55f), Control.tailYaw, Control.tailLift, Control.tailCurl, Control.tailRoll)
+            set(Spring(19f, 0.60f), Control.armLeft, Control.armRight, Control.foreLeft, Control.foreRight)
+            set(Spring(21f, 0.66f), Control.reachLeft, Control.reachRight)
+            set(Spring(18f, 0.38f), Control.pawLeft, Control.pawRight)
+            set(Spring(20f, 0.80f), Control.gripLeft, Control.gripRight, Control.fours, Control.seated, Control.curled)
+            set(Spring(22f, 0.75f), Control.footLeftX, Control.footLeftY, Control.footLeftZ, Control.footRightX, Control.footRightY,
+                Control.footRightZ, Control.toeLeft, Control.toeRight)
+            set(Spring(52f, 0.95f, 0.07), Control.gazeX, Control.gazeY)
+            set(Spring(42f, 0.95f, 0.02), Control.lidLeft, Control.lidRight, Control.smileLeft, Control.smileRight)
+            set(Spring(28f, 0.50f, 0.03), Control.browLeft, Control.browRight, Control.worry, Control.wide)
+            set(Spring(30f, 0.62f), Control.mouthOpen, Control.mood, Control.round)
+            set(Spring(9f, 1f), Control.blush, Control.wag)
+            set(Spring(26f, 0.62f), Control.liftLeft, Control.liftRight)
         }
 
         val FEELS = arrayOfNulls<Feel>(Joint.entries.size).also { all ->

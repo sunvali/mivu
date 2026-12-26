@@ -28,6 +28,7 @@ What is worse than flat:
 ## Checked
 
 - Unit tests `*.pip.*` and `*.today.*`: 92 run, 0 failed.
+  Run again after the last commit, which only changes how springs are listed in code and marks log text for the strings check; the emulator runs were not repeated.
 - Emulator tests `PipRendererTest`, `PipCompanionTest`, `CoachComposerTest`: 42 run, 40 passed. `fillChipsWriteTheDraftAndSendNothing` and
   `suggestionsCollapseHideAndComeBackFromSettings` failed; they fail the same way on the flat build, without this change.
 - [Nine gestures beside iOS](android-3d-pip/): `ios-android-1` to `3`, iOS and Android rows alternate.

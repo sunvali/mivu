@@ -56,16 +56,16 @@ class PipRenderer(assets: AssetManager, mesh: PipMesh, library: PipLiveLibrary) 
 
     init {
         val version = IntArray(2)
-        need(EGL14.eglInitialize(display, version, 0, version, 1), "no display")
+        need(EGL14.eglInitialize(display, version, 0, version, 1), "no display") // not shown: for the log
         // The multisampled picture and the depth only ever live in the GPU's tile memory on phones, so they cost no RAM.
         val smooth = choose(depth = 24, samples = 4) ?: choose(depth = 16, samples = 4)
         // A few phones, and the emulator, cannot smooth a view's own edges: there he is drawn in [side] first and copied over.
         config = smooth ?: choose(depth = 0, samples = 0) ?: throw PipGraphicsException("no surface")
         side = if (smooth == null) Side() else null
         context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0)
-        need(context != EGL14.EGL_NO_CONTEXT, "no OpenGL ES 3 context")
+        need(context != EGL14.EGL_NO_CONTEXT, "no OpenGL ES 3 context") // not shown: for the log
         offscreen = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, PROBE, EGL14.EGL_HEIGHT, PROBE, EGL14.EGL_NONE), 0)
-        need(offscreen != EGL14.EGL_NO_SURFACE && EGL14.eglMakeCurrent(display, offscreen, offscreen, context), "no offscreen surface")
+        need(offscreen != EGL14.EGL_NO_SURFACE && EGL14.eglMakeCurrent(display, offscreen, offscreen, context), "no offscreen surface") // not shown: for the log
 
         fun source(name: String) = assets.open("pip/$name").use { it.readBytes().decodeToString() }
         body = program(source("pip.vert"), source("pip.frag"))
@@ -103,7 +103,7 @@ class PipRenderer(assets: AssetManager, mesh: PipMesh, library: PipLiveLibrary) 
         glBindBuffer(GL_UNIFORM_BUFFER, bonesBuffer)
         glBufferData(GL_UNIFORM_BUFFER, rows.capacity() * 4, null, GL_DYNAMIC_DRAW)
         glBindBufferBase(GL_UNIFORM_BUFFER, 0, bonesBuffer)
-        glUniformBlockBinding(body, glGetUniformBlockIndex(body, "Bones"), 0)
+        glUniformBlockBinding(body, glGetUniformBlockIndex(body, "Bones"), 0) // not shown: a name in the shader
         bodyUniforms = Uniforms(body)
         moteUniforms = Uniforms(motes)
         glUseProgram(body)
@@ -118,7 +118,7 @@ class PipRenderer(assets: AssetManager, mesh: PipMesh, library: PipLiveLibrary) 
 
     fun surface(texture: SurfaceTexture): EGLSurface {
         val made = EGL14.eglCreateWindowSurface(display, config, texture, intArrayOf(EGL14.EGL_NONE), 0)
-        need(made != null && made != EGL14.EGL_NO_SURFACE, "no window surface")
+        need(made != null && made != EGL14.EGL_NO_SURFACE, "no window surface") // not shown: for the log
         return made
     }
 
@@ -129,16 +129,16 @@ class PipRenderer(assets: AssetManager, mesh: PipMesh, library: PipLiveLibrary) 
 
     /** Draws one frame into [surface] and puts it on screen. [box] is the part of his world to show. */
     fun draw(surface: EGLSurface, motion: PipLiveMotion, box: PipFrameBox, width: Int, height: Int, dark: Boolean) {
-        need(EGL14.eglMakeCurrent(display, surface, surface, context), "surface lost")
+        need(EGL14.eglMakeCurrent(display, surface, surface, context), "surface lost") // not shown: for the log
         // We keep our own time, so a busy app skips a frame of Pip instead of making this thread wait.
         EGL14.eglSwapInterval(display, 0)
         paint(motion, box, width, height, dark)
-        need(EGL14.eglSwapBuffers(display, surface), "frame lost")
+        need(EGL14.eglSwapBuffers(display, surface), "frame lost") // not shown: for the log
     }
 
     /** Milliseconds this phone needs for a frame of [motion], finished by the GPU, away from the screen. */
     fun probe(motion: PipLiveMotion): Double {
-        need(EGL14.eglMakeCurrent(display, offscreen, offscreen, context), "surface lost")
+        need(EGL14.eglMakeCurrent(display, offscreen, offscreen, context), "surface lost") // not shown: for the log
         val times = List(30) {
             val start = System.nanoTime()
             motion.advance(1.0 / 60)
@@ -151,7 +151,7 @@ class PipRenderer(assets: AssetManager, mesh: PipMesh, library: PipLiveLibrary) 
 
     /** The picture of one frame, bottom row first, for tests. */
     fun pixels(motion: PipLiveMotion, dark: Boolean, box: PipFrameBox = motion.stance.frame): ByteBuffer {
-        need(EGL14.eglMakeCurrent(display, offscreen, offscreen, context), "surface lost")
+        need(EGL14.eglMakeCurrent(display, offscreen, offscreen, context), "surface lost") // not shown: for the log
         paint(motion, box, PROBE, PROBE, dark)
         return ByteBuffer.allocateDirect(PROBE * PROBE * 4).also { glReadPixels(0, 0, PROBE, PROBE, GL_RGBA, GL_UNSIGNED_BYTE, it) }
     }
