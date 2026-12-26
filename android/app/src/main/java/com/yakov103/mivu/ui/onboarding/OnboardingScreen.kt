@@ -837,6 +837,8 @@ private fun Results(
             }
         }
     }
+    // Right under the numbers it tunes, so the button is whole above the pinned Save.
+    if (model.explanation == null && !connection.tunesTargets && connection.account != AccountState.planNotEligible) Tune(connection, onAgree, onConnect, onChooseNano, onDownloadNano)
     val answers = model.answers
     val explanation = model.explanation
     if (explanation != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -851,7 +853,6 @@ private fun Results(
         }
     }
     if (connection.account == AccountState.planNotEligible) Footnote(stringResource(PlanCopy.SHORT))
-    if (model.explanation == null && !connection.tunesTargets && connection.account != AccountState.planNotEligible) Tune(connection, onAgree, onConnect, onChooseNano, onDownloadNano)
     Footnote(stringResource(R.string.setup_disclaimer))
 }
 

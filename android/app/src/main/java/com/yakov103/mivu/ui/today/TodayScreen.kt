@@ -1,5 +1,7 @@
 package com.yakov103.mivu.ui.today
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.input.pointer.pointerInput
@@ -179,7 +181,11 @@ fun TodayScreen(
     // As iOS safeAreaBar: the bar floats over the list, which pads its end by the bar's height and fades into it.
     var barHeight by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
-    Box(Modifier.fillMaxSize()) {
+    val sideways = isSideways()
+    val actions = @Composable { modifier: Modifier ->
+        BottomActions(state.sampleMode, onSnapIt, onLogWithPip, { onAddManually(state.activeDayID) }, onLogMeal, modifier, beside = sideways)
+    }
+    Row(Modifier.fillMaxSize()) { Box(Modifier.weight(1f).fillMaxHeight()) {
         LazyColumn(
             Modifier.fillMaxSize().layoutBounds(viewport),
             state = list,
@@ -222,8 +228,9 @@ fun TodayScreen(
             item(key = "weight") { WeightRow(state.weight, onAddWeight) }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(start = Gutter, end = Gutter, bottom = barHeight))
-        BottomActions(state.sampleMode, onSnapIt, onLogWithPip, { onAddManually(state.activeDayID) }, onLogMeal,
-            Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = with(density) { it.height.toDp() } })
+        if (!sideways) actions(Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = with(density) { it.height.toDp() } })
+    }
+        if (sideways) actions(Modifier.width(240.dp))
     }
 }
 
@@ -456,6 +463,7 @@ private fun Goal(goal: GoalSummary, date: String, large: Boolean, onRemove: (Wor
                     goal.progressValue?.let { stateDescription = it }
                 },
                 trackColor = MaterialTheme.colorScheme.surface,
+                drawStopIndicator = {},
             )
         }
         goal.exerciseAdjusted?.let { adjusted ->
@@ -602,11 +610,11 @@ private fun LoadFailure(onRetry: () -> Unit) {
  */
 @Composable
 private fun BottomActions(sampleMode: Boolean, onSnapIt: () -> Unit, onLogWithPip: () -> Unit, onAddManually: () -> Unit, onLogMeal: () -> Unit,
-    modifier: Modifier = Modifier) {
+    modifier: Modifier = Modifier, /** Sideways the bar is a column at the day's side. */ beside: Boolean = false) {
     val large = isLargeText()
     val background = MaterialTheme.colorScheme.background
-    Column(modifier) {
-        Box(Modifier.fillMaxWidth().height(24.dp).background(Brush.verticalGradient(listOf(Color.Transparent, background))))
+    Column(if (beside) modifier.fillMaxHeight().verticalScroll(rememberScrollState()) else modifier, verticalArrangement = Arrangement.Center) {
+        if (!beside) Box(Modifier.fillMaxWidth().height(24.dp).background(Brush.verticalGradient(listOf(Color.Transparent, background))))
         // The bar is drawn over the list, so it takes the touches that miss its buttons.
         Column(Modifier.fillMaxWidth().background(background).pointerInput(Unit) { detectTapGestures {} }.padding(start = Gutter, end = Gutter, bottom = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -623,7 +631,7 @@ private fun BottomActions(sampleMode: Boolean, onSnapIt: () -> Unit, onLogWithPi
                     else ActionLabel(R.drawable.ic_chat_bubble, stringResource(R.string.today_chat_with_pip))
                 }
             }
-            if (large) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
+            if (large || beside) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.fillMaxWidth()) }
             else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) { buttons(Modifier.weight(1f).fillMaxHeight()) }
             // Logging is text and photos first; typed numbers stay a quiet link.
             if (!sampleMode) TextButton(onAddManually, Modifier.heightIn(min = 48.dp).testTag("addManually")) {

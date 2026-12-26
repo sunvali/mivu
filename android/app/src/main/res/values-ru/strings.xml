@@ -102,6 +102,7 @@
     <string name="date_month_day">d MMM</string>
     <string name="date_month_day_year">d MMM yyyy</string>
     <string name="date_weekday_day_month">EEE, d MMM</string>
+    <string name="date_weekday_month_day_year">EEE, d MMM yyyy</string>
     <string name="date_month_year">LLLL yyyy</string>
     <string name="shortcut_snap_it">Snap It</string>
     <string name="shortcut_snap_it_long">Сфотографируй еду и запиши её в Mivu.</string>
@@ -432,7 +433,9 @@
     <string name="backup_none">Папка для резервной копии не выбрана</string>
     <string name="backup_retry">Повторить резервное копирование</string>
     <string name="backup_choose">Выбрать личную папку для копий</string>
+    <string name="backup_turn_off">Выключить копирование в папку</string>
     <string name="backup_note">Выбери личную папку в Файлах. Подтверждение записи в папку не означает, что копия загружена удалённо.</string>
+    <string name="backup_turn_off_note">Если выключить копирование, уже сохранённая в папке копия останется. Чтобы включить его снова, выбери папку.</string>
     <string name="backup_problem">Копия ожидает записи. Проверь, что папка доступна, и повтори. Локальный дневник сохранён.</string>
     <string name="backup_conflict">Резервные копии не совпадают. Локальный дневник и существующая копия сохранены. Экспортируй копию, устрани расхождение в папке через «Файлы» и повтори.</string>
     <string name="backup_choose_failed">Не удалось выбрать эту папку для копий. Локальный дневник сохранён.</string>
@@ -1116,6 +1119,7 @@
         <item quantity="other">%1$d из %2$d дня близко к твоей норме</item>
     </plurals>
     <string name="progress_set_calorie_goal">Задай цель по калориям, чтобы видеть, насколько близко ты к ней</string>
+    <string name="progress_finish_first_day">Заверши первый день, чтобы видеть, насколько близко ты к цели</string>
     <string name="progress_log_to_begin">Добавь еду или взвесься, чтобы начать</string>
     <string name="progress_date_week_start">d</string>
     <string name="progress_date_day">d MMM</string>

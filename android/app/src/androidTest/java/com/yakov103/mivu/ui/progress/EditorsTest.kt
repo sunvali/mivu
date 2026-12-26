@@ -228,7 +228,7 @@ class EditorsTest {
         compose.onNodeWithTag("historyWorkout").performScrollTo().performClick()
         waitForText("45 minutes")
         compose.onNodeWithTag("deleteWorkout").performScrollTo().performClick()
-        compose.onNodeWithText("Delete strength workout on $date?").assertIsDisplayed()
+        compose.onNodeWithText("Delete strength workout on ${date.format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.US))}?").assertIsDisplayed()
         compose.onNodeWithTag("confirmDeleteWorkout").performClick()
         waitFor(hasTestTag("diaryDayPill"))
         compose.waitUntil(10_000) { repo().database(profileID!!).read { it.dayWorkouts(day) }.isEmpty() }

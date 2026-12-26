@@ -1,5 +1,16 @@
 package com.yakov103.mivu.ui
 
+import com.yakov103.mivu.ui.today.isSideways
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
@@ -274,6 +285,20 @@ fun MivuApp(
 }
 
 @Composable
+private fun TabIcon(tab: Tab, selected: Boolean) = Icon(painterResource(if (selected) tab.selectedIcon else tab.icon), contentDescription = null)
+
+/**
+ * The label grows with the system's (nonlinear) font scale up to 18 dp: at 200% a full-size "Progress" no longer fits a
+ * quarter of a phone and breaks mid-word.
+ */
+@Composable
+private fun TabLabel(tab: Tab) {
+    val style = MaterialTheme.typography.labelMedium
+    val size = with(LocalDensity.current) { minOf(style.fontSize.toDp(), 18.dp).toSp() }
+    Text(stringResource(tab.label), maxLines = 1, style = style.copy(fontSize = size, lineHeight = size * 1.34f))
+}
+
+@Composable
 private fun SetupMessage(text: String, action: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(24.dp),
@@ -297,13 +322,14 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
     // Coach keeps its window across tab switches: its view model belongs to the activity, not the Coach entry.
     val activityOwner = checkNotNull(LocalViewModelStoreOwner.current)
     val context = LocalContext.current.applicationContext
-    val coach = viewModel(viewModelStoreOwner = activityOwner, key = "coach-$profileID") {
+    val copy = remember { repository.copyKey(profileID) }
+    val coach = viewModel(viewModelStoreOwner = activityOwner, key = "coach-$copy") {
         val photos = DiaryRepository.draftPhotos(context, profileID)
         CoachViewModel(repository, profileID, hooks.drain, hooks.connected, hooks.activity, createSavedStateHandle(),
             prepare = { preparePhoto(context.contentResolver, it, photos) }, tryAgain = hooks.tryAgain)
     }
     // Today, Coach's weigh-in bubble and meal detail share one Today model, so Pip has one Today presentation.
-    val today = viewModel(viewModelStoreOwner = activityOwner, key = "today-$profileID") {
+    val today = viewModel(viewModelStoreOwner = activityOwner, key = "today-$copy") {
         TodayViewModel(repository, profileID, SampleMode.enabled)
     }
     // As iOS, every trip to the background records last-active and resets Pip on Today and Coach, whichever tab shows.
@@ -338,7 +364,9 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
         withContext(NonCancellable) {
             val signedIn = connection?.state?.value?.let { it.registrationID != null || it.savedRegistration } == true
             backup?.removeProfile(id) // first, as iOS: a copy that cannot be removed safely keeps the profile
-            if (repository.deleteProfile(id) && signedIn) connection.disconnect()
+            val last = repository.deleteProfile(id)
+            health?.disconnect(id) // restoring the diary later must not read Health Connect again unasked
+            if (last && signedIn) connection.disconnect()
         }
     }
     val entry by navController.currentBackStackEntryAsState()
@@ -381,12 +409,27 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
             } }
         }
     }
+    val sideways = isSideways()
+    // Sideways the camera cutout is at one end.
+    val insets = ScaffoldDefaults.contentWindowInsets.union(WindowInsets.displayCutout)
+    val railInsets = insets.only(WindowInsetsSides.Start)
+    // Sideways the tabs stand beside the screen, so its height is left to the day and the chat.
+    Row { if (root != null && sideways) NavigationRail(windowInsets = insets.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)) {
+        Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp), verticalArrangement = Arrangement.SpaceEvenly) {
+            Tab.entries.forEach { tab ->
+                NavigationRailItem(tab == current, { selectTab(tab.route) }, icon = { TabIcon(tab, tab == current) }, label = { TabLabel(tab) })
+            }
+        }
+    }
     Scaffold(
+        if (root != null && sideways) Modifier.weight(1f).consumeWindowInsets(railInsets) else Modifier.weight(1f),
         // Pushed screens such as meal detail draw edge to edge and handle their own insets.
-        contentWindowInsets = if (root != null) ScaffoldDefaults.contentWindowInsets else WindowInsets(0),
+        contentWindowInsets = if (root != null) insets else WindowInsets(0),
         topBar = {
             // Diary has its own actions; pushed screens such as meal detail bring their own bar.
-            if (root != null && root != Tab.Diary) TopAppBar(
+            // Typing sideways leaves no room for a title.
+            if (root != null && root != Tab.Diary && !(sideways && WindowInsets.isImeVisible)) TopAppBar(
+                windowInsets = insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(current.label), Modifier.semantics { heading() },
@@ -410,28 +453,16 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
         },
         bottomBar = {
             // The keyboard covers the bar's place: the composer rides on the keyboard instead.
-            if (root != null && !WindowInsets.isImeVisible) Column {
+            if (root != null && !WindowInsets.isImeVisible) Column(if (sideways) Modifier.navigationBarsPadding() else Modifier) {
                 // Above the tabs, so it covers neither Today's actions nor the Coach composer.
                 AnimatedContent(timeZone?.notice, label = "timeZoneNotice") { notice ->
                     if (notice != null) TimeZoneToast(notice, onKeep = { appScope.launch { repository.timeZones.keepPrevious(profileID) } },
                         onShown = { appScope.launch { repository.timeZones.markNoticeShown(profileID) } },
                         Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
-                ShortNavigationBar {
+                if (!sideways) ShortNavigationBar {
                     Tab.entries.forEach { tab ->
-                        val selected = tab == current
-                        ShortNavigationBarItem(
-                            selected = selected,
-                            onClick = { selectTab(tab.route) },
-                            icon = { Icon(painterResource(if (selected) tab.selectedIcon else tab.icon), contentDescription = null) },
-                            label = {
-                                // The label grows with the system's (nonlinear) font scale up to 18 dp: at 200% a full-size
-                                // "Progress" no longer fits a quarter of a phone and breaks mid-word.
-                                val style = MaterialTheme.typography.labelMedium
-                                val size = with(LocalDensity.current) { minOf(style.fontSize.toDp(), 18.dp).toSp() }
-                                Text(stringResource(tab.label), maxLines = 1, style = style.copy(fontSize = size, lineHeight = size * 1.34f))
-                            },
-                        )
+                        ShortNavigationBarItem(tab == current, { selectTab(tab.route) }, icon = { TabIcon(tab, tab == current) }, label = { TabLabel(tab) })
                     }
                 }
             }
@@ -716,7 +747,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                 }, onEnterManually = { navController.navigate(Route.ManualEntry(null, null)) })
             }
         } }
-    }
+    } }
     // As iOS, over any tab once no route (capture, manual entry, meal detail) covers it, so it waits instead of being dropped.
     if (connectionState.showsPlanWelcome && root != null) PlanWelcome { connection?.acknowledgePlanWelcome() }
     if (connectionState.showsNotEligibleNotice && root != null) PlanNotEligible { connection?.acknowledgeNotEligibleNotice() }

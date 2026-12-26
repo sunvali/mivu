@@ -54,6 +54,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.compose.ui.platform.LocalResources
+import com.yakov103.mivu.date
 import com.yakov103.mivu.R
 import com.yakov103.mivu.backup.FolderBackup
 import com.yakov103.mivu.diary.DiaryRepository
@@ -216,7 +218,8 @@ private fun RangeMenu(range: ReportRange, custom: Pair<Long, Long>?, onSelect: (
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = if (range == ReportRange.Custom && custom != null) stringResource(R.string.export_dates, utcDate(custom.first), utcDate(custom.second))
+            value = if (range == ReportRange.Custom && custom != null) stringResource(R.string.export_dates,
+                LocalResources.current.date(utcDate(custom.first)), LocalResources.current.date(utcDate(custom.second)))
                 else stringResource(range.label),
             onValueChange = {},
             readOnly = true,

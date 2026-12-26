@@ -113,6 +113,7 @@ internal fun DaySummaryCard(title: String, detail: DayDetail, activeDayID: UUID?
                     progress = { (minOf(kcal, target) / target).toFloat() },
                     modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
                     trackColor = MaterialTheme.colorScheme.surface,
+                    drawStopIndicator = {},
                 )
             }
             listOfNotNull(targetLine, weightLine).takeIf { it.isNotEmpty() }?.let { lines ->

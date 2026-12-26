@@ -25,7 +25,9 @@ import kotlinx.coroutines.withContext
 class HealthWorkoutSync(private val repository: DiaryRepository, val reader: HealthWorkoutReading, private val now: () -> Instant = Instant::now) {
     private val preferences = repository.preferences
     private val lock = Mutex()
-    private val _connected = MutableStateFlow(preferences.getStringSet(CONNECTED, null).orEmpty().toSet())
+    private val _connected = MutableStateFlow(
+        // A deleted diary never comes back connected, even when the app stopped before [disconnect].
+        preferences.getStringSet(CONNECTED, null).orEmpty().filterTo(mutableSetOf()) { repository.hasDiary(UUID.fromString(it)) }.toSet())
     /** The IDs of the diaries that read Health Connect. */
     val connected: StateFlow<Set<String>> = _connected
 

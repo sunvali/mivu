@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.coach
 
+import com.yakov103.mivu.ui.today.isSideways
 import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.ResolvedTextDirection
@@ -200,6 +201,7 @@ fun CoachComposer(
     val offer = noticed?.offer(resources)
     val offerID = rememberSaveable(offer?.message) { UUID.randomUUID().toString() }
     val scope = rememberCoroutineScope()
+    val sideways = isSideways()
     val shortWindow = LocalConfiguration.current.screenHeightDp < 480
     // Waiting photos on a short screen or at large text leave no room for Pip above the note field.
     val crowded = draft.photos.isNotEmpty() && (large || shortWindow)
@@ -231,7 +233,8 @@ fun CoachComposer(
             limit = (if (shortWindow || LocalDensity.current.fontScale >= 2f) 2 else 4) - (if (offer != null) 1 else 0), hidden = preferences.hidden,
             canSuggest = connection.provider != CoachProvider.onDevice))
     }
-    val showsPrompts = prompts != null && (prompts.isNotEmpty() || offer != null)
+    // Sideways they give their place to typing, to large text and to the Connect button.
+    val showsPrompts = prompts != null && (prompts.isNotEmpty() || offer != null) && !(sideways && (focused || large || !connected))
     val collapsed = preferences.suggestionsCollapsed
     val pipLine = { tipping: Boolean ->
         PipLine.current(resources, LocalTime.now().hour, coachDay?.mealsLogged == true, focused, connected, pip.processing, pip.withPhotos, pip.recovery,
@@ -280,7 +283,11 @@ fun CoachComposer(
         drawRect(Brush.verticalGradient(0f to background.copy(alpha = 0f), (56.dp.toPx() / size.height).coerceAtMost(1f) to background))
     }.padding(top = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         connection.modelNotice?.let { ModelNoticeBar(it, inset, onUndoModel, onDismissModelNotice) }
-        if (bubble != null && !focused && phase == CoachVoiceInput.Phase.Idle) Box(inset) { bubble() }
+        val shownBubble = bubble?.takeIf { !focused && phase == CoachVoiceInput.Phase.Idle }
+        // Sideways only words and buttons fit above the field, in one scrolling column.
+        val wordsOnly = crowded || sideways && (large || shownBubble != null || line == PipLine.Connect)
+        val pipWidth = if (large || sideways) 76.dp else 112.dp
+        if (!sideways) shownBubble?.let { Box(inset) { it() } }
         // Pip stands on the left of the tray's flat top edge, never on the round button; his bubble and chip may run over
         // the button's column so short lines do not wrap (iOS #70).
         // Weighted, so the field is measured first: Pip's strip gives way to it, never the other way round.
@@ -288,17 +295,18 @@ fun CoachComposer(
             Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // The artwork looks right and is never mirrored, so Pip stays on the left, facing his bubble.
                 val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
-                if (!crowded && !mirrored) CoachPip(model, companion, if (large) 76.dp else 112.dp)
-                Column(Modifier.weight(1f).then(if (crowded) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+                if (!wordsOnly && !mirrored) CoachPip(model, companion, pipWidth)
+                Column(Modifier.weight(1f).then(if (wordsOnly) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+                    if (sideways) shownBubble?.invoke()
                     // Weighted, so the chip keeps its lines and a long problem scrolls above it.
-                    Crossfade(line, if (crowded) Modifier else Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), label = "pipLine") { shown ->
+                    Crossfade(line, if (wordsOnly) Modifier else Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), label = "pipLine") { shown ->
                         if (shown != null) PipBubble(shown, connection, onAgree, onConnect,
                             retry = pip.turnID?.let { id -> { model.retry(id) } }, working = activity != null,
-                            report = pip.turnState?.let { state -> { onReportProblem(state) } })
+                            report = pip.turnState?.let { state -> { onReportProblem(state) } }, connectFirst = sideways && large)
                     }
-                    coachDay?.takeUnless { crowded }?.let { DayChip(it.chip, onSeeToday) }
+                    coachDay?.takeUnless { wordsOnly }?.let { DayChip(it.chip, onSeeToday) }
                 }
-                if (!crowded && mirrored) CoachPip(model, companion, if (large) 76.dp else 112.dp)
+                if (!wordsOnly && mirrored) CoachPip(model, companion, pipWidth)
             }
             // One tray holds the quick prompts and the field, so the shortcuts read as part of the input.
             val tray = RoundedCornerShape(30.dp)
@@ -404,7 +412,7 @@ private fun CoachPip(model: CoachViewModel, output: CompanionOutput, width: Dp) 
 /** Pip's speech (iOS pipBubble): the corner nearest Pip stays tight so the bubble reads as his. */
 @Composable
 private fun PipBubble(line: PipLine, connection: ConnectionState, onAgree: () -> Unit, onConnect: () -> Unit, retry: (() -> Unit)?,
-    working: Boolean, report: (() -> Unit)?) {
+    working: Boolean, report: (() -> Unit)?, connectFirst: Boolean) {
     val shape = AbsoluteRoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp)
     val action = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
     Surface(Modifier.testTag("coachPipLine").semantics { liveRegion = LiveRegionMode.Polite }, shape = shape,
@@ -433,9 +441,11 @@ private fun PipBubble(line: PipLine, connection: ConnectionState, onAgree: () ->
                         Text(stringResource(PlanCopy.SHORT))
                         PlanLearnMore()
                     } else {
+                        val button = @Composable { ChatGPTConnectButton(connection, onAgree, onConnect, title = R.string.coach_connect, style = ConnectStyle.Link) }
+                        if (connectFirst) button() // the words below it scroll
                         if (connection.account != AccountState.planPermissionMissing) Text(stringResource(R.string.coach_connect_prompt))
                         ChatGPTPlanHint(connection)
-                        ChatGPTConnectButton(connection, onAgree, onConnect, title = R.string.coach_connect, style = ConnectStyle.Link)
+                        if (!connectFirst) button()
                     }
                 }
             }

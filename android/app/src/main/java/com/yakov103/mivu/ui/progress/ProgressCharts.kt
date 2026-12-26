@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yakov103.mivu.date
 import com.yakov103.mivu.R
 import com.yakov103.mivu.locale
 import com.yakov103.mivu.progress.ProgressBand
@@ -92,7 +93,7 @@ private fun barValue(resources: Resources, date: String, value: Double, band: Pr
 /** iOS `ProgressSummary.weights`. */
 internal fun weightSummary(resources: Resources, trend: List<TrendPoint>): String {
     val last = trend.lastOrNull() ?: return resources.getString(R.string.weight_no_weigh_ins)
-    return resources.getQuantityString(R.plurals.weight_summary, trend.size, trend.size, oneDecimal(resources, last.trend), last.localDate)
+    return resources.getQuantityString(R.plurals.weight_summary, trend.size, trend.size, oneDecimal(resources, last.trend), resources.date(last.localDate))
 }
 
 /** The chart's name by what one bar stands for: a day (Week, Month), a week (3M) or a month (Year). */

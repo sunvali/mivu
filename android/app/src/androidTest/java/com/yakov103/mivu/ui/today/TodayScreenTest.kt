@@ -52,6 +52,12 @@ import com.yakov103.mivu.diary.wakingDayTitle
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
+import com.yakov103.mivu.diary.GoalRecord
+import com.yakov103.mivu.diary.setGoals
 import java.util.UUID
 import com.yakov103.mivu.ui.MivuApp
 import com.yakov103.mivu.ui.theme.MivuTheme
@@ -281,6 +287,21 @@ class TodayScreenTest {
         compose.onNodeWithTag("logMeal").performClick()
         assertEquals(1, snapped)
         assertEquals(1, chatted)
+    }
+
+    @Test fun anEmptyDaysGoalBarHasNoDot() {
+        val id = TodayFixture.diary(context)
+        DiaryRepository(context).database(id).run {
+            startDay(Instant.now(), head().revision)
+            TodayFixture.manual(this, id, Instant.now(), TodayFixture.item("Black coffee", 0.0, 0.0, 0.0, 0.0))
+            setGoals(GoalRecord(UUID.randomUUID(), "2026-01-01", ZoneId.systemDefault().id, 0, NutritionValues(2000.0), null, false), null)
+            close()
+        }
+        launch()
+        waitFor("todayGoalSummary")
+        val bar = compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo(0f, 0f..1f)), useUnmergedTree = true).performScrollTo().captureToImage().toPixelMap()
+        val end = (2 * context.resources.displayMetrics.density).toInt()
+        assertEquals("the end of the bar looks like its middle", bar[bar.width / 2, bar.height / 2], bar[bar.width - end, bar.height / 2])
     }
 
     @Test fun logWithPipSelectsCoach() {

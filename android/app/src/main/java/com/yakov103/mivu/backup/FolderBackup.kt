@@ -122,6 +122,14 @@ class FolderBackup(
     }
 
     /**
+     * Stops writing and leaves every file where it is. The heads stay, so choosing the same folder again continues its copy
+     * instead of reading it as a conflict.
+     */
+    suspend fun turnOff(profileID: UUID) = exclusively {
+        store(profileID, Configuration(heads = load(profileID).heads))
+    }
+
+    /**
      * Deletes the profile's copies before its diary is deleted, then forgets its folders. A copy that is not our last write is
      * kept and stops the deletion with [DiaryError.StaleArchive]; a folder that no longer opens cannot be cleaned and does not.
      */

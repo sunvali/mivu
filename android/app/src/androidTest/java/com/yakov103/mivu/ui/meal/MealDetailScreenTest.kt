@@ -191,7 +191,7 @@ class MealDetailScreenTest {
         open(meal.id)
         waitFor(hasText("Greek yogurt") and isHeading())
         compose.onNodeWithContentDescription("Delete Greek yogurt").performScrollTo().performClick()
-        val date = db().read { it.day(meal.dayID)!!.localDate }
+        val date = dayOf(meal)
         waitFor(isDialog())
         compose.onNodeWithText("Delete “Greek yogurt” on $date?").assertIsDisplayed()
         compose.onNodeWithTag("confirmDeleteMeal").performClick()
@@ -210,13 +210,16 @@ class MealDetailScreenTest {
         assertEquals(1, meal(meal.id)!!.items.size)
     }
 
+    private fun dayOf(meal: DiaryMeal) = java.time.LocalDate.parse(db().read { it.day(meal.dayID)!!.localDate })
+        .format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.US))
+
     @Test fun deleteMealConfirmsAndReturns() {
         val meal = savedMeal(food("Greek yogurt", 190.0, 17.0, 8.0, 5.0))
         open(meal.id)
         waitFor(hasText("Greek yogurt") and isHeading())
         compose.onNodeWithTag("mealActions").performClick()
         compose.onNodeWithTag("deleteMeal").performClick()
-        val date = db().read { it.day(meal.dayID)!!.localDate }
+        val date = dayOf(meal)
         compose.onNodeWithText("Delete “Greek yogurt” on $date?").assertIsDisplayed()
         compose.onNodeWithText("This removes the meal and its attached photos from this diary.").assertIsDisplayed()
         compose.onNodeWithTag("confirmDeleteMeal").performClick()

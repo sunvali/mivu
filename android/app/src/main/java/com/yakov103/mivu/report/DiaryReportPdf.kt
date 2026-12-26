@@ -9,9 +9,9 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.text.TextPaint
 import android.text.TextUtils
-import android.text.format.DateFormat
 import android.view.View
 import androidx.compose.ui.text.style.TextDirection
+import com.yakov103.mivu.date
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.shownUnit
 import com.yakov103.mivu.locale
@@ -19,7 +19,6 @@ import com.yakov103.mivu.ui.contentDirection
 import java.io.ByteArrayOutputStream
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
-import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -218,7 +217,4 @@ private fun DiaryReport.decimal(value: Double) = number(value).replace('.', Deci
 private fun whole(resources: Resources, value: Double?) =
     value?.let { NumberFormat.getIntegerInstance(resources.locale).format(it.roundToLong()) } ?: "—"
 
-private fun dayTitle(resources: Resources, localDate: String): String {
-    val date = DiaryReport.date(localDate) ?: return localDate
-    return DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(resources.locale, "EEEMMMdyyyy"), resources.locale).format(date)
-}
+private fun dayTitle(resources: Resources, localDate: String): String = resources.date(localDate, R.string.date_weekday_month_day_year)

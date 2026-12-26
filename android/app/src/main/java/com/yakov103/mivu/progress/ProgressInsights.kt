@@ -294,7 +294,11 @@ class ProgressSnapshot(progress: CoachProgress, val range: ProgressRange, val zo
         is ProgressHeadline.CaloriesOnTrack -> daysNear(resources, h.near, h.logged)
         is ProgressHeadline.CaloriesOff -> daysNear(resources, h.near, h.logged)
         ProgressHeadline.NotEnoughData ->
-            resources.getString(if (loggedDays > 0) R.string.progress_set_calorie_goal else R.string.progress_log_to_begin)
+            resources.getString(when {
+                loggedDays == 0 -> R.string.progress_log_to_begin
+                target == null -> R.string.progress_set_calorie_goal
+                else -> R.string.progress_finish_first_day
+            })
     }
 
     private fun daysNear(resources: Resources, near: Int, logged: Int) =

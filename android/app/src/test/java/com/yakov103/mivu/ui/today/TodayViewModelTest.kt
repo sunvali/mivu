@@ -41,7 +41,7 @@ class TodayViewModelTest {
         meals: List<DiaryMeal> = emptyList(),
         goals: List<GoalRecord> = emptyList(),
         workouts: List<WorkoutSession> = emptyList(),
-    ) = todayUiState(TestResources.english, day, meals, goals, workouts, sampleMode = false, savedReceipt = null, "EEEE, MMMM d")
+    ) = todayUiState(TestResources.english, day, meals, goals, workouts, sampleMode = false, savedReceipt = null)
 
     @Test fun knownAndUnknownMacros() {
         val s = state(meals = listOf(

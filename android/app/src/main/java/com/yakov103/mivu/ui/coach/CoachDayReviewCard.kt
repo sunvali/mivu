@@ -1,12 +1,12 @@
 package com.yakov103.mivu.ui.coach
 
+import com.yakov103.mivu.date
 import com.yakov103.mivu.locale
 import androidx.compose.ui.platform.LocalResources
 import android.icu.text.DateIntervalFormat
 import android.icu.util.DateInterval
 import android.icu.util.TimeZone
 import android.icu.util.ULocale
-import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,7 +56,6 @@ import com.yakov103.mivu.ui.today.isLargeText
 import com.yakov103.mivu.ui.today.tabular
 import java.text.NumberFormat
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.delay
@@ -112,7 +111,7 @@ private fun DayList(review: DayReview, kept: Set<String>, enabled: Boolean, onKe
     (if (shortened) logged.take(SHORT_LIST) else logged).forEach { day ->
         val meals = pluralStringResource(R.plurals.day_meals, day.mealCount, day.mealCount)
         val detail = day.kcal?.let { stringResource(R.string.day_meals_kcal, meals, whole(it, locale)) } ?: meals
-        DayRow(weekday(day.localDate, locale), detail, day.localDate !in kept, enabled) { onKeep(listOf(day.localDate), !it) }
+        DayRow(LocalResources.current.date(day.localDate, R.string.date_weekday_day_month), detail, day.localDate !in kept, enabled) { onKeep(listOf(day.localDate), !it) }
         HorizontalDivider(color = divider)
     }
     if (shortened) {
@@ -184,13 +183,11 @@ private fun Done(review: DayReview, outcome: DayReview.Outcome, enabled: Boolean
 
 private fun whole(value: Double, locale: Locale) = NumberFormat.getIntegerInstance(locale).format(value)
 
-private fun weekday(date: String, locale: Locale) =
-    LocalDate.parse(date).format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEMMMd"), locale))
-
 /** "Dec 1 – 4, Dec 7 – 9"; a long scattered list reads as its first and last day. */
 internal fun shownDates(dates: List<String>, locale: Locale): String {
     val all = DayReview.runs(dates)
-    val format = DateIntervalFormat.getInstance("MMMd", ULocale.forLocale(locale)).apply { timeZone = TimeZone.GMT_ZONE }
+    // English reads month first everywhere in the app, whatever the phone's region.
+    val format = DateIntervalFormat.getInstance("MMMd", ULocale.forLocale(if (locale.language == "en") Locale.US else locale)).apply { timeZone = TimeZone.GMT_ZONE }
     fun millis(date: String) = LocalDate.parse(date).toEpochDay() * 86_400_000L
     return (if (all.size > 4) listOf(all.first().first to all.last().second) else all)
         .joinToString(", ") { (first, last) -> format.format(DateInterval(millis(first), millis(last))) }

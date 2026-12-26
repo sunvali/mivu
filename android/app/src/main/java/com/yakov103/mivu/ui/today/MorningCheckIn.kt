@@ -171,6 +171,7 @@ fun MorningCheckInCard(
                         LinearProgressIndicator(
                             progress = { minOf(kcal / target, 1.0).toFloat() },
                             modifier = Modifier.fillMaxWidth().semantics { contentDescription = progressLabel },
+                            drawStopIndicator = {},
                         )
                     }
                 }

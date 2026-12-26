@@ -4,10 +4,10 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.channels.BufferOverflow
 import android.content.SharedPreferences
-import android.text.format.DateFormat
 import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yakov103.mivu.date
 import com.yakov103.mivu.coach.coachProgress
 import com.yakov103.mivu.day.greeting
 import com.yakov103.mivu.diary.DiaryDatabase
@@ -48,9 +48,7 @@ import com.yakov103.mivu.diary.nutritionTotals
 import com.yakov103.mivu.diary.startDay
 import java.text.NumberFormat
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -203,7 +201,7 @@ class TodayViewModel(
     ) { data, saved ->
         // Coach and Diary own other days' receipts; Today shows one only while its meal is on this day.
         todayUiState(resources, data.day, data.meals, data.goals, data.workouts, sampleMode, saved?.takeIf { id -> data.meals.any { it.id == id } },
-            DateFormat.getBestDateTimePattern(resources.locale, "EEEEMMMMd"), Instant.now(), data.weight, data.zone)
+            Instant.now(), data.weight, data.zone)
             .copy(morning = data.morning, notice = data.notice, letter = data.letter)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -423,7 +421,6 @@ internal fun todayUiState(
     workouts: List<WorkoutSession>,
     sampleMode: Boolean,
     savedReceipt: UUID?,
-    datePattern: String,
     now: Instant = Instant.now(),
     weight: WeightEntry? = null,
     /** The diary's zone now, which a travel day was not opened in. */
@@ -455,9 +452,7 @@ internal fun todayUiState(
     }
     val plan = progress?.goal?.portionPlan
     return TodayUiState(
-        displayDate = day?.let {
-            runCatching { LocalDate.parse(it.localDate).format(DateTimeFormatter.ofPattern(datePattern, locale)) }.getOrDefault(it.localDate)
-        } ?: resources.getString(R.string.today_waking_day),
+        displayDate = day?.let { resources.date(it.localDate, R.string.diary_date_title) } ?: resources.getString(R.string.today_waking_day),
         activeDayID = day?.id,
         kcal = totals.kcal?.text(),
         protein = grams(totals.protein),

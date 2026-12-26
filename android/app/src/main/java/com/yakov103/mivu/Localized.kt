@@ -1,6 +1,9 @@
 package com.yakov103.mivu
 
 import android.content.res.Resources
+import androidx.annotation.StringRes
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -16,3 +19,8 @@ val Resources.locale: Locale
         val region = (0 until phone.size()).firstNotNullOfOrNull { phone[it].country.ifEmpty { null } } ?: return shown
         return Locale.Builder().setLocale(shown).setRegion(region).build()
     }
+
+/** A stored local date ("2026-10-24") the way the shown language writes it, or the stored label when it does not parse. */
+fun Resources.date(localDate: String, @StringRes pattern: Int = R.string.date_month_day_year): String = runCatching {
+    LocalDate.parse(localDate).format(DateTimeFormatter.ofPattern(getString(pattern), locale))
+}.getOrDefault(localDate)

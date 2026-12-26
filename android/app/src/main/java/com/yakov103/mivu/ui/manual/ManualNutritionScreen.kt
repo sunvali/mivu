@@ -1,6 +1,5 @@
 package com.yakov103.mivu.ui.manual
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -71,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yakov103.mivu.date
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.Portions
@@ -83,8 +83,6 @@ import com.yakov103.mivu.ui.today.isLargeText
 import com.yakov103.mivu.ui.today.tabular
 import com.yakov103.mivu.ui.typedTextStyle
 import java.text.NumberFormat
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.ceil
@@ -359,9 +357,4 @@ private fun RecordedDay(localDate: String, appending: Boolean) {
 
 /** A diary day's local date as a short weekday date ("Sat, Oct 24"), or the stored label if it does not parse. */
 @Composable
-internal fun dayDate(localDate: String): String {
-    val locale = LocalResources.current.locale
-    return runCatching {
-        LocalDate.parse(localDate).format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEMMMd"), locale))
-    }.getOrDefault(localDate)
-}
+internal fun dayDate(localDate: String): String = LocalResources.current.date(localDate, R.string.date_weekday_day_month)

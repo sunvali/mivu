@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.yakov103.mivu.date
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.MealTimePrecision
 import com.yakov103.mivu.diary.WorkoutKind
@@ -65,7 +66,6 @@ import com.yakov103.mivu.ui.coach.AskPip
 import com.yakov103.mivu.ui.directedBy
 import com.yakov103.mivu.ui.today.isLargeText
 import java.text.NumberFormat
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -95,7 +95,7 @@ fun WorkoutEditorScreen(model: WorkoutEditorViewModel, onClose: () -> Unit) {
         discardTitle = stringResource(R.string.workout_discard), discardMessage = null,
         onClose = onClose, onSave = model::save, textSave = true,
     ) {
-        EditorSection(stringResource(R.string.workout_on_date, model.localDate))
+        EditorSection(stringResource(R.string.workout_on_date, LocalResources.current.date(model.localDate)))
         KindChoice(form.kind, enabled) { edit(form.copy(kind = it)) }
         EditorField(form.duration, { edit(form.copy(duration = it)) }, stringResource(R.string.workout_duration_field), "workoutDuration", enabled = enabled,
             keyboard = KeyboardType.Number,
@@ -191,11 +191,9 @@ private fun ErrorLine(text: String) {
         color = MaterialTheme.colorScheme.error)
 }
 
-/** iOS Ask Pip excerpt: "Strength · 45 min · Fri 23 Oct". */
+/** iOS Ask Pip excerpt: "Strength · 45 min · Fri, Oct 23". */
 internal fun workoutExcerpt(resources: Resources, session: WorkoutSession, localDate: String): String = resources.getString(R.string.workout_excerpt,
-    resources.getString(session.kind.title), session.durationMinutes, runCatching {
-        LocalDate.parse(localDate).format(DateTimeFormatter.ofPattern(resources.getString(R.string.date_weekday_day_month), resources.locale))
-    }.getOrDefault(localDate))
+    resources.getString(session.kind.title), session.durationMinutes, resources.date(localDate, R.string.date_weekday_day_month))
 
 /** iOS `WorkoutDetailView`: the session, its exercises, Edit, Delete (after the iOS confirmation) and Ask Pip. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -236,7 +234,7 @@ fun WorkoutDetailScreen(
                             .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(resources.locale)), style = body)
                     session.healthSource?.let { Text(stringResource(R.string.health_source, it), style = body) }
                     Text(session.burnLine(resources, number), style = body)
-                    model.coveredBy?.let { WorkoutOverlapWarning(session, day.localDate, it, enabled = !model.deleting) { model.delete(session) } }
+                    model.coveredBy?.let { WorkoutOverlapWarning(session, resources.date(day.localDate), it, enabled = !model.deleting) { model.delete(session) } }
                     EditorSection(stringResource(R.string.workout_exercises), Modifier.padding(top = 8.dp))
                     if (session.exercises.isEmpty()) Text(stringResource(R.string.workout_no_exercises), style = body)
                     session.exercises.forEach { exercise ->
@@ -262,7 +260,7 @@ fun WorkoutDetailScreen(
                         Text(stringResource(R.string.workout_delete), color = MaterialTheme.colorScheme.error)
                     }
                     model.deleteError?.let { ErrorLine(it) }
-                    if (confirming) DeleteConfirmation(session, day.localDate, onDismiss = { confirming = false }) {
+                    if (confirming) DeleteConfirmation(session, resources.date(day.localDate), onDismiss = { confirming = false }) {
                         confirming = false; model.delete(session)
                     }
                 }

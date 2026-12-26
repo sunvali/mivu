@@ -432,7 +432,7 @@ class CoachComposerTest {
         }
         waitForText("From Diary")
         compose.onNodeWithText("Synthetic honey").assertIsDisplayed()
-        assertEquals("About the Synthetic honey from Sat 24 Oct: ", model.draft.value.text)
+        assertEquals("About the Synthetic honey from Sat, Oct 24: ", model.draft.value.text)
         assertEquals(CoachReply(CoachReply.Target.Item(mealID, itemID), "Synthetic honey"), model.draft.value.reply)
         compose.onNodeWithContentDescription("Cancel reply").assertIsDisplayed()
     }
@@ -452,7 +452,7 @@ class CoachComposerTest {
     @Test fun cancelReplyRemovesQuote() {
         launch()
         compose.runOnUiThread { model.startReply(AskPip.Day(UUID.randomUUID(), "2026-10-24").handoff(context.resources).first) }
-        waitForText("Saturday, 24 Oct")
+        waitForText("Saturday, Oct 24")
         compose.onNodeWithContentDescription("Cancel reply").performClick()
         compose.waitUntil(5_000) { model.draft.value.reply == null }
         compose.onNodeWithText("From Diary").assertDoesNotExist()
