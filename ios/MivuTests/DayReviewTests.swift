@@ -224,6 +224,17 @@ private actor SkipReplies {
         #expect(try await exportedTurn(f.store, turnID: turn.id, expectedProfileID: f.id).dayReview?.outcome?.skipped == ["2027-01-12", "2027-01-13"])
     }
 
+    /// A day known to be counted by hand still leaves the card once new food on it is being read.
+    @Test func newFoodOnACountedDayTakesItOffTheCard() async throws {
+        let f = try await fixture(["2027-01-12": .kept(2_100), "2027-01-13": .kcal(999)]); defer { try? FileManager.default.removeItem(at: f.root) }
+        let (turn, _) = try await ask(f, "skip_days", #"{"only_unfinished":false,"from_date":"2027-01-12","to_date":"2027-01-13"}"#, reply: "Done.")
+        try await f.store.undoDaySkip(turnID: turn.id, expectedProfileID: f.id)
+        let counted = try #require(try await f.store.snapshotForExport().days.first { $0.localDate == "2027-01-12" })
+        _ = try await capturedMeal(f.store, text: "Dinner", photos: [], reviewFirst: false, dayID: counted.id, at: now, expectedProfileID: f.id)
+        try await f.store.skipReviewedDays(turnID: turn.id, keep: [], expectedProfileID: f.id)
+        #expect(try await exportedTurn(f.store, turnID: turn.id, expectedProfileID: f.id).dayReview?.outcome?.skipped == ["2027-01-13"])
+    }
+
     /// A card that has not refreshed yet can send the same tap twice.
     @Test func repeatingAFinishedSkipOrUndoIsNotAnError() async throws {
         let f = try await fixture(gap); defer { try? FileManager.default.removeItem(at: f.root) }

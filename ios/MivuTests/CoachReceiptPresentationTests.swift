@@ -201,9 +201,13 @@ import UIKit
             #expect(!removed(target))
             #expect(shown(target).marks == ["No gluten expected"] && shown(target).pills == [.counted(.carb, "3")])
         }
-        var correction = receipt
-        correction.submissionState = .awaitingReview
-        let proposal = CoachReceiptPresentation(receipt: correction, target: meal([rice], review: [half]))
+        let reviewing = meal([rice], review: [half])
+        guard case .meal(let waiting, _) = reviewing else { return }
+        func reviewed(turnID: UUID) -> CoachReceiptPresentation {
+            CoachReceiptPresentation(receipt: CoachCommittedReceipt(operationKey: "correction", turnID: turnID, mealID: receipt.mealID, committedRevision: 1, items: [logged], submissionState: .awaitingReview), target: reviewing)
+        }
+        #expect(reviewed(turnID: UUID()).itemRows[0].checks == [mark], "an accepted review keeps the saved mark while a later one waits")
+        let proposal = reviewed(turnID: waiting.submissions[0].id)
         #expect(proposal.itemRows[0].checks.isEmpty && proposal.itemGroups[0].nutrition == half.nutrition && proposal.itemGroups[0].groups == [], "the correction's own card shows what it proposes")
         rice.groups = nil
         #expect(CoachReceiptPresentation(receipt: receipt, target: meal([rice])).itemGroups[0].groups == nil, "the meal's own grouping, never the receipt's")

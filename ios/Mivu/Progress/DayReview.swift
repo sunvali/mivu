@@ -8,7 +8,8 @@ struct DayReview: Codable, Equatable, Sendable {
         /// Nil without food, or when a food's calories are unknown.
         var kcal: Double? = nil
         /// True when the person had counted the day by hand, or food on it was still being read.
-        var settled: Bool? = nil
+        var counted: Bool? = nil
+        var pending: Bool? = nil
         var id: String { localDate }
     }
     /// What a skip changed, kept so Undo restores exactly that.

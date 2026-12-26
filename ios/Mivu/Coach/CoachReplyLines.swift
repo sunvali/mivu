@@ -48,6 +48,7 @@ enum CoachReplyLines {
 
     /// Inline Markdown for emphasis only; links are dropped so model text cannot add tappable destinations.
     nonisolated static func attributed(_ text: String) -> AttributedString {
+        let text = text.replacing(/[0-9]+½/) { "\u{2066}\($0.output)\u{2069}" } // isolated, or Hebrew shows ½1
         var reply = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
         for run in reply.runs where run.link != nil { reply[run.range].link = nil }
         return reply

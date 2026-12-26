@@ -12,7 +12,7 @@ extension DiaryTransaction {
         var hasUnknownKcal = false
         var isSkipped: Bool { !rows.isEmpty && rows.allSatisfy { $0.completeness == .untracked } }
         var isConfirmed: Bool { rows.contains { $0.completeness == .complete } }
-        var listed: DayReview.Day { .init(localDate: localDate, mealCount: mealCount, kcal: hasUnknownKcal ? nil : countedKcal, settled: isConfirmed || isPending ? true : nil) }
+        var listed: DayReview.Day { .init(localDate: localDate, mealCount: mealCount, kcal: hasUnknownKcal ? nil : countedKcal, counted: isConfirmed ? true : nil, pending: isPending ? true : nil) }
     }
     /// Every date from `from` through `to`, oldest first, whether or not a day exists for it.
     private func loggedDays(from: String, to: String) throws -> [LoggedDay] {
