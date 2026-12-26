@@ -33,6 +33,7 @@ class PipRenderer(assets: AssetManager, mesh: PipMesh, library: PipLiveLibrary) 
     private val bodyArray: Int
     private val emptyArray: Int
     private val bonesBuffer: Int
+    private val side: Side?
     private val bodyUniforms: Uniforms
     private val moteUniforms: Uniforms
     private val vertexCount = mesh.vertexCount
@@ -57,7 +58,10 @@ class PipRenderer(assets: AssetManager, mesh: PipMesh, library: PipLiveLibrary) 
         val version = IntArray(2)
         need(EGL14.eglInitialize(display, version, 0, version, 1), "no display")
         // The multisampled picture and the depth only ever live in the GPU's tile memory on phones, so they cost no RAM.
-        config = choose(depth = 24, samples = 4) ?: choose(depth = 16, samples = 4) ?: throw PipGraphicsException("no multisampled surface")
+        val smooth = choose(depth = 24, samples = 4) ?: choose(depth = 16, samples = 4)
+        // A few phones, and the emulator, cannot smooth a view's own edges: there he is drawn in [side] first and copied over.
+        config = smooth ?: choose(depth = 0, samples = 0) ?: throw PipGraphicsException("no surface")
+        side = if (smooth == null) Side() else null
         context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0)
         need(context != EGL14.EGL_NO_CONTEXT, "no OpenGL ES 3 context")
         offscreen = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, PROBE, EGL14.EGL_HEIGHT, PROBE, EGL14.EGL_NONE), 0)
@@ -146,9 +150,9 @@ class PipRenderer(assets: AssetManager, mesh: PipMesh, library: PipLiveLibrary) 
     }
 
     /** The picture of one frame, bottom row first, for tests. */
-    fun pixels(motion: PipLiveMotion, dark: Boolean): ByteBuffer {
+    fun pixels(motion: PipLiveMotion, dark: Boolean, box: PipFrameBox = motion.stance.frame): ByteBuffer {
         need(EGL14.eglMakeCurrent(display, offscreen, offscreen, context), "surface lost")
-        paint(motion, motion.stance.frame, PROBE, PROBE, dark)
+        paint(motion, box, PROBE, PROBE, dark)
         return ByteBuffer.allocateDirect(PROBE * PROBE * 4).also { glReadPixels(0, 0, PROBE, PROBE, GL_RGBA, GL_UNSIGNED_BYTE, it) }
     }
 
@@ -157,6 +161,7 @@ class PipRenderer(assets: AssetManager, mesh: PipMesh, library: PipLiveLibrary) 
     private fun paint(motion: PipLiveMotion, box: PipFrameBox, width: Int, height: Int, dark: Boolean) {
         val c = motion.controls
         val skeleton = motion.skeleton
+        side?.open(width, height)
         glViewport(0, 0, width, height)
         glDepthMask(true)
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
@@ -205,8 +210,8 @@ class PipRenderer(assets: AssetManager, mesh: PipMesh, library: PipLiveLibrary) 
             drawMotes(count, dark)
         }
         glBindVertexArray(0)
-        val depth = DISCARDED // nothing reads it again, so a tiled GPU need not write it to memory
-        glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, depth, 0)
+        if (side != null) side.copy(width, height)
+        else glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, DISCARDED, 0) // nothing reads the depth again, so a tiled GPU need not write it to memory
     }
 
     private fun drawMotes(count: Int, dark: Boolean) {
@@ -283,6 +288,34 @@ class PipRenderer(assets: AssetManager, mesh: PipMesh, library: PipLiveLibrary) 
         }
     }
 
+    /** A multisampled picture beside the surface. */
+    private class Side {
+        private val ids = IntArray(3) // framebuffer, color, depth
+        private var width = 0
+        private var height = 0
+
+        fun open(width: Int, height: Int) {
+            if (ids[0] == 0) { glGenFramebuffers(1, ids, 0); glGenRenderbuffers(2, ids, 1) }
+            glBindFramebuffer(GL_FRAMEBUFFER, ids[0])
+            if (width == this.width && height == this.height) return
+            this.width = width
+            this.height = height
+            for ((i, format, use) in listOf(Triple(1, GL_RGBA8, GL_COLOR_ATTACHMENT0), Triple(2, GL_DEPTH_COMPONENT24, GL_DEPTH_ATTACHMENT))) {
+                glBindRenderbuffer(GL_RENDERBUFFER, ids[i])
+                glRenderbufferStorageMultisample(GL_RENDERBUFFER, 4, format, width, height)
+                glFramebufferRenderbuffer(GL_FRAMEBUFFER, use, GL_RENDERBUFFER, ids[i])
+            }
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) throw PipGraphicsException("no multisampled picture")
+        }
+
+        fun copy(width: Int, height: Int) {
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0)
+            glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST)
+            glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 2, SIDE_DISCARDED, 0)
+            glBindFramebuffer(GL_FRAMEBUFFER, 0)
+        }
+    }
+
     private class Uniforms(private val program: Int) {
         private val at = HashMap<String, Int>()
         operator fun get(name: String) = at.getOrPut(name) { glGetUniformLocation(program, name) }
@@ -325,6 +358,7 @@ class PipRenderer(assets: AssetManager, mesh: PipMesh, library: PipLiveLibrary) 
         const val PROBE = 512
         const val CARD_INDICES = 6
         val DISCARDED = intArrayOf(GL_DEPTH)
+        val SIDE_DISCARDED = intArrayOf(GL_COLOR_ATTACHMENT0, GL_DEPTH_ATTACHMENT)
 
         /** Turns three rows of four at [o] into their inverse. */
         fun invert(m: FloatArray, o: Int) {

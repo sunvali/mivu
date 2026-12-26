@@ -203,7 +203,7 @@ class PipLiveMotion(private val library: PipLiveLibrary, val skeleton: PipSkelet
     }
 
     private fun emit(kind: Particle.Kind, count: Int) {
-        for (n in 0 until count) particles += Particle(kind, particles.size, if (n % 2 == 0) 1f else -1f)
+        for (n in 0 until count) particles += Particle(kind, particles.size + n, if (n % 2 == 0) 1f else -1f)
     }
 
     /** Small things in the air: rising hearts, a puff under a landing, a sleeper's z. */
