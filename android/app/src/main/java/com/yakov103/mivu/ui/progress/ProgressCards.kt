@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yakov103.mivu.R
@@ -240,15 +239,11 @@ internal fun MoreRow(tag: String, @DrawableRes icon: Int, title: String, value: 
             if (LocalDensity.current.fontScale >= 1.5f) Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge)
                 Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else if (LocalResources.current.locale.language != "en") FlowRow(Modifier.weight(1f).padding(vertical = 8.dp),
+            } else FlowRow(Modifier.weight(1f).padding(vertical = 8.dp),
                 Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-                // Longer languages move the value under the title instead of cutting it.
+                // A long value moves under the title instead of being cut.
                 Text(title, Modifier.padding(end = 12.dp), style = MaterialTheme.typography.bodyLarge)
                 Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
-                Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End)
             }
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }

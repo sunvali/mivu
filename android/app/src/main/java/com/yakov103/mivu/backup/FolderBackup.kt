@@ -112,7 +112,7 @@ class FolderBackup(
                 heads = configuration.heads + listOfNotNull(saved.lineage?.lastOrNull()?.let { address to it }))
             store(profileID, written)
             for (former in written.previous) remove(profileID, former, written.heads[former])
-            store(profileID, written.copy(previous = emptyList(), heads = written.heads.filterKeys { it == address }, problem = null))
+            store(profileID, written.copy(previous = emptyList(), heads = written.heads - written.previous.toSet(), problem = null))
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             fail(profileID, error)
@@ -122,15 +122,27 @@ class FolderBackup(
     }
 
     /**
+     * Stops writing and leaves every file where it is. The heads stay, so choosing the same folder again continues its copy
+     * instead of reading it as a conflict.
+     */
+    suspend fun turnOff(profileID: UUID) = exclusively {
+        store(profileID, Configuration(heads = load(profileID).heads))
+    }
+
+    /**
      * Deletes the profile's copies before its diary is deleted, then forgets its folders. A copy that is not our last write is
      * kept and stops the deletion with [DiaryError.StaleArchive]; a folder that no longer opens cannot be cleaned and does not.
+     * After [turnOff], a copy that is damaged or no longer ours is kept without stopping it: nothing in the app could resolve it any more.
      */
     suspend fun removeProfile(profileID: UUID) = exclusively {
         val configuration = load(profileID)
         try {
             var first: Exception? = null
-            for (address in configuration.previous + listOfNotNull(configuration.folder)) {
-                try { remove(profileID, address, configuration.heads[address]) } catch (error: Exception) { first = first ?: error }
+            val inUse = configuration.previous + listOfNotNull(configuration.folder)
+            for (address in inUse + (configuration.heads.keys - inUse.toSet())) {
+                try { remove(profileID, address, configuration.heads[address]) } catch (error: Exception) {
+                    if (address in inUse || error !is DiaryError) first = first ?: error
+                }
             }
             first?.let { throw it }
             metadata(profileID).delete()

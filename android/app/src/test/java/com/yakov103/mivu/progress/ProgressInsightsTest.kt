@@ -242,6 +242,13 @@ class ProgressInsightsTest {
         assertEquals("2 of 3 days near your target", ProgressSnapshot(progress, ProgressRange.Week, "UTC", "2026-10-23").shortEvidence(TestResources.english))
     }
 
+    @Test fun aFirstDayWithAGoalIsNotAskedToSetOne() {
+        fun line(target: Double?) = ProgressSnapshot(progress(listOf(day("2026-10-23", 900.0, target = target).copy(status = DayStatus.Open)), emptyList(),
+            weekly.copy(endLocalDate = "2026-10-23")), ProgressRange.Week, "UTC", "2026-10-23").shortEvidence(TestResources.english)
+        assertEquals("Log a full day to see how close you land", line(2100.0))
+        assertEquals("Set a calorie goal to see how close you land", line(null))
+    }
+
     @Test fun macroLinesReadInPlainWords() {
         assertEquals("215 g a day · 75 g over goal", ProgressInsights.plainMacro(TestResources.english, 215.0, 140.0))
         assertEquals("100 g a day · 40 g under goal", ProgressInsights.plainMacro(TestResources.english, 100.0, 140.0))

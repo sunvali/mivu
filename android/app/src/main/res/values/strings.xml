@@ -111,7 +111,8 @@
     <!-- Date patterns (java.time letters): each language orders its own. -->
     <string name="date_month_day">MMM d</string>
     <string name="date_month_day_year">MMM d, yyyy</string>
-    <string name="date_weekday_day_month">EEE d MMM</string>
+    <string name="date_weekday_day_month">EEE, MMM d</string>
+    <string name="date_weekday_month_day_year">EEE, MMM d, yyyy</string>
     <string name="date_month_year">MMMM yyyy</string>
 
     <string name="shortcut_snap_it">Snap It</string>
@@ -473,7 +474,9 @@
     <string name="backup_none">No backup folder selected</string>
     <string name="backup_retry">Retry backup</string>
     <string name="backup_choose">Choose private backup folder</string>
+    <string name="backup_turn_off">Turn off folder backup</string>
     <string name="backup_note">Choose a private folder in Files. Folder acknowledgement does not confirm remote upload.</string>
+    <string name="backup_turn_off_note">Turning backup off keeps the copy already in the folder. To turn it on again, choose a folder.</string>
     <string name="backup_problem">Backup pending. Check that the folder is available, then retry. Your local diary is saved.</string>
     <string name="backup_conflict">Backup copies conflict. Your local diary and existing backup are preserved. Export a copy and resolve the folder copy in Files before retrying.</string>
     <string name="backup_choose_failed">Could not choose this backup folder. Your local diary is preserved.</string>
@@ -654,8 +657,8 @@
     <!-- TalkBack: a day in the week strip; %1$s is its date. -->
     <string name="diary_day_nothing_logged">%1$s, nothing logged</string>
     <!-- Date patterns (java.time letters): the spoken day in the week strip, the day\'s card title, a waking day. -->
-    <string name="diary_date_spoken">EEEE d MMMM</string>
-    <string name="diary_date_title">EEEE, d MMMM</string>
+    <string name="diary_date_spoken">EEEE, MMMM d</string>
+    <string name="diary_date_title">EEEE, MMMM d</string>
     <string name="diary_date_waking">EEE, MMM d</string>
     <!-- A day still being logged. -->
     <string name="diary_status_open">Open</string>
@@ -786,7 +789,7 @@
     <string name="coach_cancel_reply">Cancel reply</string>
     <string name="coach_shows_original">Shows the original</string>
     <!-- Date pattern (java.time letters) for a quoted diary day. -->
-    <string name="coach_date_weekday_full">EEEE, d MMM</string>
+    <string name="coach_date_weekday_full">EEEE, MMM d</string>
     <!-- What Ask Pip writes into the message box; the trailing space, kept by the quotes, waits for the person's words. -->
     <string name="coach_for_day_fill">"For %1$s: "</string>
     <string name="coach_about_food_fill">"About the %1$s: "</string>
@@ -1049,7 +1052,7 @@
     <!-- Button: confirm the proposed estimate. -->
     <string name="meal_mark_reviewed">Mark reviewed</string>
     <!-- java.time pattern for the day a meal was moved to. -->
-    <string name="meal_date_moved">EEEE, d MMM</string>
+    <string name="meal_date_moved">EEEE, MMM d</string>
     <!-- %1$s is a sentence saying why. -->
     <string name="meal_load_error">Could not load this meal. %1$s</string>
     <!-- %1$s is a sentence saying why. -->
@@ -1280,6 +1283,7 @@
         <item quantity="other">%1$d of %2$d days near your target</item>
     </plurals>
     <string name="progress_set_calorie_goal">Set a calorie goal to see how close you land</string>
+    <string name="progress_first_day_with_goal">Log a full day to see how close you land</string>
     <string name="progress_log_to_begin">Log a meal or weigh in to begin</string>
 
     <!-- Date patterns (java.time letters): day of the month, one-letter weekday, short month. -->

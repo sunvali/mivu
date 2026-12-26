@@ -2,6 +2,7 @@ package com.yakov103.mivu.coach
 
 import android.content.res.Resources
 import androidx.annotation.StringRes
+import com.yakov103.mivu.date
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.DayCompleteness
 import com.yakov103.mivu.diary.DayReview
@@ -62,8 +63,8 @@ object CoachReplyLines {
             return resources.getQuantityString(R.plurals.coach_line_period, tracked, period.dayCount, number(average, 10.0), tracked)
         }
         val daily = progress.daily
-        val label = if (daily.localDate == today) resources.getString(R.string.today_title) else daily.localDate
-        val eaten = daily.foodTotals?.kcal?.takeIf { it > 0 } ?: return resources.getString(R.string.coach_line_no_food, daily.localDate)
+        val label = if (daily.localDate == today) resources.getString(R.string.today_title) else resources.date(daily.localDate)
+        val eaten = daily.foodTotals?.kcal?.takeIf { it > 0 } ?: return resources.getString(R.string.coach_line_no_food, resources.date(daily.localDate))
         // Each clause wraps the line so far, so a translation can reorder it.
         var line = daily.goal?.targets?.kcal?.let { resources.getString(R.string.coach_line_eaten_goal, label, number(eaten), number(it)) }
             ?: resources.getString(R.string.coach_line_eaten, label, number(eaten))

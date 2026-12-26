@@ -101,7 +101,8 @@
     <string name="signed_figure">%1$s</string>
     <string name="date_month_day">d MMM</string>
     <string name="date_month_day_year">d MMM yyyy</string>
-    <string name="date_weekday_day_month">EEE d MMM</string>
+    <string name="date_weekday_day_month">EEE, d MMM</string>
+    <string name="date_weekday_month_day_year">EEE, d MMM yyyy</string>
     <string name="date_month_year">MMMM \'de\' yyyy</string>
     <string name="shortcut_snap_it">Snap It</string>
     <string name="shortcut_snap_it_long">Fotografía una comida y regístrala en Mivu.</string>
@@ -420,7 +421,9 @@
     <string name="backup_none">No hay carpeta de respaldo seleccionada</string>
     <string name="backup_retry">Reintentar respaldo</string>
     <string name="backup_choose">Elegir carpeta de respaldo privada</string>
+    <string name="backup_turn_off">Desactivar el respaldo en carpeta</string>
     <string name="backup_note">Elige una carpeta privada de Archivos. Que la carpeta confirme el guardado no significa que se haya subido a internet.</string>
+    <string name="backup_turn_off_note">Al desactivar el respaldo, la copia que ya está en la carpeta se conserva. Para volver a activarlo, elige una carpeta.</string>
     <string name="backup_problem">Respaldo pendiente. Verifica que la carpeta esté disponible y vuelve a intentarlo. Tu diario local está guardado.</string>
     <string name="backup_conflict">La copia de respaldo y tu diario no coinciden. Se conservan los dos. Exporta una copia y arregla la copia de la carpeta en Archivos antes de reintentar.</string>
     <string name="backup_choose_failed">No se pudo elegir esta carpeta de respaldo. Tu diario local se conservó.</string>
@@ -569,9 +572,9 @@
         <item quantity="other">%1$s, %2$s, %3$d comidas</item>
     </plurals>
     <string name="diary_day_nothing_logged">%1$s, nada registrado</string>
-    <string name="diary_date_spoken">EEEE d \'de\' MMMM</string>
+    <string name="diary_date_spoken">EEEE, d \'de\' MMMM</string>
     <string name="diary_date_title">EEEE, d \'de\' MMMM</string>
-    <string name="diary_date_waking">EEE d MMM</string>
+    <string name="diary_date_waking">EEE, d MMM</string>
     <string name="diary_status_open">Abierto</string>
     <string name="diary_status_closed">Cerrado</string>
     <string name="diary_status_skipped">Omitido</string>
@@ -1080,6 +1083,7 @@
         <item quantity="other">%1$d de %2$d días cerca de tu meta</item>
     </plurals>
     <string name="progress_set_calorie_goal">Define un objetivo de calorías para ver cuánto te acercas</string>
+    <string name="progress_first_day_with_goal">Registra un día completo para ver cuánto te acercas</string>
     <string name="progress_log_to_begin">Registra una comida o pésate para empezar</string>
     <string name="progress_date_week_start">d</string>
     <string name="progress_date_day">d MMM</string>

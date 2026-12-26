@@ -56,9 +56,9 @@ sealed interface AskPip {
     data class Day(val dayID: UUID?, val localDate: String) : AskPip
     data class Meal(val mealID: UUID, val title: String) : AskPip
     data class Food(val mealID: UUID, val itemID: UUID, val name: String, val dayLocalDate: String?) : AskPip
-    /** A workout, quoted as iOS `workoutPrompt` ("Strength · 45 min · Fri 23 Oct"). */
+    /** A workout, quoted as iOS `workoutPrompt` ("Strength · 45 min · Fri, Oct 23"). */
     data class Workout(val workoutID: UUID, val excerpt: String) : AskPip
-    /** A weigh-in, quoted as iOS `weightPrompt` ("Weight · 72.5 kg · Fri 23 Oct"). */
+    /** A weigh-in, quoted as iOS `weightPrompt` ("Weight · 72.5 kg · Fri, Oct 23"). */
     data class Weight(val weightID: UUID, val excerpt: String) : AskPip
 
     /** The quote (null for a date without a day) and the unsent message the composer starts with. */

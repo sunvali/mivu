@@ -1,5 +1,6 @@
 package com.yakov103.mivu.ui.today
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +40,10 @@ import kotlin.math.sin
  */
 @Composable
 fun isLargeText(): Boolean = LocalDensity.current.fontScale >= 1.3f
+
+/** A phone held sideways: wide but too short to stack bars under the content, so they stand beside it. */
+@Composable
+fun isSideways(): Boolean = LocalConfiguration.current.run { screenHeightDp < 480 && screenWidthDp >= 600 }
 
 /** Tabular figures, as iOS `.monospacedDigit()`. */
 fun TextStyle.tabular() = copy(fontFeatureSettings = "tnum")

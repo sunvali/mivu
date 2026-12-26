@@ -102,6 +102,7 @@
     <string name="date_month_day">d בMMM</string>
     <string name="date_month_day_year">d בMMM yyyy</string>
     <string name="date_weekday_day_month">EEE, d בMMM</string>
+    <string name="date_weekday_month_day_year">EEE, d בMMM yyyy</string>
     <string name="date_month_year">MMMM yyyy</string>
     <string name="shortcut_snap_it">Snap It</string>
     <string name="shortcut_snap_it_long">צילום ורישום ארוחה ב-Mivu.</string>
@@ -420,7 +421,9 @@
     <string name="backup_none">לא נבחרה תיקיית גיבוי</string>
     <string name="backup_retry">לנסות שוב את הגיבוי</string>
     <string name="backup_choose">בחירת תיקיית גיבוי פרטית</string>
+    <string name="backup_turn_off">כיבוי הגיבוי לתיקייה</string>
     <string name="backup_note">צריך לבחור תיקייה פרטית באפליקציית קבצים. אישור כתיבה לתיקייה לא מאשר העלאה מרחוק.</string>
+    <string name="backup_turn_off_note">כיבוי הגיבוי משאיר את העותק שכבר נמצא בתיקייה. כדי להפעיל אותו שוב צריך לבחור תיקייה.</string>
     <string name="backup_problem">הגיבוי ממתין. צריך לוודא שהתיקייה זמינה ולנסות שוב. היומן המקומי שמור.</string>
     <string name="backup_conflict">יש התנגשות בין עותקי הגיבוי. היומן המקומי והגיבוי הקיים נשמרו. כדאי לייצא עותק ולפתור את ההתנגשות בתיקייה באפליקציית קבצים, ורק אז לנסות שוב.</string>
     <string name="backup_choose_failed">לא הצלחנו לבחור את תיקיית הגיבוי הזאת. היומן המקומי נשמר.</string>
@@ -1080,6 +1083,7 @@
         <item quantity="other">%1$d מתוך %2$d ימים קרובים ליעד</item>
     </plurals>
     <string name="progress_set_calorie_goal">כדאי להגדיר יעד קלוריות כדי לראות עד כמה קרובים אליו</string>
+    <string name="progress_first_day_with_goal">כדי לראות עד כמה קרובים ליעד צריך לרשום יום מלא</string>
     <string name="progress_log_to_begin">כדי להתחיל, אפשר לרשום ארוחה או משקל</string>
     <string name="progress_date_week_start">d</string>
     <string name="progress_date_day">d בMMM</string>

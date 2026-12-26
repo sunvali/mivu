@@ -201,6 +201,17 @@ class HealthWorkoutSyncTest {
         assertTrue(workouts.isEmpty())
     }
 
+    /** The app can stop after the diary is gone and before the switch is off. */
+    @Test fun aDeleteCutShortDoesNotReconnectTheRestoredDiary() = runBlocking {
+        assertTrue(sync.connect(profileID, addToBudget = false))
+        val diary = File(context.filesDir, "profiles")
+        val aside = File(context.cacheDir, "profiles-aside").apply { deleteRecursively() }
+        assertTrue(diary.renameTo(aside))
+        assertEquals("started without the diary", emptySet<String>(), HealthWorkoutSync(repository, reader).connected.value)
+        assertTrue(aside.renameTo(diary))
+        assertEquals("started again after it was restored", emptySet<String>(), HealthWorkoutSync(repository, reader).connected.value)
+    }
+
     @Test fun accessTakenBackTurnsItOffAndKeepsWorkouts() = runBlocking {
         reader.workouts = listOf(run("2027-01-15T05:00:00Z"))
         sync.connect(profileID, addToBudget = false)

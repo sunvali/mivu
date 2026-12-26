@@ -49,8 +49,10 @@ import com.yakov103.mivu.ui.today.tabular
 @Composable
 internal fun ScaleMealSheet(currentKcal: Double, saving: Boolean, snackbar: SnackbarHostState, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
     val locale = LocalResources.current.locale
-    var target by rememberSaveable { mutableStateOf(currentKcal.fixed(0, locale).filter { it.isDigit() }) }
-    val value = ManualNutritionDraft.number(target)?.takeIf { it.isFinite() && it / currentKcal in 0.1..3.0 }
+    val shown = currentKcal.fixed(0, locale).filter { it.isDigit() }
+    var target by rememberSaveable { mutableStateOf(shown) }
+    // The field shows a rounded total; left as it is, it means the exact one.
+    val value = if (target == shown) currentKcal else ManualNutritionDraft.number(target)?.takeIf { it.isFinite() && it / currentKcal in 0.1..3.0 }
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         SheetColumn {
             SheetTitle(stringResource(R.string.meal_adjust_total))
@@ -68,7 +70,7 @@ internal fun ScaleMealSheet(currentKcal: Double, saving: Boolean, snackbar: Snac
             if (value != null) Text(stringResource(R.string.meal_scale_ratio, (value / currentKcal).fixed(2, locale)), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             SheetActions(onDismiss) {
-                Button({ value?.let(onSave) }, Modifier.heightIn(min = 48.dp).testTag("saveMealTotal"), enabled = value != null && !saving) { Text(stringResource(R.string.save)) }
+                Button({ if (value == currentKcal) onDismiss() else value?.let(onSave) }, Modifier.heightIn(min = 48.dp).testTag("saveMealTotal"), enabled = value != null && !saving) { Text(stringResource(R.string.save)) }
             }
             SnackbarHost(snackbar)
         }

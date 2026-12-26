@@ -164,4 +164,64 @@ class FolderBackupTest {
         assertNotNull(status().savedAt)
         assertEquals(81.0, copy("a").weights.single().value, 0.0)
     }
+
+    @Test fun turnedOffItWritesNothingAndKeepsTheCopy() = runBlocking {
+        select("a"); save()
+        backup.turnOff(id)
+        assertEquals(FolderBackupStatus(), status())
+        log(81.0); save(); save(force = true)
+        assertEquals("the copy stays as it was", 80.0, copy("a").weights.single().value, 0.0)
+        backup = make() // the app was restarted
+        assertEquals(FolderBackupStatus(), status())
+        select("a"); save()
+        assertEquals("turned on again in the same folder, it carries on", FolderBackupStatus(true, 1_000), status())
+        assertEquals(81.0, copy("a").weights.single().value, 0.0)
+    }
+
+    /** The question before deleting a diary promises that its copy goes too. */
+    @Test fun deletingTheDiaryAfterTurningOffStillRemovesOurCopy() = runBlocking {
+        select("a"); save()
+        backup.turnOff(id)
+        backup.removeProfile(id)
+        assertFalse(file("a").exists())
+    }
+
+    @Test fun afterTurningOffACopyThatIsNoLongerOursNeverStopsADelete() = runBlocking {
+        select("a"); save()
+        backup.turnOff(id)
+        val theirs = copy("a").let { it.copy(lineage = it.lineage.orEmpty() + UUID.randomUUID()) }
+        put("a", theirs)
+        backup.removeProfile(id)
+        assertTrue(file("a").exists())
+    }
+
+    @Test fun deletingTheDiaryAlsoRemovesTheCopyFromBeforeBackupWasTurnedOff() = runBlocking {
+        select("a"); save()
+        backup.turnOff(id)
+        select("b"); save()
+        assertTrue("the turned-off copy stays until then", file("a").exists())
+        backup.removeProfile(id)
+        assertFalse(file("a").exists())
+        assertFalse(file("b").exists())
+    }
+
+    @Test fun afterTurningOffADamagedCopyNeverStopsADelete() = runBlocking {
+        select("a"); save()
+        backup.turnOff(id)
+        file("a").writeText("damaged")
+        backup.removeProfile(id)
+        assertTrue(file("a").exists())
+    }
+
+    @Test fun turnedOffInTheMiddleOfAMoveItKeepsBothFolders() = runBlocking {
+        select("a"); save()
+        folders.getValue("b").broken = true
+        select("b"); save()
+        backup.turnOff(id)
+        folders.getValue("b").broken = false
+        file("b").parentFile!!.listFiles()!!.forEach { it.delete() }
+        save()
+        assertTrue(file("a").exists())
+        assertFalse(file("b").exists())
+    }
 }

@@ -1,5 +1,18 @@
 package com.yakov103.mivu.ui.progress
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.Box
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
@@ -117,6 +130,8 @@ class ProgressScreenTest {
         return id
     }
 
+    private fun shown(date: LocalDate) = date.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US))
+
     private fun launchApp() {
         val app = DiaryRepository(context).also { repository = it }
         compose.setContent { MivuTheme { MivuApp(app) } }
@@ -184,7 +199,7 @@ class ProgressScreenTest {
         assertFalse(summary.contains("${label(missing)}:"))
         openDetail("progressCalories", "Calories")
         waitForTag("nutritionChartSummary")
-        val row = missing.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.US))
+        val row = missing.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US))
         scrollTo(hasText(row))
         waitFor(hasTestTag("progressDayRow") and hasText(row, substring = true) and hasText("No log", substring = true))
     }
@@ -222,13 +237,35 @@ class ProgressScreenTest {
         repo.database(id).close()
     }
 
+    @Test fun aDiaryWithoutWorkoutsShowsNoBareHeading() {
+        TodayFixture.diary(context)
+        launchApp()
+        scrollTo(hasTestTag("openWorkouts"))
+        compose.onNodeWithTag("openWorkouts").performClick()
+        waitForText("No workouts recorded yet.")
+        compose.onAllNodes(hasText("Workouts") and isHeading()).assertCountEquals(1) // the title bar
+    }
+
+    @Test fun aLongValueMovesUnderItsTitleInsteadOfBeingCut() {
+        var layout = emptyList<TextLayoutResult>()
+        compose.setContent { MivuTheme { Box(Modifier.requiredWidth(320.dp)) {
+            MoreRow("row", com.yakov103.mivu.R.drawable.ic_restaurant, "Top foods", "Synthetic oats with berries and honey") {}
+        } } }
+        compose.onNodeWithText("Synthetic oats with berries and honey", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { get -> mutableListOf<TextLayoutResult>().also { get(it) }.let { layout = it } }
+        assertFalse(layout.single().run { hasVisualOverflow || isLineEllipsized(0) })
+    }
+
     @Test fun goalsRowOpensTheGoalEditor() {
         seed()
         launchApp()
         scrollTo(hasTestTag("progressGoals"))
         compose.onNodeWithTag("progressGoals").performClick()
         waitFor(hasText("Goals") and isHeading())
-        waitForTag("saveGoals")
+        waitFor(hasTestTag("goalKcal") and isEnabled())
+        compose.onNodeWithTag("saveGoals").assertIsNotEnabled() // nothing changed yet
+        compose.onNodeWithTag("goalKcal").performTextReplacement("2200")
+        compose.onNodeWithTag("saveGoals").assertIsEnabled()
     }
 
     @Test fun weightLedgerPagesAndEdits() {
@@ -240,11 +277,11 @@ class ProgressScreenTest {
         scrollTo(hasText("Older measurements"))
         compose.onNode(hasText("Older measurements") and hasClickAction()).performClick()
         // The oldest weigh-in (89 days back) is only on the second page.
-        val oldest = today.minusDays(89).toString()
+        val oldest = shown(today.minusDays(89))
         waitFor(hasText(oldest))
         scrollTo(hasText("Latest measurements"))
         compose.onNode(hasText("Latest measurements") and hasClickAction()).performClick()
-        waitFor(hasText(today.minusDays(1).toString()))
+        waitFor(hasText(shown(today.minusDays(1))))
         scrollTo(hasTestTag("editWeight"))
         compose.onAllNodesWithTag("editWeight").onFirst().performClick()
         waitFor(hasText("Edit weight") and isHeading())

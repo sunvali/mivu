@@ -1,5 +1,7 @@
 package com.yakov103.mivu.ui.coach
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import com.yakov103.mivu.ui.today.isSideways
 import androidx.compose.ui.res.stringResource
 import com.yakov103.mivu.connection.ConnectionState
 import com.yakov103.mivu.diary.CoachDestination
@@ -195,9 +197,11 @@ fun CoachScreen(
     // The composer floats over the timeline's foot, so the chat scrolls behind its faded band (iOS #46).
     var composerHeight by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
+    // Sideways the composer stands beside the timeline instead, each with half the width.
+    val sideways = isSideways()
     val weightFill = stringResource(R.string.prompt_weight_fill)
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
+        Box((if (sideways) Modifier.fillMaxWidth(0.5f).fillMaxHeight().imePadding() else Modifier.fillMaxSize()).semantics { isTraversalGroup = true }) {
             LazyColumn(
                 Modifier.fillMaxSize().testTag("coachTimeline").semantics { traversalIndex = 0f },
                 state = listState, reverseLayout = true, contentPadding = PaddingValues(top = 8.dp, bottom = composerHeight + 8.dp),
@@ -231,7 +235,8 @@ fun CoachScreen(
         CoachComposer(model, focusRequester,
             onOpenCamera = onOpenCamera, hasCamera = hasCamera,
             // Measured outside imePadding, so the reported height includes the keyboard.
-            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { composerHeight = with(density) { it.height.toDp() } }.imePadding(),
+            modifier = (if (sideways) Modifier.align(Alignment.BottomEnd).fillMaxWidth(0.5f)
+                else Modifier.align(Alignment.BottomCenter)).onSizeChanged { composerHeight = if (sideways) 0.dp else with(density) { it.height.toDp() } }.imePadding(),
             connection = connection, onAgree = onAgree, onConnect = onConnect, onSeeToday = onSeeToday, onReportProblem = onReportProblem,
             notice = today?.notice, onOfferTapped = { checkIn?.markPipOfferTapped() },
             onUndoModel = onUndoModel, onDismissModelNotice = onDismissModelNotice, tip = tip,

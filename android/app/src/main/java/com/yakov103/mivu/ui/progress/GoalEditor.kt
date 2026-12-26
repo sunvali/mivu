@@ -1,7 +1,6 @@
 package com.yakov103.mivu.ui.progress
 
 import android.content.res.Resources
-import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +50,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.yakov103.mivu.date
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.FoodGroup
 import com.yakov103.mivu.diary.GoalRecord
@@ -64,7 +64,6 @@ import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 
 /** iOS `GoalEditorView` as an M3 full-screen dialog: the effective date, the daily targets, a weight goal and exercise credit. */
 @Composable
@@ -75,7 +74,7 @@ fun GoalEditorScreen(model: GoalEditorViewModel, onClose: () -> Unit, onSendPlan
     val editable = model.goalLoaded && !model.saving
     CaptureDialog(
         title = stringResource(R.string.goals), closeTag = "cancelGoals", saveTag = "saveGoals",
-        canSave = values.valid && model.goalLoaded && !model.loading, saving = model.saving, dirty = model.dirty,
+        canSave = values.valid && model.goalLoaded && !model.loading && model.dirty, saving = model.saving, dirty = model.dirty,
         discardTitle = stringResource(R.string.goal_discard), discardMessage = null,
         onClose = onClose, onSave = { model.save() }, textSave = true,
     ) {
@@ -192,10 +191,7 @@ private fun FieldPair(first: @Composable (Modifier) -> Unit, second: @Composable
 /** A read-only field that opens the date picker; spoken as one button with its date. */
 @Composable
 private fun EffectiveDate(localDate: String, enabled: Boolean, onPick: () -> Unit) {
-    val locale = LocalResources.current.locale
-    val text = runCatching {
-        LocalDate.parse(localDate).format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "yMMMd"), locale))
-    }.getOrDefault(localDate)
+    val text = LocalResources.current.date(localDate)
     val spoken = stringResource(R.string.goal_starting_on_spoken, text)
     val choose = stringResource(R.string.choose_date)
     Box(Modifier.fillMaxWidth()) {
@@ -227,7 +223,7 @@ private fun History(model: GoalEditorViewModel) {
             page.values.sortedByDescending { it.effectiveLocalDate }.forEach { goal ->
                 val selected = goal.effectiveLocalDate == model.values.localDate
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.goal_effective, goal.effectiveLocalDate)) },
+                    headlineContent = { Text(stringResource(R.string.goal_effective, LocalResources.current.date(goal.effectiveLocalDate))) },
                     supportingContent = { Text(goalHistorySummary(LocalResources.current, goal)) },
                     trailingContent = if (selected) ({ Icon(painterResource(R.drawable.ic_check), contentDescription = stringResource(R.string.goal_selected)) }) else null,
                     modifier = Modifier.heightIn(min = 48.dp).testTag("goalPeriod").semantics { this.selected = selected }

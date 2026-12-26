@@ -29,6 +29,11 @@ class HealthWorkoutSync(private val repository: DiaryRepository, val reader: Hea
     /** The IDs of the diaries that read Health Connect. */
     val connected: StateFlow<Set<String>> = _connected
 
+    init {
+        // A deleted diary never comes back connected, even when the app stopped before [disconnect].
+        _connected.value.map(UUID::fromString).filterNot(repository::hasDiary).forEach(::disconnect)
+    }
+
     /** Call once access is granted. [addToBudget] turns on exercise credit from today. False when the diary could not be written. */
     suspend fun connect(profileID: UUID, addToBudget: Boolean): Boolean {
         try {

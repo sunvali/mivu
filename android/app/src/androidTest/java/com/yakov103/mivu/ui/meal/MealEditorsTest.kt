@@ -164,6 +164,18 @@ class MealEditorsTest {
         assertEquals(200.0, meal(meal.id).items.sumOf { it.nutrition.kcal!! }, 0.5)
     }
 
+    @Test fun savingAnUnchangedTotalLeavesTheMealAlone() {
+        val before = savedMeal(food("Greek yogurt", 30.5, 100.0))
+        open(before.id)
+        waitFor(hasTestTag("adjustMealTotal"))
+        compose.onNodeWithTag("adjustMealTotal").performClick()
+        waitFor(hasTestTag("mealTargetKcal"))
+        compose.onNodeWithText("1.00× of the current portions").assertIsDisplayed()
+        compose.onNodeWithTag("saveMealTotal").performClick()
+        waitGone(hasTestTag("mealTargetKcal"))
+        assertEquals(before.revision to 30.5, meal(before.id).run { revision to items.single().nutrition.kcal })
+    }
+
     @Test fun scaleToTargetUpdatesFoods() {
         val meal = savedMeal(food("Greek yogurt", 300.0, 200.0), food("Blueberries", 100.0, 80.0))
         open(meal.id)
@@ -199,7 +211,7 @@ class MealEditorsTest {
         compose.onNodeWithTag("moveDay:${yesterday.localDate}").performClick()
         compose.onNodeWithTag("confirmMoveMeal").performClick()
         waitFor(hasTestTag("movedMealDayReceipt"))
-        val label = today.minusDays(1).format(DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.getDefault()))
+        val label = today.minusDays(1).format(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.getDefault()))
         compose.onNodeWithText("Moved to $label").assertIsDisplayed()
         assertEquals(yesterday.id, meal(meal.id).dayID)
         val week = db().diaryWeek(today.minusDays(1).toString(), today.toString())

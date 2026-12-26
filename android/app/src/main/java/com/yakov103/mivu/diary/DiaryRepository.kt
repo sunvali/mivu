@@ -151,6 +151,7 @@ class DiaryRepository(
             temporary.deleteRecursively()
         }
         synchronized(databases) { deleted -= id }
+        preferences.edit(commit = true) { putString(copyName(id), UUID.randomUUID().toString()) }
         database(id).head() // owner and schema check, as `open` does before selecting
         return id
     }
@@ -193,6 +194,14 @@ class DiaryRepository(
     }
 
     private val setupOffered = AtomicBoolean(false)
+
+    /**
+     * Names this copy of [profileID]'s diary. A deleted diary restored later has the same profile ID but another copy key, so
+     * screen state kept by it never shows what was deleted.
+     */
+    fun copyKey(profileID: UUID): String = preferences.getString(copyName(profileID), null) ?: profileID.toString()
+
+    private fun copyName(id: UUID) = "copy-$id"
 
     private fun setupKey(id: UUID) = "setupPending-$id"
 

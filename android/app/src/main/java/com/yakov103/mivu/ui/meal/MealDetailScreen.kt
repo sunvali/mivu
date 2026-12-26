@@ -90,6 +90,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.annotation.StringRes
+import com.yakov103.mivu.date
 import com.yakov103.mivu.R
 import com.yakov103.mivu.analysis.OnDeviceInference
 import com.yakov103.mivu.connection.AccountState
@@ -252,7 +254,7 @@ fun MealDetailScreen(
                 actions = {
                     if (meal != null) MealActions(meal, collapsed, busy, onAddNote = addNote,
                         onMove = { moveFrom = listOf(meal.revision.toString(), meal.dayID.toString()) }, onRetry = onRetryAnalysis) {
-                        deletion = Deletion.Meal(meal.revision, mealTitle(resources, meal, spoken = true), state.day?.localDate.orEmpty())
+                        deletion = Deletion.Meal(meal.revision, mealTitle(resources, meal, spoken = true), resources.date(state.day?.localDate.orEmpty()))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor, scrolledContainerColor = barColor),
@@ -299,7 +301,7 @@ fun MealDetailScreen(
                     FoodsCard(meal, plan, busy, onEdit = { viewModel.edit(it, meal.revision, null) }, onAskPip = { onAskPip(askFood(meal, it, state.day)) }, onCheck = { checking = it.id.toString() }, onDelete = {
                         // A meal's only food deletes the meal, as the food editor does.
                         deletion = if (meal.items.size > 1) Deletion.Food(it, meal.revision)
-                        else Deletion.Meal(meal.revision, mealTitle(resources, meal, spoken = true), state.day?.localDate.orEmpty())
+                        else Deletion.Meal(meal.revision, mealTitle(resources, meal, spoken = true), resources.date(state.day?.localDate.orEmpty()))
                     })
                 }
                 item(key = "add") {
@@ -439,11 +441,11 @@ private fun Summary(meal: DiaryMeal, day: TrackingDay?, plan: TrackingPlan?, sam
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(mealTitle(resources, meal), Modifier.semantics { heading(); contentDescription = mealTitle(resources, meal, spoken = true) }, style = MaterialTheme.typography.headlineSmall.directedBy(mealTitle(resources, meal)), fontWeight = FontWeight.Bold)
             if (meal.timePrecision == MealTimePrecision.dateOnly) {
-                Text(day?.localDate?.let { LocalDate.parse(it).format(pattern("EEEdMMMy", resources.locale)) } ?: stringResource(R.string.meal_historical),
+                Text(day?.localDate?.let { resources.date(it, R.string.date_weekday_month_day_year) } ?: stringResource(R.string.meal_historical),
                     style = MaterialTheme.typography.bodyMedium, color = secondary)
                 Text(stringResource(R.string.time_unspecified), style = MaterialTheme.typography.bodyMedium, color = secondary)
             } else {
-                val date = meal.eatenAt.atZone(zoneOrNull(meal.timeZoneID ?: LocalDeviceZone.current) ?: ZoneId.systemDefault()).format(pattern("dMMM", resources.locale))
+                val date = meal.eatenAt.atZone(zoneOrNull(meal.timeZoneID ?: LocalDeviceZone.current) ?: ZoneId.systemDefault()).format(catalogDate(resources, R.string.date_month_day))
                 val clock = mealTime(context, meal, LocalDeviceZone.current)
                 Text("$date, ${clock.text}", Modifier.semantics { contentDescription = "$date, ${clock.spoken}" }, style = MaterialTheme.typography.bodyMedium, color = secondary)
             }
@@ -494,7 +496,7 @@ private fun Summary(meal: DiaryMeal, day: TrackingDay?, plan: TrackingPlan?, sam
     }
 }
 
-private fun pattern(skeleton: String, locale: Locale) = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+private fun catalogDate(resources: Resources, @StringRes pattern: Int) = DateTimeFormatter.ofPattern(resources.getString(pattern), resources.locale)
 
 @Composable
 private fun SectionHeader(text: String) {
@@ -690,8 +692,10 @@ private fun RecordHistory(meal: DiaryMeal, day: TrackingDay?, modifier: Modifier
                 Column(Modifier.testTag("recordHistoryDetails").fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val resources = LocalResources.current
                     val zone = (meal.timeZoneID ?: day?.timeZoneID)?.let(::zoneOrNull) ?: ZoneId.systemDefault()
-                    val skeleton = if (DateFormat.is24HourFormat(LocalContext.current)) "dMMMyHHmm" else "dMMMyhmm"
-                    Fact(stringResource(R.string.meal_history_captured), meal.capturedAt.atZone(zone).format(pattern(skeleton, resources.locale)))
+                    val time = DateFormat.getBestDateTimePattern(resources.locale, if (DateFormat.is24HourFormat(LocalContext.current)) "HHmm" else "hmm")
+                    val captured = meal.capturedAt.atZone(zone)
+                    Fact(stringResource(R.string.meal_history_captured), captured.format(catalogDate(resources, R.string.date_month_day_year)) + ", " +
+                        captured.format(DateTimeFormatter.ofPattern(time, resources.locale)))
                     Fact(stringResource(R.string.meal_history_revision), meal.revision.toDouble().amount(resources.locale))
                     Text(stringResource(R.string.meal_history_note), style = MaterialTheme.typography.bodyMedium, color = secondary)
                     if (meal.submissions.isEmpty()) Text(stringResource(R.string.meal_history_none), color = secondary)

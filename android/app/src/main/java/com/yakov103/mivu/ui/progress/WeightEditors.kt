@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.yakov103.mivu.date
 import com.yakov103.mivu.R
 import com.yakov103.mivu.diary.shownUnit
 import com.yakov103.mivu.ui.CaptureDialog
@@ -42,7 +43,7 @@ fun WeightEditorScreen(model: WeightEditorViewModel, onClose: () -> Unit) {
         discardTitle = stringResource(if (correcting) R.string.weight_discard_correction else R.string.weight_discard_entry), discardMessage = null,
         onClose = onClose, onSave = model::save, textSave = true,
     ) {
-        EditorSection(if (correcting) stringResource(R.string.weight_morning_on, model.localDate ?: "") else stringResource(R.string.morning_weight))
+        EditorSection(if (correcting) stringResource(R.string.weight_morning_on, LocalResources.current.date(model.localDate ?: "")) else stringResource(R.string.morning_weight))
         if (!correcting) model.localDate?.let { EditorNote(stringResource(R.string.weight_waking_day, dayDate(it))) }
         val showError = model.value.isNotBlank() && !model.valid
         WeightRuler(stringResource(if (correcting) R.string.weight_in_unit else R.string.weight_with_unit, unit), model.value, { model.value = it }, model.unit, "weightInput",

@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.yakov103.mivu.backup.BackupFolder
 import com.yakov103.mivu.backup.FolderBackup
@@ -18,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertNotNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -56,5 +58,21 @@ class FolderBackupSectionTest {
         runBlocking { backup.save(id) }
         waitFor("Backup pending")
         compose.onNodeWithText("Saved to backup folder").assertDoesNotExist()
+    }
+
+    @Test fun turningItOffSaysTheCopyStays() {
+        root.mkdirs()
+        runBlocking { repository.createProfile("Sample", setUp = false) }
+        val id = (repository.bootstrapState.value as Bootstrap.Ready).profileID
+        val backup = FolderBackup(File(root, "settings"), context.cacheDir, repository) { folder }
+        compose.setContent { MivuTheme { FolderBackupSection(id, backup, CoroutineScope(Dispatchers.Main)) } }
+        waitFor("No backup folder selected")
+        compose.onNodeWithText("Turn off folder backup").assertDoesNotExist()
+        runBlocking { backup.select(id, "a"); backup.save(id) }
+        waitFor("Saved to backup folder")
+        compose.onNodeWithText("Turning backup off keeps the copy already in the folder.", substring = true).assertExists()
+        compose.onNodeWithText("Turn off folder backup").performClick()
+        waitFor("No backup folder selected")
+        assertNotNull(bytes)
     }
 }

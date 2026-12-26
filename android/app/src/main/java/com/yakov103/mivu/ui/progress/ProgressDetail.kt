@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yakov103.mivu.date
 import com.yakov103.mivu.R
 import com.yakov103.mivu.coach.CoachWeightReference
 import com.yakov103.mivu.diary.DayStatus
@@ -85,7 +86,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 enum class ProgressDetailKind(@get:StringRes val title: Int) {
@@ -185,15 +185,11 @@ class ProgressDetailViewModel(private val repository: DiaryRepository, private v
     private fun shift(date: String, days: Int) = LocalDate.parse(date).plusDays(days.toLong()).toString()
 }
 
-private fun format(resources: Resources, date: String, pattern: Int) = runCatching {
-    LocalDate.parse(date).format(DateTimeFormatter.ofPattern(resources.getString(pattern), resources.locale))
-}.getOrDefault(date)
-
 private fun number(resources: Resources, value: Double) = NumberFormat.getNumberInstance(resources.locale).format(value)
 
-/** iOS `weightPrompt`: "Weight · 72.5 kg · Fri 23 Oct". */
+/** iOS `weightPrompt`: "Weight · 72.5 kg · Fri, Oct 23". */
 internal fun weightExcerpt(resources: Resources, entry: WeightEntry, localDate: String): String = resources.getString(R.string.weight_excerpt,
-    number(resources, entry.value), resources.shownUnit(entry.unit), format(resources, localDate, R.string.date_weekday_day_month))
+    number(resources, entry.value), resources.shownUnit(entry.unit), resources.date(localDate, R.string.date_weekday_day_month))
 
 /** A detail screen: the card's chart at full width over a window you page by range (buttons or a horizontal swipe). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -254,7 +250,7 @@ private fun Pager(model: ProgressDetailViewModel) {
     val dates = shown?.let {
         val start = LocalDate.parse(it.end).minusDays(model.range.days - 1L).toString()
         val startPattern = if (start.take(4) == it.end.take(4)) R.string.date_month_day else R.string.date_month_day_year
-        "${format(resources, start, startPattern)} – ${format(resources, it.end, R.string.date_month_day_year)}"
+        "${resources.date(start, startPattern)} – ${resources.date(it.end)}"
     }.orEmpty()
     val title = @Composable { m: Modifier ->
         Text(dates, m, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
@@ -347,7 +343,7 @@ private fun LazyListScope.content(
         ProgressDetailKind.Gluten -> {
             if (window.exposures.isEmpty()) item(key = "empty") { ProgressPlaceholder(R.drawable.ic_restaurant, stringResource(R.string.exposure_empty)) }
             window.exposures.groupBy { it.localDate }.forEach { (date, foods) ->
-                item(key = date) { SectionTitle(format(LocalResources.current, date, R.string.date_weekday_day_month)) }
+                item(key = date) { SectionTitle(LocalResources.current.date(date, R.string.date_weekday_day_month)) }
                 items(foods.withIndex().toList(), key = { "$date-${it.index}" }) { (_, food) ->
                     Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 6.dp).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
                         Text(food.name, style = MaterialTheme.typography.bodyLarge.directedBy(food.name))
@@ -377,7 +373,7 @@ private fun LazyListScope.weightDetail(
                     Text(stringResource(R.string.weight_latest), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(stringResource(R.string.amount_unit, number(resources, latest.record.value), resources.shownUnit(latest.record.unit)), style = MaterialTheme.typography.displaySmall.tabular(),
                         fontWeight = FontWeight.SemiBold, color = com.yakov103.mivu.ui.theme.MivuTheme.colors.protein)
-                    Text(latest.localDate, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(resources.date(latest.localDate), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -394,7 +390,7 @@ private fun LazyListScope.weightDetail(
                     Modifier.testTag("weightChart"), selected = selected, onSelect = { selected = it })
                 if (weights.size < 2) Text(stringResource(R.string.weight_one_measurement))
                 selected?.let { weights.getOrNull(it) }?.let {
-                    Text(stringResource(R.string.weight_selected, it.localDate, oneDecimal(resources, it.raw)), Modifier.testTag("selectedWeight"))
+                    Text(stringResource(R.string.weight_selected, resources.date(it.localDate), oneDecimal(resources, it.raw)), Modifier.testTag("selectedWeight"))
                 }
             }
         }
@@ -402,7 +398,7 @@ private fun LazyListScope.weightDetail(
     ledgerSection(model, R.string.weight_ledger, R.string.weight_older, R.string.weight_newest, R.string.weight_retry_measurements,
         model.weights?.page?.values?.sortedByDescending { it.measuredAt }.orEmpty(), key = { it.id }) { entry ->
         val date = model.weights?.dates?.get(entry.id).orEmpty()
-        WeightRow(entry, date, onEdit = { onEditWeight(entry.id) }, onAskPip = { onAskPip(AskPip.Weight(entry.id, weightExcerpt(resources, entry, date))) },
+        WeightRow(entry, resources.date(date), onEdit = { onEditWeight(entry.id) }, onAskPip = { onAskPip(AskPip.Weight(entry.id, weightExcerpt(resources, entry, date))) },
             onDelete = { model.delete(entry) })
     }
     item(key = "addWeight") {
@@ -415,13 +411,13 @@ private fun LazyListScope.weightDetail(
 
 /** iOS `weightSummary`: the count, seven-day average and change, then every measured date. */
 private fun weightChartSummary(resources: Resources, points: List<Pair<String, Double>>, snapshot: ProgressSnapshot): String {
-    val samples = points.joinToString("; ") { resources.getString(R.string.weight_sample, it.first, oneDecimal(resources, it.second)) }
+    val samples = points.joinToString("; ") { resources.getString(R.string.weight_sample, resources.date(it.first), oneDecimal(resources, it.second)) }
     val trend = snapshot.loadedTrend
     val last = trend.lastOrNull()
     val change = last?.let { l -> trend.lastOrNull { ProgressInsights.days(it.localDate, l.localDate) >= 7 }?.let { l.trend - it.trend } }
     return listOf(
         resources.getQuantityString(R.plurals.weight_chart_dates, points.size, points.size),
-        last?.let { resources.getString(R.string.weight_chart_trend, oneDecimal(resources, it.trend), it.localDate) }
+        last?.let { resources.getString(R.string.weight_chart_trend, oneDecimal(resources, it.trend), resources.date(it.localDate)) }
             ?: resources.getString(R.string.weight_chart_no_trend),
         change?.let { resources.getString(R.string.weight_chart_change, oneDecimal(resources, it)) } ?: resources.getString(R.string.weight_chart_no_change),
         samples,
@@ -432,7 +428,7 @@ private fun <T> LazyListScope.ledgerSection(
     model: ProgressDetailViewModel, @StringRes title: Int, @StringRes older: Int, @StringRes latest: Int, @StringRes retry: Int, rows: List<T>, key: (T) -> Any,
     row: @Composable (T) -> Unit,
 ) {
-    item(key = "ledgerTitle") { SectionTitle(stringResource(title)) }
+    if (rows.isNotEmpty() || model.ledgerError != null) item(key = "ledgerTitle") { SectionTitle(stringResource(title)) }
     model.ledgerError?.let { message ->
         item(key = "ledgerError") {
             Column {
@@ -507,7 +503,7 @@ private fun LazyListScope.workoutList(model: ProgressDetailViewModel, onAdd: (St
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(stringResource(session.kind.title), style = MaterialTheme.typography.titleMedium)
-                Text(pluralStringResource(R.plurals.workout_date_minutes, session.durationMinutes, date, session.durationMinutes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(pluralStringResource(R.plurals.workout_date_minutes, session.durationMinutes, resources.date(date), session.durationMinutes), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 session.healthSource?.let {
                     Text(stringResource(R.string.health_source, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

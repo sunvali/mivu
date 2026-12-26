@@ -61,21 +61,11 @@ Suites that passed here and are named in [parity](../parity.md): `SampleAnalyzer
 
 ## Open, not blockers
 
-Most useful first. The ones marked iOS behave the same there, so fix both.
+Items 1 to 6, 8, 10 and 11 were fixed on 2026-12-26 on Android ([record](2026-12-26-android-known-bugs.md)), items 5 and 12 on
+iOS ([record](2026-12-26-ios-small-diary-bugs.md)). Still open, with their old numbers:
 
-1. After deleting a diary and restoring it, the Health Connect switch is on again (`DiaryRepository.deleteProfile` keeps it).
-2. After deleting a diary and restoring an older copy without a restart, Coach's chips show the deleted diary until the next save.
-3. Coach on its side without ChatGPT, as above.
-4. Today on its side: the fixed buttons leave little room, and almost none at the largest text.
-5. Progress says "Set a calorie goal" on the first day although one is set (iOS).
-6. Folder backup has no off switch; choosing another folder or deleting it is the only way.
-7. A past day with nothing logged has no manual "+"; without ChatGPT a person must log on another day and move the meal.
-8. Dates differ between screens in English: "December 23", "23 December" and "2026-12-23", also in the delete question.
-9. The widget can differ from the app by 1 kcal when a total ends in exactly .5 (iOS).
-10. Adjust total can be saved unchanged and then rounds the meal, for example 30.5 to 30.
-11. Progress shortens some values at normal text size; bars show a dot at zero; an empty Workouts page has a bare
-    heading; Goals offers Save with nothing changed; "Tune with ChatGPT" is half hidden at the end of setup.
-12. iOS probably shows the same reversed halves in Hebrew: its formatter joins them the same way. Not checked on a device.
+- 7. A past day with nothing logged has no manual "+"; without ChatGPT a person must log on another day and move the meal.
+- 9. The widget can differ from the app by 1 kcal when a total ends in exactly .5 (iOS too).
 
 ## Reviews
 

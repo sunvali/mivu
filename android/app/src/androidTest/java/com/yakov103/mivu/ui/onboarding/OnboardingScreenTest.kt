@@ -344,6 +344,15 @@ class OnboardingScreenTest {
         compose.onNodeWithTag("onboardingNext").assertIsEnabled()
     }
 
+    @Test fun tuningIsWhollyAboveTheSaveButton() {
+        host()
+        toResults()
+        val tune = compose.onNodeWithTag("connectChatGPT").fetchSemanticsNode()
+        val save = compose.onNodeWithTag("onboardingNext").fetchSemanticsNode()
+        val fade = 32 * context.resources.displayMetrics.density
+        assertTrue("${tune.positionInRoot} ${tune.size} against ${save.positionInRoot}", tune.positionInRoot.y + tune.size.height <= save.positionInRoot.y - fade)
+    }
+
     @Test fun ineligiblePlanKeepsTheEstimateAndSaysWhy() {
         host(ConnectionState(account = AccountState.planNotEligible))
         toResults()
