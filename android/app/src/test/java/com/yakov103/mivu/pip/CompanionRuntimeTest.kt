@@ -19,7 +19,11 @@ class CompanionRuntimeTest {
     private val scene = PipRigScene(PipRigAsset.load(loader.getResource("pip/pip-rig.json")!!.readBytes()))
     private val library = PipGestureLibrary.load(loader.getResource("pip/gestures.json")!!.readText())
 
-    private fun TestScope.runtime() = CompanionRuntime(library, scene, backgroundScope, { testScheduler.currentTime }, Random(7))
+    private fun TestScope.runtime() = CompanionRuntime(
+        FlatBody(library, scene, backgroundScope) { testScheduler.currentTime * 1_000_000 }, backgroundScope, { testScheduler.currentTime }, Random(7),
+    )
+
+    private val CompanionRuntime.motion get() = (body as FlatBody).motion
 
     private fun output(pose: CompanionPose, playback: Playback = Playback.Animated, reaction: UUID? = null, typing: Double = 0.0) =
         CompanionOutput(pose, playback, reaction, typingProgress = typing)
@@ -103,16 +107,48 @@ class CompanionRuntimeTest {
         assertTrue(rt.idleBeats > 0)
     }
 
-    @Test fun progressPropsReapplyStillAndPresentingHolds() = runTest {
+    @Test fun progressStillShowsTheChartWithNothingRunning() = runTest {
         val rt = runtime()
-        rt.apply(output(CompanionPose.PresentingCalm, Playback.StaticPose), CompanionSurface.Today)
-        rt.showsProgressProps = true
-        // Re-applied without animation: the card and glasses are on the very next frame, with no job started.
+        rt.apply(output(CompanionPose.PresentingCalm, Playback.StaticPose), CompanionSurface.Progress)
         val frame = rt.motion.sample(0)
         assertTrue(frame.isVisible("prop-chart.card") && frame.isVisible("glasses@right"))
         assertEquals(0, rt.activeJobs)
         assertEquals(library.stillPose(PipMoment.Presenting(false)).copy(set = PipPose.BodySet.standing), rt.motion.pose)
-        rt.showsProgressProps = false
+        rt.apply(output(CompanionPose.Resting, Playback.StaticPose), CompanionSurface.Today)
         assertTrue(!rt.motion.sample(0).isVisible("prop-chart.card"))
+    }
+
+    /** Every gesture is over at once, as when a one-shot's time runs out while he is still waking up. */
+    private class Recorder : PipBody {
+        val played = mutableListOf<String?>()
+        var ending: ((Boolean) -> Unit)? = null
+        override val pending = 0
+        override fun rest(surface: CompanionSurface) = Unit
+        override fun hold(surface: CompanionSurface, moment: PipMoment?, gaze: Pair<Float, Float>?) = Unit
+        override fun start() = Unit
+        override fun stop() = Unit
+        override fun play(gesture: String?, gaze: Pair<Float, Float>?, done: (finished: Boolean) -> Unit) {
+            ending?.also { ending = null }?.invoke(false)
+            played += gesture
+            ending = done
+        }
+        override fun look(point: Pair<Float, Float>?) = Unit
+        override fun blink(double: Boolean) = Unit
+    }
+
+    @Test fun aSleeperWakesAndStillReacts() = runTest {
+        val body = Recorder()
+        val rt = CompanionRuntime(body, backgroundScope, { testScheduler.currentTime }, Random(7))
+        rt.apply(output(CompanionPose.Resting), CompanionSurface.Today)
+        var waited = 0
+        while ("curl-up" !in body.played && waited++ < 2_000) { body.ending?.also { body.ending = null }?.invoke(true); advanceTimeBy(1_000) }
+        body.ending?.also { body.ending = null }?.invoke(true)
+        body.played.clear()
+        val saved = UUID.randomUUID()
+        rt.apply(output(CompanionPose.Saved, reaction = saved), CompanionSurface.Today)
+        assertEquals(listOf<String?>("wake"), body.played)
+        rt.apply(output(CompanionPose.Resting), CompanionSurface.Today) // the meal's moment ran out before he was up
+        body.ending!!.also { body.ending = null }.invoke(true)
+        assertEquals(listOf<String?>("wake", "saved"), body.played)
     }
 }

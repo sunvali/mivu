@@ -26,6 +26,49 @@ sealed interface PipMoment {
     data class ProgressTap(val level: Int) : PipMoment
 }
 
+/** The only mapping from app moments to gestures, for both Pips; a port of iOS `gesture(for:)`. */
+val PipMoment.gesture: String get() = when (this) {
+    is PipMoment.Greeting -> when {
+        hour in 5..11 -> "greeting-morning"
+        hour >= 19 || hour <= 4 -> "greeting-evening"
+        else -> "greeting"
+    }
+    PipMoment.WelcomeBack -> "welcome-back"
+    PipMoment.Attentive -> "attentive"
+    PipMoment.Submitted -> "submitted"
+    PipMoment.Thinking -> "thinking"
+    PipMoment.Saved -> "saved"
+    PipMoment.Reviewed -> "reviewed"
+    PipMoment.Recovery -> "recovery"
+    PipMoment.FirstMealToday -> "first-meal-today"
+    PipMoment.DayComplete -> "day-complete"
+    PipMoment.Curious -> "curious"
+    is PipMoment.Tapped -> if (level >= 4) "shake-off" else TAPS[maxOf(level, 0)]
+    PipMoment.Patted -> "patted"
+    PipMoment.EarTwitch -> "ear-twitch"
+    is PipMoment.Presenting -> if (cheer) "presenting-cheer" else "presenting-calm"
+    is PipMoment.ProgressEntrance -> if (cheer) "progress-entrance-cheer" else "progress-entrance"
+    PipMoment.ProgressRange -> "progress-range"
+    is PipMoment.ProgressTap -> PROGRESS_TAPS[maxOf(level, 0) % PROGRESS_TAPS.size]
+}
+
+/** The idle beats that need body motion; the eyes do blinks and glances by themselves. */
+fun PipIdleScheduler.Beat.gesture(asleep: Boolean): String? = when (this) {
+    PipIdleScheduler.Beat.Blink, PipIdleScheduler.Beat.DoubleBlink, is PipIdleScheduler.Beat.Glance -> null
+    PipIdleScheduler.Beat.EarFlick -> if (asleep) "asleep-ear-flick" else "idle-ear-flick"
+    PipIdleScheduler.Beat.WeightShift -> "idle-weight-shift"
+    PipIdleScheduler.Beat.Yawn -> "idle-yawn"
+    PipIdleScheduler.Beat.Stretch -> "idle-stretch"
+    PipIdleScheduler.Beat.HugTail -> "idle-hug-tail"
+    PipIdleScheduler.Beat.CurlUp -> "curl-up"
+}
+
+private val TAPS = listOf("tap-giggle", "tap-ear-wiggle", "tap-wink", "tap-tail-flick")
+private val PROGRESS_TAPS = listOf(
+    "progress-tap-boing", "progress-tap-dizzy", "progress-tap-tail-chase",
+    "progress-tap-heart-eyes", "progress-tap-surprise", "progress-tap-sign-tap",
+)
+
 /**
  * Timed poses. Each key is the full pose Pip should arrive at by its time in seconds; the previous key's time is when
  * its spring launches. The last key of a one-shot is rest; a loop repeats from its first key.
@@ -40,63 +83,18 @@ data class PipGesture(
     val duration: Double get() = keys.lastOrNull()?.first ?: 0.0
 }
 
-/** The gestures iOS exports to `fixtures/pip/gestures.json` (never hand-ported), and the iOS moment table. */
+/** The gestures iOS exports to `fixtures/pip/gestures.json` (never hand-ported). */
 class PipGestureLibrary(val gestures: List<PipGesture>) {
     private val byName = gestures.associateBy { it.name }
 
     fun named(name: String): PipGesture = byName[name] ?: error("no gesture $name")
 
-    /** The only mapping from app moments to gestures; a port of iOS `gesture(for:)`. */
-    fun gesture(moment: PipMoment): PipGesture = named(
-        when (moment) {
-            is PipMoment.Greeting -> when {
-                moment.hour in 5..11 -> "greeting-morning"
-                moment.hour >= 19 || moment.hour <= 4 -> "greeting-evening"
-                else -> "greeting"
-            }
-            PipMoment.WelcomeBack -> "welcome-back"
-            PipMoment.Attentive -> "attentive"
-            PipMoment.Submitted -> "submitted"
-            PipMoment.Thinking -> "thinking"
-            PipMoment.Saved -> "saved"
-            PipMoment.Reviewed -> "reviewed"
-            PipMoment.Recovery -> "recovery"
-            PipMoment.FirstMealToday -> "first-meal-today"
-            PipMoment.DayComplete -> "day-complete"
-            PipMoment.Curious -> "curious"
-            is PipMoment.Tapped ->
-                if (moment.level >= 4) "shake-off" else TAPS[maxOf(moment.level, 0)]
-            PipMoment.Patted -> "patted"
-            PipMoment.EarTwitch -> "ear-twitch"
-            is PipMoment.Presenting -> if (moment.cheer) "presenting-cheer" else "presenting-calm"
-            is PipMoment.ProgressEntrance -> if (moment.cheer) "progress-entrance-cheer" else "progress-entrance"
-            PipMoment.ProgressRange -> "progress-range"
-            is PipMoment.ProgressTap -> PROGRESS_TAPS[maxOf(moment.level, 0) % PROGRESS_TAPS.size]
-        },
-    )
+    fun gesture(moment: PipMoment): PipGesture = named(moment.gesture)
 
-    fun loop(moment: PipMoment): PipGesture? = gesture(moment).takeIf { it.loops }
-
-    /** The held pose a static Pip shows (reduced motion, power saving): the key before the final settle. */
+    /** The held pose a static Pip shows (animations turned off): the key before the final settle. */
     fun stillPose(moment: PipMoment): PipPose = gesture(moment).keys.let { if (it.size > 1) it[it.size - 2].second else PipPose() }
 
-    /** The idle beats that need body motion; blinks and glances use [PipMotion.blink] and [PipPlayer.look] instead. */
-    fun gesture(idle: PipIdleScheduler.Beat, curled: Boolean): PipGesture? = when (idle) {
-        PipIdleScheduler.Beat.Blink, PipIdleScheduler.Beat.DoubleBlink, is PipIdleScheduler.Beat.Glance -> null
-        PipIdleScheduler.Beat.EarFlick -> named(if (curled) "curled-ear-flick" else "idle-ear-flick")
-        PipIdleScheduler.Beat.WeightShift -> named("idle-weight-shift")
-        PipIdleScheduler.Beat.Yawn -> named("idle-yawn")
-        PipIdleScheduler.Beat.Stretch -> named("idle-stretch")
-        PipIdleScheduler.Beat.HugTail -> named("idle-hug-tail")
-        PipIdleScheduler.Beat.CurlUp -> named("curl-up")
-    }
-
     companion object {
-        private val TAPS = listOf("tap-giggle", "tap-ear-wiggle", "tap-wink", "tap-tail-flick")
-        private val PROGRESS_TAPS = listOf(
-            "progress-tap-boing", "progress-tap-dizzy", "progress-tap-tail-chase",
-            "progress-tap-heart-eyes", "progress-tap-surprise", "progress-tap-sign-tap",
-        )
         private val json = Json { ignoreUnknownKeys = true }
 
         /**
