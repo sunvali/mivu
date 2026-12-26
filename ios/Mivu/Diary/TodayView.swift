@@ -421,7 +421,7 @@ struct DiaryRootView: View {
                 NavigationStack {
                     TodayView(model: model, companionOutput: output(for: .today), companionRuntime: companionRuntime,
                               onCompanionContextChanged: updateCompanionContext,
-                              onCompanionTouch: touchCompanion, askPip: todayAskPip,
+                              onCompanionTouch: touchCompanion, askPip: todayAskPip, canSuggest: connection.provider != .apple,
                               loggedMealID: loggedMealID, quickLogAnalyzing: connection.planAuthorized,
                               onAddQuickLogNote: { id in loggedMealID = nil; addNote(to: id) })
                         .zoneToastInset(model: model, toast: timeZoneToast)
@@ -705,6 +705,8 @@ struct TodayView: View {
     var isLiveDay = false
     /// Saves a description into Coach and opens it; nil when no model can analyze it.
     var askPip: ((String, UUID) async -> Bool)? = nil
+    /// False for the on-device model, which cannot answer Pip's offers.
+    var canSuggest = true
     /// Briefly set after a Snap It photo logs; shown above the capture bar so it never covers Snap It or Chat with Pip.
     var loggedMealID: UUID? = nil
     var quickLogAnalyzing = false
@@ -770,7 +772,7 @@ struct TodayView: View {
             if showsMorningCard, let day = model.activeDay, let recap = model.morningRecap {
                 Section {
                     MorningCheckInCard(model: model, day: day, previous: recap.previous, previousTarget: recap.target, todayWeight: snapshot.weight,
-                                       notice: pipNoticesOn ? model.visiblePipNotice : nil, onOffer: askPip.map { ask in { message in
+                                       notice: pipNoticesOn ? model.visiblePipNotice : nil, onOffer: !canSuggest ? nil : askPip.map { ask in { message in
                         // One ID per offer, so a retry after an uncertain save reconciles instead of asking twice.
                         Task { if await ask(message, pipOfferID) { model.markPipOfferTapped(); pipOfferID = UUID() } }
                     } }, letter: pipNoticesOn && model.weeklyLetterInMorning ? model.weeklyLetter : nil,

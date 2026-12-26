@@ -408,11 +408,20 @@ extension DiaryDatabase {
                     catch DiaryError.notFound { summaries.append(String(localized: "This meal was deleted.")); continue }
                     let proposalItems = meal.submissions.filter { $0.state == .awaitingReview }.flatMap { $0.proposal?.items ?? [] }
                     if let itemID = receipt.itemID, !(meal.items + proposalItems).contains(where: { $0.id == itemID }) {
-                        summaries.append(String(localized: "This item was deleted.")); continue
+                        let removed = receipt.operationKey.contains("/delete_item/") ? try transaction.coachUndo(receipt.operationKey)?.before?.first { $0.id == itemID }?.name : nil
+                        summaries.append(removed.map { String(localized: "Removed \($0).") } ?? String(localized: "This item was deleted.")); continue
                     }
                     if receipt.itemID != nil, !facts.items.isEmpty {
                         if meal.state == .awaitingReview { summaries.append(String(localized: "Your estimate is ready for review.")); continue }
-                        let items = facts.items.map { String(localized: "\($0.name) to \(number($0.quantity)) \(FoodItem.shownUnit($0.unit))") }.joined(separator: ", ")
+                        // An edit's receipt holds the whole meal; only the food that changed is named.
+                        let changed = facts.items.filter { $0.itemID == receipt.itemID }
+                        let old = try transaction.coachUndo(receipt.operationKey)?.before?.first { $0.id == receipt.itemID }
+                        if let item = changed.first, let old, old.quantity == item.quantity, old.unit == item.unit,
+                           let before = old.nutrition.kcal, let now = item.nutrition?.kcal, before != now {
+                            summaries.append(String(localized: "Updated \(item.name): \(String(Int(before.rounded()))) → \(String(Int(now.rounded()))) kcal."))
+                            continue
+                        }
+                        let items = (changed.isEmpty ? facts.items : changed).map { String(localized: "\($0.name) to \(number($0.quantity)) \(FoodItem.shownUnit($0.unit))") }.joined(separator: ", ")
                         summaries.append(String(localized: "Updated \(items)."))
                     } else if receipt.operationKey.contains("/scale_meal/"), meal.state != .awaitingReview {
                         let known = { (items: [FoodItem]) in Int(items.compactMap(\.nutrition.kcal).reduce(0, +).rounded()) }

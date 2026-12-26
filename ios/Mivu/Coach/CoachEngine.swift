@@ -57,6 +57,8 @@ struct CoachEngine: Sendable {
                 + [.message(role: .developer, text: "The app language is \(Self.appLanguage). The captured local clock is \(diaryLocalClock(context.capturedAt, zone: context.captureTimeZoneID)). \(WakingDayInstruction.text(context: context)) \(reply)\(pipSaid)Context: " + (try coachJSON(bare)))]
                 + capturedInput(text: turn.text, images: images)
             var knownMeals = context.meals
+            // The quoted meal was just read in full, even when it is older than the context window.
+            if let quoted = context.replyTo?.meal, !knownMeals.contains(where: { $0.id == quoted.id }) { knownMeals.append(quoted) }
             var foundMeals: [CoachMealCandidate] = []
             var knownWorkouts: [WorkoutSession] = []
             var requestedProgress: [(String, Int)] = []

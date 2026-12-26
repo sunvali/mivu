@@ -5,7 +5,7 @@ import Testing
 @Suite struct CoachReplyLinesTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    private func store(goal: Double? = 1600, protein: Double? = nil, food: Double? = 1142) async throws -> (DiaryStore, DiaryProfile, URL) {
+    private func store(goal: Double? = 1600, protein: Double? = nil, food: Double? = 1142.4) async throws -> (DiaryStore, DiaryProfile, URL) {
         let root = URL.temporaryDirectory.appending(path: "CoachReplyLines-" + UUID().uuidString)
         let clock = now
         let store = DiaryStore(directory: root, currentTime: { clock }); let profile = DiaryProfile(name: "Synthetic")

@@ -80,7 +80,7 @@ struct AppleInferenceTests {
             try await AppleInference.respondLocally(input, namespace: tools, pick: { _, _ in 0 }) { prompt in
                 await prompts.append(prompt.text)
                 return AppleInference.LocalTurn(intent: .edit, foods: [], editFood: "eggs", editQuantity: 3)
-            }
+            } read: { _, _ in .init(change: .total, number: 3, unit: "egg") }
         }).run(turnID: edit.id, expectedProfileID: profile.id)
         #expect(edited.state == .completed && edited.receipts.count == 1)
         meals = try await store.snapshotForExport().meals
@@ -192,7 +192,7 @@ struct AppleInferenceTests {
         let edited = try await CoachEngine(store: store, infer: { input, tools in
             try await AppleInference.respondLocally(input, namespace: tools, pick: { _, _ in 0 }) { _ in
                 AppleInference.LocalTurn(intent: .edit, foods: [], editFood: "chocolate", editQuantity: 3) // Measured on the owner's iPhone: an invented name.
-            }
+            } read: { _, _ in .init(change: .total, number: 3, unit: "can") }
         }).run(turnID: edit.id, expectedProfileID: profile.id)
         #expect(edited.receipts.count == 1)
         #expect(try await store.snapshotForExport().meals.first?.items.first?.quantity == 3)
@@ -210,7 +210,7 @@ struct AppleInferenceTests {
         _ = try await CoachEngine(store: store, infer: { input, tools in
             try await AppleInference.respondLocally(input, namespace: tools, pick: { _, _ in 0 }) { _ in
                 AppleInference.LocalTurn(intent: .edit, foods: [], editFood: "ice cream", editQuantity: 4)
-            }
+            } read: { _, _ in .init(change: .total, number: 4, unit: "slice") }
         }).run(turnID: again.id, expectedProfileID: profile.id)
         let quantities = Dictionary(uniqueKeysWithValues: try await store.snapshotForExport().meals.flatMap(\.items).map { ($0.name, $0.quantity) })
         #expect(quantities == ["coke zero": 3, "pepperoni pizza": 4], "The last changed meal is what \"it\" means")
@@ -229,7 +229,7 @@ struct AppleInferenceTests {
             let captured = try await capturedTurn(store, text: text, photos: [], expectedProfileID: profile.id)
             // The second request's diary context contains the saved name, and with it the text "Context: ".
             let done = try await CoachEngine(store: store, infer: { input, tools in
-                try await AppleInference.respondLocally(input, namespace: tools, pick: { _, _ in 0 }) { _ in turn }
+                try await AppleInference.respondLocally(input, namespace: tools, pick: { _, _ in 0 }) { _ in turn } read: { _, _ in .init(change: .total, number: 2, unit: "bar") }
             }).run(turnID: captured.id, expectedProfileID: profile.id)
             #expect(done.state == .completed, "\(text)")
         }

@@ -730,7 +730,7 @@ struct CoachView: View {
                     }
                     .font(.caption).accessibilityIdentifier("coachAppleLimits")
                 } else if coach.connection.provider == .apple {
-                    Text("Apple Intelligence on iPhone only logs meals and changes amounts, with lower accuracy. Choose ChatGPT in Settings → Coach AI for more.")
+                    Text("Apple Intelligence on iPhone only logs meals and makes simple fixes, with lower accuracy. Choose ChatGPT in Settings → Coach AI for more.")
                         .font(.caption).foregroundStyle(Color.diarySecondary).accessibilityIdentifier("coachAppleLimits")
                 } else if coach.connection.planAuthorized {
                     HStack(spacing: 4) {

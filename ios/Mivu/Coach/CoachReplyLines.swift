@@ -20,7 +20,7 @@ enum CoachReplyLines {
         let label = daily.localDate == today ? String(localized: "Today") : daily.localDate
         guard let eaten = daily.foodTotals?.kcal, eaten > 0 else { return String(localized: "There's no food recorded for \(daily.localDate) yet.") }
         // Each clause wraps the line so far, so a translation can reorder it.
-        var line = daily.goal?.targets.kcal.map { String(localized: "\(label): \(number(eaten)) of \(number($0)) kcal") } ?? String(localized: "\(label): \(number(eaten)) kcal")
+        var line = daily.goal?.targets.kcal.map { String(localized: "\(label): \(number(eaten, step: 1)) of \(number($0)) kcal") } ?? String(localized: "\(label): \(number(eaten, step: 1)) kcal")
         if let remaining = daily.remainingFromRecorded.kcal {
             line = remaining >= 0 ? String(localized: "\(line), about \(number(remaining, step: 10)) left") : String(localized: "\(line), about \(number(-remaining, step: 10)) over")
         }
