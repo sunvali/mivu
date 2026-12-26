@@ -106,9 +106,9 @@ For Pip artwork, the rig, motion, gestures, pose transitions, lifecycle, charact
 selection, or animation verification, read the repository skill
 [mivu-animation](.agents/skills/mivu-animation/SKILL.md) first. It maps editable
 sources to generated assets and native owners, and links the verification recipe.
-On iOS Pip is a live 3D character drawn by our own Metal renderer: the model source is
-`design-system/mivu/characters/pip/model/model.py`, built by `model/build.sh` into `pip.mesh`.
-Android still draws the layered rig built from `rig/pip.svg`. To add or change a gesture, follow
+Pip is a live 3D character drawn by our own renderers, Metal on iOS and OpenGL ES on Android: the
+model source is `design-system/mivu/characters/pip/model/model.py`, built by `model/build.sh` into
+`pip.mesh`. Android falls back to the layered rig built from `rig/pip.svg`. To add or change a gesture, follow
 [adding a gesture](.agents/skills/mivu-animation/references/adding-a-gesture.md).
 Older Lottie and Rive plans are historical context. Keep animation changes tied to
 the approved references and explicit user intent.

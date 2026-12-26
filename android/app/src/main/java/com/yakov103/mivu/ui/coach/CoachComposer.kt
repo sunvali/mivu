@@ -52,6 +52,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -389,11 +390,12 @@ private fun ModelNoticeBar(notice: ModelNotice, modifier: Modifier, onUndo: () -
     }
 }
 
-/** Pip in the Coach crop; the still preview space is kept while the rig loads, so the field does not jump. */
+/** Pip in the Coach crop, past the tray's rounded corner and a touch behind it, so the tray hides all of his cut edge (iOS). */
 @Composable
 private fun CoachPip(model: CoachViewModel, output: CompanionOutput, width: Dp) {
     val runtime = rememberCompanionRuntime()
-    PipCompanion(output, CompanionSurface.Coach, width, runtime, { if (!model.touchPip(it)) runtime?.earTwitch() })
+    PipCompanion(output, CompanionSurface.Coach, width, runtime, { if (!model.touchPip(it)) runtime?.earTwitch() },
+        Modifier.absolutePadding(left = 18.dp).offset(y = 3.dp))
 }
 
 /** Pip's speech (iOS pipBubble): the corner nearest Pip stays tight so the bubble reads as his. */

@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.os.Process
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -30,7 +31,11 @@ class PipStage private constructor(val handler: Handler, val renderer: PipRender
         /** Tries before a version gives up. A crash in the graphics driver counts, because the try is written down first. */
         private const val TRIES = 2
 
-        private var failed by mutableStateOf(false)
+        /** Reset only by tests. */
+        internal var failed by mutableStateOf(false)
+        /** Milliseconds a frame took when this run tried the phone out, for the phone check. */
+        @Volatile var took: Double? = null
+            private set
         private var loading: Deferred<PipStage?>? = null
 
         private fun store(context: Context) = context.getSharedPreferences("pip-stage", Context.MODE_PRIVATE)
@@ -52,7 +57,7 @@ class PipStage private constructor(val handler: Handler, val renderer: PipRender
         /** He cannot go on: every screen moves to the flat Pip for the rest of this run. */
         fun fail(error: Throwable) {
             Log.w(TAG, "The flat Pip takes over", error)
-            Handler(android.os.Looper.getMainLooper()).post { failed = true }
+            Handler(Looper.getMainLooper()).post { failed = true }
         }
 
         /** The stage, or null where the flat Pip has to do. The work happens on its own thread. Main thread only. */
@@ -80,6 +85,7 @@ class PipStage private constructor(val handler: Handler, val renderer: PipRender
             val stage = PipStage(handler, PipRenderer(context.assets, mesh, library), library, mesh)
             if (!passed) {
                 val time = stage.renderer.probe(stage.motion())
+                took = time
                 Log.i(TAG, "A frame takes $time ms")
                 if (time > SLOWEST_MS) throw PipGraphicsException("a frame takes $time ms")
                 store.edit { putBoolean("passed", true) }

@@ -72,6 +72,14 @@ android {
             testProguardFiles("test-proguard-rules.pro")
         }
     }
+    // The 3D Pip on a real phone: the release code beside the installed Mivu, with a screen that measures him. Never uploaded.
+    buildTypes.create("check") {
+        initWith(buildTypes.getByName("release"))
+        applicationIdSuffix = ".pipcheck"
+        signingConfig = signingConfigs.getByName("debug")
+        matchingFallbacks += "release"
+    }
+    sourceSets.getByName("check").kotlin.srcDir("src/release/java")
     testBuildType = mivuTestBuildType
     check(mivuTestBuildType != "release" || buildTypes.getByName("release").signingConfig?.name == "debug") {
         "The release smoke build must never be upload-signed"

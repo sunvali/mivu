@@ -42,6 +42,31 @@ class PipCompanionTest {
         compose.mainClock.advanceTimeBy(100)
     }
 
+    /** On the device's own GPU: he is drawn, comes to rest, and gives way to the flat Pip when drawing fails. */
+    @Test fun livePipRestsAndAFailureBringsTheFlatOne() {
+        var shown: CompanionRuntime? = null
+        compose.setContent {
+            shown = rememberCompanionRuntime()
+            PipCompanion(CompanionOutput(CompanionPose.Resting, Playback.Animated, null), CompanionSurface.Today, 186.dp, shown, {})
+        }
+        fun live() = shown?.body as? LiveBody
+        compose.waitUntil(10_000) { (live()?.frames ?: 0) > 30 }
+        var quiet = false // no frame for a whole second, which only a resting Pip manages
+        for (i in 0 until 40) if (!quiet) { val before = live()!!.frames; Thread.sleep(1_000); quiet = live()!!.frames == before }
+        assertTrue("he never rests", quiet)
+        try {
+            PipStage.fail(PipGraphicsException("on purpose"))
+            compose.mainClock.autoAdvance = false
+            var waited = 0
+            while (shown?.body !is FlatBody && waited++ < 100) { Thread.sleep(50); compose.mainClock.advanceTimeByFrame() }
+            assertTrue(shown?.body is FlatBody)
+            compose.mainClock.advanceTimeBy(500)
+            assertTrue(shown!!.frames > 0)
+        } finally {
+            compose.runOnUiThread { PipStage.failed = false }
+        }
+    }
+
     @Test fun pipIsHiddenFromAccessibility() {
         playback = Playback.Animated
         show()

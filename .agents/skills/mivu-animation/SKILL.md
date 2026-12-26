@@ -6,9 +6,10 @@ description: Use when changing or diagnosing Mivu companion animation, the Pip r
 # Mivu companion animation
 
 Keep Pip alive and readable at phone size, with interruptible feedback and responsive
-native controls. On iOS he is a live 3D character: one skinned mesh, our own Metal
-renderer and spring physics, no recorded clips and no third-party runtime. Android
-still draws the layered vector rig. Lottie, Rive and Core Animation plans are
+native controls. He is a live 3D character: one skinned mesh, our own renderer (Metal on
+iOS, OpenGL ES 3.0 on Android) and spring physics, no recorded clips and no third-party
+runtime. Android falls back to the flat layered rig where animations are off or the phone
+cannot draw him. Lottie, Rive and Core Animation plans are
 historical. Paths below are repo-relative.
 
 ## Read and locate
@@ -41,10 +42,16 @@ historical. Paths below are repo-relative.
 | Eligibility | `MotionPolicy.swift` |
 | Surface context and accepted/durable signals | `ios/Mivu/Diary/TodayView.swift`, `DiaryViewModel.swift`; `ios/Mivu/Coach/CoachView.swift`, `CoachViewModel.swift` |
 | Future characters and persisted selection | `CharacterCatalog.swift`, `CompanionSelection.swift` |
-| Android rig: art, asset, gesture fixture | `design-system/mivu/characters/pip/rig/`, `fixtures/pip/gestures.json`, `android/app/src/main/java/com/yakov103/mivu/pip/PipRigAsset.kt`, `PipAssets` in `PipCompanion.kt` |
-| Android scene and drawing | `pip/PipRigScene.kt`, `PipRig.kt` |
-| Android motion (springs, gestures, idle) | `pip/PipMotion.kt`, `PipPose.kt`, `PipGestures.kt`, `PipIdleScheduler.kt`, `MivuMotion.kt` |
-| Android runtime and presentation | `pip/CompanionRuntime.kt`, `CompanionPresentation.kt`, `PipCompanion.kt` |
+| Android 3D: mesh, gestures, stills and check fixture | `android/app/src/main/assets/pip/`, `pip_live_*` drawables, `fixtures/pip-live/`; written from the iOS source by `model/build.sh android`, never by hand |
+| Android 3D: skeleton, springs, gesture data | `pip/PipFigure.kt`, `PipLiveMotion.kt`, `PipLiveLibrary.kt`: line for line ports of `PipFigure.swift` and `PipMotion.swift`; change both |
+| Android 3D: drawing | `pip/PipRenderer.kt`, `assets/pip/*.vert` and `*.frag`: ports of `PipRenderer.swift` and `PipShaders.metal`; change both |
+| Android 3D: thread, pace, rest, whether this phone gets him | `pip/LiveBody.kt`, `PipStage.kt` |
+| Android 3D: numbers on a real phone | the `check` build: `android/app/src/check/` |
+| Android flat rig: art, asset, gesture fixture | `design-system/mivu/characters/pip/rig/`, `fixtures/pip/gestures.json`, `android/app/src/main/java/com/yakov103/mivu/pip/PipRigAsset.kt`, `PipAssets` in `PipCompanion.kt` |
+| Android flat scene and drawing | `pip/PipRigScene.kt`, `PipRig.kt` |
+| Android flat motion | `pip/PipMotion.kt`, `PipPose.kt` |
+| Android moments, idle beats, timings (both Pips) | `pip/PipGestures.kt`, `PipIdleScheduler.kt`, `MivuMotion.kt` |
+| Android runtime and presentation (both Pips) | `pip/CompanionRuntime.kt`, `PipBody.kt`, `CompanionPresentation.kt`, `PipCompanion.kt` |
 | Android policy | `pip/MotionPolicy.kt` |
 | Android preview (debug only) | `android/app/src/debug/java/com/yakov103/mivu/PipRigPreviewActivity.kt` |
 
@@ -53,7 +60,8 @@ historical. Paths below are repo-relative.
 Keep Pip the same orange fox as `reference.png` and `storyboard.png`, readable at 40, 64, 88
 and 200 pt. Gestures are data in `PipGestureLibrary`; the tests and the preview pick a new
 entry up by themselves. Key poses only: springs, ears, tail and scarf are `PipMotion`'s.
-After changing the model or a whole stance, run `model/build.sh`. Judge motion from strips
+After changing the model or a whole stance, run `model/build.sh`; after changing only a gesture, `model/build.sh android`,
+so Android gets it too. Judge motion from strips
 of frames (`build.sh strip`) and then in the app, never from one screenshot.
 
 Priority: policy > recovery > typing > fresh success (including affection and habit

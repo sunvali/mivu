@@ -139,14 +139,14 @@ class PipRenderer(assets: AssetManager, mesh: PipMesh, library: PipLiveLibrary) 
     /** Milliseconds this phone needs for a frame of [motion], finished by the GPU, away from the screen. */
     fun probe(motion: PipLiveMotion): Double {
         need(EGL14.eglMakeCurrent(display, offscreen, offscreen, context), "surface lost")
-        val times = List(10) {
+        val times = List(30) {
             val start = System.nanoTime()
             motion.advance(1.0 / 60)
             paint(motion, motion.stance.frame, PROBE, PROBE, dark = false)
             glFinish()
             (System.nanoTime() - start) / 1e6
         }
-        return times.drop(3).sorted()[3] // the first few also warm up
+        return times.takeLast(9).sorted()[4] // a sleeping GPU needs the rest to reach its speed
     }
 
     /** The picture of one frame, bottom row first, for tests. */

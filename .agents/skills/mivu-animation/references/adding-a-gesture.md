@@ -38,6 +38,7 @@ PipGesture("proud") {
 4. Look at it: `design-system/mivu/characters/pip/model/build.sh strip /tmp/pip.png proud`, then play it in the app
    with `-PipRigPreview`, light and dark. Under Reduce Motion he holds the middle beat (`stillPose(for:)`), so that one must
    tell the moment by itself.
-5. Tests. `PipGestureTests` and `PipRigViewTests.gesturesNeverJumpAndSettle` cover every library entry. Add a new moment
+5. Run `design-system/mivu/characters/pip/model/build.sh android`: Android plays the same gestures from data.
+6. Tests. `PipGestureTests` and `PipRigViewTests.gesturesNeverJumpAndSettle` cover every library entry. Add a new moment
    to `everyReactionLivesAtLeastAsLongAsItsGesture`. Priority and dedupe belong in `CompanionPresentationTests`.
-6. Record evidence as in [verification.md](verification.md).
+7. Record evidence as in [verification.md](verification.md).

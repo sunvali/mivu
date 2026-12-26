@@ -2,7 +2,7 @@
   "characterID": "pip",
   "displayName": "Pip",
   "schemaVersion": 2,
-  "status": "iOS: live 3D model (model.py -> pip.mesh) on our own Metal renderer. Android: layered vector rig (pip.svg -> pip-rig.json)",
+  "status": "Live 3D model (model.py -> pip.mesh) on our own Metal (iOS) and OpenGL ES (Android) renderers. Android fallback: layered vector rig (pip.svg -> pip-rig.json)",
   "created": "2026-10-17",
   "source": "Modelled by us from the approved paintings (reference.png, storyboard.png). No imported third-party artwork.",
   "assets": [
@@ -47,7 +47,7 @@
     "builder": "design-system/mivu/characters/pip/model/build.sh",
     "instructions": "design-system/mivu/characters/pip/model/README.md"
   },
-  "targetRuntime": "iOS: native Metal and spring physics, no third-party runtime. Android: see rig/README.md",
+  "targetRuntime": "iOS: native Metal and spring physics, no third-party runtime. Android: native OpenGL ES 3.0 and the same springs; fallback rig, see rig/README.md",
   "fallbacks": [
     {
       "name": "PipResting",

@@ -21,6 +21,8 @@ Tests live in `ios/MivuTests/` unless specified otherwise.
 | Change | Useful checks |
 |---|---|
 | Mesh, shaders, renderer, motion | `PipRigViewTests` |
+| Android 3D: motion, gestures | `PipLiveMotionTest` (against numbers written by the iOS code) |
+| Android 3D: drawing, rest, fallback | `PipRendererTest`, `PipCompanionTest` on a device; `-e pipStrips saved,patted` writes the same sheet as `build.sh strip` |
 | Android `pip.svg` / `rig/build.py` | `rig/test_rig.py` |
 | Gestures, moment mapping | `PipGestureTests` and `PipRigViewTests` (both cover every library entry) |
 | Idle beats | `PipIdleSchedulerTests` |
