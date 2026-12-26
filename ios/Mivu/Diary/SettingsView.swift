@@ -296,7 +296,7 @@ struct SettingsView: View {
                     switch connection.provider {
                     case .apple:
                         if connection.planNotEligible { Text("Using on-device AI. Your ChatGPT plan can’t be used in other apps.") }
-                        else { Text("Runs on this iPhone with no account, but estimates are much less accurate. It only logs meals and changes amounts; connect ChatGPT for accurate estimates, questions and other edits.") }
+                        else { Text("Runs on this iPhone with no account, but estimates are much less accurate. It only logs meals and makes simple fixes; connect ChatGPT for accurate estimates, questions and other edits.") }
                     case .chatGPT: Text("Uses your ChatGPT plan. Coach messages and photos you send are shared with OpenAI.")
                     }
                 }

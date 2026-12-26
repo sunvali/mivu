@@ -365,7 +365,6 @@ private final class CoachNavigationReadFence: Sendable {
         let endCaptureProtection = beginCaptureProtection()
         defer { endCaptureProtection() }
         let owner = token.identity.profileID
-        let followsLatest = timeline.map { if case .latest = $0.window.viewport { true } else { false } } ?? true
         sendingErrorRevision = errorRevision; isSending = true; diary.isSaving = true
         defer { isSending = false; diary.isSaving = false }
         companionSubmission = CompanionSubmission(profileID: owner, operationID: attachmentDraft.submissionID, acceptedAt: Date())
@@ -385,7 +384,8 @@ private final class CoachNavigationReadFence: Sendable {
                 if errorRevision == sendingErrorRevision { errorMessage = nil }
             }) else { return false }
             guard diary.selection == token, !diary.isChangingProfile, captureReceipt == result.id else { return false }
-            if followsLatest, let timeline { await timeline.jumpToLatest() }
+            // Sending is a move to the end, also from an older message such as the one "Ask Pip to fix this" opens at.
+            await timeline?.jumpToLatest()
             return true
         } catch {
             if diary.selection == token, !diary.isChangingProfile { errorMessage = String(localized: "Could not save on this iPhone. Your input is still here.") }
@@ -867,7 +867,8 @@ private final class CoachNavigationReadFence: Sendable {
         guard linksAreCurrent else { return .loading }
         guard let id = receipt.mealID ?? receipt.workoutID else { return .unavailable }
         let value = receiptTargets[id] ?? .loading
-        if let itemID = receipt.itemID, case .meal(let meal, _) = value,
+        // A food this receipt removed is meant to be gone; the card still shows its meal.
+        if let itemID = receipt.itemID, !receipt.operationKey.contains("/delete_item/"), case .meal(let meal, _) = value,
            !(meal.items + meal.submissions.flatMap { $0.proposal?.items ?? [] }).contains(where: { $0.id == itemID }) { return .unavailable }
         return value
     }

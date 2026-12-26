@@ -111,7 +111,7 @@ struct QuickPromptInput: Sendable {
     var hidden: Set<String>
     /// What Pip noticed today, while it is still on screen; its offer leads the row.
     var notice: PipNotice? = nil
-    /// False when Coach cannot suggest options (the on-device model only logs and corrects).
+    /// False when Coach cannot answer questions or advise (the on-device model only logs, corrects and says what is left).
     var canSuggest = true
     /// True at the kitchen table when the kitchen edit row is already showing "Change portion…".
     var kitchenPromptsShowing = false
@@ -120,6 +120,8 @@ struct QuickPromptInput: Sendable {
 /// Rule-based chips for the moment. Pure, so every rule is pinned by tests rather than by the view.
 enum QuickPrompts {
     static let pipNoticeID = "pip.notice"
+    /// All the on-device model can do: log food, and say how today stands.
+    private static let onDevice: Set<String> = ["relog", "ask.calories", "log.slot", "log.snack", "add.drink"]
     static func choose(_ input: QuickPromptInput) -> [QuickPrompt] {
         var chips: [QuickPrompt] = []
         switch input.latest {
@@ -145,12 +147,12 @@ enum QuickPrompts {
             chips = slotChips(input)
         }
         var seen = Set<String>()
-        chips = chips.filter { !input.hidden.contains($0.id) && seen.insert($0.id).inserted }
+        chips = chips.filter { !input.hidden.contains($0.id) && (input.canSuggest || onDevice.contains($0.id)) && seen.insert($0.id).inserted }
         if !chips.prefix(2).contains(where: \.sends), let index = chips.firstIndex(where: \.sends) {
             chips.insert(chips.remove(at: index), at: 1)
         }
         // Pip's offer goes with his sentence, so it cannot be hidden on its own; it leaves when the notice does.
-        if let offer = input.notice?.offer, input.todaysMeals.isEmpty {
+        if input.canSuggest, let offer = input.notice?.offer, input.todaysMeals.isEmpty {
             chips.insert(QuickPrompt(id: pipNoticeID, title: offer.title, symbol: nil, action: .send(offer.message)), at: 0)
         }
         return Array(chips.prefix(input.limit))
@@ -179,7 +181,7 @@ enum QuickPrompts {
         }
         // Advice comes last, so the limit drops it before any logging chip. Neither chip sends: one opens the camera
         // for a menu, the other fills, so the person adds foods or context.
-        if !logged, input.canSuggest {
+        if !logged {
             chips.append(QuickPrompt(id: "ask.order", title: String(localized: "What to order?"), symbol: "camera", action: .camera(String(localized: "What should I order?"))))
         }
         chips.append(logged
@@ -189,11 +191,11 @@ enum QuickPrompts {
     }
 
     private static func question(_ input: QuickPromptInput) -> QuickPrompt? {
-        if input.hour < 11 {
+        if input.hour < 11, input.canSuggest {
             return QuickPrompt(id: "ask.yesterday", title: String(localized: "How was yesterday?"), symbol: "chart.bar.fill",
                                action: .send(String(localized: "How was yesterday?")))
         }
-        if input.hour >= 16, let target = input.proteinTarget, target > 0, (input.proteinEaten ?? 0) < target * 0.7 {
+        if input.canSuggest, input.hour >= 16, let target = input.proteinTarget, target > 0, (input.proteinEaten ?? 0) < target * 0.7 {
             return QuickPrompt(id: "ask.protein", title: String(localized: "Protein ideas?"), symbol: "leaf.fill",
                                action: .send(String(localized: "Protein ideas?")))
         }

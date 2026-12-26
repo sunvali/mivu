@@ -37,7 +37,8 @@ struct DiaryAmountEditTests {
         let fixtures: [(String, Double, String, Double, Double)] = [
             ("ml", 250, "l", 1, 500), (" GrAmS ", 100, " KILOGRAMS ", 1, 1250),
             ("kg", 1, "g", 100, 12.5), ("mg", 1000, "gram", 2, 250),
-            ("millilitres", 250, "LITERS", 1, 500), ("large bowl", 2, "large bowl", 4, 250)
+            ("millilitres", 250, "LITERS", 1, 500), ("large bowl", 2, "large bowl", 4, 250),
+            ("tablespoon", 1, "teaspoons", 3, 125), ("tsp", 2, "ml", 10, 125)
         ]
         for (unit, quantity, nextUnit, nextQuantity, expected) in fixtures {
             var previous = food(quantity: quantity, unit: unit); previous.nutrition = NutritionValues(kcal: 125)

@@ -7415,24 +7415,24 @@
         }
       }
     },
-    "Apple Intelligence on iPhone only logs meals and changes amounts, with lower accuracy. Choose ChatGPT in Settings → Coach AI for more." : {
+    "Apple Intelligence on iPhone only logs meals and makes simple fixes, with lower accuracy. Choose ChatGPT in Settings → Coach AI for more." : {
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Intelligence באייפון רושם ארוחות ומשנה כמויות בלבד, ברמת דיוק נמוכה יותר. לעוד אפשרויות אפשר לבחור ב-ChatGPT בהגדרות ← AI של פיפ."
+            "value" : "Apple Intelligence באייפון רושם ארוחות ומבצע תיקונים פשוטים בלבד, ברמת דיוק נמוכה יותר. לעוד אפשרויות אפשר לבחור ב-ChatGPT בהגדרות ← AI של פיפ."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Intelligence en el iPhone solo registra comidas y cambia cantidades, con menor precisión. Elige ChatGPT en Ajustes → IA de Coach para más funciones."
+            "value" : "Apple Intelligence en el iPhone solo registra comidas y hace correcciones sencillas, con menor precisión. Elige ChatGPT en Ajustes → IA de Coach para más funciones."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Intelligence на iPhone только записывает еду и меняет количество, с меньшей точностью. Выбери ChatGPT в Настройках → Coach AI, чтобы получить больше."
+            "value" : "Apple Intelligence на iPhone только записывает еду и вносит простые исправления, с меньшей точностью. Выбери ChatGPT в Настройках → Coach AI, чтобы получить больше."
           }
         }
       }
@@ -16836,6 +16836,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Мне не удалось найти, что там добавить."
+          }
+        }
+      }
+    },
+    "I couldn't do that. With Apple Intelligence I can only change a food's amount or calories, or remove it." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא הצלחתי לעשות את זה. עם Apple Intelligence אפשר רק לשנות כמות או קלוריות של מאכל, או להסיר אותו."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pude hacer eso. Con Apple Intelligence solo puedo cambiar la cantidad o las calorías de un alimento, o quitarlo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не получилось. С Apple Intelligence можно только изменить количество или калории продукта либо убрать его."
           }
         }
       }
@@ -26394,24 +26416,24 @@
         }
       }
     },
-    "Runs on this iPhone with no account, but estimates are much less accurate. It only logs meals and changes amounts; connect ChatGPT for accurate estimates, questions and other edits." : {
+    "Runs on this iPhone with no account, but estimates are much less accurate. It only logs meals and makes simple fixes; connect ChatGPT for accurate estimates, questions and other edits." : {
       "localizations" : {
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "פועל באייפון הזה בלי חשבון, אבל ההערכות מדויקות הרבה פחות. אפשר רק לרשום ארוחות ולשנות כמויות; להערכות מדויקות, לשאלות ולעריכות נוספות צריך לחבר את ChatGPT."
+            "value" : "פועל באייפון הזה בלי חשבון, אבל ההערכות מדויקות הרבה פחות. אפשר רק לרשום ארוחות ולבצע תיקונים פשוטים; להערכות מדויקות, לשאלות ולעריכות נוספות צריך לחבר את ChatGPT."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Funciona en este iPhone sin cuenta, pero las estimaciones son mucho menos precisas. Solo registra comidas y cambia cantidades; conecta ChatGPT para tener estimaciones precisas, preguntas y otras ediciones."
+            "value" : "Funciona en este iPhone sin cuenta, pero las estimaciones son mucho menos precisas. Solo registra comidas y hace correcciones sencillas; conecta ChatGPT para tener estimaciones precisas, preguntas y otras ediciones."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Работает на этом iPhone без аккаунта, но оценки намного менее точные. Только записывает еду и меняет количество; для точных оценок, вопросов и других правок подключи ChatGPT."
+            "value" : "Работает на этом iPhone без аккаунта, но оценки намного менее точные. Только записывает еду и вносит простые исправления; для точных оценок, вопросов и других правок подключи ChatGPT."
           }
         }
       }
@@ -27598,6 +27620,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Задай цель по калориям, чтобы видеть, насколько близко ты к ней"
+          }
+        }
+      }
+    },
+    "Set a calorie target to see how much is left." : {
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אפשר להגדיר יעד קלוריות כדי לראות כמה נשאר."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Define una meta de calorías para ver cuánto te queda."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Задай норму калорий, чтобы видеть, сколько осталось."
           }
         }
       }

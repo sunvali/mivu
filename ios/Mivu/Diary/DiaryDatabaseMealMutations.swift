@@ -753,7 +753,7 @@ func diaryCorrectedItem(_ item: FoodItem, previous: FoodItem, explicitNutrients:
     return edited
 }
 
-private func diaryUnitConversion(from previous: String, to edited: String) -> Double? {
+func diaryUnitConversion(from previous: String, to edited: String) -> Double? {
     if previous == edited { return 1 }
     func unit(_ label: String) -> (family: String, factor: Double)? {
         switch label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
@@ -762,6 +762,8 @@ private func diaryUnitConversion(from previous: String, to edited: String) -> Do
         case "kg", "kilogram", "kilograms": ("mass", 1000)
         case "ml", "milliliter", "milliliters", "millilitre", "millilitres": ("volume", 1)
         case "l", "liter", "liters", "litre", "litres": ("volume", 1000)
+        case "tsp", "teaspoon", "teaspoons": ("volume", 5)
+        case "tbsp", "tablespoon", "tablespoons": ("volume", 15)
         default: nil
         }
     }

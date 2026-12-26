@@ -36,6 +36,8 @@ queries and mutations. This adds no chat service or runtime dependency.
   offscreen replies preserve the visible row and expose **Jump to latest**.
   Paging, cell updates and asynchronous photo growth retain the reader's
   ownership until intentional movement, a seek, latest jump or invalidation.
+  Sending a message counts as a latest jump, wherever the reader was: "Ask Pip"
+  opens an older message, and the reply must not land off screen.
 - The floating **Jump to latest** control is a 48-point circular down-arrow
   with a spoken action label. It remains a native glass `UIButton` owned by
   the timeline table, so a drag on it reaches the table's pan gesture. Preserve
@@ -156,6 +158,14 @@ The request stays stateless (`store: false`).
   tie or before deleting a whole meal. Truncated context is not ambiguity:
   Coach uses `get_meals_for_date`, or `find_meals` for an older reference,
   then `get_meal` before editing.
+
+- **On the iPhone's own model** the same order holds, with less judgment. When
+  the food is known (a food reply, or a food named in the message), a second
+  small reading (`LocalFix`) returns only what changes: an amount, a share or a
+  removal. The app reads calories from the text and does the arithmetic. A
+  message it cannot read safely, or that asks for anything else, is declined
+  with what it can do. It never falls through to `log_food`. A question gets
+  today's numbers from `get_progress`.
 
 ## Clarification
 
