@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** A gesture of the 3D Pip: the poses he hits and when. [PipLiveMotion] supplies everything between and after them. */
-class PipLiveGesture(val name: String, val loops: Boolean, val sleeps: Boolean, val wakes: Boolean, val beats: List<Beat>) {
+class PipLiveGesture(val name: String, val loops: Boolean, val sleeps: Boolean, val wakes: Boolean, val beats: List<Beat>, /** Slow enough for fewer frames. */ val gentle: Boolean = loops) {
     class Beat(val at: Double, val pose: PipControls, val hop: Float, val spin: Float, val hearts: Int, val blinks: Boolean)
     val duration get() = beats.last().at
 }
@@ -14,7 +14,10 @@ enum class PipStance(val frame: PipFrameBox) {
     Sitting(PipFrameBox(-2.39f, -0.24f, 4.05f, 4.6f)),
     /** Coach cuts him off at the field he leans on. */
     Peeking(PipFrameBox(-2.05f, 1.39f, 3.95f, 4.1f)),
-    Presenting(PipFrameBox(-2.30f, -0.24f, 4.93f, 5.6f)),
+    Presenting(PipFrameBox(-2.30f, -0.24f, 4.93f, 5.6f));
+
+    /** The frame, and room for what reaches past it: raised paws, hops and hearts. */
+    val stage = (if (name == "Peeking") 0f else 0.2f).let { below -> PipFrameBox(frame.x - 0.9f, frame.y - below, frame.width + 1.8f, frame.height + below + 1.5f) }
 }
 
 /** A part of Pip's world in model units, y up from [y]. */
@@ -24,6 +27,18 @@ data class PipFrameBox(val x: Float, val y: Float, val width: Float, val height:
 class PipLiveLibrary(val gestures: Map<String, PipLiveGesture>, val rest: PipControls, private val stances: Map<String, PipControls>) {
     fun stance(name: String) = stances.getValue(name)
     fun named(name: String) = gestures[name] ?: error("no gesture $name")
+
+    /** Back to the resting stance. */
+    val back = PipLiveGesture("rest", loops = false, sleeps = false, wakes = true, listOf(PipLiveGesture.Beat(0.3, rest, 0f, 0f, 0, false)))
+
+    /**
+     * [named], but reading his chart on Progress is one pass and back to rest, not a loop: he then rests and idles there as he does
+     * on Today, so an open Progress costs nothing.
+     */
+    fun playable(name: String): PipLiveGesture = named(name).let {
+        if (!it.name.startsWith("presenting")) it
+        else PipLiveGesture(it.name, loops = false, sleeps = false, wakes = true, it.beats + PipLiveGesture.Beat(it.duration + 0.6, rest, 0f, 0f, 0, false), gentle = true)
+    }
 
     /** The pose a still Pip holds for a gesture: the one that tells it best. */
     fun stillPose(name: String) = named(name).let { if (it.loops) it.beats[0].pose else it.beats[it.beats.size / 2].pose }

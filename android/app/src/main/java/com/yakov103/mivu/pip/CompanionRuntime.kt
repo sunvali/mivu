@@ -11,27 +11,22 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import java.time.LocalTime
 import java.util.UUID
 import kotlin.coroutines.resume
-import kotlin.math.PI
 import kotlin.random.Random
 
 /**
  * Plays [CompanionOutput]s on one Pip, a port of iOS `CompanionRuntime` (`apply`, `showStill`, `earTwitch`, `stop`, idle
- * loop). Static or hidden playback runs nothing: no player timers, no breath, no idle loop. [nowMs] is monotonic and
- * drives the springs too, so frames must be sampled on the same clock (`System.nanoTime`, which `withFrameNanos` uses).
+ * loop). Static or hidden playback runs nothing: no player timers, no breath, no idle loop. [nowMs] is monotonic.
  */
 class CompanionRuntime(
-    private val library: PipGestureLibrary,
-    scene: PipRigScene,
+    val body: PipBody,
     private val scope: CoroutineScope,
     private val nowMs: () -> Long,
     random: Random,
 ) {
-    val motion = PipMotion(scene)
-    private val player = PipPlayer(scope, motion) { nowMs() * 1_000_000 }
     private val scheduler = PipIdleScheduler(random)
 
-    /** Timers and loops still running: the player's pending keys plus the idle loop. Zero whenever Pip is still. */
-    val activeJobs: Int get() = player.pendingJobs + (if (idleJob?.isActive == true) 1 else 0)
+    /** Timers and loops still running: the body's plus the idle loop. Zero whenever Pip is still. */
+    val activeJobs: Int get() = body.pending + (if (idleJob?.isActive == true) 1 else 0)
     /** Test probes: idle beats played, and frames drawn by [PipCompanion]. */
     var idleBeats = 0
         private set
@@ -48,18 +43,11 @@ class CompanionRuntime(
     private var gestureActive = false
     private var live = false
     private var curled = false
+    /** He woke up to play a one-shot. Its time has run out by the time he is awake, so settling back to rest must not cancel it. */
+    private var wakingToReact = false
     private var gaze: Pair<Float, Float>? = null
     private var lastInput = nowMs()
     private var idleJob: Job? = null
-
-    /** Progress dresses Pip with the chart card and glasses; changing it re-applies the current pose without animation (iOS `didSet`). */
-    var showsProgressProps: Boolean
-        get() = motion.progressProps
-        set(value) {
-            if (value == motion.progressProps) return
-            motion.progressProps = value
-            motion.apply(motion.pose)
-        }
 
     fun apply(output: CompanionOutput, surface: CompanionSurface) {
         latestOutput = output
@@ -82,24 +70,22 @@ class CompanionRuntime(
         if (!(changed || fresh || !live)) {
             if (typingGaze != null && typingGaze != gaze) {
                 gaze = typingGaze // same pose: only the eyes follow the text, never a restart
-                player.look(typingGaze.first, typingGaze.second)
+                body.look(typingGaze)
             }
         } else {
             val token = ++playbackGeneration
             live = true
             displayedPose = pose
             displayedSurface = surface
-            motion.setBreathing(true)
+            body.start()
             if (pose != CompanionPose.Resting || fresh) lastInput = nowMs()
             val moment = moment(pose, output.tapLevel)
             if (moment != null) {
-                var gesture = library.loop(moment) ?: library.gesture(moment)
-                if (typingGaze != null) gesture = looking(gesture, typingGaze)
-                play(gesture) { if (token == playbackGeneration && oneShot) displayedPose = CompanionPose.Resting }
+                play(moment.gesture, typingGaze) { if (token == playbackGeneration && oneShot) displayedPose = CompanionPose.Resting }
                 if (typingGaze != null) gaze = typingGaze
-            } else if (!curled) { // a quiet re-render does not wake a sleeping Pip
-                if (fresh) motion.blink(false, nowMs() * 1_000_000)
-                play(REST) {}
+            } else if (!curled && !wakingToReact) { // a quiet re-render does not wake a sleeping Pip, or stop one who woke to react
+                if (fresh) body.blink(false)
+                play(null) {}
             }
         }
         output.reactionID?.let { consumedReaction = it }
@@ -108,7 +94,7 @@ class CompanionRuntime(
     /** The small acknowledgement for a touch that cannot start a reaction. Never interrupts anything. */
     fun earTwitch() {
         if (!live || gestureActive || displayedPose != CompanionPose.Resting || curled) return
-        play(library.gesture(PipMoment.EarTwitch), wakes = false) {}
+        play(PipMoment.EarTwitch.gesture) {}
     }
 
     fun stop() = pauseAndReset()
@@ -136,45 +122,41 @@ class CompanionRuntime(
         CompanionPose.ProgressTap -> PipMoment.ProgressTap(tapLevel)
     }
 
-    private fun restPose(surface: CompanionSurface) =
-        PipPose(set = if (surface == CompanionSurface.Coach) PipPose.BodySet.seated else PipPose.BodySet.standing)
-
     /** Remove animations and friends: the semantic pose, held, with no animation and no timers. */
-    private fun showStill(output: CompanionOutput) {
-        var pose = moment(output.pose, output.tapLevel)?.let(library::stillPose) ?: PipPose()
-        pose = pose.copy(set = restPose(latestSurface).set)
-        if (output.pose == CompanionPose.Attentive) typingGaze(output.typingProgress).let { pose = pose.copy(gazeX = it.first, gazeY = it.second) }
-        motion.apply(pose)
-    }
+    private fun showStill(output: CompanionOutput) =
+        body.hold(latestSurface, moment(output.pose, output.tapLevel), if (output.pose == CompanionPose.Attentive) typingGaze(output.typingProgress) else null)
 
     private fun show(surface: CompanionSurface) {
         curled = false
         scheduler.reset()
         displayedSurface = surface
-        motion.apply(restPose(surface))
+        body.rest(surface)
     }
 
-    /** Plays [gesture]; `done(finished)` is false when anything else takes the rig. A sleeping Pip wakes first. */
-    private fun play(gesture: PipGesture, wakes: Boolean = true, done: (Boolean) -> Unit) {
+    /** Plays [gesture], or goes back to rest for null; `done(finished)` is false when anything else takes the rig. A sleeping Pip wakes first. */
+    private fun play(gesture: String?, gaze: Pair<Float, Float>? = null, done: (Boolean) -> Unit) {
         val token = ++gestureToken
         gestureActive = true
+        val wakes = curled && gesture != "asleep-ear-flick"
+        wakingToReact = wakes && gesture != null
         val finish = { finished: Boolean ->
             if (token == gestureToken) {
                 gestureActive = false // an interrupted gesture must not leave the idle loop waiting
-                if (finished) gesture.endSet?.let { curled = it == PipPose.BodySet.curled }
+                wakingToReact = false
+                if (finished && gesture == "curl-up") curled = true
             }
             done(finished)
         }
-        if (curled && wakes) {
-            player.play(library.named("wake").copy(endSet = restPose(displayedSurface).set)) { finished ->
+        if (wakes) {
+            body.play("wake") { finished ->
                 if (!finished || token != gestureToken) finish(false)
                 else {
                     curled = false
-                    player.play(gesture, finish)
+                    body.play(gesture, gaze, finish)
                 }
             }
         } else {
-            player.play(gesture, finish)
+            body.play(gesture, gaze, finish)
         }
     }
 
@@ -185,29 +167,29 @@ class CompanionRuntime(
     private suspend fun idleLoop() {
         while (currentCoroutineContext().isActive) {
             // Wait out feedback and gestures first, so the scheduler's hug-then-curl memory never advances unseen.
-            if (!live || displayedPose != CompanionPose.Resting || gestureActive) { delay(500); continue }
+            if (!live || displayedPose !in IDLE || gestureActive) { delay(500); continue }
             val now = nowMs()
             val surface = displayedSurface
             val (beat, at) = scheduler.next(lastInput, now, surface)
             delay(maxOf(0, at - now))
             // The wait can outlast a touch, a reaction or a surface change; a beat chosen before them is stale.
-            if (!live || displayedPose != CompanionPose.Resting || gestureActive || lastInput > now || displayedSurface != surface) {
+            if (!live || displayedPose !in IDLE || gestureActive || lastInput > now || displayedSurface != surface) {
                 // The scheduler already counted a stale hug or curl as played; Pip never did it.
                 if (beat == PipIdleScheduler.Beat.HugTail || beat == PipIdleScheduler.Beat.CurlUp) scheduler.reset()
                 continue
             }
             idleBeats++
             when (beat) {
-                PipIdleScheduler.Beat.Blink -> motion.blink(false, nowMs() * 1_000_000)
-                PipIdleScheduler.Beat.DoubleBlink -> motion.blink(true, nowMs() * 1_000_000)
+                PipIdleScheduler.Beat.Blink -> body.blink(false)
+                PipIdleScheduler.Beat.DoubleBlink -> body.blink(true)
                 is PipIdleScheduler.Beat.Glance -> {
-                    player.look(beat.x.toFloat(), beat.y.toFloat())
+                    body.look(beat.x.toFloat() to beat.y.toFloat())
                     delay(900)
-                    if (live && !gestureActive && displayedPose == CompanionPose.Resting) player.look(0f, 0f)
+                    if (live && !gestureActive && displayedPose in IDLE) body.look(null)
                 }
                 else -> {
-                    val gesture = library.gesture(beat, curled) ?: continue
-                    suspendCancellableCoroutine { done -> play(gesture, wakes = false) { if (done.isActive) done.resume(Unit) } }
+                    val gesture = beat.gesture(curled) ?: continue
+                    suspendCancellableCoroutine { done -> play(gesture) { if (done.isActive) done.resume(Unit) } }
                 }
             }
         }
@@ -219,10 +201,10 @@ class CompanionRuntime(
         gestureActive = false
         live = false
         curled = false
+        wakingToReact = false
         idleJob?.cancel()
         idleJob = null
-        player.stop()
-        motion.setBreathing(false)
+        body.stop()
         gaze = null
         show(latestSurface)
         displayedPose = CompanionPose.Resting
@@ -230,20 +212,12 @@ class CompanionRuntime(
     }
 
     private companion object {
-        val REST = PipGesture("rest", listOf(0.3 to PipPose()), loops = false, endSet = null)
         val LASTING = setOf(CompanionPose.Resting, CompanionPose.Attentive, CompanionPose.Thinking, CompanionPose.Recovery,
             CompanionPose.PresentingCheer, CompanionPose.PresentingCalm)
+        /** Poses with room for idle beats once their gesture has ended. The flat Pip's chart loop never ends, so there only rest has them. */
+        val IDLE = setOf(CompanionPose.Resting, CompanionPose.PresentingCheer, CompanionPose.PresentingCalm)
 
         /** Looks down at the field below Pip's paws and follows the caret left to right as the draft grows. */
         fun typingGaze(progress: Double) = (-0.3f + 1.3f * progress.coerceIn(0.0, 1.0).toFloat()) to 0.8f
-
-        /** Typing holds the attentive loop's first pose, head bowed 14° toward the text and turned with it. */
-        fun looking(gesture: PipGesture, at: Pair<Float, Float>) = gesture.copy(
-            keys = gesture.keys.take(1).map { (time, pose) ->
-                val head = (pose.joints["head"] ?: PipPose.Joint()).copy(rotation = (14 * PI / 180).toFloat())
-                time to pose.copy(joints = pose.joints + ("head" to head), gazeX = at.first, gazeY = at.second, headTurn = 1 + 0.35f * at.first)
-            },
-            loops = false,
-        )
     }
 }

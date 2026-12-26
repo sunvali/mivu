@@ -29,8 +29,8 @@ class PipLiveMotion(private val library: PipLiveLibrary, val skeleton: PipSkelet
     /** True until the current one-shot has played its last beat; a loop never ends on its own. */
     var isPlaying = false
         private set
-    /** A one-shot moves fast; loops breathe along like rest does. */
-    val isPerforming get() = isPlaying && gesture?.loops == false
+    /** A one-shot moves fast and wants every frame; loops breathe along like rest does. */
+    val isPerforming get() = isPlaying && gesture?.gentle == false
     /** Nothing moves any more: the next frame would be the one already on screen. */
     var isStill = true
         private set
@@ -136,10 +136,11 @@ class PipLiveMotion(private val library: PipLiveLibrary, val skeleton: PipSkelet
 
     private fun step(dt: Double) {
         val h = dt.toFloat()
-        if (isPerforming || restless) stirIfAwake() else restIn -= h
+        val oneShot = isPlaying && gesture?.loops == false
+        if (oneShot || restless) stirIfAwake() else restIn -= h
         val awake = restIn > 0
         ease = (ease + if (awake) h / 0.3f else -h / 1.2f).coerceIn(0f, 1f)
-        val flow = if (isPerforming) dt else dt * ease // a loop comes to rest with his breath
+        val flow = if (oneShot) dt else dt * ease // a loop comes to rest with his breath
         val before = curve.wrap(time)
         time += flow
         life += dt
@@ -170,7 +171,7 @@ class PipLiveMotion(private val library: PipLiveLibrary, val skeleton: PipSkelet
         settle(h)
         for (i in particles.indices.reversed()) { val p = particles[i]; p.age += h; if (p.age >= p.life) particles.removeAt(i) }
         if (isAsleep && awake && (life / 1.6).toInt() != ((life - dt) / 1.6).toInt()) emit(Particle.Kind.Zed, 1)
-        isStill = ease == 0f && !isPerforming && moving < STILL && loose.moving < STILL && air == 0f && climb == 0f && blinks.isEmpty() && particles.isEmpty()
+        isStill = ease == 0f && !oneShot && moving < STILL && loose.moving < STILL && air == 0f && climb == 0f && blinks.isEmpty() && particles.isEmpty()
     }
 
     /** An idle beat is short and leaves him resting; anything else keeps him awake for its length and a while after. */

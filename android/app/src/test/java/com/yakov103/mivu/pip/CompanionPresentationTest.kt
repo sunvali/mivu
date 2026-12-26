@@ -40,11 +40,11 @@ class CompanionPresentationTest {
         p.receive(event(operation = submission.operationID))
         val accepted = resolve(p, t)
         assertEquals(CompanionPose.Submitted, accepted.pose)
-        assertEquals(t + 800, accepted.nextDeadline)
-        assertEquals(accepted, resolve(p, t + 799))
-        assertEquals(CompanionPose.Saved, resolve(p, t + 800).pose)
-        assertEquals(CompanionPose.Saved, resolve(p, t + 1_249).pose)
-        val rest = resolve(p, t + 1_250)
+        assertEquals(t + 1_000, accepted.nextDeadline)
+        assertEquals(accepted, resolve(p, t + 999))
+        assertEquals(CompanionPose.Saved, resolve(p, t + 1_000).pose)
+        assertEquals(CompanionPose.Saved, resolve(p, t + 2_399).pose)
+        val rest = resolve(p, t + 2_400)
         assertEquals(CompanionPose.Resting, rest.pose)
         assertNull(rest.reactionID)
     }
@@ -79,11 +79,11 @@ class CompanionPresentationTest {
         val first = resolve(p, t, context(processing = true))
         assertEquals(CompanionPose.Submitted, first.pose)
         assertNotNull(first.reactionID)
-        assertEquals(CompanionPose.Thinking, resolve(p, t + 800, context(processing = true)).pose)
+        assertEquals(CompanionPose.Thinking, resolve(p, t + 1_000, context(processing = true)).pose)
         // The same attempt again never replays.
-        now = t + 1_000
-        assertFalse(p.receive(CompanionSubmission(owner, operation, t + 1_000, submission.attemptID)))
-        val duplicate = resolve(p, t + 1_000, context(processing = true))
+        now = t + 1_100
+        assertFalse(p.receive(CompanionSubmission(owner, operation, t + 1_100, submission.attemptID)))
+        val duplicate = resolve(p, t + 1_100, context(processing = true))
         assertEquals(CompanionPose.Thinking, duplicate.pose)
         assertNull(duplicate.reactionID)
     }
@@ -99,7 +99,7 @@ class CompanionPresentationTest {
         p.receive(event(at = t + 9_000))
         p.receive(event(at = t + 8_000)) // older than the latest commit
         assertEquals(CompanionPose.Saved, resolve(p, t + 10_000).pose)
-        assertEquals(CompanionPose.Resting, resolve(p, t + 10_450).pose)
+        assertEquals(CompanionPose.Resting, resolve(p, t + 11_400).pose)
     }
 
     @Test fun duplicateEventIgnored() {
@@ -107,10 +107,10 @@ class CompanionPresentationTest {
         val saved = event()
         p.receive(saved)
         assertEquals(CompanionPose.Saved, resolve(p, t).pose)
-        assertEquals(CompanionPose.Resting, resolve(p, t + 500).pose)
-        now = t + 600
-        p.receive(saved.copy(committedAt = t + 600)) // same identity, new timestamp
-        assertEquals(CompanionPose.Resting, resolve(p, t + 600).pose)
+        assertEquals(CompanionPose.Resting, resolve(p, t + 1_400).pose)
+        now = t + 1_500
+        p.receive(saved.copy(committedAt = t + 1_500)) // same identity, new timestamp
+        assertEquals(CompanionPose.Resting, resolve(p, t + 1_500).pose)
     }
 
     @Test fun tapDuringProcessingOnlyTwitches() {
@@ -154,11 +154,11 @@ class CompanionPresentationTest {
         assertEquals(Playback.Hidden, resolve(p, t, context(playback = Playback.Hidden)).playback) // hidden keeps it
         val greeting = resolve(p, t)
         assertEquals(CompanionPose.Greeting, greeting.pose)
-        assertEquals(t + 900, greeting.nextDeadline)
-        assertEquals(greeting, resolve(p, t + 899))
-        assertEquals(CompanionPose.Resting, resolve(p, t + 900).pose)
+        assertEquals(t + 2_800, greeting.nextDeadline)
+        assertEquals(greeting, resolve(p, t + 2_799))
+        assertEquals(CompanionPose.Resting, resolve(p, t + 2_800).pose)
         p.attach(owner)
-        assertEquals(CompanionPose.Resting, resolve(p, t + 1_000).pose)
+        assertEquals(CompanionPose.Resting, resolve(p, t + 2_900).pose)
         // No profile hides Pip.
         assertEquals(Playback.Hidden, presentation().resolve(context()).playback)
     }
@@ -172,11 +172,11 @@ class CompanionPresentationTest {
         val p = presentation().also { it.attach(owner, lastActiveAt = t - 86_400_000) }
         val welcome = resolve(p, t)
         assertEquals(CompanionPose.WelcomeBack, welcome.pose)
-        assertEquals(t + 1_600, welcome.nextDeadline)
-        assertEquals(CompanionPose.Resting, resolve(p, t + 1_600).pose)
+        assertEquals(t + 2_800, welcome.nextDeadline)
+        assertEquals(CompanionPose.Resting, resolve(p, t + 2_800).pose)
         p.enterBackground()
         p.attach(owner, lastActiveAt = t)
-        assertEquals(CompanionPose.Greeting, resolve(p, t + 2_000).pose)
+        assertEquals(CompanionPose.Greeting, resolve(p, t + 3_000).pose)
     }
 
     @Test fun sameDayReturnGreets() {
@@ -187,26 +187,26 @@ class CompanionPresentationTest {
     @Test fun enterBackgroundGreetsAgain() {
         val p = attached()
         assertEquals(CompanionPose.Greeting, resolve(p, t).pose)
-        assertEquals(CompanionPose.Resting, resolve(p, t + 900).pose)
+        assertEquals(CompanionPose.Resting, resolve(p, t + 2_800).pose)
         p.enterBackground()
-        assertEquals(Playback.Hidden, resolve(p, t + 1_000).playback)
+        assertEquals(Playback.Hidden, resolve(p, t + 3_000).playback)
         p.attach(owner)
-        assertEquals(CompanionPose.Greeting, resolve(p, t + 1_000).pose)
+        assertEquals(CompanionPose.Greeting, resolve(p, t + 3_000).pose)
     }
 
     @Test fun habitAndReviewKindsPlayTheirPoses() {
         val p = attached()
-        resolve(p, t + 900) // the greeting is spent
-        now = t + 1_000
+        resolve(p, t + 2_800) // the greeting is spent
+        now = t + 3_000
         p.receive(event(at = now, kind = CompanionEvent.Kind.Reviewed))
         val reviewed = resolve(p, now)
         assertEquals(CompanionPose.Reviewed, reviewed.pose)
-        assertEquals(now + 650, reviewed.nextDeadline)
-        now = t + 2_000
+        assertEquals(now + 1_900, reviewed.nextDeadline)
+        now = t + 5_000
         p.receive(event(at = now, kind = CompanionEvent.Kind.FirstMealToday))
         val first = resolve(p, now)
         assertEquals(CompanionPose.FirstMealToday, first.pose)
-        assertEquals(now + 1_000, first.nextDeadline)
+        assertEquals(now + 2_300, first.nextDeadline)
     }
 
     @Test fun firstMealReplacesAPlayingSaved() {
@@ -228,11 +228,11 @@ class CompanionPresentationTest {
     @Test fun pendingMomentExpiresAfterTheLifetime() {
         val p = attached()
         resolve(p, t)
-        resolve(p, t + 900) // the greeting is spent
-        now = t + 1_000
+        resolve(p, t + 2_800) // the greeting is spent
+        now = t + 3_000
         p.receive(event(at = now, kind = CompanionEvent.Kind.Reviewed))
         assertEquals(Playback.Hidden, resolve(p, now, context(playback = Playback.Hidden)).playback)
-        assertEquals(CompanionPose.Resting, resolve(p, t + 1_000 + 10_001).pose)
+        assertEquals(CompanionPose.Resting, resolve(p, t + 3_000 + 10_001).pose)
     }
 
     @Test fun processingInterruptsWelcomeBack() {

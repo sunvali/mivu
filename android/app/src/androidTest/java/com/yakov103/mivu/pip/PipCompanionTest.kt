@@ -35,7 +35,7 @@ class PipCompanionTest {
         compose.setContent {
             val scope = rememberCoroutineScope()
             val rt = androidx.compose.runtime.remember {
-                CompanionRuntime(assets.second, assets.first, scope, { System.nanoTime() / 1_000_000 }, Random(1)).also { runtime = it }
+                CompanionRuntime(FlatBody(assets.second, assets.first, scope, System::nanoTime), scope, { System.nanoTime() / 1_000_000 }, Random(1)).also { runtime = it }
             }
             PipCompanion(CompanionOutput(CompanionPose.Resting, playback, null), CompanionSurface.Today, 186.dp, rt, { touches += it })
         }
