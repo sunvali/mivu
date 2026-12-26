@@ -50,7 +50,7 @@ class LiveBody(private val stage: PipStage) : PipBody {
             val wanted = if (gesture == null) stage.library.back else stage.library.playable(gesture)
             motion.restless = gesture == PipMoment.Thinking.gesture
             motion.play(wanted)
-            if (gesture != null && !gesture.startsWith("idle-") && gesture != "asleep-ear-flick") motion.stir()
+            if (!wanted.idles) motion.stir()
             if (gaze != null) motion.look(gaze)
             ended = { main.post { if (token == turn) finish(true) } }
             wake()

@@ -137,7 +137,7 @@ class PipLiveMotion(private val library: PipLiveLibrary, val skeleton: PipSkelet
     private fun step(dt: Double) {
         val h = dt.toFloat()
         val oneShot = isPlaying && gesture?.loops == false
-        if (oneShot || restless) stirIfAwake() else restIn -= h
+        if (restless || oneShot && restIn > 0 && gesture?.idles == false) stir() else restIn -= h
         val awake = restIn > 0
         ease = (ease + if (awake) h / 0.3f else -h / 1.2f).coerceIn(0f, 1f)
         val flow = if (oneShot) dt else dt * ease // a loop comes to rest with his breath
@@ -173,9 +173,6 @@ class PipLiveMotion(private val library: PipLiveLibrary, val skeleton: PipSkelet
         if (isAsleep && awake && (life / 1.6).toInt() != ((life - dt) / 1.6).toInt()) emit(Particle.Kind.Zed, 1)
         isStill = ease == 0f && !oneShot && moving < STILL && loose.moving < STILL && air == 0f && climb == 0f && blinks.isEmpty() && particles.isEmpty()
     }
-
-    /** An idle beat is short and leaves him resting; anything else keeps him awake for its length and a while after. */
-    private fun stirIfAwake() { if (restIn > 0 || restless) stir() }
 
     private fun kick(a: Control, x: Float, b: Control, y: Float, stretch: Float) {
         speed[a.ordinal] += x; speed[b.ordinal] += y; speed[Control.stretch.ordinal] += stretch

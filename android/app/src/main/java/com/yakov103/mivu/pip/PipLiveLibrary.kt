@@ -7,6 +7,8 @@ import kotlinx.serialization.json.Json
 class PipLiveGesture(val name: String, val loops: Boolean, val sleeps: Boolean, val wakes: Boolean, val beats: List<Beat>, /** Slow enough for fewer frames. */ val gentle: Boolean = loops) {
     class Beat(val at: Double, val pose: PipControls, val hop: Float, val spin: Float, val hearts: Int, val blinks: Boolean)
     val duration get() = beats.last().at
+    /** Something he does by himself while nothing happens: it leaves him as settled as he was, where anything else keeps him awake a while. */
+    val idles get() = name.startsWith("idle-") || name == "asleep-ear-flick" || name == "rest"
 }
 
 /** What Pip does when no gesture asks for more: sitting on Today and in setup, leaning on Coach's field, showing the chart on Progress. */

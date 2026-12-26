@@ -84,4 +84,15 @@ class PipLiveMotionTest {
         motion.run(12.0)
         assertTrue(motion.isStill)
     }
+
+    /** Idle beats can come sooner than he settles: if each renewed his awake time he would never rest. */
+    @Test fun idleBeatsDoNotKeepHimAwake() {
+        val motion = motion()
+        motion.stir()
+        for (beat in 0 until 8) {
+            motion.play(library.named(if (beat % 2 == 0) "idle-ear-flick" else "idle-weight-shift"))
+            motion.run(5.9)
+            if (beat > 1) assertTrue("beat $beat", motion.isStill)
+        }
+    }
 }
