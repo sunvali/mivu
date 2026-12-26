@@ -867,7 +867,8 @@ private final class CoachNavigationReadFence: Sendable {
         guard linksAreCurrent else { return .loading }
         guard let id = receipt.mealID ?? receipt.workoutID else { return .unavailable }
         let value = receiptTargets[id] ?? .loading
-        if let itemID = receipt.itemID, case .meal(let meal, _) = value,
+        // A food this receipt removed is meant to be gone; the card still shows its meal.
+        if let itemID = receipt.itemID, !receipt.operationKey.contains("/delete_item/"), case .meal(let meal, _) = value,
            !(meal.items + meal.submissions.flatMap { $0.proposal?.items ?? [] }).contains(where: { $0.id == itemID }) { return .unavailable }
         return value
     }

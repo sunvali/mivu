@@ -125,6 +125,19 @@ struct AppleCorrectionTests {
         #expect(saved.count == 1 && saved[0].items.map(\.name) == ["Egg", "Butter"])
     }
 
+    @Test @MainActor func aRemovalCardStillKnowsItsMeal() async throws {
+        guard #available(iOS 27.0, *) else { Issue.record("Apple inference requires iOS 27"); return }
+        let (store, profile, root) = try await setUp([Self.food("Egg", 2, "egg", 140), Self.food("Butter", 1, "tablespoon", 104)]); defer { try? FileManager.default.removeItem(at: root) }
+        let meal = try #require(try await meals(store).first)
+        let done = try await send("delete it", reply: CoachReply(target: .item(mealID: meal.id, itemID: meal.items[1].id), excerpt: "Butter"), fix: Fix(change: .remove, number: 0, unit: ""), store, profile)
+        let diary = DiaryViewModel(store: store); await diary.load(createDefaultProfile: false)
+        let coach = CoachViewModel(diary: diary, connection: ChatGPTConnection(), inference: { { _, _ in throw CoachError.limitExceeded } })
+        await coach.loadTimelineIfNeeded(); await coach.timeline?.loadLatest(); await coach.refreshLinks()
+        let receipt = DiaryDatabase.coachCommittedReceipt(try #require(done.receipts.first))
+        guard case .meal(let current, _) = coach.receiptTarget(receipt) else { Issue.record("The card says its record is unavailable"); return }
+        #expect(current.items.map(\.name) == ["Egg"])
+    }
+
     @Test func aFixItCannotMakeSaysSoAndChangesNothing() async throws {
         guard #available(iOS 27.0, *) else { Issue.record("Apple inference requires iOS 27"); return }
         let (store, profile, root) = try await setUp([Self.food("Toast", 2, "slice", 43)]); defer { try? FileManager.default.removeItem(at: root) }
