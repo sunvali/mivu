@@ -22,11 +22,18 @@ extension AppleInference {
         var removes = false
     }
 
-    /// What `message` changes about `item`, or nil when it states nothing this food can take.
-    static func correction(of item: FoodItem, message: String, read: (FoodItem, String) async throws -> LocalFix) async throws -> FoodCorrection? {
+    /// The words of a food's name, without the small ones any sentence has.
+    static func nameWords(_ text: String) -> Set<String> {
+        NutritionTable.words(text).subtracting(["and", "with", "the", "for", "from", "con", "sin", "del", "las", "los", "una"])
+    }
+
+    /// What `message` changes about `item`, or nil when it states nothing this food can take or names another of the meal's foods.
+    static func correction(of item: FoodItem, among foods: [FoodItem] = [], message: String, read: (FoodItem, String) async throws -> LocalFix) async throws -> FoodCorrection? {
         var rest = message
         // "About the Toast from Tue 22 Dec: " only names the food, and its date must not read as an amount.
         if let name = rest.range(of: item.name), let end = rest[name.upperBound...].range(of: ": ") { rest = String(rest[end.upperBound...]) }
+        let said = nameWords(rest).subtracting(nameWords(item.name))
+        guard foods.allSatisfy({ nameWords($0.name).isDisjoint(with: said) }) else { return nil }
         func numbers(_ text: String) -> [Double] { CoachReplyCheck.numbers(in: text).map { NSDecimalNumber(decimal: $0).doubleValue } }
 
         // shortcut: calorie, per-serving and nutrient words cover the shipped languages; add a language's words when it ships.
@@ -35,8 +42,10 @@ extension AppleInference {
             // "80 kcal per slice" or "per 100 g" is not the food's total.
             guard !rest.contains(/\b(?:per|each|apiece|cada|por|за)\b|кажд|לכל|כל אח/.ignoresCase()) else { return nil }
             let stated = rest.matches(of: /\d[\d.,]*\s*(?:kcal|cals?\b|calor|ккал|калор|קלור|קק["״]ל)\p{L}*/.ignoresCase())
-            let phrase = stated.count == 1 ? String(stated[0].output) : rest // "calories: 160" names its only number.
-            let values = numbers(phrase)
+            // "calories: 160" states it too, but in "the calories are wrong, I only had 1 slice" the number is something else.
+            let labelled = rest.matches(of: /(?:kcal|cals?|calor\p{L}*|ккал|калор\p{L}*|קלור\p{L}*|קק["״]ל)(?:\s*[:=]|\s+(?:to|is|are|was|were|should|be|about|around|a|es|son|eran|unas|около|было|это|הן|היו)\b|\s+ל-?)*\s*\d[\d.,]*(?![\d.,]*\d|\s*\p{L})/.ignoresCase())
+            guard let phrase = stated.first.map({ String($0.output) }) ?? labelled.first.map({ String($0.output) }), labelled.count < 2 else { return nil }
+            let values = numbers(String(phrase.drop { !$0.isNumber })) // "ל-160" is no minus.
             guard stated.count < 2, values.count == 1 else { return nil }
             kcal = values[0]
             rest = rest.replacing(phrase, with: "")
@@ -77,9 +86,9 @@ extension AppleInference {
         if fix.change == .share, !named { return fix.number < 1 ? FoodCorrection(quantity: item.quantity * fix.number) : nil }
         // Grams and millilitres are always written out; without them the number is invented.
         guard !stated.isEmpty || named || diaryUnitConversion(from: item.unit, to: "g") ?? diaryUnitConversion(from: item.unit, to: "ml") == nil else { return nil }
-        if fix.change == .more, !totalOnly {
-            // "Add cheese" is not more of this food.
-            guard unit == nil, named || !nameWords.isDisjoint(with: NutritionTable.words(message)) else { return nil }
+        if fix.change == .more {
+            // "Add cheese" is not more of this food; with calories it is unclear whether they cover the whole or the extra.
+            guard !totalOnly, unit == nil, named || !nameWords.isDisjoint(with: NutritionTable.words(message)) else { return nil }
             return FoodCorrection(quantity: item.quantity + fix.number)
         }
         return FoodCorrection(quantity: fix.number, unit: unit)
@@ -100,11 +109,12 @@ extension AppleInference {
         }
     }
     /// "Three eggs" of eggs saved in pieces: the food is its own unit. Only its last word counts, so two eggs are not two
-    /// egg sandwiches, and three letters match through plurals and cases (egg/eggs, яйцо/яйца, ביצה/ביצים).
+    /// egg sandwiches. Endings may differ (egg/eggs, яйцо/яйца, ביצה/ביצים), but chips are not chicken.
     private static func countsItself(_ item: FoodItem, as unit: String) -> Bool {
         let counted = ["piece", "whole", "small", "medium", "large", "pieza", "unidad", "шт", "יחיד", "חתיכ"].contains { item.unit.lowercased().hasPrefix($0) }
-        func last(_ text: String) -> Substring? { text.lowercased().split { !$0.isLetter }.last?.prefix(3) }
-        return counted && last(unit) != nil && last(unit) == last(item.name)
+        func last(_ text: String) -> Substring { text.lowercased().split { !$0.isLetter }.last ?? "" }
+        let name = last(item.name), other = last(unit)
+        return counted && name.commonPrefix(with: other).count >= max(3, max(name.count, other.count) - 2)
     }
     private static func unitKey(_ unit: String) -> String {
         let key = unit.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

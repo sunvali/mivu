@@ -43,12 +43,13 @@ struct AppleCorrectionTests {
         #expect(try await change(Self.food("egg sandwich", 1, "piece", 300), "it had 2 eggs", .total, 2, "eggs") == nil, "Not two sandwiches")
         #expect(try await change(Self.food("Chips", 1, "bag", 150), "3 chips", .total, 3, "chips") == nil, "Not three bags")
         #expect(try await change(Self.food("Chicken", 200, "g", 330), "one chicken", .total, 1, "chicken") == nil, "Not one gram")
+        #expect(try await change(Self.food("Chicken", 1, "piece", 200), "with 3 chips", .total, 3, "chips") == nil, "Not three chickens")
     }
 
     @Test func caloriesAloneNeverAskTheModelForAnAmount() async throws {
         guard #available(iOS 27.0, *) else { Issue.record("Apple inference requires iOS 27"); return }
         let toast = Self.food("Toast", 2, "slice", 43)
-        for message in ["it's about 160 kcal", "calories: 160", "it was 160 calories", "זה 160 קלוריות", "son 160 calorías", "это 160 ккал"] {
+        for message in ["it's about 160 kcal", "calories: 160", "change the calories to 160.", "תשנה את הקלוריות ל-160", "it was 160 calories", "זה 160 קלוריות", "son 160 calorías", "это 160 ккал"] {
             let result = try await AppleInference.correction(of: toast, message: message) { _, text in
                 Issue.record("Asked about \(text)"); return Fix(change: .total, number: 160, unit: "slice")
             }
@@ -59,6 +60,9 @@ struct AppleCorrectionTests {
     @Test func unclearMessagesChangeNothing() async throws {
         guard #available(iOS 27.0, *) else { Issue.record("Apple inference requires iOS 27"); return }
         let toast = Self.food("Toast", 2, "slice", 43), chicken = Self.food("Chicken", 200, "g", 330)
+        #expect(try await change(toast, "the calories are wrong, I only had 1 slice", .total, 1, "slice") == nil, "Not 1 kcal")
+        #expect(try await change(toast, "the calories are wrong it was 1 slice", .total, 1, "slice") == nil, "Not 1 kcal")
+        #expect(try await change(toast, "one more slice, 240 kcal", .more, 1, "slice") == nil, "Not down to one slice")
         #expect(try await change(toast, "why so low?", .unclear, 0, "") == nil)
         #expect(try await change(toast, "80 kcal per slice", .total, 1, "slice") == nil)
         #expect(try await change(toast, "one cup", .total, 1, "cup") == nil)
@@ -158,6 +162,48 @@ struct AppleCorrectionTests {
         _ = try await send("Delete the toast", reply: nil, turn: .init(intent: .edit, foods: [], editFood: "toast", editQuantity: 1), fix: Fix(change: .remove, number: 0, unit: ""), store, profile)
         saved = try await meals(store)
         #expect(saved.count == 1 && saved[0].items.map(\.name) == ["Egg"])
+    }
+
+    @Test(arguments: ["the butter was 50 kcal", "delete the butter"])
+    func aMessageAboutAnotherFoodNeverChangesTheTappedOne(_ text: String) async throws {
+        guard #available(iOS 27.0, *) else { Issue.record("Apple inference requires iOS 27"); return }
+        let (store, profile, root) = try await setUp([Self.food("Toast", 2, "slice", 43), Self.food("Butter", 1, "tablespoon", 104)]); defer { try? FileManager.default.removeItem(at: root) }
+        let before = try await meals(store)
+        let result = try await send("About the Toast from Tue 22 Dec: " + text, reply: CoachReply(target: .item(mealID: before[0].id, itemID: before[0].items[0].id), excerpt: "Toast"),
+                                    fix: Fix(change: .remove, number: 0, unit: ""), store, profile)
+        #expect(result.receipts.isEmpty && result.assistantText?.hasPrefix("I couldn't do that.") == true)
+        #expect(try await meals(store).map(\.items) == before.map(\.items))
+    }
+
+    @Test func aTypedCorrectionThatFitsNoOneFoodChangesNothing() async throws {
+        guard #available(iOS 27.0, *) else { Issue.record("Apple inference requires iOS 27"); return }
+        let (store, profile, root) = try await setUp([Self.food("Chicken salad", 1, "bowl", 300), Self.food("Chicken soup", 1, "bowl", 150), Self.food("Mac and cheese", 1, "bowl", 400)])
+        defer { try? FileManager.default.removeItem(at: root) }
+        let before = try await meals(store), remove = Fix(change: .remove, number: 0, unit: "")
+        for (text, food) in [("delete the chicken", "chicken"), ("delete the banana and keep the rest", "banana")] {
+            let result = try await send(text, reply: nil, turn: .init(intent: .edit, foods: [], editFood: food, editQuantity: nil), fix: remove, store, profile)
+            #expect(result.receipts.isEmpty, "\(text)")
+        }
+        // The whole name still settles it.
+        #expect(try await meals(store).map(\.items) == before.map(\.items))
+        _ = try await send("delete the chicken soup", reply: nil, turn: .init(intent: .edit, foods: [], editFood: "chicken soup", editQuantity: nil), fix: remove, store, profile)
+        #expect(try await meals(store)[0].items.map(\.name) == ["Chicken salad", "Mac and cheese"])
+    }
+
+    @Test func aCorrectionToAnEarlierMealNeverLogsOrTouchesAnother() async throws {
+        guard #available(iOS 27.0, *) else { Issue.record("Apple inference requires iOS 27"); return }
+        let (store, profile, root) = try await setUp([Self.food("Toast", 2, "slice", 43)]); defer { try? FileManager.default.removeItem(at: root) }
+        func food(_ name: String) -> AppleInference.LocalTurn.Food { .init(name: name, searchName: name, quantity: 1, unit: "slice", kcal: 100, carbs: 0, protein: 0, fat: 0, kcalPer100g: 0, carbsPer100g: 0, proteinPer100g: 0, fatPer100g: 0) }
+        _ = try await send("banana", reply: nil, turn: .init(intent: .log, foods: [food("banana")], editFood: nil, editQuantity: nil), store, profile)
+        let before = try await meals(store)
+        #expect(before.count == 2)
+        let typed = try await send("I only had one slice of toast, not two", reply: nil, turn: .init(intent: .edit, foods: [food("toast")], editFood: nil, editQuantity: nil), store, profile)
+        #expect(typed.receipts.isEmpty)
+        // A day is not a meal: today's banana is not what a reply to a day is about.
+        let day = try await send("delete the banana", reply: CoachReply(target: .day(dayID: before[0].dayID), excerpt: "Tue 22 Dec"),
+                                 turn: .init(intent: .edit, foods: [], editFood: "banana", editQuantity: nil), fix: Fix(change: .remove, number: 0, unit: ""), store, profile)
+        #expect(day.receipts.isEmpty)
+        #expect(try await meals(store).map(\.items) == before.map(\.items))
     }
 
     @Test func aQuestionGetsHowTodayStands() async throws {

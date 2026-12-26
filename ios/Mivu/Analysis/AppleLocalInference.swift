@@ -78,7 +78,7 @@ extension AppleInference {
         case .item(_, let itemID):
             // The food is already known, so this can only change it: a general reading logs it a second time.
             guard images.isEmpty, let meal = replied, meal.state == .saved, let item = meal.items.first(where: { $0.id == itemID }),
-                  let correction = try await correction(of: item, message: message, read: read) else { return try declined() }
+                  let correction = try await correction(of: item, among: meal.items, message: message, read: read) else { return try declined() }
             return try result(text: "", calls: [try call(correction, item: item, meal: meal)])
         case .meal(let id) where context.focus?.pendingQuestion?.kind == .confirm && context.focus?.pendingQuestion?.candidates == [.meal(mealID: id)] && ["Remove it", "Keep it"].contains(message):
             // CoachQuestionChips sends exactly these for its two buttons.
@@ -86,6 +86,7 @@ extension AppleInference {
             guard let replied else { return try declined() }
             return try result(text: "", calls: [try call("delete_meal", ["meal_id": id.uuidString, "expected_revision": replied.revision])])
         case .weight, .workout: return try declined()
+        case .meal where replied == nil: return try declined() // Deleted or too long to read: "it" must not become another meal.
         default: break
         }
         // The small model sees only the message: shown saved foods, it logs them again.
@@ -100,19 +101,22 @@ extension AppleInference {
         let latest = replied ?? context.focus?.lastChanged.flatMap { changed in complete.first { $0.id == changed.mealID } }
             ?? complete.max { $0.eatenAt < $1.eatenAt }
         if turn.intent == .edit, let latest {
+            if case .day = context.replyTo?.target { return try declined() } // A day does not say which meal.
             // A named food must match a saved one; "make it three" names none and is safe only for a single-item meal.
             // Only words the message says count: on-device the model invents names ("chocolate" for "make it three").
-            let named = words(turn.editFood ?? "").intersection(messageWords)
-            func matches(_ item: FoodItem) -> Int { words(item.name).intersection(messageWords).count }
-            let target = latest.items.max { matches($0) < matches($1) }.flatMap { matches($0) > 0 ? $0 : nil }
-                ?? (named.isEmpty && latest.items.count == 1 ? latest.items.first : nil)
+            let named = nameWords(turn.editFood ?? "").intersection(messageWords)
+            func matches(_ item: FoodItem) -> Int { nameWords(item.name).intersection(messageWords).count }
+            let best = latest.items.map(matches).max() ?? 0, matched = best > 0 ? latest.items.filter { matches($0) == best } : []
+            guard matched.count < 2 else { return try declined() } // "The chicken", with chicken soup and chicken salad.
+            let elsewhere = matched.isEmpty && context.meals.contains { $0.items.contains { matches($0) > 0 } }
+            let target = matched.first ?? (named.isEmpty && !elsewhere && latest.items.count == 1 ? latest.items.first : nil)
             if let target {
-                guard images.isEmpty, let correction = try await correction(of: target, message: message, read: read) else { return try declined() }
+                guard images.isEmpty, let correction = try await correction(of: target, among: latest.items, message: message, read: read) else { return try declined() }
                 return try result(text: "", calls: [try call(correction, item: target, meal: latest)])
             }
-            // Left over is a bare food mention such as "coke zero", or a change to a food that is not there.
+            // Left over is a bare food mention such as "coke zero", or a change to a food that is not there or in an earlier meal.
             let mention = foods.reduce(into: Set<String>()) { $0.formUnion(words($1.name + " " + $1.unit)) }
-            guard !foods.isEmpty, messageWords.isSubset(of: mention) || (turn.editFood == nil && turn.editQuantity == nil) else { return try declined() }
+            guard !foods.isEmpty, messageWords.isSubset(of: mention) || (turn.editFood == nil && turn.editQuantity == nil && !elsewhere) else { return try declined() }
         }
         if turn.intent != .other, !foods.isEmpty {
             // Same "today" CoachEngine tells the cloud model: the open day on a travel day.
