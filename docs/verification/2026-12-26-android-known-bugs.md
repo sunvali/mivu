@@ -20,13 +20,17 @@ The items under "Open, not blockers" in the [closed-test check](2026-12-23-andro
   closing that tool. `HealthWorkoutSyncTest` and `ProfilesScreenTest` passed again (18) after the last fix.
 - The first emulator tries ran at 03:30 Israel time, before the day starts at 04:00, and day-dependent tests failed there.
   The time zone was changed for the runs above.
-- UNIT_LINE
+- Unit suite, whole, on the same app code: 646 passed, 0 failed, 0 skipped.
 - Seen on the emulator upright and sideways, at normal and largest text, in English and Hebrew: [screenshots](android-known-bugs/).
 
 ## Reviews
 
 - **UX look at the screenshots:** no blocker. It asked to settle one point: Goals shows empty fields although a goal is set. That is
   how the screen works on both apps: a date without its own goal starts empty and Goal history has the older one. Not changed here.
+- **QA on the emulator:** one defect, fixed: after turning backup off and choosing a second folder, deleting the diary left the copy in
+  the first (`FolderBackupTest.deletingTheDiaryAlsoRemovesTheCopyFromBeforeBackupWasTurnedOff`). A damaged old copy also no longer
+  stops a delete (`afterTurningOffADamagedCopyNeverStopsADelete`). Both failed first; the class then passed 13 of 13.
+  Delete and restore, sideways with the keyboard, Adjust total and Goals passed.
 
 ## Not checked
 

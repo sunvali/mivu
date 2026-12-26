@@ -195,6 +195,24 @@ class FolderBackupTest {
         assertTrue(file("a").exists())
     }
 
+    @Test fun deletingTheDiaryAlsoRemovesTheCopyFromBeforeBackupWasTurnedOff() = runBlocking {
+        select("a"); save()
+        backup.turnOff(id)
+        select("b"); save()
+        assertTrue("the turned-off copy stays until then", file("a").exists())
+        backup.removeProfile(id)
+        assertFalse(file("a").exists())
+        assertFalse(file("b").exists())
+    }
+
+    @Test fun afterTurningOffADamagedCopyNeverStopsADelete() = runBlocking {
+        select("a"); save()
+        backup.turnOff(id)
+        file("a").writeText("damaged")
+        backup.removeProfile(id)
+        assertTrue(file("a").exists())
+    }
+
     @Test fun turnedOffInTheMiddleOfAMoveItKeepsBothFolders() = runBlocking {
         select("a"); save()
         folders.getValue("b").broken = true
