@@ -14,11 +14,16 @@ Branch `fix/ios-small-bugs`, from `main` at `f26d2226`.
 
 ## Evidence
 
-Source `SOURCE_SHA`. Xcode 27.3 (27C47). Regular iPhone: iOS 27.0 simulator (iPhone 17 Pro,
+Source `6befa94575f63299b40b19fe01efc7437fcd82b2`. Xcode 27.3 (27C47). Regular iPhone: iOS 27.0 simulator (iPhone 17 Pro,
 `3462802E-0821-4BF4-A221-4309FECD94FF`). Duo: iOS 27.1 simulator (`CFE58037-8327-4B2F-A935-BDB70A60FB10`).
 Plain `xcodebuild` with `TEST_RUNNER_TZ=Asia/Jerusalem`; synthetic diaries and scripted replies only.
 
-RESULTS
+| Run | Device | Result |
+| --- | --- | --- |
+| DayReviewTests, ProgressInsightsTests, CoachReceiptPresentationTests, CoachRecoveryTests, PortionsTests, CoachReplyLinesTests | Duo | 138 tests, all passed |
+| DayReviewUITests, CoachHistoryUITests `testTappingTheMiddleOfADraftPhotoKeepsIt` and `testCameraDraftDoesNotAutoSubmit` | iPhone | 4 tests, all passed |
+| `python3 scripts/ci/smoke.py` | iPhone | passed in 72 s |
+| `python3 scripts/ci/languages.py check` | | passed |
 
 Each new test failed on the unfixed code first, except `undoneDaysCanBeSkippedAgainFromTheCard`, which guards
 behavior that already worked. The skipped-again double tap was reproduced by hand on the unfixed build
