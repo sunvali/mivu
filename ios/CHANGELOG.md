@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.13.2](https://github.com/sunvali/mivu/compare/ios-v1.13.1...ios-v1.13.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **coach:** change the food you started from with the on-device Coach ([#252](https://github.com/sunvali/mivu/issues/252)) ([2c82082](https://github.com/sunvali/mivu/commit/2c8208224214cdac966ab3f334a671c8e72d12cb))
+* **ios:** keep the diary true to what the person did ([#253](https://github.com/sunvali/mivu/issues/253)) ([334938d](https://github.com/sunvali/mivu/commit/334938daf846ebfed1c9c852246a5fb0b656a9a8))
+
 ## [1.13.1](https://github.com/sunvali/mivu/compare/ios-v1.13.0...ios-v1.13.1) (2026-12-24)
 
 
