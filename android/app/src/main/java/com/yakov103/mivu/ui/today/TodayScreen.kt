@@ -375,7 +375,7 @@ private fun rememberTodayPip(viewModel: TodayViewModel, viewport: LayoutBoundsHo
     var visible by remember { mutableStateOf(false) }
     val onVisible = remember { { shown: Boolean -> visible = shown } }
     val motion = rememberMotionPlayback()
-    val playback = if (visible) motion else Playback.Hidden
+    val playback = if (visible && runtime != null) motion else Playback.Hidden // a greeting waits for him
     LaunchedEffect(playback) { viewModel.reportPlayback(playback) }
     DisposableEffect(viewModel) { onDispose { viewModel.reportPlayback(Playback.Hidden) } } // the model outlives the screen
     val output by viewModel.companion.collectAsStateWithLifecycle()

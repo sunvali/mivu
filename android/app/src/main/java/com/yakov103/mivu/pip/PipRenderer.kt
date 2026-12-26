@@ -146,7 +146,7 @@ class PipRenderer(assets: AssetManager, mesh: PipMesh, library: PipLiveLibrary) 
             glFinish()
             (System.nanoTime() - start) / 1e6
         }
-        return times.takeLast(9).sorted()[4] // a sleeping GPU needs the rest to reach its speed
+        return times.min() // the others wait for a sleeping GPU, for code not compiled yet, or for the app starting up beside this
     }
 
     /** The picture of one frame, bottom row first, for tests. */

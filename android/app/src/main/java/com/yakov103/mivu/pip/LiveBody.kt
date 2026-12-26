@@ -6,18 +6,12 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Choreographer
 import android.view.TextureView
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 
 /**
  * The 3D Pip of one screen. The main thread only sends wishes; he moves and is drawn on the thread of [PipStage], once per
  * screen refresh at most, and not at all while nothing about him changes.
  */
 class LiveBody(private val stage: PipStage) : PipBody {
-    /** His first frame is on screen, so the still picture under it can go. */
-    var shown by mutableStateOf(false)
-        private set
     /** Frames drawn so far, for tests and the phone check. */
     @Volatile var frames = 0L
         private set
@@ -77,19 +71,18 @@ class LiveBody(private val stage: PipStage) : PipBody {
         ending?.invoke(finished)
     }
 
-    /** Gives him the view's picture to draw into; [box] is the part of his world the view covers. */
-    fun listener(box: PipFrameBox) = object : TextureView.SurfaceTextureListener {
+    /** Gives him the view's picture to draw into; [box] is the part of his world the view covers, and [shown] hears when he can be seen there. */
+    fun listener(box: PipFrameBox, shown: (Boolean) -> Unit) = object : TextureView.SurfaceTextureListener {
         override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
-            shown = false
             tell { attach(texture, box, width, height) }
         }
         override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = tell {
-            if (texture === this.texture) { this.width = width; this.height = height; show() }
+            if (texture === this.texture) { this.width = width; this.height = height; show(); show() } // some drivers resize only after the next frame
         }
-        override fun onSurfaceTextureUpdated(texture: SurfaceTexture) { shown = true }
+        override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = shown(true)
         /** His thread may be drawing into it right now, so it lets go of the texture itself. */
         override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
-            shown = false
+            shown(false)
             tell { detach(texture); texture.release() }
             return false
         }
@@ -160,7 +153,7 @@ class LiveBody(private val stage: PipStage) : PipBody {
 
         fun show() {
             val surface = surface ?: return
-            guard { stage.renderer.draw(surface, motion, box, width, height, dark); frames++ }
+            guard { stage.renderer.draw(surface, motion, box, width, height, dark); frames++; stage.shown() }
         }
 
         private fun guard(work: () -> Unit) {

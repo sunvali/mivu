@@ -3,6 +3,7 @@ package com.yakov103.mivu.pip
 import android.content.Context
 import android.graphics.RectF
 import android.view.TextureView
+import android.view.ViewGroup
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -20,21 +21,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -126,27 +127,39 @@ private fun LivePip(body: LiveBody, surface: CompanionSurface, modifier: Modifie
     LaunchedEffect(body, dark, calm) { body.setDark(dark); body.setCalm(calm) }
     val crop = surface.stance.frame
     val stage = surface.stance.stage
+    var shown by remember(body, surface) { mutableStateOf(false) }
     Box(modifier) {
-        if (!body.shown) Still(surface, Modifier.fillMaxSize(), live = true)
+        if (!shown) Still(surface, Modifier.fillMaxSize(), live = true)
         key(body, surface) {
-            AndroidView(
-                { context ->
-                    TextureView(context).apply {
+            AndroidView({ context ->
+                Overflow(context, crop, stage).apply {
+                    addView(TextureView(context).apply {
                         isOpaque = false
-                        surfaceTextureListener = body.listener(stage)
-                    }
-                },
-                // Raised paws, hops and hearts reach past his frame, so the view does too.
-                Modifier.layout { measurable, constraints ->
-                    val across = constraints.maxWidth / crop.width
-                    val down = constraints.maxHeight / crop.height
-                    val view = measurable.measure(Constraints.fixed((stage.width * across).roundToInt(), (stage.height * down).roundToInt()))
-                    layout(constraints.maxWidth, constraints.maxHeight) {
-                        view.place(((stage.x - crop.x) * across).roundToInt(), ((crop.y + crop.height - stage.y - stage.height) * down).roundToInt())
-                    }
-                },
-            )
+                        surfaceTextureListener = body.listener(stage) { shown = it }
+                    })
+                }
+            }, Modifier.fillMaxSize())
         }
+    }
+}
+
+/**
+ * As big as his frame, around a view that covers his whole stage: raised paws, hops and hearts reach past his frame, while
+ * touches there still belong to whatever is beside him.
+ */
+private class Overflow(context: Context, private val crop: PipFrameBox, private val stage: PipFrameBox) : ViewGroup(context) {
+    init { clipChildren = false }
+
+    override fun onMeasure(width: Int, height: Int) {
+        setMeasuredDimension(MeasureSpec.getSize(width), MeasureSpec.getSize(height))
+        fun exactly(size: Float) = MeasureSpec.makeMeasureSpec(size.roundToInt(), MeasureSpec.EXACTLY)
+        getChildAt(0).measure(exactly(stage.width * measuredWidth / crop.width), exactly(stage.height * measuredHeight / crop.height))
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        val x = ((stage.x - crop.x) * width / crop.width).roundToInt()
+        val y = ((crop.y + crop.height - stage.y - stage.height) * height / crop.height).roundToInt()
+        getChildAt(0).run { layout(x, y, x + measuredWidth, y + measuredHeight) }
     }
 }
 

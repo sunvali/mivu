@@ -24,12 +24,16 @@ import kotlinx.coroutines.async
 class PipStage private constructor(val handler: Handler, val renderer: PipRenderer, val library: PipLiveLibrary, private val mesh: PipMesh) {
     fun motion() = PipLiveMotion(library, mesh.skeleton())
 
+    /** This phone has put a frame on a real screen, the last step where a graphics driver could crash: the try is over. */
+    private var remember: (() -> Unit)? = null
+    fun shown() { remember?.also { remember = null }?.invoke() }
+
     companion object {
         private const val TAG = "PipStage"
         /** A frame drawn by itself must take under half of a 60 Hz frame, or the phone cannot spare it. */
         private const val SLOWEST_MS = 8.0
-        /** Tries before a version gives up. A crash in the graphics driver counts, because the try is written down first. */
-        private const val TRIES = 2
+        /** Tries before a version gives up. A crash in the graphics driver counts, because the try is written down first; so does closing the app that moment, so one is not enough. */
+        private const val TRIES = 3
 
         /** Reset only by tests. */
         internal var failed by mutableStateOf(false)
@@ -88,7 +92,7 @@ class PipStage private constructor(val handler: Handler, val renderer: PipRender
                 took = time
                 Log.i(TAG, "A frame takes $time ms")
                 if (time > SLOWEST_MS) throw PipGraphicsException("a frame takes $time ms")
-                store.edit { putBoolean("passed", true) }
+                stage.remember = { store.edit { putBoolean("passed", true) } }
             }
             return stage
         }
