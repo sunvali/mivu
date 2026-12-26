@@ -132,13 +132,17 @@ class FolderBackup(
     /**
      * Deletes the profile's copies before its diary is deleted, then forgets its folders. A copy that is not our last write is
      * kept and stops the deletion with [DiaryError.StaleArchive]; a folder that no longer opens cannot be cleaned and does not.
+     * After [turnOff], a copy that is no longer ours is kept without stopping it: nothing in the app could resolve it any more.
      */
     suspend fun removeProfile(profileID: UUID) = exclusively {
         val configuration = load(profileID)
         try {
             var first: Exception? = null
-            for (address in configuration.previous + listOfNotNull(configuration.folder)) {
-                try { remove(profileID, address, configuration.heads[address]) } catch (error: Exception) { first = first ?: error }
+            val inUse = configuration.previous + listOfNotNull(configuration.folder)
+            for (address in inUse + (configuration.heads.keys - inUse.toSet())) {
+                try { remove(profileID, address, configuration.heads[address]) } catch (error: Exception) {
+                    if (address in inUse || error !is DiaryError.StaleArchive) first = first ?: error
+                }
             }
             first?.let { throw it }
             metadata(profileID).delete()

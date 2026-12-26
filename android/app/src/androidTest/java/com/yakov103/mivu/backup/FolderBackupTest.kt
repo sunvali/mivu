@@ -178,6 +178,23 @@ class FolderBackupTest {
         assertEquals(81.0, copy("a").weights.single().value, 0.0)
     }
 
+    /** The question before deleting a diary promises that its copy goes too. */
+    @Test fun deletingTheDiaryAfterTurningOffStillRemovesOurCopy() = runBlocking {
+        select("a"); save()
+        backup.turnOff(id)
+        backup.removeProfile(id)
+        assertFalse(file("a").exists())
+    }
+
+    @Test fun afterTurningOffACopyThatIsNoLongerOursNeverStopsADelete() = runBlocking {
+        select("a"); save()
+        backup.turnOff(id)
+        val theirs = copy("a").let { it.copy(lineage = it.lineage.orEmpty() + UUID.randomUUID()) }
+        put("a", theirs)
+        backup.removeProfile(id)
+        assertTrue(file("a").exists())
+    }
+
     @Test fun turnedOffInTheMiddleOfAMoveItKeepsBothFolders() = runBlocking {
         select("a"); save()
         folders.getValue("b").broken = true
