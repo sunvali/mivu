@@ -199,7 +199,7 @@ class ProgressScreenTest {
         assertFalse(summary.contains("${label(missing)}:"))
         openDetail("progressCalories", "Calories")
         waitForTag("nutritionChartSummary")
-        val row = missing.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.US))
+        val row = missing.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US))
         scrollTo(hasText(row))
         waitFor(hasTestTag("progressDayRow") and hasText(row, substring = true) and hasText("No log", substring = true))
     }

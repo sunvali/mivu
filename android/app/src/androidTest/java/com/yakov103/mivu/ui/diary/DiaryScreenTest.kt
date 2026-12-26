@@ -122,7 +122,7 @@ class DiaryScreenTest {
     private fun pillMatcher(date: LocalDate) =
         hasTestTag("diaryDayPill") and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, date.toString())
     private fun pill(date: LocalDate) = compose.onNode(pillMatcher(date))
-    private fun title(date: LocalDate) = date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.US))
+    private fun title(date: LocalDate) = date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US))
 
     private fun waitFor(matcher: SemanticsMatcher) =
         compose.waitUntil(10_000) { compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }

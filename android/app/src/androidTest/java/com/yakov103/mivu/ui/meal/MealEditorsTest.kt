@@ -165,7 +165,7 @@ class MealEditorsTest {
     }
 
     @Test fun savingAnUnchangedTotalLeavesTheMealAlone() {
-        val before = savedMeal(food("Greek yogurt", 300.0, 30.5))
+        val before = savedMeal(food("Greek yogurt", 30.5, 100.0))
         open(before.id)
         waitFor(hasTestTag("adjustMealTotal"))
         compose.onNodeWithTag("adjustMealTotal").performClick()
@@ -211,7 +211,7 @@ class MealEditorsTest {
         compose.onNodeWithTag("moveDay:${yesterday.localDate}").performClick()
         compose.onNodeWithTag("confirmMoveMeal").performClick()
         waitFor(hasTestTag("movedMealDayReceipt"))
-        val label = today.minusDays(1).format(DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.getDefault()))
+        val label = today.minusDays(1).format(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.getDefault()))
         compose.onNodeWithText("Moved to $label").assertIsDisplayed()
         assertEquals(yesterday.id, meal(meal.id).dayID)
         val week = db().diaryWeek(today.minusDays(1).toString(), today.toString())
