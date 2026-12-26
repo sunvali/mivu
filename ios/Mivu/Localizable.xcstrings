@@ -19108,6 +19108,29 @@
         }
       }
     },
+    "Log a full day to see how close you land" : {
+      "comment" : "Progress, on the first day: a calorie goal is set, but no day has ended yet",
+      "localizations" : {
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כדי לראות עד כמה קרובים ליעד צריך לרשום יום מלא"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registra un día completo para ver cuánto te acercas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запиши полный день, чтобы увидеть, насколько близко ты к цели"
+          }
+        }
+      }
+    },
     "Log a full day to see your average day." : {
       "localizations" : {
         "he" : {

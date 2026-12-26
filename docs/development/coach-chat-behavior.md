@@ -222,7 +222,9 @@ year back. Today, days before the first log and days already skipped stay out.
   when the turn completes and show as a card with every day ticked; all empty
   days share one row. Unticking keeps a day. **Skip N days** is a direct diary
   edit, not a chat exchange, and leaves alone a day that changed since the list
-  was made. Unticked days with food are stored as `complete`, meaning the person
+  was made, was counted by hand, or has new food still being read; such days
+  leave the card. For half a second after a skip or its Undo the card ignores
+  taps, so a double tap never reverses itself. Unticked days with food are stored as `complete`, meaning the person
   said they were real, and are not offered again.
 - `skip_days` is for "detect missing or half days and ignore them"
   (`only_unfinished: true`) and for dates the person names

@@ -614,8 +614,7 @@ private final class CoachNavigationReadFence: Sendable {
               latest.capturedAt > Date(timeIntervalSinceNow: -86_400),
               let turn = try? await diary.store.coachResult(turnID: latest.id, expectedProfileID: owner),
               // A meal logged since then, by hand or otherwise, means the person did not wait for this one.
-              // shortcut: sees only the open day's meals, widen if a meal logged to another day ever doubles.
-              diary.readModel?.meals.contains(where: { $0.capturedAt > latest.capturedAt && $0.id != turn.pendingMealID }) != true,
+              (try? await diary.store.hasMealCaptured(after: latest.capturedAt, excluding: turn.pendingMealID, expectedProfileID: owner)) == false,
               autoRetried.insert(latest.id).inserted,
               (try? await diary.store.setCoachTurnState(turnID: latest.id, state: .captured, expectedProfileID: owner)) != nil else { return }
         // The failure it described is being retried; Try again does the same.
@@ -822,12 +821,14 @@ private final class CoachNavigationReadFence: Sendable {
             let values = try await diary.store.coachReceiptTargets(exchanges: rows, expectedSelection: token)
             let undoLeft = try await diary.store.expireCoachUndo(expectedProfileID: token.identity.profileID)
             let undo = try await diary.store.coachUndoStates(keys: rows.flatMap { $0.receipts.map(\.operationKey) }, expectedProfileID: token.identity.profileID)
+            let reviews = rows.compactMap { row in row.dayReview.flatMap { $0.outcome == nil ? (row.id, $0) : nil } }
+            let settled = try await diary.store.settledDays(Dictionary(reviews) { $1 }, expectedProfileID: token.identity.profileID)
             let dayIDs = Set(rows.filter(\.needsDayChoice).compactMap(\.trackingDayID))
             let labels: [UUID: String]
             if dayIDs.isEmpty { labels = [:] }
             else { labels = try await diary.store.coachCapturedDayLabels(ids: dayIDs, expectedSelection: token) }
             guard diary.selection == token, !diary.isChangingProfile, linksRequest == request, diary.changeGeneration == generation, !Task.isCancelled else { return }
-            linksSelection = token; linksGeneration = generation; receiptTargets = values; undoStates = undo; capturedDayLabels = labels; linksRevision += 1
+            linksSelection = token; linksGeneration = generation; receiptTargets = values; undoStates = undo; settledDays = settled; capturedDayLabels = labels; linksRevision += 1
             scheduleUndoExpiry(after: undoLeft)
         } catch {
             guard diary.selection == token, linksRequest == request, diary.changeGeneration == generation, !Task.isCancelled else { return }
@@ -891,19 +892,26 @@ private final class CoachNavigationReadFence: Sendable {
     func setDays(_ dates: [String], kept: Bool, turnID: UUID) {
         if kept { keptDays[turnID, default: []].formUnion(dates) } else { keptDays[turnID, default: []].subtract(dates) }
     }
+    /// Listed days the person has filled in or skipped since; read with the links.
+    private var settledDays: [UUID: Set<String>] = [:]
+    func settledDays(_ turnID: UUID) -> Set<String> { settledDays[turnID] ?? [] }
     func isChangingDays(_ turnID: UUID) -> Bool { changingDays.contains(turnID) }
     /// Skips the ticked days of a list card; a direct diary edit, not a chat exchange.
     func skipReviewedDays(_ turnID: UUID) async -> Bool {
         let keep = keptDays(turnID)
-        return await changeDays(turnID) { try await self.diary.store.skipReviewedDays(turnID: turnID, keep: keep, expectedProfileID: $0) }
+        return await changeDays(turnID, skipping: true) { try await self.diary.store.skipReviewedDays(turnID: turnID, keep: keep, expectedProfileID: $0) }
     }
     func undoDaySkip(_ turnID: UUID) async -> Bool {
-        await changeDays(turnID) { try await self.diary.store.undoDaySkip(turnID: turnID, expectedProfileID: $0) }
+        await changeDays(turnID, skipping: false) { try await self.diary.store.undoDaySkip(turnID: turnID, expectedProfileID: $0) }
     }
-    private func changeDays(_ turnID: UUID, _ work: (UUID) async throws -> Void) async -> Bool {
-        guard let owner = diary.selection?.identity.profileID, changingDays.insert(turnID).inserted else { return false }
-        defer { changingDays.remove(turnID) }
-        return await diary.change { try await work(owner) }
+    /// Does nothing when it is already done: a card that has not refreshed yet can send the same tap twice.
+    private func changeDays(_ turnID: UUID, skipping: Bool, _ work: (UUID) async throws -> Void) async -> Bool {
+        guard let selected = diary.selection, changingDays.insert(turnID).inserted else { return false }
+        // The card swaps its buttons in place, so the second tap of a double tap would land on the new one and could reverse the first.
+        defer { Task { try? await sleep(.milliseconds(500)); changingDays.remove(turnID) } }
+        let stored = try? await diary.store.coachTimelineRefresh(ids: [turnID], expectedSelection: selected).exchanges.first
+        if let review = stored?.dayReview, (review.outcome != nil) == skipping { return false }
+        return await diary.change { try await work(selected.identity.profileID) }
     }
     func linkedMeals(_ turn: CoachExchangeSummary) -> [MealReadModel] {
         guard linksAreCurrent else { return [] }

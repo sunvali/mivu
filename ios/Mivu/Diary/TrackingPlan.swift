@@ -180,7 +180,7 @@ enum Portions {
         // Capped so a stored size from another build can never overflow the integer.
         let halves = Int((min(abs(value), 100_000) * 2).rounded()), whole = halves / 2
         if halves % 2 == 0 { return whole.formatted() }
-        return whole == 0 ? "½" : "\(whole.formatted())½"
+        return whole == 0 ? "½" : "\u{2066}\(whole.formatted())½\u{2069}" // isolated, or Hebrew shows ½1
     }
 
     /// "2 protein · 1 carb · ½ fat"; nil when nothing shows above zero.

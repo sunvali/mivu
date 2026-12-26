@@ -255,7 +255,7 @@ private actor RecoveryCalls {
     }
 
     /// Food logged by hand after the failure means the person did not wait; a retry could save it twice.
-    @Test func handLoggedFoodAfterTheFailureStopsTheRetry() async throws {
+    @Test(arguments: [false, true]) func handLoggedFoodAfterTheFailureStopsTheRetry(dayRollsOver: Bool) async throws {
         let (diary, path) = try await fixture(); defer { try? FileManager.default.removeItem(at: path) }
         let owner = try #require(diary.readModel?.profile.id)
         let day = try await diary.store.startDay(expectedProfileID: owner)
@@ -268,7 +268,9 @@ private actor RecoveryCalls {
         let payload = ManualNutritionPayload(profileID: owner, mealID: UUID(), submissionID: UUID(), operation: .create,
             target: .recorded(dayID: day.id, localDate: day.localDate, timeZoneID: day.timeZoneID), capturedAt: Date(), eatenAt: Date(), timePrecision: .exact, expectedMealRevision: nil, items: [item])
         _ = try await diary.store.saveManualNutrition(payload, expectedSelection: try #require(diary.selection), expectedProfileID: owner)
+        if dayRollsOver { _ = try await diary.store.startDay(at: Date().addingTimeInterval(86_400), expectedProfileID: owner) }
         try await diary.refresh(profileID: owner)
+        #expect(diary.readModel?.meals.isEmpty == dayRollsOver)
         coach.enterForeground(); await coach.waitForWorker()
         #expect(await calls.count == 1)
     }
