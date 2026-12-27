@@ -396,6 +396,19 @@ class OnDeviceInferenceTest {
             context(listOf(earlier)))
         assertTrue(yogurtOnToast.calls.isEmpty())
         assertTrue(yogurtOnToast.text.startsWith("I couldn't do that."))
+
+        // Amount reductions and choices of two amounts decline instead of changing to 1 or deleting the whole food.
+        val threeToast = meal(item("Toast", 3.0, "slice", 180.0))
+        for ((text, fix) in listOf(
+            "one slice less" to LocalFix(LocalFix.Change.total, 1.0, "slice"),
+            "remove one slice of toast" to LocalFix(LocalFix.Change.remove),
+            "2 or 3 slices of toast" to LocalFix(LocalFix.Change.total, 2.0, "slice"),
+        )) {
+            val declined = run(text, LocalTurn(LocalTurn.Intent.edit, editFood = "toast", editQuantity = 1.0),
+                context(listOf(threeToast)), fix = { _, _ -> fix })
+            assertTrue(text, declined.calls.isEmpty())
+            assertTrue(text, declined.text.startsWith("I couldn't do that."))
+        }
     }
 
     @Test fun questionCallsGetProgressAndFormatsRecordedNumbers() {

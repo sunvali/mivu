@@ -67,6 +67,26 @@ object OnDeviceCorrection {
         """(?<![\p{L}])(?:(?:half|quarter|third)\s+(?:of\s+)?the|mitad\s+de|половину|חצי\s+מה)(?![\p{L}])""",
         RegexOption.IGNORE_CASE,
     )
+    // Reductions and choices of two amounts are declined rather than misread as a new total or full removal.
+    private val AMOUNT_REDUCTION = Regex(
+        """(?<![\p{L}])(?:less|fewer|minus|subtract|menos|restar|resta|r[eé]stale|reducir|reduce|меньше|минус|вычесть|вычти|уменьшить|уменьши|убавить|убавь|פחות|מינוס|לחסר|תחסיר|להפחית|תפחית)(?![\p{L}])|(?:^|\s)-\s*\d""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val PARTIAL_REMOVE = Regex(
+        """(?<![\p{L}])(?:remove|delete|drop|off|take\s+away|didn['’]?t|did\s+not|quitar|quita|qu[ií]tale|quitarle|eliminar|elimina|borrar|borra|sacar|saca|s[aá]cale|no\s+com[ií]|убрать|убери|удалить|удали|снять|не\s+съел\p{L}*|не\s+ел\p{L}*|להסיר|תסיר|הסר|למחוק|תמחק|מחק|להוריד|תוריד|הורד|לא\s+אכלתי)(?![\p{L}])""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val BARE_SINGULAR_UNIT = Regex(
+        """(?<![\p{L}])(?:פרוסה|יחידה|חתיכה|כף|כפית|כוס|кусок|ломтик|штуку|штучку|ложку)(?![\p{L}])""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val CHOICE_WORD = Regex("""(?<![\p{L}])(?:or|o|u|или|או)(?![\p{L}])""", RegexOption.IGNORE_CASE)
+    private val DIGIT_RANGE = Regex("""\d\s*[-–—]\s*\d""")
+    private val WORD_HYPHEN = Regex("""(\p{L}+)\s*[-–—]\s*(\p{L}+)""")
+    private val RANGE_WORD = Regex("""(?<![\p{L}])(?:to|עד|до)(?![\p{L}])""", RegexOption.IGNORE_CASE)
+    private val SPANISH_A_RANGE = Regex("""(?<![\p{L}])\d+\s+a\s+\d+(?![\p{L}])""", RegexOption.IGNORE_CASE)
+    private val BETWEEN_RANGE = Regex("""(?<![\p{L}])(?:between|entre|между|בין)(?![\p{L}])""", RegexOption.IGNORE_CASE)
+    private val REPLACE_HINT = Regex("""(?<![\p{L}])(?:change|changed|cambiar|cambia|изменить|измени|לשנות|תשנה)(?![\p{L}])""", RegexOption.IGNORE_CASE)
     private val COUNTED_PREFIXES = listOf("piece", "whole", "small", "medium", "large", "pieza", "unidad", "шт", "יחיד", "חתיכ")
     private val CONVERTIBLE_UNIT_ALIASES: Map<String, Set<String>> = mapOf(
         "mg" to setOf("mg", "milligram", "milligrams", "מ״ג", "мг"),
@@ -97,6 +117,7 @@ object OnDeviceCorrection {
         val itemWords = nameWords(item.name)
         val said = nameWords(rest) - itemWords
         if (among.any { food -> food.id != item.id && mentionsOtherFood(said, food.name, itemWords) }) return null
+        if (isChoiceOfAmounts(rest, item) || isAmountReduction(rest, item)) return null
 
         var kcal: Double? = null
         if (CALORIE_WORD.containsMatchIn(rest)) {
@@ -351,6 +372,59 @@ object OnDeviceCorrection {
         90 to setOf("ninety", "noventa", "תשעים", "девяносто", "девяноста"),
         100 to setOf("hundred", "cien", "ciento", "מאה", "сто", "ста"),
     )
+    private val ALL_NUMBER_WORDS: Set<String> = NUMBER_WORDS.values.flatten().toSet()
+    private val TENS_WORDS: Set<String> = (20..90 step 10).flatMap { NUMBER_WORDS[it].orEmpty() }.toSet()
+    private val ONES_WORDS: Set<String> = (1..9).flatMap { NUMBER_WORDS[it].orEmpty() }.toSet()
+
+    private fun isAmountReduction(text: String, item: FoodItem): Boolean {
+        if (AMOUNT_REDUCTION.containsMatchIn(text)) return true
+        if (!PARTIAL_REMOVE.containsMatchIn(text)) return false
+        return hasAnyAmount(text, item) || (item.quantity > 1.0 && BARE_SINGULAR_UNIT.containsMatchIn(text))
+    }
+
+    private fun isChoiceOfAmounts(text: String, item: FoodItem): Boolean {
+        val clean = cleanForAmount(text, item)
+        if (DIGIT_RANGE.containsMatchIn(clean) || SPANISH_A_RANGE.containsMatchIn(clean) || BETWEEN_RANGE.containsMatchIn(clean)) return true
+        for (match in WORD_HYPHEN.findAll(clean)) {
+            val first = match.groupValues[1].lowercase()
+            val second = match.groupValues[2].lowercase()
+            if (first in ALL_NUMBER_WORDS && second in ALL_NUMBER_WORDS && !(first in TENS_WORDS && second in ONES_WORDS)) return true
+        }
+        for (match in CHOICE_WORD.findAll(clean)) {
+            val before = clean.substring(0, match.range.first)
+            val after = clean.substring(match.range.last + 1)
+            if (hasAnyAmount(after, item) && (hasAnyAmount(before, item) || namesUnitOrFood(before, item))) return true
+        }
+        if (!REPLACE_HINT.containsMatchIn(clean)) {
+            for (match in RANGE_WORD.findAll(clean)) {
+                val before = clean.substring(0, match.range.first)
+                val after = clean.substring(match.range.last + 1)
+                if (hasAnyAmount(before, item) && hasAnyAmount(after, item)) return true
+            }
+        }
+        return false
+    }
+
+    private fun cleanForAmount(text: String, item: FoodItem): String =
+        if (item.name.any { it.isDigit() }) text.replace(item.name, " ", ignoreCase = true) else text
+
+    private fun hasAnyAmount(text: String, item: FoodItem): Boolean {
+        val clean = cleanForAmount(text, item)
+        if (statedNumbers(clean).isNotEmpty() || FRACTION_WORDS.containsMatchIn(clean)) return true
+        val ordered = LETTERS.findAll(clean.lowercase()).map { it.value }.toList()
+        val tokens = ordered.toSet() + ordered.filter { it.length >= 4 && it[0] in "ובכלמ" && it.all { c -> c in 'א'..'ת' } }.map { it.drop(1) }
+        if (tokens.any { it in ALL_NUMBER_WORDS }) return true
+        return ordered.zipWithNext().any { (first, next) ->
+            (first == "a" || first == "an") && (
+                unitKey(next) == unitKey(item.unit) ||
+                    countsItself(item, next) ||
+                    next in NutritionTable.words(item.name)
+                )
+        }
+    }
+
+    private fun namesUnitOrFood(text: String, item: FoodItem): Boolean =
+        names(item.unit, text) || BARE_SINGULAR_UNIT.containsMatchIn(text) || nameWords(item.name).any { it in nameWords(text) }
 
     private fun namesConvertibleUnit(unit: String, message: String): Boolean {
         if (names(unit, message)) return true

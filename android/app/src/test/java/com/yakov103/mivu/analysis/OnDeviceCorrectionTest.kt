@@ -171,6 +171,53 @@ class OnDeviceCorrectionTest {
         assertEquals(FoodCorrection(quantity = 2.0), change(food("Eggs", 4.0, "pieces", 280.0), "half the eggs", LocalFix.Change.share, 0.5, "eggs"))
     }
 
+    @Test fun amountReductionsAndChoicesAreDeclinedInAllLanguagesWhileNormalPhrasesStillWork() {
+        val toast = food("Toast", 3.0, "slice", 180.0)
+        val eggs = food("Eggs", 2.0, "pieces", 140.0)
+        val butter = food("Butter", 1.0, "tablespoon", 104.0)
+        val heToast = food("טוסט", 3.0, "פרוסות", 180.0)
+        val esToast = food("Tostada", 3.0, "rebanadas", 180.0)
+        val ruToast = food("Тост", 3.0, "кус.", 180.0)
+
+        val enDeclines = listOf("one slice less", "1 less", "take one off", "remove one slice", "remove 1 slice", "2 or 3 slices", "two or three slices", "2-3 slices")
+        val heDeclines = listOf("פרוסה אחת פחות", "1 פחות", "להוריד פרוסה אחת", "להסיר פרוסה אחת", "תוריד פרוסה", "2 או 3 פרוסות", "שתיים או שלוש פרוסות", "פרוסה או שתיים")
+        val esDeclines = listOf("una rebanada menos", "1 menos", "quita una rebanada", "quítale 1 rebanada", "2 o 3 rebanadas", "dos o tres rebanadas", "2 a 3 rebanadas")
+        val ruDeclines = listOf("на один кусок меньше", "на 1 меньше", "минус 1", "убери один кусок", "убери кусок", "2 или 3 куска", "два или три куска", "кусок или два", "два-три куска")
+
+        for ((item, phrases) in listOf(toast to enDeclines, heToast to heDeclines, esToast to esDeclines, ruToast to ruDeclines)) {
+            val readings = listOf(
+                LocalFix(LocalFix.Change.total, 1.0, item.unit),
+                LocalFix(LocalFix.Change.total, 2.0, item.unit),
+                LocalFix(LocalFix.Change.more, 1.0, item.unit),
+                LocalFix(LocalFix.Change.share, 1.0, item.unit),
+                LocalFix(LocalFix.Change.remove, 0.0, ""),
+            )
+            for (phrase in phrases) {
+                for (reading in readings) {
+                    assertNull("$phrase ($reading)", change(item, phrase, reading.change, reading.number, reading.unit))
+                }
+            }
+        }
+
+        // Normal phrases must still work as before.
+        assertEquals(FoodCorrection(quantity = 3.0), change(eggs, "make it three eggs", LocalFix.Change.total, 3.0, "eggs"))
+        assertEquals(FoodCorrection(quantity = 2.0), change(toast, "2 slices", LocalFix.Change.total, 2.0, "slice"))
+        assertEquals(FoodCorrection(quantity = 4.0), change(toast, "another slice", LocalFix.Change.more, 1.0, "slice"))
+        assertEquals(FoodCorrection(removes = true), change(butter, "delete the butter", LocalFix.Change.remove, 0.0, ""))
+        assertEquals(FoodCorrection(removes = true), change(toast, "remove the toast", LocalFix.Change.remove, 0.0, ""))
+        assertEquals(FoodCorrection(removes = true), change(toast, "I didn't have it", LocalFix.Change.remove, 0.0, ""))
+        assertEquals(FoodCorrection(quantity = 2.0), change(toast, "no, it was 2 slices", LocalFix.Change.total, 2.0, "slice"))
+        assertEquals(FoodCorrection(quantity = 0.5), change(toast, "half a slice", LocalFix.Change.share, 0.5, "slice"))
+        assertEquals(FoodCorrection(removes = true), change(food("חמאה", 1.0, "כף", 104.0), "למחוק את החמאה", LocalFix.Change.remove, 0.0, ""))
+        assertEquals(FoodCorrection(removes = true), change(food("Mantequilla", 1.0, "cucharada", 104.0), "quita la mantequilla", LocalFix.Change.remove, 0.0, ""))
+        assertEquals(FoodCorrection(removes = true), change(food("Масло", 1.0, "ст. л.", 104.0), "убери масло", LocalFix.Change.remove, 0.0, ""))
+        assertEquals(FoodCorrection(quantity = 2.0), change(esToast, "no, eran 2 rebanadas", LocalFix.Change.total, 2.0, "rebanadas"))
+        assertEquals(FoodCorrection(quantity = 2.0), change(ruToast, "нет, было 2 куска", LocalFix.Change.total, 2.0, "кус."))
+        assertEquals(FoodCorrection(quantity = 2.0), change(heToast, "לא, זה היה 2 פרוסות", LocalFix.Change.total, 2.0, "פרוסות"))
+        assertEquals(FoodCorrection(quantity = 25.0), change(food("Grapes", 10.0, "piece", 35.0), "twenty-five pieces", LocalFix.Change.total, 25.0, "piece"))
+        assertEquals(FoodCorrection(removes = true), change(food("2% milk", 1.0, "cup", 120.0), "delete the 2% milk", LocalFix.Change.remove, 0.0, ""))
+    }
+
     @Test fun parseFixAcceptsValidJsonAndRejectsMalformed() {
         assertEquals(LocalFix(LocalFix.Change.total, 3.0, "egg"), OnDeviceInference.parseFix("""```json
             {"change":"total","number":3,"unit":"egg","extra":true}
