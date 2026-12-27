@@ -1,7 +1,7 @@
 # Pip: character and motion bible
 
-Status: live 3D motion contract for iOS, 22 December 2026. Android still runs the layered vector rig (see
-[`rig/README.md`](rig/README.md)). Identity is the orange fox in `reference.png` and `storyboard.png`: cream muzzle, chest
+Status: live 3D motion contract, iOS since 22 December 2026 and Android since 26 December 2026. Android keeps the layered
+vector rig as its fallback (see [`rig/README.md`](rig/README.md)). Identity is the orange fox in `reference.png` and `storyboard.png`: cream muzzle, chest
 and tail tip, brown eyes and paws, teal scarf, big pointed ears.
 
 ## Runtime
@@ -16,6 +16,10 @@ Pip is one skinned mesh drawn by the app's own Metal shaders, posed live. There 
 | `PipMotion.swift` | springs between the poses, plus breath, balance, eyes, ears, tail, scarf, hops and particles |
 | `PipRenderer.swift`, `PipShaders.metal` | the drawing |
 | `PipRigView.swift` | the view, its display link and frame rate |
+
+Android has a port of each piece ([owners](../../../../.agents/skills/mivu-animation/SKILL.md)) and plays the same gestures. One
+difference is on purpose: a few seconds after anything happens his breath settles and nothing is drawn until the next idle beat,
+where iOS keeps breathing.
 
 A gesture lists key poses. `PipMotion` draws one smooth curve through them and every control chases it on its own spring, so
 parts arrive one after another and a new gesture picks up the momentum of the old one. Never key ears, tail or scarf to

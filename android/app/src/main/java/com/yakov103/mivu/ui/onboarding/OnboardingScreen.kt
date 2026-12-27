@@ -4,7 +4,6 @@ import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,9 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,7 +59,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
@@ -125,10 +121,8 @@ import com.yakov103.mivu.pip.CompanionPose
 import com.yakov103.mivu.pip.CompanionRuntime
 import com.yakov103.mivu.pip.CompanionSurface
 import com.yakov103.mivu.pip.MotionPolicy.Playback
-import com.yakov103.mivu.pip.PipAssets
 import com.yakov103.mivu.pip.PipCompanion
-import com.yakov103.mivu.pip.PipGestureLibrary
-import com.yakov103.mivu.pip.PipRigScene
+import com.yakov103.mivu.pip.rememberCompanionRuntime
 import com.yakov103.mivu.pip.rememberMotionPlayback
 import com.yakov103.mivu.ui.DialogSystemBarIcons
 import com.yakov103.mivu.ui.MeasureRuler
@@ -157,7 +151,6 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.properties.ReadWriteProperty
-import kotlin.random.Random
 import kotlin.reflect.KProperty
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -961,28 +954,18 @@ private fun NumberField(
 }
 
 /** Setup's one Pip: the rig once it loads (the still image until then), showing the model's latest reaction. */
-private class SetupPip(val output: CompanionOutput?, val runtime: CompanionRuntime?, val onTouch: () -> Unit) {
+private class SetupPip(val output: CompanionOutput, val runtime: CompanionRuntime?, val onTouch: () -> Unit) {
     @Composable
     fun Show(size: Dp) {
-        Box(Modifier.size(size * (399.8f / 455.5f), size), contentAlignment = Alignment.Center) {
-            if (runtime != null && output != null) PipCompanion(output, CompanionSurface.Today, size, runtime, { onTouch() })
-            else Image(painterResource(R.drawable.pip_preview), contentDescription = null, Modifier.size(size))
-        }
+        PipCompanion(output, CompanionSurface.Today, size, runtime, { onTouch() })
     }
 }
 
 @Composable
 private fun rememberSetupPip(model: OnboardingViewModel): SetupPip {
-    val context = LocalContext.current
-    val assets = produceState<Pair<PipRigScene, PipGestureLibrary>?>(null) {
-        value = runCatching { PipAssets.load(context) }.getOrNull() // a missing rig keeps the still image
-    }.value
-    val scope = rememberCoroutineScope()
-    val runtime = assets?.let { (scene, library) ->
-        remember(scene) { CompanionRuntime(library, scene, scope, { System.nanoTime() / 1_000_000 }, Random.Default) }
-    }
+    val runtime = rememberCompanionRuntime()
     val playback = rememberMotionPlayback()
     val reaction = model.reaction
-    val output = if (playback == Playback.Hidden) null else CompanionOutput(reaction?.pose ?: CompanionPose.Resting, playback, reaction?.id)
+    val output = CompanionOutput(reaction?.pose ?: CompanionPose.Resting, playback, reaction?.id)
     return SetupPip(output, runtime) { model.react(CompanionPose.Tapped) }
 }

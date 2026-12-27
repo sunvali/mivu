@@ -476,7 +476,7 @@ class CoachComposerTest {
         val pip = compose.onNodeWithTag("pipCompanion", useUnmergedTree = true)
         val pipBounds = pip.getBoundsInRoot()
         val tray = compose.onNodeWithTag("coachTray").getBoundsInRoot()
-        assertTrue("Pip $pipBounds stands on the tray $tray", kotlin.math.abs((pipBounds.bottom - tray.top).value) <= 2f)
+        assertTrue("Pip $pipBounds stands just behind the edge of the tray $tray", (pipBounds.bottom - tray.top).value in 0f..4f)
         assertTrue("Pip sits at the tray's left", pipBounds.left < tray.left + 48.dp)
         val node = pip.fetchSemanticsNode()
         assertFalse(SemanticsProperties.ContentDescription in node.config)

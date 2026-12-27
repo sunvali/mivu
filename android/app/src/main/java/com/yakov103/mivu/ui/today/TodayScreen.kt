@@ -26,7 +26,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -69,7 +68,6 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -86,7 +84,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -128,14 +125,11 @@ import com.yakov103.mivu.pip.CompanionOutput
 import com.yakov103.mivu.pip.CompanionRuntime
 import com.yakov103.mivu.pip.CompanionSurface
 import com.yakov103.mivu.pip.CompanionTouch
-import com.yakov103.mivu.pip.PipAssets
 import com.yakov103.mivu.pip.PipCompanion
-import com.yakov103.mivu.pip.PipGestureLibrary
-import com.yakov103.mivu.pip.PipRigScene
+import com.yakov103.mivu.pip.rememberCompanionRuntime
 import com.yakov103.mivu.pip.rememberMotionPlayback
 import com.yakov103.mivu.ui.theme.MivuTheme
 import java.util.UUID
-import kotlin.random.Random
 
 private val Gutter = 16.dp
 private val CardShape = RoundedCornerShape(24.dp)
@@ -377,18 +371,11 @@ private class TodayPip(
  */
 @Composable
 private fun rememberTodayPip(viewModel: TodayViewModel, viewport: LayoutBoundsHolder): TodayPip {
-    val context = LocalContext.current
-    val assets = produceState<Pair<PipRigScene, PipGestureLibrary>?>(null) {
-        value = runCatching { PipAssets.load(context) }.getOrNull() // a missing rig keeps the still image
-    }.value
-    val scope = rememberCoroutineScope()
-    val runtime = assets?.let { (scene, library) ->
-        remember(scene) { CompanionRuntime(library, scene, scope, { System.nanoTime() / 1_000_000 }, Random.Default) }
-    }
+    val runtime = rememberCompanionRuntime()
     var visible by remember { mutableStateOf(false) }
     val onVisible = remember { { shown: Boolean -> visible = shown } }
     val motion = rememberMotionPlayback()
-    val playback = if (visible) motion else Playback.Hidden
+    val playback = if (visible && runtime != null) motion else Playback.Hidden // a greeting waits for him
     LaunchedEffect(playback) { viewModel.reportPlayback(playback) }
     DisposableEffect(viewModel) { onDispose { viewModel.reportPlayback(Playback.Hidden) } } // the model outlives the screen
     val output by viewModel.companion.collectAsStateWithLifecycle()
@@ -402,8 +389,7 @@ private fun Pip(size: Dp, pip: TodayPip) {
     Box(Modifier.size(size).testTag("todayPip").onVisibilityChanged(minFractionVisible = 0.5f, viewportBounds = pip.viewport, callback = pip.onVisible),
         contentAlignment = Alignment.Center) {
         Box(Modifier.matchParentSize().padding(size * 0.04f).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f), CookieShape))
-        if (pip.runtime != null) PipCompanion(pip.output, CompanionSurface.Today, size * 0.86f, pip.runtime, pip.onTouch)
-        else Image(painterResource(R.drawable.pip_preview), contentDescription = null, Modifier.size(size * 0.86f))
+        PipCompanion(pip.output, CompanionSurface.Today, size * 0.86f, pip.runtime, pip.onTouch)
     }
 }
 

@@ -1,5 +1,9 @@
 package com.yakov103.mivu.pip
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
@@ -32,11 +36,15 @@ object MotionPolicy {
 /** The live [MotionPolicy] for this screen: "Remove animations", thermal status, the lifecycle and [covered]. */
 @Composable
 fun rememberMotionPlayback(covered: Boolean = false): MotionPolicy.Playback {
-    val context = LocalContext.current
-    val power = remember(context) { context.getSystemService(PowerManager::class.java) }
-    var removeAnimations by remember { mutableStateOf(!android.animation.ValueAnimator.areAnimatorsEnabled()) }
-    var thermal by remember { mutableIntStateOf(power.currentThermalStatus) }
     val resumed = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value.isAtLeast(Lifecycle.State.RESUMED)
+    return MotionPolicy.playback(rememberRemoveAnimations(), rememberThermalStatus(), resumed, covered)
+}
+
+/** The system's "Remove animations" setting. */
+@Composable
+fun rememberRemoveAnimations(): Boolean {
+    val context = LocalContext.current
+    var removeAnimations by remember { mutableStateOf(!android.animation.ValueAnimator.areAnimatorsEnabled()) }
     DisposableEffect(context) {
         val main = Handler(Looper.getMainLooper())
         val scale = Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE)
@@ -46,16 +54,41 @@ fun rememberMotionPlayback(covered: Boolean = false): MotionPolicy.Playback {
                 removeAnimations = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
             }
         }
-        val heat = PowerManager.OnThermalStatusChangedListener { thermal = it }
         context.contentResolver.registerContentObserver(scale, false, observer)
-        power.addThermalStatusListener(context.mainExecutor, heat)
-        // Read again now that the listeners are live, so a change between the first read and registration is not lost.
+        // Read again now that the observer is live, so a change between the first read and registration is not lost.
         removeAnimations = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-        thermal = power.currentThermalStatus
-        onDispose {
-            context.contentResolver.unregisterContentObserver(observer)
-            power.removeThermalStatusListener(heat)
-        }
+        onDispose { context.contentResolver.unregisterContentObserver(observer) }
     }
-    return MotionPolicy.playback(removeAnimations, thermal, resumed, covered)
+    return removeAnimations
+}
+
+@Composable
+private fun rememberThermalStatus(): Int {
+    val context = LocalContext.current
+    val power = remember(context) { context.getSystemService(PowerManager::class.java) }
+    var thermal by remember { mutableIntStateOf(power.currentThermalStatus) }
+    DisposableEffect(context) {
+        val heat = PowerManager.OnThermalStatusChangedListener { thermal = it }
+        power.addThermalStatusListener(context.mainExecutor, heat)
+        thermal = power.currentThermalStatus
+        onDispose { power.removeThermalStatusListener(heat) }
+    }
+    return thermal
+}
+
+/** Power Saver is on or the phone is getting warm: Pip still moves, but draws less often and comes to rest sooner. */
+@Composable
+fun rememberCalm(): Boolean {
+    val context = LocalContext.current
+    val power = remember(context) { context.getSystemService(PowerManager::class.java) }
+    var saving by remember { mutableStateOf(power.isPowerSaveMode) }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) { saving = power.isPowerSaveMode }
+        }
+        context.registerReceiver(receiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)) // only the system sends it
+        saving = power.isPowerSaveMode
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    return saving || rememberThermalStatus() >= PowerManager.THERMAL_STATUS_MODERATE
 }

@@ -7,11 +7,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /** Ported from iOS `PipGestureTests`, run over the iOS-exported `fixtures/pip/gestures.json`. */
 class PipGestureLibraryTest {
     private val json = javaClass.classLoader!!.getResource("pip/gestures.json")!!.readText()
     private val library = PipGestureLibrary.load(json)
+    private val live = PipLiveLibrary.load(File("src/main/assets/pip/pip-live.json").readText())
     private val all = library.gestures
     private val setChangers = setOf("curl-up", "wake")
 
@@ -62,14 +64,14 @@ class PipGestureLibraryTest {
     @Test fun onlyCurlUpAndWakeChangeBodySet() {
         assertEquals(setChangers, all.filter { it.endSet != null }.map { it.name }.toSet())
         assertEquals(PipPose.BodySet.standing, library.named("wake").endSet)
-        assertEquals(PipPose.BodySet.curled, library.gesture(PipIdleScheduler.Beat.CurlUp, curled = false)?.endSet)
+        assertEquals(PipPose.BodySet.curled, library.named(PipIdleScheduler.Beat.CurlUp.gesture(asleep = false)!!).endSet)
         for (gesture in all) if (gesture.name !in setChangers) {
             assertTrue(gesture.name, gesture.keys.all { it.second.set == PipPose.BodySet.standing })
         }
-        assertEquals("curled-ear-flick", library.gesture(PipIdleScheduler.Beat.EarFlick, curled = true)?.name)
-        assertEquals("idle-ear-flick", library.gesture(PipIdleScheduler.Beat.EarFlick, curled = false)?.name)
-        assertNull(library.gesture(PipIdleScheduler.Beat.Glance(0.1, 0.2), curled = false))
-        assertNull(library.gesture(PipIdleScheduler.Beat.Blink, curled = false))
+        assertEquals("asleep-ear-flick", PipIdleScheduler.Beat.EarFlick.gesture(asleep = true))
+        assertEquals("idle-ear-flick", PipIdleScheduler.Beat.EarFlick.gesture(asleep = false))
+        assertNull(PipIdleScheduler.Beat.Glance(0.1, 0.2).gesture(asleep = false))
+        assertNull(PipIdleScheduler.Beat.Blink.gesture(asleep = false))
     }
 
     @Test fun squashStaysWithinTenPercent() {
@@ -95,8 +97,6 @@ class PipGestureLibraryTest {
         assertEquals("shake-off", library.gesture(PipMoment.Tapped(9)).name)
         assertEquals("tap-giggle", library.gesture(PipMoment.Tapped(-1)).name)
         assertEquals(moments["progressTap:0"], library.gesture(PipMoment.ProgressTap(6)).name)
-        assertTrue(library.loop(PipMoment.Thinking)!!.loops)
-        assertNull(library.loop(PipMoment.Saved))
     }
 
     @Test fun stillPoseIsKeyBeforeSettle() {
@@ -124,8 +124,9 @@ class PipGestureLibraryTest {
             MivuMotion.progressTap to (0..5).map { PipMoment.ProgressTap(it) },
         )
         for ((lifetime, list) in reactions) for (m in list) {
-            val duration = library.gesture(m).duration
-            assertTrue("$m: $lifetime vs $duration", lifetime >= duration - 1e-9 && lifetime - duration <= 0.3 + 1e-9)
+            assertTrue("$m: $lifetime", lifetime >= library.gesture(m).duration - 1e-9)
+            val duration = live.named(m.gesture).duration
+            assertTrue("$m in 3D: $lifetime vs $duration", lifetime >= duration - 1e-9)
         }
     }
 

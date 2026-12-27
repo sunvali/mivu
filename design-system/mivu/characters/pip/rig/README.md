@@ -1,6 +1,6 @@
 # Pip layered rig
 
-Android only: iOS draws the 3D model in [`../model`](../model/README.md). The Swift names below (`PipGesture.swift`,
+Android's fallback, for animations turned off and phones that cannot draw the 3D model in [`../model`](../model/README.md). The Swift names below (`PipGesture.swift`,
 `uprightLimbsMatchTheRig`) belong to the retired iOS rig and live in git history.
 
 `pip.svg` is the editable source of truth. `build.py` converts it to `android/app/src/main/assets/pip/pip-rig.json`. Never

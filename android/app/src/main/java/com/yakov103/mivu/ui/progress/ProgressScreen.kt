@@ -1,9 +1,7 @@
 package com.yakov103.mivu.ui.progress
 
 import android.content.res.Resources
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,20 +24,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -66,10 +60,8 @@ import com.yakov103.mivu.pip.CompanionRuntime
 import com.yakov103.mivu.pip.CompanionSurface
 import com.yakov103.mivu.pip.MivuMotion
 import com.yakov103.mivu.pip.MotionPolicy.Playback
-import com.yakov103.mivu.pip.PipAssets
 import com.yakov103.mivu.pip.PipCompanion
-import com.yakov103.mivu.pip.PipGestureLibrary
-import com.yakov103.mivu.pip.PipRigScene
+import com.yakov103.mivu.pip.rememberCompanionRuntime
 import com.yakov103.mivu.pip.rememberMotionPlayback
 import com.yakov103.mivu.progress.PipObservations
 import com.yakov103.mivu.progress.ProgressRange
@@ -95,7 +87,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.UUID
-import kotlin.random.Random
 
 sealed interface ProgressUiState {
     data object Loading : ProgressUiState
@@ -310,14 +301,7 @@ internal class ProgressPipState(val output: CompanionOutput?, val runtime: Compa
  */
 @Composable
 private fun rememberProgressPip(celebrates: Boolean?): ProgressPipState {
-    val context = LocalContext.current
-    val assets = produceState<Pair<PipRigScene, PipGestureLibrary>?>(null) {
-        value = runCatching { PipAssets.load(context) }.getOrNull() // a missing rig keeps the still image
-    }.value
-    val scope = rememberCoroutineScope()
-    val runtime = assets?.let { (scene, library) ->
-        remember(scene) { CompanionRuntime(library, scene, scope, { System.nanoTime() / 1_000_000 }, Random.Default).apply { showsProgressProps = true } }
-    }
+    val runtime = rememberCompanionRuntime()
     val playback = rememberMotionPlayback()
     var reaction by remember { mutableStateOf<PipReaction?>(null) }
     var entered by remember { mutableStateOf(false) }
@@ -355,8 +339,5 @@ private fun lifetime(pose: CompanionPose) = when (pose) {
 @Composable
 private fun ProgressPip(pip: ProgressPipState, size: Dp) {
     val mirror = if (LocalLayoutDirection.current == LayoutDirection.Ltr) Modifier.graphicsLayer { scaleX = -1f } else Modifier
-    Box(Modifier.size(size * (399.8f / 455.5f), size), contentAlignment = Alignment.Center) {
-        if (pip.runtime != null && pip.output != null) PipCompanion(pip.output, CompanionSurface.Today, size, pip.runtime, { pip.onTouch() }, mirror)
-        else Image(painterResource(R.drawable.pip_preview), contentDescription = null, mirror.size(size))
-    }
+    PipCompanion(pip.output, CompanionSurface.Progress, size, pip.runtime, { pip.onTouch() }, mirror)
 }
