@@ -160,7 +160,7 @@ class MivuApplication : Application() {
     val chatGPT by lazy {
         val store = CredentialStore(this)
         ChatGPTConnection(store, AuthSession(store), ResponsesClient(), getSharedPreferences("chatgpt", MODE_PRIVATE), scope,
-            GeminiNano(), lazy { NutritionTable.bundled(this) })
+            GeminiNano(), lazy { NutritionTable.bundled(this) }, { resources })
     }
 
     /** The launch restore of the chosen ChatGPT account; Coach work waits for it, as iOS `start` runs restore before `resume`. */

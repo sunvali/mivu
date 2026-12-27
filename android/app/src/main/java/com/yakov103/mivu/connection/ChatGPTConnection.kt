@@ -1,6 +1,7 @@
 package com.yakov103.mivu.connection
 
 import android.content.SharedPreferences
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import com.yakov103.mivu.R
@@ -131,6 +132,8 @@ class ChatGPTConnection(
     private val nano: GeminiNano? = null,
     /** The process's one FNDDS table, opened on the first on-device turn. */
     private val table: Lazy<FoodTable>? = null,
+    /** Current app resources, read per turn so a language switch reaches on-device replies immediately. */
+    private val resources: (() -> Resources)? = null,
 ) {
     private val _state = MutableStateFlow(ConnectionState(consented = prefs.getBoolean(CONSENT, false),
         planWelcomeSeen = prefs.getBoolean(WELCOME, false), savedRegistration = prefs.getString(SELECTED, null) != null,
@@ -404,8 +407,9 @@ class ChatGPTConnection(
         if (s.provider == CoachProvider.onDevice) {
             val model = onDeviceForTest ?: nano
             val table = table
-            if (!s.canInfer || model == null || table == null) return { _, _ -> throw SessionError.NoActiveSession }
-            return { input, tools -> OnDeviceInference.respond(input, tools, model, table.value) }
+            val res = resources?.invoke()
+            if (!s.canInfer || model == null || table == null || res == null) return { _, _ -> throw SessionError.NoActiveSession }
+            return { input, tools -> OnDeviceInference.respond(input, tools, model, table.value, res) }
         }
         val binding = synchronized(lock) {
             val current = _state.value

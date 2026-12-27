@@ -66,8 +66,8 @@ object CoachReplyLines {
         val label = if (daily.localDate == today) resources.getString(R.string.today_title) else resources.date(daily.localDate)
         val eaten = daily.foodTotals?.kcal?.takeIf { it > 0 } ?: return resources.getString(R.string.coach_line_no_food, resources.date(daily.localDate))
         // Each clause wraps the line so far, so a translation can reorder it.
-        var line = daily.goal?.targets?.kcal?.let { resources.getString(R.string.coach_line_eaten_goal, label, number(eaten), number(it)) }
-            ?: resources.getString(R.string.coach_line_eaten, label, number(eaten))
+        var line = daily.goal?.targets?.kcal?.let { resources.getString(R.string.coach_line_eaten_goal, label, number(eaten, 1.0), number(it)) }
+            ?: resources.getString(R.string.coach_line_eaten, label, number(eaten, 1.0))
         daily.remainingFromRecorded.kcal?.let {
             line = resources.getString(if (it >= 0) R.string.coach_line_left else R.string.coach_line_over, line, number(abs(it), 10.0))
         }
@@ -147,11 +147,31 @@ fun DiaryDatabase.coachCommittedSummary(turnID: UUID, resources: Resources): Str
                 if (meal == null) { summaries += text(R.string.receipt_meal_deleted); continue }
                 val state = meal.submissions.lastOrNull()?.state ?: SubmissionState.saved
                 val proposalItems = meal.submissions.filter { it.state == SubmissionState.awaitingReview }.flatMap { it.proposal?.items.orEmpty() }
-                if (receipt.itemID != null && (meal.items + proposalItems).none { it.id == receipt.itemID }) { summaries += text(R.string.receipt_item_deleted); continue }
+                if (receipt.itemID != null && (meal.items + proposalItems).none { it.id == receipt.itemID }) {
+                    val removed = if ("/delete_item/" in key) tx.coachUndo(key)?.before?.firstOrNull { it.id == receipt.itemID }?.name else null
+                    summaries += removed?.let { text(R.string.receipt_removed, it) } ?: text(R.string.receipt_item_deleted)
+                    continue
+                }
                 summaries += when {
-                    receipt.itemID != null && facts.items.isNotEmpty() ->
+                    receipt.itemID != null && facts.items.isNotEmpty() -> {
                         if (state == SubmissionState.awaitingReview) text(R.string.receipt_estimate_ready)
-                        else text(R.string.receipt_updated, facts.items.joinToString(", ") { text(R.string.receipt_updated_item, it.name, number(it.quantity), resources.shownUnit(it.unit, it.quantity)) })
+                        else {
+                            // An edit's receipt holds the whole meal; only the food that changed is named.
+                            val changed = facts.items.filter { it.itemID == receipt.itemID }
+                            val old = tx.coachUndo(key)?.before?.firstOrNull { it.id == receipt.itemID }
+                            val item = changed.firstOrNull()
+                            val before = old?.nutrition?.kcal
+                            val now = item?.nutrition?.kcal
+                            if (item != null && old != null && old.quantity == item.quantity && old.unit == item.unit &&
+                                before != null && now != null && before != now) {
+                                text(R.string.receipt_scaled_from, item.name, swiftRounded(before).toInt().toString(), swiftRounded(now).toInt().toString())
+                            } else {
+                                text(R.string.receipt_updated, (changed.ifEmpty { facts.items }).joinToString(", ") {
+                                    text(R.string.receipt_updated_item, it.name, number(it.quantity), resources.shownUnit(it.unit, it.quantity))
+                                })
+                            }
+                        }
+                    }
                     "/scale_meal/" in key && state != SubmissionState.awaitingReview -> {
                         val before = tx.coachUndo(key)?.before?.let { known(it).toString() }
                         val names = meal.items.joinToString(", ") { it.name }

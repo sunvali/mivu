@@ -1,12 +1,19 @@
 package com.yakov103.mivu.analysis
 
+import android.content.res.Resources
+import com.yakov103.mivu.R
 import com.yakov103.mivu.coach.CoachContext
 import com.yakov103.mivu.coach.CoachEngine
 import com.yakov103.mivu.coach.CoachInferenceInput
 import com.yakov103.mivu.coach.CoachInferenceResult
+import com.yakov103.mivu.coach.CoachProgress
+import com.yakov103.mivu.coach.CoachReplyLines
 import com.yakov103.mivu.coach.CoachToolCall
 import com.yakov103.mivu.coach.CoachTools
+import com.yakov103.mivu.diary.CoachClarification
+import com.yakov103.mivu.diary.CoachReply
 import com.yakov103.mivu.diary.FoodItem
+import com.yakov103.mivu.diary.SubmissionState
 import com.yakov103.mivu.diary.SwiftJson
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
@@ -84,16 +91,22 @@ object OnDeviceInference {
 
     private val lenient = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
-    suspend fun respond(input: List<CoachInferenceInput>, tools: JsonObject?, model: OnDeviceModel, table: FoodTable): CoachInferenceResult {
+    suspend fun respond(
+        input: List<CoachInferenceInput>,
+        tools: JsonObject?,
+        model: OnDeviceModel,
+        table: FoodTable,
+        resources: Resources,
+    ): CoachInferenceResult {
         // Only Coach turns run on-device; onboarding targets use the formula estimate instead.
         if (tools == null) throw ResponsesClient.Failure.InvalidInput
-        // Once the save step has run, CoachEngine words the reply from its own receipts.
-        if (input.any { it is CoachInferenceInput.FunctionOutput }) return result(DONE, emptyList())
 
         var context: CoachContext? = null
         var texts = mutableListOf<String>()
         var images = mutableListOf<ByteArray>()
+        val outputs = mutableListOf<String>()
         for (item in input) {
+            if (item is CoachInferenceInput.FunctionOutput) { outputs += item.output; continue }
             if (item !is CoachInferenceInput.Message) continue
             // The first marker is CoachEngine's; later ones can be food names inside the context itself.
             if (item.role == CoachInferenceInput.Role.developer && MARKER in item.text) {
@@ -104,7 +117,53 @@ object OnDeviceInference {
             }
         }
         context ?: throw ResponsesClient.Failure.InvalidInput
+        val today = CoachEngine.today(context)
+        fun declined() = result(resources.getString(R.string.coach_on_device_declined), emptyList())
+
+        if (outputs.isNotEmpty()) {
+            // A rejected write saved nothing, so it is never "Done."
+            if (outputs.any { "\"saved\":false" in it }) return declined()
+            val progress = outputs.firstNotNullOfOrNull { runCatching { SwiftJson.decodeFromString(CoachProgress.serializer(), it) }.getOrNull() }
+            if (progress != null) {
+                val goal = progress.daily.goal
+                val eaten = progress.daily.foodTotals?.kcal ?: 0.0
+                // Before the first meal the line has no numbers, so the target itself is what is left.
+                val line = CoachReplyLines.factLine(resources, listOf(progress), if (eaten > 0) emptyList() else listOfNotNull(goal), emptyList(), false, today)
+                val text = if (goal?.targets?.kcal == null) line + " " + resources.getString(R.string.coach_set_calorie_target) else line
+                return result(text, emptyList())
+            }
+            // Once the save step has run, CoachEngine words the reply from its own receipts.
+            return result(DONE, emptyList())
+        }
+
         val message = texts.joinToString("\n")
+        val replied = context.replyTo?.meal
+        val keepWords = setOf("Keep it", resources.getString(R.string.coach_keep_it))
+        val removeWords = setOf("Remove it", resources.getString(R.string.coach_remove_it))
+        when (val target = context.replyTo?.target) {
+            is CoachReply.Target.Item -> {
+                // The food is already known, so this can only change it: a general reading logs it a second time.
+                val meal = replied?.takeIf { images.isEmpty() && it.state == SubmissionState.saved } ?: return declined()
+                val item = meal.items.firstOrNull { it.id == target.itemID } ?: return declined()
+                val correction = OnDeviceCorrection.correction(item, meal.items, message, model::fix) ?: return declined()
+                return result("", listOf(OnDeviceCorrection.call(correction, item, meal)))
+            }
+            is CoachReply.Target.Meal -> {
+                val pending = context.focus?.pendingQuestion
+                if (pending?.kind == CoachClarification.confirm && pending.candidates == listOf(target) && (message in keepWords || message in removeWords)) {
+                    // CoachQuestionChips sends these two answers for its confirm buttons.
+                    if (message in keepWords) return result(resources.getString(R.string.coach_line_ok), emptyList())
+                    replied ?: return declined()
+                    return result("", listOf("delete_meal" to buildJsonObject {
+                        put("meal_id", target.mealID.toString()); put("expected_revision", replied.revision)
+                    }))
+                }
+                if (replied == null) return declined() // Deleted or too long to read: "it" must not become another meal.
+            }
+            is CoachReply.Target.Weight, is CoachReply.Target.Workout -> return declined()
+            is CoachReply.Target.Day, is CoachReply.Target.Message, null -> Unit
+        }
+
         // The small model sees only the message: shown saved foods, it logs them again.
         val turn = model.turn(message, images)
         val messageWords = NutritionTable.words(message)
@@ -113,29 +172,40 @@ object OnDeviceInference {
 
         // "It" is the meal the conversation last changed; date-only meal times tie, so eatenAt is only the fallback.
         val complete = context.meals.filter { it.omittedItemCount == 0 }
-        val latest = context.focus?.lastChanged?.let { changed -> complete.firstOrNull { it.id == changed.mealID } }
+        val latest = replied ?: context.focus?.lastChanged?.let { changed -> complete.firstOrNull { it.id == changed.mealID } }
             ?: complete.maxByOrNull { it.eatenAt }
-        // A named food must match a saved one; "make it three" names none and is safe only for a single-item meal.
-        // Only words the message says count: on-device the model invents names ("chocolate" for "make it three").
-        val named = NutritionTable.words(turn.editFood ?: "").intersect(messageWords)
-        val target = if (named.isEmpty()) latest?.items?.singleOrNull()
-        else latest?.items?.maxByOrNull { NutritionTable.words(it.name).intersect(named).size }
-            ?.takeIf { NutritionTable.words(it.name).any { w -> w in named } }
-        val quantity = turn.editQuantity
-        if (turn.intent == LocalTurn.Intent.edit && latest != null && target != null && quantity != null && quantity > 0) {
-            return result("", listOf("correct_item" to buildJsonObject {
-                put("meal_id", latest.id.toString()); put("item_id", target.id.toString())
-                put("expected_revision", latest.revision); put("quantity", quantity)
-            }))
+
+        if (turn.intent == LocalTurn.Intent.edit && latest != null) {
+            if (context.replyTo?.target is CoachReply.Target.Day) return declined() // A day does not say which meal.
+            // A named food must match a saved one; "make it three" names none and is safe only for a single-item meal.
+            // Only words the message says count: on-device the model invents names ("chocolate" for "make it three").
+            val named = OnDeviceCorrection.nameWords(turn.editFood ?: "").intersect(messageWords)
+            fun matches(item: FoodItem) = OnDeviceCorrection.nameWords(item.name).intersect(messageWords).size
+            val best = latest.items.maxOfOrNull(::matches) ?: 0
+            val matched = if (best > 0) latest.items.filter { matches(it) == best } else emptyList()
+            if (matched.size >= 2) return declined() // "The chicken", with chicken soup and chicken salad.
+            val elsewhere = matched.isEmpty() && context.meals.any { meal -> meal.items.any { matches(it) > 0 } }
+            val target = matched.firstOrNull() ?: if (named.isEmpty() && !elsewhere && latest.items.size == 1) latest.items.first() else null
+            if (target != null) {
+                if (images.isNotEmpty()) return declined()
+                val correction = OnDeviceCorrection.correction(target, latest.items, message, model::fix) ?: return declined()
+                return result("", listOf(OnDeviceCorrection.call(correction, target, latest)))
+            }
+            // Left over is a bare food mention such as "coke zero", or a change to a food that is not there or in an earlier meal.
+            val mention = foods.flatMapTo(mutableSetOf()) { NutritionTable.words("${it.name} ${it.unit}") }
+            val bareMention = foods.isNotEmpty() && (messageWords.all { it in mention } || (turn.editFood == null && turn.editQuantity == null && !elsewhere))
+            if (!bareMention) return declined()
         }
-        // An edit that names no saved food is usually a bare food mention such as "coke zero".
         if (turn.intent != LocalTurn.Intent.other && foods.isNotEmpty()) {
-            val date = CoachEngine.today(context)
             val items = JsonArray(foods.map { item(it, model, table) })
-            return result("", listOf("log_food" to buildJsonObject { put("target_local_date", date); put("items", items) }))
+            return result("", listOf("log_food" to buildJsonObject { put("target_local_date", today); put("items", items) }))
         }
-        // CoachEngine replaces text-only replies with its recorded summary.
-        return result(NOTHING, emptyList())
+        if (turn.intent == LocalTurn.Intent.other && images.isEmpty()) {
+            // The small model cannot answer from the diary, so a question gets how today stands, read by the app.
+            if (context.replyTo?.target is CoachReply.Target.Day) return declined()
+            return result("", listOf("get_progress" to buildJsonObject { put("ending_on", today); put("days", 1) }))
+        }
+        return declined()
     }
 
     private suspend fun item(food: LocalTurn.Food, model: OnDeviceModel, table: FoodTable): JsonObject {

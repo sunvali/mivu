@@ -1,14 +1,25 @@
 package com.yakov103.mivu.analysis
 
+import com.yakov103.mivu.TestResources
 import com.yakov103.mivu.coach.CoachContext
+import com.yakov103.mivu.coach.CoachDailyProgress
 import com.yakov103.mivu.coach.CoachInferenceInput
 import com.yakov103.mivu.coach.CoachInferenceInput.Role
+import com.yakov103.mivu.coach.CoachProgress
 import com.yakov103.mivu.coach.CoachTools
+import com.yakov103.mivu.coach.PlateauReadiness
+import com.yakov103.mivu.coach.WeightProgress
 import com.yakov103.mivu.coach.coachJSON
+import com.yakov103.mivu.diary.CoachClarification
+import com.yakov103.mivu.diary.CoachQuestion
+import com.yakov103.mivu.diary.CoachReply
 import com.yakov103.mivu.diary.DayCompleteness
+import com.yakov103.mivu.diary.DayStatus
 import com.yakov103.mivu.diary.DiaryProfile
 import com.yakov103.mivu.diary.FoodItem
+import com.yakov103.mivu.diary.GoalRecord
 import com.yakov103.mivu.diary.NutritionProvenance
+import com.yakov103.mivu.diary.NutritionTotals
 import com.yakov103.mivu.diary.NutritionValues
 import com.yakov103.mivu.diary.TrackingDay
 import java.time.Instant
@@ -31,15 +42,16 @@ class OnDeviceInferenceTest {
     private val day = TrackingDay(UUID.randomUUID(), "2026-10-29", "UTC", Instant.parse("2026-10-29T00:00:00Z"), DayCompleteness.unknown)
     private val tools = Json.parseToJsonElement("""{"type":"namespace","name":"mivu"}""").jsonObject
 
-    private fun item(name: String, quantity: Double = 1.0) = FoodItem(UUID.randomUUID(), name, quantity, "piece", NutritionValues(100.0, 10.0, 5.0, 2.0),
-        NutritionProvenance.estimate, "", false, emptyMap())
+    private fun item(name: String, quantity: Double = 1.0, unit: String = "piece", kcal: Double = 100.0) =
+        FoodItem(UUID.randomUUID(), name, quantity, unit, NutritionValues(kcal, 10.0, 5.0, 2.0),
+            NutritionProvenance.estimate, "", false, emptyMap())
 
     private fun meal(vararg items: FoodItem, eatenAt: String = "2026-10-29T12:00:00Z", omitted: Int = 0) =
         CoachContext.Meal(UUID.randomUUID(), day.id, 3, Instant.parse(eatenAt), items = items.toList(), omittedItemCount = omitted)
 
-    private fun context(meals: List<CoachContext.Meal> = emptyList(), focus: CoachContext.Focus? = null) = CoachContext(
+    private fun context(meals: List<CoachContext.Meal> = emptyList(), focus: CoachContext.Focus? = null, replyTo: CoachContext.Reply? = null) = CoachContext(
         DiaryProfile(UUID.randomUUID(), "Synthetic", "en", "UTC", ""), Instant.parse("2026-10-29T12:30:00Z"), "UTC", day.id, listOf(day), meals,
-        emptyList(), emptyList(), focus = focus,
+        emptyList(), emptyList(), replyTo = replyTo, focus = focus,
     )
 
     // Built the way CoachEngine builds it: rules, then the Context: message, then the captured text.
@@ -49,10 +61,18 @@ class OnDeviceInferenceTest {
         CoachInferenceInput.Message(Role.user, text, images),
     )
 
-    private class Model(val turn: LocalTurn, val choose: (String, List<NutritionTable.Food>) -> Int = { _, _ -> 0 }) : OnDeviceModel {
+    private class Model(
+        val turn: LocalTurn? = null,
+        val choose: (String, List<NutritionTable.Food>) -> Int = { _, _ -> 0 },
+        val readFix: (FoodItem, String) -> LocalFix = { _, _ -> LocalFix(LocalFix.Change.unclear) },
+    ) : OnDeviceModel {
         val prompts = mutableListOf<String>()
-        override suspend fun turn(text: String, images: List<ByteArray>): LocalTurn { prompts += text; return turn }
+        override suspend fun turn(text: String, images: List<ByteArray>): LocalTurn {
+            prompts += text
+            return turn ?: fail("A known food needs no general reading").let { error("unreachable") }
+        }
         override suspend fun pick(phrase: String, options: List<NutritionTable.Food>): Int = choose(phrase, options)
+        override suspend fun fix(item: FoodItem, message: String): LocalFix = readFix(item, message)
     }
 
     private class Table(val foods: List<NutritionTable.Food> = emptyList(), val portions: Map<String, Double> = emptyMap()) : FoodTable {
@@ -64,9 +84,10 @@ class OnDeviceInferenceTest {
                      protein: Double = 0.0, fat: Double = 0.0, per100: List<Double> = listOf(0.0, 0.0, 0.0, 0.0)) =
         LocalTurn.Food(name, search, quantity, unit, kcal, carbs, protein, fat, per100[0], per100[1], per100[2], per100[3])
 
-    private fun run(text: String, turn: LocalTurn, ctx: CoachContext = context(), table: FoodTable = Table(), images: List<ByteArray> = emptyList(),
-                    pick: (String, List<NutritionTable.Food>) -> Int = { _, _ -> 0 }) =
-        runBlocking { OnDeviceInference.respond(input(text, ctx, images), tools, Model(turn, pick), table) }
+    private fun run(text: String, turn: LocalTurn? = null, ctx: CoachContext = context(), table: FoodTable = Table(), images: List<ByteArray> = emptyList(),
+                    pick: (String, List<NutritionTable.Food>) -> Int = { _, _ -> 0 },
+                    fix: (FoodItem, String) -> LocalFix = { _, _ -> LocalFix(LocalFix.Change.unclear) }) =
+        runBlocking { OnDeviceInference.respond(input(text, ctx, images), tools, Model(turn, pick, fix), table, TestResources.english) }
 
     private fun args(r: com.yakov103.mivu.coach.CoachInferenceResult) = Json.parseToJsonElement(r.calls.single().arguments).jsonObject
     private fun items(r: com.yakov103.mivu.coach.CoachInferenceResult) = args(r)["items"]!!.jsonArray.map { it.jsonObject }
@@ -80,7 +101,7 @@ class OnDeviceInferenceTest {
         val fn = Json.parseToJsonElement(call.outputItems.single()).jsonObject
         assertEquals("function_call", fn["type"]!!.jsonPrimitive.content); assertEquals("completed", fn["status"]!!.jsonPrimitive.content)
         assertEquals(CoachTools.NAMESPACE, fn["namespace"]!!.jsonPrimitive.content)
-        val answer = run("thanks", LocalTurn(LocalTurn.Intent.other))
+        val answer = run("thanks", LocalTurn(LocalTurn.Intent.other), ctx = context(replyTo = CoachContext.Reply(CoachReply.Target.Day(day.id), "Oct 29")))
         val msg = Json.parseToJsonElement(answer.outputItems.single()).jsonObject
         assertEquals("message", msg["type"]!!.jsonPrimitive.content)
         assertEquals("output_text", msg["content"]!!.jsonArray.single().jsonObject["type"]!!.jsonPrimitive.content)
@@ -98,8 +119,9 @@ class OnDeviceInferenceTest {
 
         val egg = item("Boiled egg", 2.0)
         val saved = meal(egg)
-        val prompts = Model(LocalTurn(LocalTurn.Intent.edit, editFood = "eggs", editQuantity = 3.0))
-        val edited = runBlocking { OnDeviceInference.respond(input("Actually it was 3 eggs", context(listOf(saved))), tools, prompts, Table()) }
+        val prompts = Model(LocalTurn(LocalTurn.Intent.edit, editFood = "eggs", editQuantity = 3.0),
+            readFix = { _, _ -> LocalFix(LocalFix.Change.total, 3.0, "egg") })
+        val edited = runBlocking { OnDeviceInference.respond(input("Actually it was 3 eggs", context(listOf(saved))), tools, prompts, Table(), TestResources.english) }
         val a = args(edited)
         assertEquals("correct_item", edited.calls.single().name)
         assertEquals(saved.id.toString(), a["meal_id"]!!.jsonPrimitive.content); assertEquals(egg.id.toString(), a["item_id"]!!.jsonPrimitive.content)
@@ -170,30 +192,36 @@ class OnDeviceInferenceTest {
     @Test fun unnamedEditChangesTheOnlyFoodInTheLatestMeal() {
         val coke = item("coke zero"); val only = meal(coke)
         // Measured on the owner's iPhone: "make it three" names no food and the model invents one.
-        val r = run("make it three", LocalTurn(LocalTurn.Intent.edit, editFood = "chocolate", editQuantity = 3.0), context(listOf(only)))
+        val r = run("make it three", LocalTurn(LocalTurn.Intent.edit, editFood = "chocolate", editQuantity = 3.0), context(listOf(only)),
+            fix = { _, _ -> LocalFix(LocalFix.Change.total, 3.0, "piece") })
         assertEquals(coke.id.toString(), args(r)["item_id"]!!.jsonPrimitive.content); assertEquals(3.0, args(r).num("quantity"), 0.0)
 
         // After a second same-day meal, "it" is the meal the conversation last changed (date-only times tie).
         val pizza = item("pepperoni pizza"); val second = meal(pizza)
         val focus = CoachContext.Focus(CoachContext.Focus.LastChanged(second.id, listOf("pepperoni pizza"), "2026-10-29", 3))
-        val again = run("make it 4", LocalTurn(LocalTurn.Intent.edit, editFood = "ice cream", editQuantity = 4.0), context(listOf(only, second), focus))
+        val again = run("make it 4", LocalTurn(LocalTurn.Intent.edit, editFood = "ice cream", editQuantity = 4.0), context(listOf(only, second), focus),
+            fix = { _, _ -> LocalFix(LocalFix.Change.total, 4.0, "piece") })
         assertEquals(second.id.toString(), args(again)["meal_id"]!!.jsonPrimitive.content)
         // Without a focus the newest eatenAt wins.
         val older = meal(coke, eatenAt = "2026-10-29T08:00:00Z"); val newer = meal(pizza, eatenAt = "2026-10-29T13:00:00Z")
-        assertEquals(newer.id.toString(), args(run("make it 4", LocalTurn(LocalTurn.Intent.edit, editQuantity = 4.0), context(listOf(older, newer))))["meal_id"]!!.jsonPrimitive.content)
+        assertEquals(newer.id.toString(), args(run("make it 4", LocalTurn(LocalTurn.Intent.edit, editQuantity = 4.0), context(listOf(older, newer)),
+            fix = { _, _ -> LocalFix(LocalFix.Change.total, 4.0, "piece") }))["meal_id"]!!.jsonPrimitive.content)
     }
 
     @Test fun editNeedsNamedOrSingleItem() {
         val two = meal(item("coke zero"), item("pizza"))
-        val none = run("make it 3", LocalTurn(LocalTurn.Intent.edit, editQuantity = 3.0), context(listOf(two)))
-        assertEquals("Nothing to change.", none.text); assertTrue(none.calls.isEmpty())
-        val one = run("make it 3", LocalTurn(LocalTurn.Intent.edit, editQuantity = 3.0), context(listOf(meal(item("coke zero")))))
+        val none = run("make it 3", LocalTurn(LocalTurn.Intent.edit, editQuantity = 3.0), context(listOf(two)),
+            fix = { _, _ -> LocalFix(LocalFix.Change.total, 3.0, "piece") })
+        assertTrue(none.text.startsWith("I couldn't do that.")); assertTrue(none.calls.isEmpty())
+        val one = run("make it 3", LocalTurn(LocalTurn.Intent.edit, editQuantity = 3.0), context(listOf(meal(item("coke zero")))),
+            fix = { _, _ -> LocalFix(LocalFix.Change.total, 3.0, "piece") })
         assertEquals(3.0, args(one).num("quantity"), 0.0); assertEquals("correct_item", one.calls.single().name)
     }
 
     @Test fun turnsStillWorkWhenAFoodNameContainsTheContextMarker() {
         val bar = meal(item("Context: protein bar"))
-        val r = run("make it 2", LocalTurn(LocalTurn.Intent.edit, editQuantity = 2.0), context(listOf(bar)))
+        val r = run("make it 2", LocalTurn(LocalTurn.Intent.edit, editQuantity = 2.0), context(listOf(bar)),
+            fix = { _, _ -> LocalFix(LocalFix.Change.total, 2.0, "piece") })
         assertEquals(2.0, args(r).num("quantity"), 0.0)
         val logged = run("Context: protein bar", LocalTurn(LocalTurn.Intent.log, listOf(food("Context: protein bar", unit = "bar", kcal = 200.0, carbs = 20.0, protein = 10.0, fat = 8.0))))
         assertEquals(200.0, items(logged).single().num("kcal"), 0.0)
@@ -201,26 +229,150 @@ class OnDeviceInferenceTest {
 
     @Test fun editOfAFoodNotInTheLatestMealChangesNothing() {
         val r = run("make the latte 2", LocalTurn(LocalTurn.Intent.edit, editFood = "latte", editQuantity = 2.0), context(listOf(meal(item("Boiled egg")))))
-        assertTrue(r.calls.isEmpty()); assertEquals("Nothing to change.", r.text)
+        assertTrue(r.calls.isEmpty()); assertTrue(r.text.startsWith("I couldn't do that."))
     }
 
     @Test fun dropsUngroundedFoodsWithoutPhotos() {
         val r = run("thanks", LocalTurn(LocalTurn.Intent.log, listOf(food("banana", kcal = 100.0))))
-        assertEquals("Nothing to change.", r.text); assertTrue(r.calls.isEmpty())
+        assertTrue(r.text.startsWith("I couldn't do that.")); assertTrue(r.calls.isEmpty())
         // A photo grounds the food even when the message does not name it.
         assertEquals(1, items(run("this", LocalTurn(LocalTurn.Intent.log, listOf(food("banana", kcal = 100.0))), images = listOf(byteArrayOf(1)))).size)
     }
 
     @Test fun functionOutputRepliesDone() {
         val r = runBlocking {
-            OnDeviceInference.respond(input("x") + CoachInferenceInput.FunctionOutput("a", "{}"), tools, Model(LocalTurn(LocalTurn.Intent.other)), Table())
+            OnDeviceInference.respond(input("x") + CoachInferenceInput.FunctionOutput("a", "{}"), tools, Model(LocalTurn(LocalTurn.Intent.other)), Table(), TestResources.english)
         }
         assertEquals("Done.", r.text); assertTrue(r.calls.isEmpty())
     }
 
     @Test fun onboardingWithoutToolsIsRejected() {
-        try { runBlocking { OnDeviceInference.respond(input("x"), null, Model(LocalTurn(LocalTurn.Intent.other)), Table()) }; fail() }
+        try { runBlocking { OnDeviceInference.respond(input("x"), null, Model(LocalTurn(LocalTurn.Intent.other)), Table(), TestResources.english) }; fail() }
         catch (_: ResponsesClient.Failure.InvalidInput) {}
+    }
+
+    @Test fun askPipFoodReplyEditsOrDeclinesAndNeverLogsAnother() {
+        val egg = item("Egg", 2.0, "egg", 140.0)
+        val toast = item("Toast", 2.0, "slice", 43.0)
+        val butter = item("Butter", 1.0, "tablespoon", 104.0)
+        val saved = meal(egg, toast, butter)
+        val toastReply = CoachContext.Reply(CoachReply.Target.Item(saved.id, toast.id), "Toast", meal = saved)
+        val kcalEdit = run("About the Toast from Tue 22 Dec: 2 slices of toast are about 160 kcal",
+            ctx = context(listOf(saved), replyTo = toastReply),
+            fix = { _, _ -> LocalFix(LocalFix.Change.total, 2.0, "slice") })
+        assertEquals("edit_item", kcalEdit.calls.single().name)
+        assertEquals(toast.id.toString(), args(kcalEdit)["item_id"]!!.jsonPrimitive.content)
+        assertEquals(160.0, args(kcalEdit)["nutrients"]!!.jsonArray.single().jsonObject["value"]!!.jsonPrimitive.double, 0.0)
+
+        val butterReply = CoachContext.Reply(CoachReply.Target.Item(saved.id, butter.id), "Butter", meal = saved)
+        val unitEdit = run("About the Butter from Tue 22 Dec: it was only one teaspoon",
+            ctx = context(listOf(saved), replyTo = butterReply),
+            fix = { _, _ -> LocalFix(LocalFix.Change.share, 1.0, "teaspoon") })
+        assertEquals("edit_item", unitEdit.calls.single().name)
+        assertEquals(1.0, args(unitEdit).num("quantity"), 0.0)
+        assertEquals("teaspoon", args(unitEdit)["unit"]!!.jsonPrimitive.content)
+
+        val removed = run("delete it", ctx = context(listOf(saved), replyTo = toastReply),
+            fix = { _, _ -> LocalFix(LocalFix.Change.remove) })
+        assertEquals("delete_item", removed.calls.single().name)
+        assertEquals(toast.id.toString(), args(removed)["item_id"]!!.jsonPrimitive.content)
+
+        val declined = run("it was rye bread", ctx = context(listOf(saved), replyTo = toastReply),
+            fix = { _, _ -> LocalFix(LocalFix.Change.differentFood) })
+        assertTrue(declined.calls.isEmpty())
+        assertTrue(declined.text.startsWith("I couldn't do that."))
+
+        // Naming another food while quoting Toast never edits Toast.
+        for (text in listOf("the butter was 50 kcal", "delete the butter")) {
+            val other = run("About the Toast from Tue 22 Dec: $text", ctx = context(listOf(saved), replyTo = toastReply),
+                fix = { _, _ -> LocalFix(LocalFix.Change.remove) })
+            assertTrue(text, other.calls.isEmpty())
+            assertTrue(text, other.text.startsWith("I couldn't do that."))
+        }
+    }
+
+    @Test fun removingOnlyFoodAsksConfirmThenHandlesRemoveAndKeep() {
+        val toast = item("Toast", 2.0, "slice", 43.0)
+        val saved = meal(toast)
+        val ask = run("delete it", ctx = context(listOf(saved), replyTo = CoachContext.Reply(CoachReply.Target.Item(saved.id, toast.id), "Toast", meal = saved)),
+            fix = { _, _ -> LocalFix(LocalFix.Change.remove) })
+        assertEquals("ask_clarification", ask.calls.single().name)
+        assertEquals("confirm", args(ask)["kind"]!!.jsonPrimitive.content)
+
+        val confirm = CoachContext.Focus(pendingQuestion = CoachQuestion(CoachClarification.confirm, listOf(CoachReply.Target.Meal(saved.id)), "delete it"))
+        val mealReply = CoachContext.Reply(CoachReply.Target.Meal(saved.id), "Toast", meal = saved)
+        val kept = run("Keep it", ctx = context(listOf(saved), focus = confirm, replyTo = mealReply))
+        assertTrue(kept.calls.isEmpty())
+        assertEquals("OK", kept.text)
+
+        val removed = run("Remove it", ctx = context(listOf(saved), focus = confirm, replyTo = mealReply))
+        assertEquals("delete_meal", removed.calls.single().name)
+        assertEquals(saved.id.toString(), args(removed)["meal_id"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun typedCorrectionsDeclineAmbiguousOrEarlierMeals() {
+        val salad = item("Chicken salad", 1.0, "bowl", 300.0)
+        val soup = item("Chicken soup", 1.0, "bowl", 150.0)
+        val mac = item("Mac and cheese", 1.0, "bowl", 400.0)
+        val lunch = meal(salad, soup, mac)
+        for ((text, editFood) in listOf("delete the chicken" to "chicken", "delete the banana and keep the rest" to "banana")) {
+            val res = run(text, LocalTurn(LocalTurn.Intent.edit, editFood = editFood), context(listOf(lunch)),
+                fix = { _, _ -> LocalFix(LocalFix.Change.remove) })
+            assertTrue(text, res.calls.isEmpty())
+            assertTrue(text, res.text.startsWith("I couldn't do that."))
+        }
+        val exact = run("delete the chicken soup", LocalTurn(LocalTurn.Intent.edit, editFood = "chicken soup"), context(listOf(lunch)),
+            fix = { _, _ -> LocalFix(LocalFix.Change.remove) })
+        assertEquals("delete_item", exact.calls.single().name)
+        assertEquals(soup.id.toString(), args(exact)["item_id"]!!.jsonPrimitive.content)
+
+        // Earlier meal food named while a newer meal is latest: declined, never logged again.
+        val earlier = meal(item("Toast", 2.0, "slice", 43.0), eatenAt = "2026-10-29T08:00:00Z")
+        val latest = meal(item("Banana", 1.0, "piece", 105.0), eatenAt = "2026-10-29T12:00:00Z")
+        val earlierEdit = run("I only had one slice of toast, not two",
+            LocalTurn(LocalTurn.Intent.edit, listOf(food("toast", 1.0, "slice", kcal = 100.0))),
+            context(listOf(earlier, latest)))
+        assertTrue(earlierEdit.calls.isEmpty())
+        assertTrue(earlierEdit.text.startsWith("I couldn't do that."))
+
+        // Different food mention like "that was tuna not chicken" is declined, not logged.
+        val tuna = run("that was tuna not chicken",
+            LocalTurn(LocalTurn.Intent.edit, listOf(food("tuna", 1.0, "can", kcal = 100.0)), editFood = "tuna", editQuantity = 1.0),
+            context(listOf(earlier)))
+        assertTrue(tuna.calls.isEmpty())
+        assertTrue(tuna.text.startsWith("I couldn't do that."))
+    }
+
+    @Test fun questionCallsGetProgressAndFormatsRecordedNumbers() {
+        val asked = run("Calories left?", LocalTurn(LocalTurn.Intent.other))
+        assertEquals("get_progress", asked.calls.single().name)
+        assertEquals("2026-10-29", args(asked)["ending_on"]!!.jsonPrimitive.content)
+        assertEquals(1.0, args(asked).num("days"), 0.0)
+
+        fun progress(eaten: Double?, target: Double?) = CoachProgress(
+            "2026-10-29", "2026-10-29",
+            CoachDailyProgress(
+                "2026-10-29", DayStatus.Open,
+                eaten?.let { NutritionTotals(it, 0.0, 0.0, 0.0, 0) },
+                target?.let { GoalRecord(UUID.randomUUID(), "2026-10-29", "UTC", 1, NutritionValues(kcal = it), null, false) },
+                NutritionValues(kcal = if (target != null) target - (eaten ?: 0.0) else null),
+                0,
+            ),
+            null, WeightProgress("2026-10-29", null, 0, null, null, PlateauReadiness.InsufficientData),
+            emptyList(), emptyList(), 0, 0, false,
+        )
+        fun reply(output: String) = runBlocking {
+            OnDeviceInference.respond(input("Calories left?") + CoachInferenceInput.FunctionOutput("c1", output), tools, Model(), Table(), TestResources.english)
+        }
+
+        val noTarget = reply(coachJSON(CoachProgress.serializer(), progress(160.0, null)))
+        assertEquals("Today: 160 kcal. Set a calorie target to see how much is left.", noTarget.text)
+
+        val withTarget = reply(coachJSON(CoachProgress.serializer(), progress(160.0, 1600.0)))
+        assertEquals("Today: 160 of 1,600 kcal, about 1,440 left.", withTarget.text)
+
+        val rejected = reply("""{"saved":false,"error":"DiaryError.StaleRevision"}""")
+        assertTrue(rejected.text.startsWith("I couldn't do that."))
     }
 
     @Test fun parseTurnFencedAndMalformed() {
