@@ -115,6 +115,60 @@ class OnDeviceCorrectionTest {
         val heToast = food("טוסט", 2.0, "פרוסות", 43.0)
         val heButter = food("חמאה", 1.0, "כף", 104.0)
         assertNull(change(heToast, "לגבי טוסט: למחוק את החמאה", LocalFix.Change.remove, 0.0, "", among = listOf(heToast, heButter)))
+        assertNull(change(heToast, "לגבי טוסט: בחמאה יש 50 קלוריות", LocalFix.Change.total, 50.0, "", among = listOf(heToast, heButter)))
+        // Russian noun declensions ("масле" for "Масло") also name the other food.
+        val ruToast = food("Тост", 2.0, "кус.", 43.0)
+        val ruButter = food("Масло", 1.0, "ст. л.", 104.0)
+        assertNull(change(ruToast, "О продукте «Тост»: в масле 50 ккал", LocalFix.Change.total, 50.0, "", among = listOf(ruToast, ruButter)))
+    }
+
+    @Test fun adversarialWrongNumberCasesAreDeclined() {
+        val toast = food("Toast", 2.0, "slice", 43.0)
+        val chicken = food("Chicken", 200.0, "g", 330.0)
+        val oil = food("Oil", 1.0, "tablespoon", 120.0)
+        val eggs = food("Eggs", 2.0, "piece", 140.0)
+        val butter = food("Butter", 15.0, "g", 108.0)
+
+        // Two calorie numbers ("change 43 kcal to 160") must never turn 160 into 160 slices.
+        assertNull(change(toast, "change 43 kcal to 160", LocalFix.Change.total, 160.0, "slice"))
+        // Questions, negations, and calorie deltas must never overwrite calories.
+        for (msg in listOf("is this really 300 kcal?", "definitely not 300 kcal", "-50 kcal", "add 50 kcal", "50 kcal less", "200 kcal too high")) {
+            assertNull(msg, change(toast, msg, LocalFix.Change.unclear, 0.0, ""))
+        }
+        // Per-serving phrasings and extra nutrient words.
+        assertNull(change(toast, "80 kcal a slice", LocalFix.Change.total, 1.0, "slice"))
+        assertNull(change(chicken, "165 kcal / 100g", LocalFix.Change.total, 100.0, "g"))
+        assertNull(change(chicken, "165 kcal in 100g", LocalFix.Change.total, 100.0, "g"))
+        assertNull(change(toast, "80 קלוריות לפרוסה", LocalFix.Change.total, 1.0, "פרוסה"))
+        assertNull(change(chicken, "165 ккал на 100 г", LocalFix.Change.total, 100.0, "г"))
+        assertNull(change(chicken, "tiene 30 g de proteina", LocalFix.Change.total, 30.0, "g"))
+        assertNull(change(chicken, "20g fats", LocalFix.Change.total, 20.0, "g"))
+        // Space-grouped thousands in Russian must not split "1 200 ккал" into quantity 1 + 200 kcal.
+        assertEquals(FoodCorrection(kcal = 1200.0), change(chicken, "это 1 200 ккал", LocalFix.Change.total, 1.0, "g"))
+        // Unanchored colons must not strip "per piece" or another food.
+        assertNull(change(eggs, "Egg per piece: 80 kcal", LocalFix.Change.total, 1.0, "piece"))
+        assertNull(change(eggs, "Butter, not Eggs: 50 kcal", LocalFix.Change.total, 50.0, "piece", among = listOf(eggs, butter)))
+        // Ask Pip prefix with edited space/newline after colon still strips the date.
+        assertEquals(FoodCorrection(kcal = 160.0), change(toast, "About the Toast from Tue 22 Dec:160 kcal", LocalFix.Change.total, 22.0, "slice"))
+        // Incompatible unit returned in English for an abbreviation/translation must never save as item.unit.
+        assertNull(change(chicken, "1 lb", LocalFix.Change.total, 1.0, "pound"))
+        assertNull(change(butter, "1 tsp", LocalFix.Change.total, 1.0, "teaspoon"))
+        assertNull(change(toast, "una taza", LocalFix.Change.total, 1.0, "cup"))
+        assertNull(change(toast, "era pan de centeno", LocalFix.Change.remove, 0.0, "rye bread"))
+        // Hallucinated convertible unit not named in message must be declined.
+        assertNull(change(oil, "make it 2", LocalFix.Change.total, 2.0, "teaspoon"))
+        // Hallucinated decimals, non-quantity "a", and ungrounded "more" must be declined.
+        assertNull(change(toast, "a bit smaller", LocalFix.Change.share, 0.5, "slice"))
+        assertNull(change(toast, "seems like a lot", LocalFix.Change.total, 1.0, "slice"))
+        assertNull(change(toast, "cámbialo a más grande", LocalFix.Change.total, 1.0, "slice"))
+        assertNull(change(toast, "I ate more toast", LocalFix.Change.more, 2.0, "slice"))
+        assertNull(change(toast, "toast was dry", LocalFix.Change.more, 1.0, "slice"))
+        // Fractions: "1 1/2 slices" -> 1.5, and "1/2 slice" never grounds 2.
+        assertEquals(FoodCorrection(quantity = 1.5), change(toast, "1 1/2 slices", LocalFix.Change.total, 1.5, "slice"))
+        assertNull(change(toast, "1/2 slice", LocalFix.Change.total, 2.0, "slice"))
+        // "half of the slices" / "half the eggs" multiplies saved quantity rather than setting 0.5.
+        assertEquals(FoodCorrection(quantity = 1.0), change(toast, "I ate half of the slices", LocalFix.Change.share, 0.5, "slices"))
+        assertEquals(FoodCorrection(quantity = 2.0), change(food("Eggs", 4.0, "pieces", 280.0), "half the eggs", LocalFix.Change.share, 0.5, "eggs"))
     }
 
     @Test fun parseFixAcceptsValidJsonAndRejectsMalformed() {

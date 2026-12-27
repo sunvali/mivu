@@ -349,6 +349,53 @@ class OnDeviceInferenceTest {
             context(listOf(earlier)))
         assertTrue(tuna.calls.isEmpty())
         assertTrue(tuna.text.startsWith("I couldn't do that."))
+
+        // Unmatched edit with foods populated and null editFood must decline, never log a banana.
+        val unmatchedDelete = run("delete the banana",
+            LocalTurn(LocalTurn.Intent.edit, listOf(food("banana", 1.0, "piece", kcal = 100.0))),
+            context(listOf(lunch)))
+        assertTrue(unmatchedDelete.calls.isEmpty())
+        assertTrue(unmatchedDelete.text.startsWith("I couldn't do that."))
+
+        // "no butter" when butter is in an earlier meal must decline, never log butter.
+        val earlierButter = meal(item("Butter", 1.0, "tablespoon", 104.0), eatenAt = "2026-10-29T08:00:00Z")
+        val noButter = run("no butter",
+            LocalTurn(LocalTurn.Intent.edit, listOf(food("butter", 1.0, "tablespoon", kcal = 100.0)), editFood = "butter"),
+            context(listOf(earlierButter, latest)))
+        assertTrue(noButter.calls.isEmpty())
+        assertTrue(noButter.text.startsWith("I couldn't do that."))
+
+        // Delete on an empty diary must decline, never log toast.
+        val emptyDelete = run("delete the toast",
+            LocalTurn(LocalTurn.Intent.edit, listOf(food("toast", 1.0, "slice", kcal = 80.0)), editFood = "toast"),
+            context(emptyList()))
+        assertTrue(emptyDelete.calls.isEmpty())
+        assertTrue(emptyDelete.text.startsWith("I couldn't do that."))
+
+        // Replying to an older chat message (Target.Message) with an edit must never mutate today's latest meal.
+        val replyMsg = run("make it 2",
+            LocalTurn(LocalTurn.Intent.edit, editQuantity = 2.0),
+            context(listOf(latest), replyTo = CoachContext.Reply(CoachReply.Target.Message(UUID.randomUUID(), fromPip = true), "Earlier meal")),
+            fix = { _, _ -> LocalFix(LocalFix.Change.total, 2.0, "piece") })
+        assertTrue(replyMsg.calls.isEmpty())
+        assertTrue(replyMsg.text.startsWith("I couldn't do that."))
+
+        // Earlier meal has "Chicken soup" (2-word match); latest has "Chicken salad" (1-word match) -> decline instead of deleting Chicken salad!
+        val earlierSoup = meal(item("Chicken soup", 1.0, "bowl", 150.0), eatenAt = "2026-10-29T08:00:00Z")
+        val latestSalad = meal(item("Chicken salad", 1.0, "bowl", 300.0), item("Toast", 2.0, "slice", 43.0), eatenAt = "2026-10-29T12:00:00Z")
+        val wrongChicken = run("delete the chicken soup",
+            LocalTurn(LocalTurn.Intent.edit, editFood = "chicken soup"),
+            context(listOf(earlierSoup, latestSalad)),
+            fix = { _, _ -> LocalFix(LocalFix.Change.remove) })
+        assertTrue(wrongChicken.calls.isEmpty())
+        assertTrue(wrongChicken.text.startsWith("I couldn't do that."))
+
+        // Single-item latest meal must not be overwritten when user names another food ("the yogurt was 150 kcal").
+        val yogurtOnToast = run("the yogurt was 150 kcal",
+            LocalTurn(LocalTurn.Intent.edit, listOf(food("yogurt", 1.0, "cup", kcal = 150.0))),
+            context(listOf(earlier)))
+        assertTrue(yogurtOnToast.calls.isEmpty())
+        assertTrue(yogurtOnToast.text.startsWith("I couldn't do that."))
     }
 
     @Test fun questionCallsGetProgressAndFormatsRecordedNumbers() {

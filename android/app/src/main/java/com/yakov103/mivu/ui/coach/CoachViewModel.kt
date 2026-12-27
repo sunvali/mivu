@@ -608,6 +608,7 @@ class CoachViewModel(
         sentWithPhotos = draft.photos.isNotEmpty()
         photoTurn = null
         _sending.value = true // the composer is disabled while sending, so the draft cannot change underneath
+        seeking?.cancel()
         clearHighlight()
         return viewModelScope.launch {
             try {
@@ -621,6 +622,7 @@ class CoachViewModel(
                 // Sending is a move to the end, also from an older message such as the one "Ask Pip" opens at.
                 seeking?.cancel()
                 following = true
+                clearHighlight()
                 if (window.newerCursor == null || error != null) replace()
                 val now = System.currentTimeMillis()
                 presentation.receive(CompanionSubmission(profileID, turn.id, now))

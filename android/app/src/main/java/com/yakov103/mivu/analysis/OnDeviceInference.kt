@@ -171,30 +171,38 @@ object OnDeviceInference {
         val foods = turn.foods.filter { images.isNotEmpty() || NutritionTable.words(it.name).any { w -> w in messageWords } }
 
         // "It" is the meal the conversation last changed; date-only meal times tie, so eatenAt is only the fallback.
-        val complete = context.meals.filter { it.omittedItemCount == 0 }
-        val latest = replied ?: context.focus?.lastChanged?.let { changed -> complete.firstOrNull { it.id == changed.mealID } }
+        val complete = context.meals.filter { it.omittedItemCount == 0 && it.state == SubmissionState.saved }
+        val usableReplied = replied?.takeIf { it.omittedItemCount == 0 && it.state == SubmissionState.saved }
+        val latest = usableReplied ?: context.focus?.lastChanged?.let { changed -> complete.firstOrNull { it.id == changed.mealID } }
             ?: complete.maxByOrNull { it.eatenAt }
 
-        if (turn.intent == LocalTurn.Intent.edit && latest != null) {
-            if (context.replyTo?.target is CoachReply.Target.Day) return declined() // A day does not say which meal.
-            // A named food must match a saved one; "make it three" names none and is safe only for a single-item meal.
-            // Only words the message says count: on-device the model invents names ("chocolate" for "make it three").
+        if (turn.intent == LocalTurn.Intent.edit) {
+            if (context.replyTo?.target is CoachReply.Target.Day || context.replyTo?.target is CoachReply.Target.Message) return declined()
             val editWords = OnDeviceCorrection.nameWords(message)
-            val named = OnDeviceCorrection.nameWords(turn.editFood ?: "").intersect(editWords)
             fun matches(item: FoodItem) = OnDeviceCorrection.nameWords(item.name).intersect(editWords).size
-            val best = latest.items.maxOfOrNull(::matches) ?: 0
-            val matched = if (best > 0) latest.items.filter { matches(it) == best } else emptyList()
-            if (matched.size >= 2) return declined() // "The chicken", with chicken soup and chicken salad.
-            val elsewhere = matched.isEmpty() && context.meals.any { meal -> meal.items.any { matches(it) > 0 } }
-            val target = matched.firstOrNull() ?: if (named.isEmpty() && !elsewhere && latest.items.size == 1) latest.items.first() else null
-            if (target != null) {
-                if (images.isNotEmpty()) return declined()
-                val correction = OnDeviceCorrection.correction(target, latest.items, message, model::fix) ?: return declined()
-                return result("", listOf(OnDeviceCorrection.call(correction, target, latest)))
+            val elsewhereBest = context.meals.filter { it.id != latest?.id }.flatMap { it.items }.maxOfOrNull(::matches) ?: 0
+            if (latest != null) {
+                // A named food must match a saved one; "make it three" names none and is safe only for a single-item meal.
+                // Only words the message says count: on-device the model invents names ("chocolate" for "make it three").
+                val named = OnDeviceCorrection.nameWords(turn.editFood ?: "").intersect(editWords)
+                val best = latest.items.maxOfOrNull(::matches) ?: 0
+                // An earlier meal with a stronger word match ("Chicken soup" vs "Chicken salad") means this is about that earlier meal.
+                if (elsewhereBest > best) return declined()
+                val matched = if (best > 0) latest.items.filter { matches(it) == best } else emptyList()
+                if (matched.size >= 2) return declined() // "The chicken", with chicken soup and chicken salad.
+                val elsewhere = matched.isEmpty() && elsewhereBest > 0
+                val target = matched.firstOrNull()
+                    ?: if (named.isEmpty() && foods.isEmpty() && !elsewhere && latest.items.size == 1) latest.items.first() else null
+                if (target != null) {
+                    if (images.isNotEmpty()) return declined()
+                    val correction = OnDeviceCorrection.correction(target, latest.items, message, model::fix) ?: return declined()
+                    return result("", listOf(OnDeviceCorrection.call(correction, target, latest)))
+                }
             }
-            // Left over is a bare food mention such as "coke zero", or a change to a food that is not there or in an earlier meal.
+            // Left over is a bare food mention such as "coke zero" or "200g chicken", never an unmatched edit or negation.
             val mention = foods.flatMapTo(mutableSetOf()) { NutritionTable.words("${it.name} ${it.unit}") }
-            val bareMention = foods.isNotEmpty() && (messageWords.all { it in mention } || (turn.editFood == null && turn.editQuantity == null && !elsewhere))
+            val bareMention = foods.isNotEmpty() && elsewhereBest == 0 && turn.editFood == null && turn.editQuantity == null &&
+                messageWords.isNotEmpty() && messageWords.all { it in mention } && !NEGATION.containsMatchIn(message)
             if (!bareMention) return declined()
         }
         if (turn.intent != LocalTurn.Intent.other && foods.isNotEmpty()) {
@@ -300,4 +308,5 @@ object OnDeviceInference {
     const val DONE = "Done."
     const val NOTHING = "Nothing to change."
     private const val MARKER = "Context: "
+    private val NEGATION = Regex("""(?<![\p{L}])(?:no|not|without|sin|без|не|בלי|ללא|לא)(?![\p{L}])""", RegexOption.IGNORE_CASE)
 }

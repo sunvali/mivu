@@ -24,28 +24,65 @@ data class FoodCorrection(
  * app reads explicit calories and checks every number and unit before touching the diary. Anything unclear changes nothing.
  */
 object OnDeviceCorrection {
-    private val STOP_WORDS = setOf("and", "with", "the", "for", "from", "con", "sin", "del", "las", "los", "una")
+    private val STOP_WORDS = setOf(
+        "and", "with", "without", "the", "for", "from",
+        "con", "sin", "del", "las", "los", "una",
+        "בלי", "ללא", "עם", "של", "את", "על",
+        "без", "для", "или", "как", "про", "над", "под",
+    )
+    private val ASK_PIP_PREFIXES = listOf("About the ", "לגבי ", "Sobre ", "О продукте ")
     private val LETTERS = Regex("""\p{L}+""")
+    private val MIXED_FRACTION = Regex("""(\d+)\s+(\d+)\s*/\s*(\d+)""")
     private val FRACTION = Regex("""(\d+)\s*/\s*(\d+)""")
+    private val DIGIT_RUN = """\d(?:[\d.,]|[\u00A0\u202F ](?=\d{3}(?!\d)))*"""
     // shortcut: calorie, per-serving and nutrient words cover the shipped languages; add a language's words when it ships.
     private val CALORIE_WORD = Regex("""kcal|(?:^|[^\p{L}])cals?(?![\p{L}])|calor|ккал|калор|קלור|קק["״]ל""", RegexOption.IGNORE_CASE)
-    private val PER_SERVING = Regex("""(?<![\p{L}])(?:per|each|apiece|cada|por|за)(?![\p{L}])|кажд|לכל|כל אח""", RegexOption.IGNORE_CASE)
-    private val STATED_KCAL = Regex("""\d[\d.,]*\s*(?:kcal|cals?(?![\p{L}])|calor|ккал|калор|קלור|קק["״]ל)\p{L}*""", RegexOption.IGNORE_CASE)
+    private val PER_SERVING = Regex(
+        """(?<![\p{L}])(?:per|each|apiece|cada|por|за)(?![\p{L}])|кажд|לכל|כל אח|/|(?<![\p{L}])(?:in|на|в)\s+\d|(?<![\p{L}])на\s+\p{L}+|(?<![\p{L}])ל(?:פרוס|יחיד|כף|כפי|מנ|כוס|חתיכ|100)""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val PER_UNIT_AFTER_KCAL = Regex("""^(?:a|an)\s+\p{L}+""", RegexOption.IGNORE_CASE)
+    private val KCAL_DELTA_OR_NEGATION = Regex(
+        """(?<![\p{L}])(?:not|less|more|extra|add|plus|minus|lower|higher|too|fewer|menos|más|mas|no|не|меньше|больше|плюс|минус|лишн|פחות|יותר|לא|להוסיף|להוריד)(?![\p{L}])|(?:^|\s)[+-]\s*\d""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val STATED_KCAL = Regex("""$DIGIT_RUN\s*(?:kcal|cals?(?![\p{L}])|calor|ккал|калор|קלור|קק["״]ל)\p{L}*""", RegexOption.IGNORE_CASE)
     // "calories: 160" states it too, but in "the calories are wrong, I only had 1 slice" the number is something else.
     private val LABELLED_KCAL = Regex(
         """(?:kcal|cals?(?![\p{L}])|calor\p{L}*|ккал|калор\p{L}*|קלור\p{L}*|קק["״]ל)""" +
             """(?:\s*[:=]|\s+(?:to|is|are|was|were|should|be|about|around|a|es|son|eran|unas|около|было|это|הן|היו)(?![\p{L}])|\s+ל-?)*""" +
-            """\s*\d[\d.,]*(?![\d.,]*\d|\s*\p{L})""",
+            """\s*$DIGIT_RUN(?![\d.,]*\d|\s*\p{L})""",
         RegexOption.IGNORE_CASE,
     )
-    private val NUTRIENT_WORDS = Regex("""protein|proteína|carb|(?<![\p{L}])fat(?![\p{L}])|grasa|белк|белок|углевод|жир|חלבון|פחמימ|שומן""", RegexOption.IGNORE_CASE)
+    private val NUTRIENT_WORDS = Regex(
+        """prote[ií]n|carb|hidrato|(?<![\p{L}])fats?(?![\p{L}])|grasa|sugar|az[uú]car|fiber|fibre|fibra|белк|белок|углевод|жир|сахар|клетчатк|חלבון|פחמימ|שומן|סוכר|סיב""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val FRACTION_WORDS = Regex(
+        """(?<![\p{L}])(?:half|quarter|third|quarters|thirds|medio|media|mitad|cuarto|tercio|половина|половину|пол|четверть|треть|חצי|רבע|שליש)(?![\p{L}])""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val MORE_ONE_WORDS = Regex("""(?<![\p{L}])(?:another|extra|otra|otro|ещё|еще|עוד)(?![\p{L}])""", RegexOption.IGNORE_CASE)
+    private val OF_TOTAL_SHARE = Regex(
+        """(?<![\p{L}])(?:(?:half|quarter|third)\s+(?:of\s+)?the|mitad\s+de|половину|חצי\s+מה)(?![\p{L}])""",
+        RegexOption.IGNORE_CASE,
+    )
     private val COUNTED_PREFIXES = listOf("piece", "whole", "small", "medium", "large", "pieza", "unidad", "шт", "יחיד", "חתיכ")
+    private val CONVERTIBLE_UNIT_ALIASES: Map<String, Set<String>> = mapOf(
+        "mg" to setOf("mg", "milligram", "milligrams", "מ״ג", "мг"),
+        "g" to setOf("g", "gram", "grams", "גרם", "г", "гр", "грамм", "грамма", "граммов"),
+        "kg" to setOf("kg", "kilogram", "kilograms", "ק״ג", "кг"),
+        "ml" to setOf("ml", "milliliter", "milliliters", "millilitre", "millilitres", "מ״ל", "мл"),
+        "l" to setOf("l", "liter", "liters", "litre", "litres", "ליטר", "л", "литр", "литра"),
+        "tsp" to setOf("tsp", "teaspoon", "teaspoons", "כפית", "כפיות", "cucharadita", "cucharaditas"),
+        "tbsp" to setOf("tbsp", "tablespoon", "tablespoons", "כף", "כפות", "cucharada", "cucharadas"),
+    )
 
     /** The words of a food's name, without the small ones any sentence has. */
     fun nameWords(text: String): Set<String> {
         val base = NutritionTable.words(text) - STOP_WORDS
-        // Hebrew attaches the definite article "ה" to the noun ("החמאה" for "חמאה").
-        val bare = base.filter { it.length >= 4 && it[0] == 'ה' && it.all { c -> c in 'א'..'ת' } }.map { it.drop(1) }
+        // Hebrew attaches single-letter prefixes (ה/ב/ל/כ/ו/מ) directly to nouns ("החמאה", "בחמאה").
+        val bare = base.filter { it.length >= 4 && it[0] in "הבלכומ" && it.all { c -> c in 'א'..'ת' } }.map { it.drop(1) }
         return base + bare
     }
 
@@ -57,17 +94,19 @@ object OnDeviceCorrection {
         read: suspend (FoodItem, String) -> LocalFix,
     ): FoodCorrection? {
         var rest = stripAskPipPrefix(item.name, message)
-        val said = nameWords(rest) - nameWords(item.name)
-        if (among.any { food -> nameWords(food.name).any { it in said } }) return null
+        val itemWords = nameWords(item.name)
+        val said = nameWords(rest) - itemWords
+        if (among.any { food -> food.id != item.id && mentionsOtherFood(said, food.name, itemWords) }) return null
 
         var kcal: Double? = null
         if (CALORIE_WORD.containsMatchIn(rest)) {
-            // "80 kcal per slice" or "per 100 g" is not the food's total.
-            if (PER_SERVING.containsMatchIn(rest)) return null
+            // Questions, negations, calorie deltas and per-serving rates are never a food's total calories.
+            if ("?" in rest || PER_SERVING.containsMatchIn(rest) || KCAL_DELTA_OR_NEGATION.containsMatchIn(rest)) return null
             val stated = STATED_KCAL.findAll(rest).map { it.value }.toList()
             val labelled = LABELLED_KCAL.findAll(rest).map { it.value }.toList()
+            if (stated.size + labelled.size != 1) return null
             val phrase = stated.firstOrNull() ?: labelled.firstOrNull() ?: return null
-            if (stated.size >= 2 || labelled.size >= 2) return null
+            if (stated.isNotEmpty() && PER_UNIT_AFTER_KCAL.containsMatchIn(rest.substringAfter(phrase).trimStart())) return null
             val values = numbers(phrase.dropWhile { !it.isDigit() }) // "ל-160" is no minus.
             if (values.size != 1) return null
             kcal = values[0]
@@ -78,9 +117,9 @@ object OnDeviceCorrection {
         // Calories alone need no amount: "it's about 160 kcal" would make the model invent one.
         var quantity: Double? = null
         var unit: String? = null
-        val restNumbers = numbers(rest)
+        val restNumbers = statedNumbers(rest)
         if (kcal == null || restNumbers.isNotEmpty() || names(item.unit, rest)) {
-            val amount = amount(item, rest, totalOnly = kcal != null, numbers = restNumbers, read = read) ?: return null
+            val amount = amount(item, rest, totalOnly = kcal != null, stated = restNumbers, read = read) ?: return null
             if (amount.removes) return if (kcal == null) amount else null
             quantity = amount.quantity
             unit = amount.unit
@@ -91,23 +130,37 @@ object OnDeviceCorrection {
         return if (result == FoodCorrection()) null else result
     }
 
-    /** "About the Toast from Tue 22 Dec: " only names the food, and its date must not read as an amount. */
+    /** Whether [said] names another food in the meal, including Cyrillic case endings ("масле" for "Масло"). */
+    private fun mentionsOtherFood(said: Set<String>, otherName: String, itemWords: Set<String>): Boolean {
+        val otherWords = nameWords(otherName) - itemWords
+        if (otherWords.any { it in said }) return true
+        return otherWords.any { other ->
+            other.length >= 4 && other.all { it in 'а'..'я' || it == 'ё' } && said.any { word ->
+                word.length >= 4 && word.all { it in 'а'..'я' || it == 'ё' } &&
+                    other.commonPrefixWith(word).length >= maxOf(3, maxOf(other.length, word.length) - 2)
+            }
+        }
+    }
+
+    /** Strips only Ask Pip's own prefilled prefix ("About the Toast from Tue 22 Dec: ") so its date is never read as an amount. */
     private fun stripAskPipPrefix(itemName: String, message: String): String {
-        val nameIndex = message.indexOf(itemName)
+        val trimmed = message.trimStart()
+        if (ASK_PIP_PREFIXES.none { trimmed.startsWith(it, ignoreCase = true) }) return message
+        val nameIndex = trimmed.indexOf(itemName)
         if (nameIndex < 0) return message
         val afterName = nameIndex + itemName.length
-        val colon = message.indexOf(": ", afterName)
+        val colon = trimmed.indexOf(':', afterName)
         if (colon < 0) return message
-        val between = message.substring(afterName, colon)
+        val between = trimmed.substring(afterName, colon)
         if (CALORIE_WORD.containsMatchIn(between) || NUTRIENT_WORDS.containsMatchIn(between)) return message
-        return message.substring(colon + 2)
+        return trimmed.substring(colon + 1).trimStart()
     }
 
     private suspend fun amount(
         item: FoodItem,
         message: String,
         totalOnly: Boolean,
-        numbers: List<Double>,
+        stated: List<Double>,
         read: suspend (FoodItem, String) -> LocalFix,
     ): FoodCorrection? {
         val fix = read(item, message)
@@ -116,30 +169,31 @@ object OnDeviceCorrection {
         val itemNameWords = NutritionTable.words(item.name)
         if (fix.change == LocalFix.Change.remove) {
             // "It was rye bread" reads as remove, with the other food as its unit.
-            return if (named && !same && itemNameWords.none { it in NutritionTable.words(fix.unit) }) null else FoodCorrection(removes = true)
+            return if (fix.unit.isNotBlank() && !same && itemNameWords.none { it in NutritionTable.words(fix.unit) }) null
+            else FoodCorrection(removes = true)
         }
         if (fix.change == LocalFix.Change.differentFood || fix.change == LocalFix.Change.unclear || !fix.number.isFinite() || fix.number <= 0.0) {
             return null
         }
         // A number written in digits must be one the message states.
-        val fractions = FRACTION.findAll(message).mapNotNull { match ->
-            val top = match.groupValues[1].toDoubleOrNull()
-            val bottom = match.groupValues[2].toDoubleOrNull()
-            if (top != null && bottom != null && bottom > 0.0) top / bottom else null
-        }.toList()
-        val stated = numbers + fractions
-        val grounded = if (stated.isEmpty()) saysNumber(fix.number, message) || fix.change == LocalFix.Change.more
+        val grounded = if (stated.isEmpty()) saysNumber(fix.number, message, item, fix)
         else stated.any { abs(it - fix.number) < 0.01 }
         if (!grounded) return null
 
         val converts = !same && diaryUnitConversion(item.unit, fix.unit) != null
-        if (!same && !converts && named) return null // "One cup" of a food saved in slices has no known size.
-        val unit = if (converts) fix.unit else null
-        if (fix.change == LocalFix.Change.share && !named) {
-            return if (fix.number < 1.0) FoodCorrection(quantity = item.quantity * fix.number) else null
+        val convertibleNamed = converts && namesConvertibleUnit(fix.unit, message)
+        // Refuse any non-empty incompatible unit ("1 lb" for grams, "una taza" for slices) and any unstated conversion.
+        if (fix.unit.isNotBlank() && !same && !convertibleNamed) return null
+        val unit = if (convertibleNamed) fix.unit else null
+        if (fix.change == LocalFix.Change.share) {
+            if (!named || (fix.number < 1.0 && OF_TOTAL_SHARE.containsMatchIn(message))) {
+                return if (fix.number < 1.0) FoodCorrection(quantity = item.quantity * fix.number) else null
+            }
         }
         // Grams and millilitres are always written out; without them the number is invented.
-        if (stated.isEmpty() && !named && (diaryUnitConversion(item.unit, "g") != null || diaryUnitConversion(item.unit, "ml") != null)) {
+        if (stated.isEmpty() && !named && !convertibleNamed &&
+            (diaryUnitConversion(item.unit, "g") != null || diaryUnitConversion(item.unit, "ml") != null)
+        ) {
             return null
         }
         if (fix.change == LocalFix.Change.more) {
@@ -188,21 +242,59 @@ object OnDeviceCorrection {
         }
     }
 
+    /** Numbers stated in [text], reading mixed and simple fractions ("1 1/2", "1/2") as their decimal value instead of separate digits. */
+    private fun statedNumbers(text: String): List<Double> {
+        val values = mutableListOf<Double>()
+        var stripped = MIXED_FRACTION.replace(text) { match ->
+            val whole = match.groupValues[1].toDoubleOrNull()
+            val top = match.groupValues[2].toDoubleOrNull()
+            val bottom = match.groupValues[3].toDoubleOrNull()
+            if (whole != null && top != null && bottom != null && bottom > 0.0) {
+                values += whole + top / bottom
+                " "
+            } else match.value
+        }
+        stripped = FRACTION.replace(stripped) { match ->
+            val top = match.groupValues[1].toDoubleOrNull()
+            val bottom = match.groupValues[2].toDoubleOrNull()
+            if (top != null && bottom != null && bottom > 0.0) {
+                values += top / bottom
+                " "
+            } else match.value
+        }
+        values += numbers(stripped)
+        return values
+    }
+
     private fun numbers(text: String): List<Double> =
         CoachReplyCheck.numbers(text).mapNotNull { it?.toDouble()?.takeIf(Double::isFinite) }
 
     /**
-     * Whether a whole number is written as a word ("one", "una", "три", "שלוש"), so "add cheese" is not one slice.
-     * Fractions are not checked.
+     * Whether a number is written as a word ("one", "una", "три", "שלוש", "half"), so "add cheese" is not one slice.
      * shortcut: covers the shipped languages; add a language's number words when it ships.
      */
-    private fun saysNumber(number: Double, message: String): Boolean {
-        if (floor(number) != number) return true
+    private fun saysNumber(number: Double, message: String, item: FoodItem, fix: LocalFix): Boolean {
+        if (floor(number) != number) return FRACTION_WORDS.containsMatchIn(message)
         val n = number.toLong()
         if (n !in 1L..1000L) return false
-        val raw = LETTERS.findAll(message.lowercase()).map { it.value }.toSet()
+        if (fix.change == LocalFix.Change.more && n == 1L && MORE_ONE_WORDS.containsMatchIn(message)) return true
+        val lowered = message.lowercase()
+        val ordered = LETTERS.findAll(lowered).map { it.value }.toList()
+        val raw = ordered.toSet()
         // Hebrew prefixes ("ואחת", "כשלוש") attach to the front of a word.
         val tokens = raw + raw.filter { it.length >= 4 && it[0] in "ובכלמ" && it.all { c -> c in 'א'..'ת' } }.map { it.drop(1) }
+        if (n == 1L) {
+            // "a"/"an" counts as 1 only right before the unit or food ("only a slice", "an egg"), never "a lot" or Spanish "a más".
+            val unitOrFood = ordered.zipWithNext().any { (first, next) ->
+                (first == "a" || first == "an") && (
+                    unitKey(next) == unitKey(item.unit) ||
+                        (fix.unit.isNotBlank() && unitKey(next) == unitKey(fix.unit)) ||
+                        countsItself(item, next) ||
+                        next in NutritionTable.words(item.name)
+                    )
+            }
+            if (unitOrFood) return true
+        }
         return matchesNumberWord(n.toInt(), tokens)
     }
 
@@ -211,19 +303,17 @@ object OnDeviceCorrection {
         if (n in 11..19) {
             val unit = n - 10
             if (tokens.any { it == "עשר" || it == "עשרה" } && matchesNumberWord(unit, tokens)) return true
-            if (tokens.any { it.startsWith("dieci") }) return true
         }
         if (n in 21..99 && n % 10 != 0) {
             val tens = (n / 10) * 10
             val ones = n % 10
             if (matchesNumberWord(tens, tokens) && matchesNumberWord(ones, tokens)) return true
-            if (tens == 20 && tokens.any { it.startsWith("veinti") }) return true
         }
         return false
     }
 
     private val NUMBER_WORDS: Map<Int, Set<String>> = mapOf(
-        1 to setOf("a", "an", "one", "un", "uno", "una", "אחד", "אחת", "один", "одна", "одно", "одну", "одного", "одной", "одним"),
+        1 to setOf("one", "un", "uno", "una", "אחד", "אחת", "один", "одна", "одно", "одну", "одного", "одной", "одним"),
         2 to setOf("two", "dos", "שני", "שתי", "שניים", "שתיים", "שנים", "שתים", "два", "две", "двух", "двумя"),
         3 to setOf("three", "tres", "שלוש", "שלושה", "שלש", "три", "трёх", "трех"),
         4 to setOf("four", "cuatro", "ארבע", "ארבעה", "четыре", "четырёх", "четырех"),
@@ -243,6 +333,15 @@ object OnDeviceCorrection {
         18 to setOf("eighteen", "dieciocho", "восемнадцать", "восемнадцати"),
         19 to setOf("nineteen", "diecinueve", "девятнадцать", "девятнадцати"),
         20 to setOf("twenty", "veinte", "עשרים", "двадцать", "двадцати"),
+        21 to setOf("veintiuno", "veintiún", "veintiun", "veintiuna"),
+        22 to setOf("veintidós", "veintidos"),
+        23 to setOf("veintitrés", "veintitres"),
+        24 to setOf("veinticuatro"),
+        25 to setOf("veinticinco"),
+        26 to setOf("veintiséis", "veintiseis"),
+        27 to setOf("veintisiete"),
+        28 to setOf("veintiocho"),
+        29 to setOf("veintinueve"),
         30 to setOf("thirty", "treinta", "שלושים", "тридцать", "тридцати"),
         40 to setOf("forty", "cuarenta", "ארבעים", "сорок", "сорока"),
         50 to setOf("fifty", "cincuenta", "חמישים", "пятьдесят", "пятидесяти"),
@@ -252,6 +351,24 @@ object OnDeviceCorrection {
         90 to setOf("ninety", "noventa", "תשעים", "девяносто", "девяноста"),
         100 to setOf("hundred", "cien", "ciento", "מאה", "сто", "ста"),
     )
+
+    private fun namesConvertibleUnit(unit: String, message: String): Boolean {
+        if (names(unit, message)) return true
+        val canonical = when (unit.trim().lowercase()) {
+            "mg", "milligram", "milligrams" -> "mg"
+            "g", "gram", "grams" -> "g"
+            "kg", "kilogram", "kilograms" -> "kg"
+            "ml", "milliliter", "milliliters", "millilitre", "millilitres" -> "ml"
+            "l", "liter", "liters", "litre", "litres" -> "l"
+            "tsp", "teaspoon", "teaspoons" -> "tsp"
+            "tbsp", "tablespoon", "tablespoons" -> "tbsp"
+            else -> return false
+        }
+        val aliases = CONVERTIBLE_UNIT_ALIASES[canonical] ?: return false
+        val lowered = message.lowercase()
+        val tokens = LETTERS.findAll(lowered).map { it.value }.toSet()
+        return aliases.any { it in tokens || (it.any { c -> !c.isLetter() } && it in lowered) }
+    }
 
     /**
      * "Three eggs" of eggs saved in pieces: the food is its own unit. Only its last word counts, so two eggs are not two
