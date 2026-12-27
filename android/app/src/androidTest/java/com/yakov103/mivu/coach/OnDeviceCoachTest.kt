@@ -152,6 +152,8 @@ class OnDeviceCoachTest {
     }
 
     @Test fun questionGetsTodayTotalsAndAsksForTarget() {
+        // Earlier tests in this class share one diary; clear prior meals so today's total is exact.
+        db.snapshot().meals.forEach { db.deleteMeal(it.id, db.head().revision) }
         val logged = send("Synthetic 2 eggs")
         drain(false)
         val mealID = stored(logged.id).receipts.single().mealID!!
@@ -160,19 +162,20 @@ class OnDeviceCoachTest {
         val doneNoTarget = stored(noTarget.id)
         assertEquals(CoachTurnState.completed, doneNoTarget.state)
         assertTrue(doneNoTarget.receipts.isEmpty())
-        assertTrue(doneNoTarget.assistantText!!, doneNoTarget.assistantText!!.endsWith("Set a calorie target to see how much is left."))
+        val noTargetText = doneNoTarget.assistantText!!
+        assertEquals("Today: 140 kcal. Set a calorie target to see how much is left.", noTargetText)
 
         val day = db.snapshot().days.first { it.id == db.head().activeDayID }
         db.setGoals(GoalRecord(UUID.randomUUID(), day.localDate, day.timeZoneID, 1, NutritionValues(kcal = 1600.0), null, false), null)
         val withTarget = send("Calories left?")
         drain(false)
-        val targetReply = stored(withTarget.id).assistantText!!
-        assertTrue(targetReply, "of 1,600 kcal" in targetReply && "left." in targetReply)
+        assertEquals("Today: 140 of 1,600 kcal, about 1,460 left.", stored(withTarget.id).assistantText)
 
         db.deleteMeal(mealID, db.head().revision)
         val empty = send("Calories left?")
         drain(false)
-        assertTrue(stored(empty.id).assistantText!!, "Goal: 1,600 kcal a day." in stored(empty.id).assistantText!!)
+        val emptyText = stored(empty.id).assistantText!!
+        assertTrue(emptyText, "Goal: 1,600 kcal a day." in emptyText)
     }
 
     @Test fun askPipAndTypedCorrectionsChangeOnlyTheRightFoodAndUndoWorks() {

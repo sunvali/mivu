@@ -40,6 +40,7 @@ import com.yakov103.mivu.diary.DiaryRepository
 import com.yakov103.mivu.diary.startDay
 import com.yakov103.mivu.pip.CompanionPose
 import com.yakov103.mivu.pip.MotionPolicy.Playback
+import com.yakov103.mivu.progress.PipNotice
 import com.yakov103.mivu.ui.composer.preparePhoto
 import com.yakov103.mivu.ui.theme.MivuTheme
 import com.yakov103.mivu.ui.today.TodayFixture
@@ -655,8 +656,24 @@ class CoachComposerTest {
         connected.value = true
         connection = ConnectionState(nano = NanoStatus.available, storedProvider = CoachProvider.onDevice)
         launch()
-        compose.onNodeWithText("Gemini Nano on this phone only logs meals and changes amounts, with lower accuracy. " +
+        compose.onNodeWithText("Gemini Nano on this phone only logs meals and makes simple fixes, with lower accuracy. " +
             "Choose ChatGPT in Settings → Coach AI for more.").assertIsDisplayed()
         compose.onNodeWithText("Using ChatGPT plan", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun onDeviceHidesPipOfferChip() {
+        connected.value = true
+        connection = ConnectionState(nano = NanoStatus.available, storedProvider = CoachProvider.onDevice)
+        model = model()
+        compose.setContent {
+            MivuTheme {
+                CoachComposer(model, androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() },
+                    onOpenCamera = {}, hasCamera = false, connection = connection,
+                    notice = PipNotice.ProteinShort(short = 9, days = 12))
+            }
+        }
+        compose.waitUntil(10_000) { model.promptDiary.value != null }
+        compose.onNodeWithTag("coachPipLine").assertIsDisplayed()
+        compose.onNodeWithTag("coachPipOffer").assertDoesNotExist()
     }
 }

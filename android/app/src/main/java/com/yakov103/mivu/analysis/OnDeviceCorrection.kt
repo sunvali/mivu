@@ -42,7 +42,12 @@ object OnDeviceCorrection {
     private val COUNTED_PREFIXES = listOf("piece", "whole", "small", "medium", "large", "pieza", "unidad", "шт", "יחיד", "חתיכ")
 
     /** The words of a food's name, without the small ones any sentence has. */
-    fun nameWords(text: String): Set<String> = NutritionTable.words(text) - STOP_WORDS
+    fun nameWords(text: String): Set<String> {
+        val base = NutritionTable.words(text) - STOP_WORDS
+        // Hebrew attaches the definite article "ה" to the noun ("החמאה" for "חמאה").
+        val bare = base.filter { it.length >= 4 && it[0] == 'ה' && it.all { c -> c in 'א'..'ת' } }.map { it.drop(1) }
+        return base + bare
+    }
 
     /** What [message] changes about [item], or null when it states nothing this food can take or names another of the meal's foods. */
     suspend fun correction(

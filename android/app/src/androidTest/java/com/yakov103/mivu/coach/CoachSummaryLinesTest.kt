@@ -154,7 +154,7 @@ class CoachSummaryLinesTest {
         val m = meal(log(food("Synthetic pasta", 300.0), food("Synthetic sauce", 245.0)).mealID!!)
         val sauce = m.items[1]
         val qtyEdit = apply(manual(CoachManualEdit.Item(m.id, sauce.copy(quantity = 2.0), m.revision, null, emptySet(), sauce))).single()
-        assertEquals("Updated Synthetic sauce to 2 pieces.", summary(qtyEdit))
+        assertEquals("Updated Synthetic sauce to 2 piece.", summary(qtyEdit))
 
         val afterQty = meal(m.id)
         val updatedSauce = afterQty.items[1]

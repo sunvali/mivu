@@ -179,8 +179,9 @@ object OnDeviceInference {
             if (context.replyTo?.target is CoachReply.Target.Day) return declined() // A day does not say which meal.
             // A named food must match a saved one; "make it three" names none and is safe only for a single-item meal.
             // Only words the message says count: on-device the model invents names ("chocolate" for "make it three").
-            val named = OnDeviceCorrection.nameWords(turn.editFood ?: "").intersect(messageWords)
-            fun matches(item: FoodItem) = OnDeviceCorrection.nameWords(item.name).intersect(messageWords).size
+            val editWords = OnDeviceCorrection.nameWords(message)
+            val named = OnDeviceCorrection.nameWords(turn.editFood ?: "").intersect(editWords)
+            fun matches(item: FoodItem) = OnDeviceCorrection.nameWords(item.name).intersect(editWords).size
             val best = latest.items.maxOfOrNull(::matches) ?: 0
             val matched = if (best > 0) latest.items.filter { matches(it) == best } else emptyList()
             if (matched.size >= 2) return declined() // "The chicken", with chicken soup and chicken salad.

@@ -326,6 +326,14 @@ class OnDeviceInferenceTest {
         assertEquals("delete_item", exact.calls.single().name)
         assertEquals(soup.id.toString(), args(exact)["item_id"]!!.jsonPrimitive.content)
 
+        // Hebrew attaches "ה" ("the") to the noun: "למחוק את החמאה" still finds "חמאה".
+        val heToast = item("טוסט", 2.0, "פרוסות", 43.0)
+        val heButter = item("חמאה", 1.0, "כף", 104.0)
+        val heRemoved = run("למחוק את החמאה", LocalTurn(LocalTurn.Intent.edit, editFood = "חמאה"), context(listOf(meal(heToast, heButter))),
+            fix = { _, _ -> LocalFix(LocalFix.Change.remove) })
+        assertEquals("delete_item", heRemoved.calls.single().name)
+        assertEquals(heButter.id.toString(), args(heRemoved)["item_id"]!!.jsonPrimitive.content)
+
         // Earlier meal food named while a newer meal is latest: declined, never logged again.
         val earlier = meal(item("Toast", 2.0, "slice", 43.0), eatenAt = "2026-10-29T08:00:00Z")
         val latest = meal(item("Banana", 1.0, "piece", 105.0), eatenAt = "2026-10-29T12:00:00Z")

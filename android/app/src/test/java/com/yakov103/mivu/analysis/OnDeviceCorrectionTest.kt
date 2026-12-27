@@ -111,6 +111,10 @@ class OnDeviceCorrectionTest {
         val butter = food("Butter", 1.0, "tablespoon", 104.0)
         assertNull(change(toast, "About the Toast from Tue 22 Dec: the butter was 50 kcal", LocalFix.Change.total, 50.0, "kcal", among = listOf(toast, butter)))
         assertNull(change(toast, "About the Toast from Tue 22 Dec: delete the butter", LocalFix.Change.remove, 0.0, "", among = listOf(toast, butter)))
+        // Hebrew attaches "ה" ("the") to the noun: "החמאה" still names "חמאה".
+        val heToast = food("טוסט", 2.0, "פרוסות", 43.0)
+        val heButter = food("חמאה", 1.0, "כף", 104.0)
+        assertNull(change(heToast, "לגבי טוסט: למחוק את החמאה", LocalFix.Change.remove, 0.0, "", among = listOf(heToast, heButter)))
     }
 
     @Test fun parseFixAcceptsValidJsonAndRejectsMalformed() {
