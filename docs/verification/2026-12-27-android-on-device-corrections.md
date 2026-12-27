@@ -33,8 +33,8 @@ the reply off screen.
 
 ## Source and environment
 
-- **Source:** `adfc42da95595f78095330eabb90281594f2423f` (branched from `main` at `d871e92e`). The commit after it
-  changes only docs (`docs/parity.md` and this record).
+- **Source:** `9a481f8b87c22205ebdde9bb3eb682adf904fec6` (branched from `main` at `d871e92e`). The commit after it
+  changes only this verification record.
 - **Emulator:** `Mivu_API37` (Android 17, API 37). Synthetic food data only.
 - **On-device model:** The real Gemini Nano model was **not tried**. The emulator has no on-device Gemini Nano model
   available, so all automated tests and screenshots used the fake `OnDeviceModel`.
@@ -43,10 +43,11 @@ the reply off screen.
 
 | Check | Command | Result |
 | --- | --- | --- |
-| 10 focused JVM unit suites | `./android/gradlew -p android :app:testDebugUnitTest --tests "com.yakov103.mivu.diary.DiaryUnitConversionTest" --tests "com.yakov103.mivu.analysis.OnDeviceCorrectionTest" --tests "com.yakov103.mivu.analysis.OnDeviceInferenceTest" --tests "com.yakov103.mivu.analysis.GeminiNanoTest" --tests "com.yakov103.mivu.coach.CoachReplyLinesTest" --tests "com.yakov103.mivu.coach.CoachReplyCheckTest" --tests "com.yakov103.mivu.ui.coach.QuickPromptsTest" --tests "com.yakov103.mivu.ui.coach.CoachReceiptPresentationTest" --tests "com.yakov103.mivu.connection.ChatGPTConnectionTest" --tests "com.yakov103.mivu.connection.CoachProviderTest"` | 129 tests, 0 failed (`DiaryUnitConversionTest` 1, `OnDeviceCorrectionTest` 8, `OnDeviceInferenceTest` 23, `GeminiNanoTest` 3, `CoachReplyLinesTest` 2, `CoachReplyCheckTest` 14, `QuickPromptsTest` 10, `CoachReceiptPresentationTest` 11, `ChatGPTConnectionTest` 43, `CoachProviderTest` 14) |
-| Full JVM unit suite and lint (pre-push) | `./android/gradlew -p android :app:testDebugUnitTest :app:lintDebug` | 667 tests across 78 classes, 0 failed; `:app:lintDebug` passed |
-| Focused instrumented tests on `Mivu_API37` | `adb -s emulator-5554 shell am instrument -w -r -e class com.yakov103.mivu.coach.OnDeviceCoachTest,com.yakov103.mivu.coach.CoachSummaryLinesTest,com.yakov103.mivu.diary.MealEditsTest,com.yakov103.mivu.coach.CoachEngineTest,com.yakov103.mivu.ui.coach.CoachScreenTest#sendingFromAnOlderMessageShowsTheNewOne,com.yakov103.mivu.ui.coach.CoachScreenTest#removedFoodCardShowsMealAndUndoRestoresIt,com.yakov103.mivu.ui.coach.CoachScreenTest#replyWhileBrowsingKeepsPositionWithin2dp,com.yakov103.mivu.ui.coach.CoachComposerTest#onDeviceFootnoteExplainsTheLimits,com.yakov103.mivu.ui.coach.CoachComposerTest#onDeviceHidesPipOfferChip,com.yakov103.mivu.ui.coach.CoachComposerTest#connectedFootnoteShowsManageUsage com.yakov103.mivu.test/androidx.test.runner.AndroidJUnitRunner` | 75 tests, 0 failed (`OnDeviceCoachTest` 13, `CoachSummaryLinesTest` 11, `MealEditsTest` 10, `CoachEngineTest` 35, `CoachScreenTest` 3, `CoachComposerTest` 3) |
-| Screenshot capture on `Mivu_API37` | `adb -s emulator-5554 shell am instrument -w -e shots 1 -e class com.yakov103.mivu.ui.coach.OnDeviceCorrectionShots com.yakov103.mivu.test/androidx.test.runner.AndroidJUnitRunner` | 4 tests, 0 failed |
+| 10 focused JVM unit suites (`9a481f8b`) | `./android/gradlew -p android :app:testDebugUnitTest --tests "com.yakov103.mivu.diary.DiaryUnitConversionTest" --tests "com.yakov103.mivu.analysis.OnDeviceCorrectionTest" --tests "com.yakov103.mivu.analysis.OnDeviceInferenceTest" --tests "com.yakov103.mivu.analysis.GeminiNanoTest" --tests "com.yakov103.mivu.coach.CoachReplyLinesTest" --tests "com.yakov103.mivu.coach.CoachReplyCheckTest" --tests "com.yakov103.mivu.ui.coach.QuickPromptsTest" --tests "com.yakov103.mivu.ui.coach.CoachReceiptPresentationTest" --tests "com.yakov103.mivu.connection.ChatGPTConnectionTest" --tests "com.yakov103.mivu.connection.CoachProviderTest"` | 130 tests, 0 failed (`DiaryUnitConversionTest` 1, `OnDeviceCorrectionTest` 9, `OnDeviceInferenceTest` 23, `GeminiNanoTest` 3, `CoachReplyLinesTest` 2, `CoachReplyCheckTest` 14, `QuickPromptsTest` 10, `CoachReceiptPresentationTest` 11, `ChatGPTConnectionTest` 43, `CoachProviderTest` 14) |
+| `OnDeviceCoachTest` on `Mivu_API37` (`9a481f8b`) | `adb -s emulator-5554 shell am instrument -w -e class com.yakov103.mivu.coach.OnDeviceCoachTest com.yakov103.mivu.test/androidx.test.runner.AndroidJUnitRunner` | 13 tests, 0 failed |
+| Full JVM unit suite and lint (pre-push at `adfc42da`; re-run on push of `9a481f8b`) | `./android/gradlew -p android :app:testDebugUnitTest :app:lintDebug` | 667 tests across 78 classes at `adfc42da` (668 with `amountReductionsAndChoicesAreDeclinedInAllLanguagesWhileNormalPhrasesStillWork`), 0 failed; `:app:lintDebug` passed |
+| Focused instrumented tests on `Mivu_API37` (`adfc42da`; UI and non-correction code unchanged at `9a481f8b`) | `adb -s emulator-5554 shell am instrument -w -r -e class com.yakov103.mivu.coach.OnDeviceCoachTest,com.yakov103.mivu.coach.CoachSummaryLinesTest,com.yakov103.mivu.diary.MealEditsTest,com.yakov103.mivu.coach.CoachEngineTest,com.yakov103.mivu.ui.coach.CoachScreenTest#sendingFromAnOlderMessageShowsTheNewOne,com.yakov103.mivu.ui.coach.CoachScreenTest#removedFoodCardShowsMealAndUndoRestoresIt,com.yakov103.mivu.ui.coach.CoachScreenTest#replyWhileBrowsingKeepsPositionWithin2dp,com.yakov103.mivu.ui.coach.CoachComposerTest#onDeviceFootnoteExplainsTheLimits,com.yakov103.mivu.ui.coach.CoachComposerTest#onDeviceHidesPipOfferChip,com.yakov103.mivu.ui.coach.CoachComposerTest#connectedFootnoteShowsManageUsage com.yakov103.mivu.test/androidx.test.runner.AndroidJUnitRunner` | 75 tests, 0 failed (`OnDeviceCoachTest` 13, `CoachSummaryLinesTest` 11, `MealEditsTest` 10, `CoachEngineTest` 35, `CoachScreenTest` 3, `CoachComposerTest` 3) |
+| Screenshot capture on `Mivu_API37` (`adfc42da`) | `adb -s emulator-5554 shell am instrument -w -e shots 1 -e class com.yakov103.mivu.ui.coach.OnDeviceCorrectionShots com.yakov103.mivu.test/androidx.test.runner.AndroidJUnitRunner` | 4 tests, 0 failed |
 | CI script checks | `python3 -m unittest discover -s scripts/ci -p 'test_*.py'`, `python3 scripts/ci/languages.py check`, `python3 scripts/ci/android_strings.py`, `python3 scripts/ci/parity.py` | 96 tests, 0 failed; all script checks passed |
 
 ## Screenshots
@@ -80,6 +81,11 @@ reproduced with failing unit tests first and fixed in `adfc42da`:
   slices`) are declined instead of saving a wrong number.
 - `CoachViewModel.sendJob()` cancels any active seek both before and after capture and clears highlight state so a send
   always lands on the newest reply.
+
+A follow-up PR review caught amount reductions (`one slice less`, `1 less`, `take one off`, `remove one slice`) and
+choices of two amounts (`2 or 3 slices`, `2-3 slices`) when no calorie word was present. Both are now declined in
+English, Hebrew, Spanish and Russian regardless of the model reading (`9a481f8b`), while direct totals, additions, and
+full-food removals continue to work.
 
 ## Limits and observations
 
