@@ -171,7 +171,7 @@ internal fun diaryCorrectedItem(item: FoodItem, previous: FoodItem, explicitNutr
     )
 }
 
-private fun diaryUnitConversion(previous: String, edited: String): Double? {
+internal fun diaryUnitConversion(previous: String, edited: String): Double? {
     if (previous == edited) return 1.0
     fun unit(label: String): Pair<String, Double>? = when (label.trim().lowercase()) {
         "mg", "milligram", "milligrams" -> "mass" to 0.001
@@ -179,6 +179,8 @@ private fun diaryUnitConversion(previous: String, edited: String): Double? {
         "kg", "kilogram", "kilograms" -> "mass" to 1000.0
         "ml", "milliliter", "milliliters", "millilitre", "millilitres" -> "volume" to 1.0
         "l", "liter", "liters", "litre", "litres" -> "volume" to 1000.0
+        "tsp", "teaspoon", "teaspoons" -> "volume" to 5.0
+        "tbsp", "tablespoon", "tablespoons" -> "volume" to 15.0
         else -> null
     }
     val from = unit(previous) ?: return null
