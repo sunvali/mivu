@@ -1,6 +1,6 @@
 # 3D Pip on Android
 
-[Plan](../superpowers/plans/2026-12-26-android-3d-pip.md). Not to be merged before a real phone has run the check below.
+[Plan](../superpowers/plans/2026-12-26-android-3d-pip.md). Merged on the owner's decision before a real phone ran it. The phone check below must pass before the Google Play closed test.
 
 ## Numbers
 
