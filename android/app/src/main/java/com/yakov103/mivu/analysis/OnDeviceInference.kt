@@ -6,6 +6,7 @@ import com.yakov103.mivu.coach.CoachInferenceInput
 import com.yakov103.mivu.coach.CoachInferenceResult
 import com.yakov103.mivu.coach.CoachToolCall
 import com.yakov103.mivu.coach.CoachTools
+import com.yakov103.mivu.diary.FoodItem
 import com.yakov103.mivu.diary.SwiftJson
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
@@ -50,11 +51,27 @@ data class LocalTurn(val intent: Intent, val foods: List<Food> = emptyList(), va
     }
 }
 
+/** What the on-device model extracts when correcting one known food. */
+@Serializable
+data class LocalFix(
+    val change: Change,
+    val number: Double = 0.0,
+    val unit: String = "",
+) {
+    init { require(number.isFinite()) }
+
+    @Suppress("EnumEntryName") // entry names are the model's JSON values
+    enum class Change { total, more, share, remove, differentFood, unclear }
+}
+
 interface OnDeviceModel {
     suspend fun turn(text: String, images: List<ByteArray>): LocalTurn
 
     /** 1-based number of the option that is the same food, or 0 for none. */
     suspend fun pick(phrase: String, options: List<NutritionTable.Food>): Int
+
+    /** Reads what one correction message changes about [item]. */
+    suspend fun fix(item: FoodItem, message: String): LocalFix = LocalFix(LocalFix.Change.unclear)
 }
 
 interface FoodTable {
@@ -65,7 +82,7 @@ interface FoodTable {
 object OnDeviceInference {
     const val MODEL = "gemini-nano"
 
-    private val lenient = Json { ignoreUnknownKeys = true }
+    private val lenient = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
     suspend fun respond(input: List<CoachInferenceInput>, tools: JsonObject?, model: OnDeviceModel, table: FoodTable): CoachInferenceResult {
         // Only Coach turns run on-device; onboarding targets use the formula estimate instead.
@@ -185,6 +202,9 @@ object OnDeviceInference {
 
     /** Trust boundary for model text: the JSON object, optionally in a ```json fence; anything else is Malformed. */
     fun parseTurn(json: String): LocalTurn = decode(json, LocalTurn.serializer())
+
+    /** Trust boundary for a food correction reading. */
+    fun parseFix(json: String): LocalFix = decode(json, LocalFix.serializer())
 
     /** `{"option": n}` with n in 0..5. */
     fun parsePick(json: String): Int {

@@ -10,6 +10,7 @@ import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.content
 import com.google.mlkit.genai.prompt.generateContentRequest
 import com.yakov103.mivu.connection.NanoStatus
+import com.yakov103.mivu.diary.FoodItem
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -55,6 +56,9 @@ class GeminiNano : OnDeviceModel {
         val list = options.withIndex().joinToString("\n") { "${it.index + 1}. ${it.value.description}" }
         return OnDeviceInference.parsePick(generate("$PICK\nFood: $phrase\nOptions:\n$list", emptyList()))
     }
+
+    override suspend fun fix(item: FoodItem, message: String): LocalFix =
+        OnDeviceInference.parseFix(generate("$FIX\nSaved food: ${item.name}, counted in ${item.unit}\nMessage: $message", emptyList()))
 
     private suspend fun generate(prompt: String, images: List<ByteArray>): String {
         val request = generateContentRequest(content {
@@ -116,5 +120,21 @@ Message: """
 
         private const val PICK = """Match a food to a nutrition database entry. Choose the plainest entry that is the same food and preparation.
 Reply with only one JSON object: {"option": n}, where n is the number of the option that is the same food, or 0 when none is."""
+
+        // The saved amount stays out of the prompt: shown it, small models copy it.
+        private const val FIX = """Read one message in which a person corrects a food saved in their food diary, and reply with only one JSON object:
+{"change": "total", "number": 0, "unit": ""}
+change: total when it states the amount really eaten. more when it adds to the saved amount and says so, like another one. share when only part of the saved amount was eaten. remove when it asks to delete the food or says the person did not eat it. differentFood when it names another food, kind or ingredient. unclear for a question, a complaint or a size, without an amount.
+number: the number the message states, also when written as a word; 0 when it states none.
+unit: the unit the message names; empty when it names none.
+Examples:
+"five crackers" -> {"change": "total", "number": 5, "unit": "cracker"}
+"4 spoons" -> {"change": "total", "number": 4, "unit": "spoon"}
+"just the one bowl" -> {"change": "total", "number": 1, "unit": "bowl"}
+"another cracker" -> {"change": "more", "number": 1, "unit": "cracker"}
+"a quarter of it" -> {"change": "share", "number": 0.25, "unit": ""}
+"never had it" -> {"change": "remove", "number": 0, "unit": ""}
+"it was sourdough", "with cream too" -> {"change": "differentFood", "number": 0, "unit": ""}
+"seems a lot", "this is not right", "a small one" -> {"change": "unclear", "number": 0, "unit": ""}"""
     }
 }
