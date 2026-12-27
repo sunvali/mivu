@@ -110,19 +110,22 @@ data class QuickPromptInput(
     val morningCardShowing: Boolean = false,
     val limit: Int = 4,
     val hidden: Set<String> = emptySet(),
-    /** False when Coach cannot suggest options: the on-device model only logs and corrects. */
+    /** False when Coach cannot answer questions or advise: the on-device model only logs, corrects and says what is left. */
     val canSuggest: Boolean = true,
 )
 
 /** Rule-based chips for the moment. Pure, so every rule is pinned by tests rather than by the view. */
 object QuickPrompts {
+    /** All the on-device model can do: log food, and say how today stands. */
+    private val ON_DEVICE = setOf("relog", "ask.calories", "log.slot", "log.snack", "add.drink")
+
     fun choose(resources: Resources, input: QuickPromptInput): List<QuickPrompt> {
         val chips = when (val latest = input.latest) {
             is QuickPromptLatest.Meal -> mealFollowUps(input, latest) ?: slotChips(resources, input)
             QuickPromptLatest.Weight -> listOf(QuickPrompt("ask.trend", R.string.prompt_weekly_trend, null, QuickPrompt.Action.Send)) + slotChips(resources, input)
             QuickPromptLatest.Workout -> listOfNotNull(calories(input)) + slotChips(resources, input)
             null -> slotChips(resources, input)
-        }.filter { it.id !in input.hidden }.distinctBy { it.id }.toMutableList()
+        }.filter { it.id !in input.hidden && (input.canSuggest || it.id in ON_DEVICE) }.distinctBy { it.id }.toMutableList()
         // A question is never scrolled out of view.
         if (chips.take(2).none { it.sends }) chips.indexOfFirst { it.sends }.takeIf { it >= 0 }?.let { chips.add(1, chips.removeAt(it)) }
         return chips.take(input.limit)
@@ -149,7 +152,7 @@ object QuickPrompts {
             if (input.diary.weighedToday || input.morningCardShowing) null
             else QuickPrompt("log.weight", R.string.prompt_log_weight, R.drawable.ic_monitor_weight, QuickPrompt.Action.Fill(R.string.prompt_weight_fill)),
             // Advice comes last, so the limit drops it before any logging chip.
-            if (logged || !input.canSuggest) null
+            if (logged) null
             else QuickPrompt("ask.order", R.string.prompt_what_to_order, R.drawable.ic_photo_camera, QuickPrompt.Action.Camera(R.string.prompt_what_to_order_fill)),
             if (logged) QuickPrompt("ask.better", R.string.prompt_which_better, R.drawable.ic_lightbulb, QuickPrompt.Action.Fill(R.string.prompt_which_better_fill))
             else QuickPrompt("ask.eat", R.string.prompt_what_to_eat, R.drawable.ic_lightbulb, QuickPrompt.Action.Fill(R.string.prompt_what_to_eat_fill)),
@@ -157,10 +160,10 @@ object QuickPrompts {
     }
 
     private fun question(input: QuickPromptInput): QuickPrompt? {
-        if (input.hour < 11) return QuickPrompt("ask.yesterday", R.string.prompt_yesterday, null, QuickPrompt.Action.Send)
+        if (input.hour < 11 && input.canSuggest) return QuickPrompt("ask.yesterday", R.string.prompt_yesterday, null, QuickPrompt.Action.Send)
         val target = input.diary.targets?.protein ?: 0.0
         val eaten = nutritionTotals(input.diary.todaysMeals.flatMap { it.items }).protein ?: 0.0
-        return if (input.hour >= 16 && eaten < target * 0.7) QuickPrompt("ask.protein", R.string.prompt_protein, null, QuickPrompt.Action.Send)
+        return if (input.canSuggest && input.hour >= 16 && eaten < target * 0.7) QuickPrompt("ask.protein", R.string.prompt_protein, null, QuickPrompt.Action.Send)
             else calories(input)
     }
 

@@ -756,7 +756,7 @@
     <string name="coach_stopped_listening">Stopped listening</string>
     <string name="coach_stop_listening">Stop listening</string>
     <string name="coach_speak">Speak your meal</string>
-    <string name="coach_on_device_note">Gemini Nano on this phone only logs meals and changes amounts, with lower accuracy. Choose ChatGPT in Settings → Coach AI for more.</string>
+    <string name="coach_on_device_note">Gemini Nano on this phone only logs meals and makes simple fixes, with lower accuracy. Choose ChatGPT in Settings → Coach AI for more.</string>
     <string name="coach_connect_prompt">Connect ChatGPT so I can count for you</string>
     <!-- Button: connect the ChatGPT account. -->
     <string name="coach_connect">Connect</string>
@@ -908,7 +908,10 @@
     <!-- What Coach writes itself: replies made from saved facts, receipts and questions. Numbers arrive formatted, foods are the person's words. -->
     <string name="coach_line_preferences">Your preferences are up to date.</string>
     <string name="coach_line_done">Done.</string>
+    <string name="coach_line_ok">OK</string>
     <string name="coach_line_nothing_to_change">Nothing to change.</string>
+    <string name="coach_on_device_declined">I couldn\'t do that. With Gemini Nano I can only change a food\'s amount or calories, or remove it.</string>
+    <string name="coach_set_calorie_target">Set a calorie target to see how much is left.</string>
     <string name="coach_line_nothing">I couldn\'t find anything to add there.</string>
     <string name="coach_line_no_food">There\'s no food recorded for %1$s yet.</string>
     <!-- A day, then what was eaten and the target. The next three each add to the end of this line. -->
@@ -1740,7 +1743,7 @@
     <string name="connection_agree">Agree and Continue</string>
     <string name="connection_not_now">Not Now</string>
     <string name="connection_chatgpt_footer">Uses your ChatGPT plan. Coach messages and photos you send are shared with OpenAI.</string>
-    <string name="connection_on_device_footer">Runs on this phone with no account, but estimates are much less accurate. It only logs meals and changes amounts; connect ChatGPT for accurate estimates, questions and other edits.</string>
+    <string name="connection_on_device_footer">Runs on this phone with no account, but estimates are much less accurate. It only logs meals and makes simple fixes; connect ChatGPT for accurate estimates, questions and other edits.</string>
     <string name="connection_row_unavailable">ChatGPT plan unavailable</string>
     <string name="connection_row_no_permission">Signed in without plan permission</string>
     <string name="connection_row_connected">ChatGPT connected</string>

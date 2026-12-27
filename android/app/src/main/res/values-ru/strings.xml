@@ -665,7 +665,7 @@
     <string name="coach_stopped_listening">Диктовка остановлена</string>
     <string name="coach_stop_listening">Остановить диктовку</string>
     <string name="coach_speak">Продиктуй еду</string>
-    <string name="coach_on_device_note">Gemini Nano на этом телефоне только записывает еду и меняет количество, с меньшей точностью. Выбери ChatGPT в Настройках → Coach AI, чтобы получить больше.</string>
+    <string name="coach_on_device_note">Gemini Nano на этом телефоне только записывает еду и вносит простые исправления, с меньшей точностью. Выбери ChatGPT в Настройках → Coach AI, чтобы получить больше.</string>
     <string name="coach_connect_prompt">Подключи ChatGPT, и я буду считать за тебя</string>
     <string name="coach_connect">Подключить</string>
     <string name="coach_add_photos">Добавить фото</string>
@@ -782,7 +782,10 @@
     <string name="camera_retake_photo">Переснять фото</string>
     <string name="coach_line_preferences">Твои настройки актуальны.</string>
     <string name="coach_line_done">Готово.</string>
+    <string name="coach_line_ok">OK</string>
     <string name="coach_line_nothing_to_change">Менять нечего.</string>
+    <string name="coach_on_device_declined">Не получилось. С Gemini Nano можно только изменить количество или калории продукта либо убрать его.</string>
+    <string name="coach_set_calorie_target">Задай норму калорий, чтобы видеть, сколько осталось.</string>
     <string name="coach_line_nothing">Мне не удалось найти, что там добавить.</string>
     <string name="coach_line_no_food">За %1$s пока нет записанной еды.</string>
     <string name="coach_line_eaten_goal">%1$s: %2$s из %3$s ккал</string>
@@ -1518,7 +1521,7 @@
     <string name="connection_agree">Принять и продолжить</string>
     <string name="connection_not_now">Не сейчас</string>
     <string name="connection_chatgpt_footer">Использует твой тариф ChatGPT. Сообщения и фото, которые ты отправляешь в Coach, передаются в OpenAI.</string>
-    <string name="connection_on_device_footer">Работает на этом телефоне без аккаунта, но оценки намного менее точные. Только записывает еду и меняет количество; для точных оценок, вопросов и других правок подключи ChatGPT.</string>
+    <string name="connection_on_device_footer">Работает на этом телефоне без аккаунта, но оценки намного менее точные. Только записывает еду и вносит простые исправления; для точных оценок, вопросов и других правок подключи ChatGPT.</string>
     <string name="connection_row_unavailable">Тариф ChatGPT недоступен</string>
     <string name="connection_row_no_permission">Вход выполнен, но доступа к тарифу нет</string>
     <string name="connection_row_connected">ChatGPT подключён</string>

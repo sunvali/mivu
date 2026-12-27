@@ -163,6 +163,8 @@ class CoachEngine(
                 "The app language is ${appLanguage(resources)}. The captured local clock is ${diaryLocalClock(context.capturedAt, context.captureTimeZoneID)}. ${wakingDayInstruction(context)} ${reply}${pipSaid}Context: " + coachJSON(CoachContext.serializer(), bare)) +
             capturedInput(turn.text, images)).toMutableList()
         val knownMeals = context.meals.toMutableList()
+        // The quoted meal was just read in full, even when it is older than the context window.
+        context.replyTo?.meal?.let { quoted -> if (knownMeals.none { it.id == quoted.id }) knownMeals += quoted }
         val foundMeals = mutableListOf<CoachMealCandidate>()
         val knownWorkouts = mutableListOf<WorkoutSession>()
         val requestedProgress = mutableListOf<Pair<String, Int>>()

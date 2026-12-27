@@ -649,7 +649,7 @@
     <string name="coach_stopped_listening">ההאזנה הופסקה</string>
     <string name="coach_stop_listening">הפסקת ההאזנה</string>
     <string name="coach_speak">הכתבת הארוחה בקול</string>
-    <string name="coach_on_device_note">Gemini Nano בטלפון הזה רושם ארוחות ומשנה כמויות בלבד, ברמת דיוק נמוכה יותר. לעוד אפשרויות אפשר לבחור ב-ChatGPT בהגדרות ← AI של פיפ.</string>
+    <string name="coach_on_device_note">Gemini Nano בטלפון הזה רושם ארוחות ומבצע תיקונים פשוטים בלבד, ברמת דיוק נמוכה יותר. לעוד אפשרויות אפשר לבחור ב-ChatGPT בהגדרות ← AI של פיפ.</string>
     <string name="coach_connect_prompt">חיבור ChatGPT כדי שנספור בשבילך</string>
     <string name="coach_connect">חיבור</string>
     <string name="coach_add_photos">הוספת תמונות</string>
@@ -765,7 +765,10 @@
     <string name="camera_retake_photo">צילום התמונה מחדש</string>
     <string name="coach_line_preferences">ההעדפות שלך מעודכנות.</string>
     <string name="coach_line_done">בוצע.</string>
+    <string name="coach_line_ok">בסדר</string>
     <string name="coach_line_nothing_to_change">אין מה לשנות.</string>
+    <string name="coach_on_device_declined">לא הצלחתי לעשות את זה. עם Gemini Nano אפשר רק לשנות כמות או קלוריות של מאכל, או להסיר אותו.</string>
+    <string name="coach_set_calorie_target">אפשר להגדיר יעד קלוריות כדי לראות כמה נשאר.</string>
     <string name="coach_line_nothing">לא מצאתי שם שום דבר להוסיף.</string>
     <string name="coach_line_no_food">עדיין לא נרשם אוכל עבור %1$s.</string>
     <string name="coach_line_eaten_goal">%1$s: %2$s מתוך %3$s קק״ל</string>
@@ -1468,7 +1471,7 @@
     <string name="connection_agree">הסכמה והמשך</string>
     <string name="connection_not_now">לא עכשיו</string>
     <string name="connection_chatgpt_footer">שימוש בתוכנית ה-ChatGPT שלך. הודעות ותמונות שנשלחות לפיפ משותפות עם OpenAI.</string>
-    <string name="connection_on_device_footer">פועל בטלפון הזה בלי חשבון, אבל ההערכות מדויקות הרבה פחות. אפשר רק לרשום ארוחות ולשנות כמויות; להערכות מדויקות, לשאלות ולעריכות נוספות צריך לחבר את ChatGPT.</string>
+    <string name="connection_on_device_footer">פועל בטלפון הזה בלי חשבון, אבל ההערכות מדויקות הרבה פחות. אפשר רק לרשום ארוחות ולבצע תיקונים פשוטים; להערכות מדויקות, לשאלות ולעריכות נוספות צריך לחבר את ChatGPT.</string>
     <string name="connection_row_unavailable">תוכנית ה-ChatGPT לא זמינה</string>
     <string name="connection_row_no_permission">מחובר, בלי הרשאה לתוכנית</string>
     <string name="connection_row_connected">ChatGPT מחובר</string>

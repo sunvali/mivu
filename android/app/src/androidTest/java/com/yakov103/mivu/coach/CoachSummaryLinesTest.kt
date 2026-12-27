@@ -149,4 +149,22 @@ class CoachSummaryLinesTest {
         apply(CoachWrite.DeleteWorkout(workout.workoutID!!, 1))
         assertEquals("This workout was deleted.", summary(workout))
     }
+
+    @Test fun editAndDeleteItemSummaryNamesOnlyTheChangedFood() {
+        val m = meal(log(food("Synthetic pasta", 300.0), food("Synthetic sauce", 245.0)).mealID!!)
+        val sauce = m.items[1]
+        val qtyEdit = apply(manual(CoachManualEdit.Item(m.id, sauce.copy(quantity = 2.0), m.revision, null, emptySet(), sauce))).single()
+        assertEquals("Updated Synthetic sauce to 2 piece.", summary(qtyEdit))
+
+        val afterQty = meal(m.id)
+        val updatedSauce = afterQty.items[1]
+        val kcalEdit = apply(manual(CoachManualEdit.Item(
+            m.id, updatedSauce.copy(nutrition = NutritionValues(kcal = 160.0)), afterQty.revision, null, setOf("kcal"), updatedSauce,
+        ))).single()
+        assertEquals("Updated Synthetic sauce: 490 → 160 kcal.", summary(kcalEdit))
+
+        val afterKcal = meal(m.id)
+        val deleted = apply(manual(CoachManualEdit.DeleteItem(m.id, updatedSauce.id, afterKcal.revision))).single()
+        assertEquals("Removed Synthetic sauce.", summary(deleted))
+    }
 }

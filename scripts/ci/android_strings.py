@@ -12,7 +12,7 @@ MAIN = 'android/app/src/main'
 
 # Files whose text only the model, the diary, the network or a log ever reads.
 UNSEEN = {
-    'analysis/GeminiNano.kt', 'analysis/NutritionTable.kt', 'analysis/OnDeviceInference.kt', 'analysis/ResponsesClient.kt',
+    'analysis/GeminiNano.kt', 'analysis/NutritionTable.kt', 'analysis/OnDeviceCorrection.kt', 'analysis/OnDeviceInference.kt', 'analysis/ResponsesClient.kt',
     'coach/CoachContext.kt', 'coach/CoachEngine.kt', 'coach/CoachManualEdits.kt', 'coach/CoachPicks.kt', 'coach/CoachReads.kt',
     'coach/CoachTools.kt', 'coach/CoachWriteFingerprint.kt', 'connection/AuthSession.kt', 'connection/Credentials.kt',
     'connection/CredentialStore.kt', 'connection/IdTokenValidator.kt', 'connection/OAuthAttempt.kt', 'diary/CoachDeletedUndo.kt',

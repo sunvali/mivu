@@ -649,7 +649,7 @@
     <string name="coach_stopped_listening">Se dejó de escuchar</string>
     <string name="coach_stop_listening">Dejar de escuchar</string>
     <string name="coach_speak">Dicta tu comida</string>
-    <string name="coach_on_device_note">Gemini Nano en este teléfono solo registra comidas y cambia cantidades, con menor precisión. Elige ChatGPT en Ajustes → IA de Coach para más funciones.</string>
+    <string name="coach_on_device_note">Gemini Nano en este teléfono solo registra comidas y hace correcciones sencillas, con menor precisión. Elige ChatGPT en Ajustes → IA de Coach para más funciones.</string>
     <string name="coach_connect_prompt">Conecta ChatGPT para que yo cuente por ti</string>
     <string name="coach_connect">Conectar</string>
     <string name="coach_add_photos">Agregar fotos</string>
@@ -765,7 +765,10 @@
     <string name="camera_retake_photo">Repetir foto</string>
     <string name="coach_line_preferences">Tus preferencias están al día.</string>
     <string name="coach_line_done">Listo.</string>
+    <string name="coach_line_ok">OK</string>
     <string name="coach_line_nothing_to_change">No hay nada que cambiar.</string>
+    <string name="coach_on_device_declined">No pude hacer eso. Con Gemini Nano solo puedo cambiar la cantidad o las calorías de un alimento, o quitarlo.</string>
+    <string name="coach_set_calorie_target">Define una meta de calorías para ver cuánto te queda.</string>
     <string name="coach_line_nothing">No encontré nada para agregar ahí.</string>
     <string name="coach_line_no_food">Aún no hay alimentos registrados para %1$s.</string>
     <string name="coach_line_eaten_goal">%1$s: %2$s de %3$s kcal</string>
@@ -1468,7 +1471,7 @@
     <string name="connection_agree">Aceptar y continuar</string>
     <string name="connection_not_now">Ahora no</string>
     <string name="connection_chatgpt_footer">Usa tu plan de ChatGPT. Los mensajes y las fotos que envías a Coach se comparten con OpenAI.</string>
-    <string name="connection_on_device_footer">Funciona en este teléfono sin cuenta, pero las estimaciones son mucho menos precisas. Solo registra comidas y cambia cantidades; conecta ChatGPT para tener estimaciones precisas, preguntas y otras ediciones.</string>
+    <string name="connection_on_device_footer">Funciona en este teléfono sin cuenta, pero las estimaciones son mucho menos precisas. Solo registra comidas y hace correcciones sencillas; conecta ChatGPT para tener estimaciones precisas, preguntas y otras ediciones.</string>
     <string name="connection_row_unavailable">Plan de ChatGPT no disponible</string>
     <string name="connection_row_no_permission">Sesión iniciada sin permiso del plan</string>
     <string name="connection_row_connected">ChatGPT conectado</string>
