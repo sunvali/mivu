@@ -618,6 +618,10 @@ class CoachViewModel(
                 storeAttempt(null)
                 _message.value = null
                 drain(false)
+                // Sending is a move to the end, also from an older message such as the one "Ask Pip" opens at.
+                seeking?.cancel()
+                following = true
+                if (window.newerCursor == null || error != null) replace()
                 val now = System.currentTimeMillis()
                 presentation.receive(CompanionSubmission(profileID, turn.id, now))
                 presentation.receive(CompanionEvent(profileID, turn.id, CompanionEvent.Kind.Saved, now))

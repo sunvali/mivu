@@ -83,8 +83,20 @@ class QuickPromptsTest {
         assertEquals(QuickPrompt.Action.Camera(R.string.prompt_what_to_order_fill), chip.action)
         assertFalse(chip.sends)
         assertFalse("ask.order" in ids(chips(13, listOf(meal(hour = 12)), limit = 9)))
-        // Gemini Nano cannot suggest options.
-        assertEquals(listOf("ask.calories", "log.slot", "log.weight", "ask.eat"), ids(chips(13, canSuggest = false)))
+        assertFalse("ask.order" in ids(chips(13, hidden = setOf("ask.order"))))
+    }
+
+    /** The on-device model only logs food and says what is left, so nothing else is offered. */
+    @Test fun onDeviceCoachOffersOnlyWhatItCanDo() {
+        assertEquals(listOf("ask.calories", "log.slot"), ids(chips(13, limit = 9, canSuggest = false)))
+        assertEquals(listOf("ask.calories", "log.slot"), ids(chips(9, limit = 9, canSuggest = false)))
+        assertEquals(listOf("relog", "ask.calories", "log.slot"), ids(chips(8, recent = recent(meal(16, 8)), limit = 9, canSuggest = false)))
+        val dinner = meal(hour = 19)
+        assertEquals(
+            listOf("ask.calories", "add.drink"),
+            ids(chips(19, listOf(dinner), targets = NutritionValues(kcal = 2000.0, protein = 100.0), latest = logged(dinner), limit = 9, canSuggest = false)),
+        )
+        assertEquals(listOf("add.drink"), ids(chips(19, listOf(dinner), targets = null, latest = logged(dinner), limit = 9, canSuggest = false)))
     }
 
     @Test fun aNewDiaryWithoutAGoalAsksNothing() {

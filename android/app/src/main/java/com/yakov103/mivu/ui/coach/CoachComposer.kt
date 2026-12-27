@@ -194,7 +194,8 @@ fun CoachComposer(
     val resources = LocalResources.current
     // Large text hides his greeting, so his observation stays on Today; without a connection the bubble asks for one.
     val noticed = notice?.takeIf { !large && connected }
-    val offer = noticed?.offer(resources)
+    val canSuggest = connection.provider != CoachProvider.onDevice
+    val offer = noticed?.takeIf { canSuggest }?.offer(resources)
     val offerID = rememberSaveable(offer?.message) { UUID.randomUUID().toString() }
     val scope = rememberCoroutineScope()
     val sideways = isSideways()

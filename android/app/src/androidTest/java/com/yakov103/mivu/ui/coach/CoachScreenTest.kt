@@ -46,6 +46,7 @@ import com.yakov103.mivu.coach.CoachActivity
 import com.yakov103.mivu.coach.CoachReplyLines
 import com.yakov103.mivu.coach.CoachManualEdit
 import com.yakov103.mivu.coach.CoachWrite
+import com.yakov103.mivu.coach.coachCommittedSummary
 import com.yakov103.mivu.diary.CalendarDayRule
 import com.yakov103.mivu.diary.CoachDestination
 import com.yakov103.mivu.diary.CoachCaptureContext
@@ -530,5 +531,48 @@ class CoachScreenTest {
         waitForText("Synthetic source reply")
         compose.onNodeWithText("Open Settings").assertDoesNotExist()
         compose.onNodeWithText("Open ChatGPT connection").assertDoesNotExist()
+    }
+
+    @Test fun sendingFromAnOlderMessageShowsTheNewOne() {
+        val turns = seed(25)
+        launch()
+        model.seek(CoachSeekTarget.Turn(turns.first().id))
+        compose.waitUntil(10_000) {
+            model.timeline.value.highlighted == turns.first().id &&
+                model.timeline.value.later == CoachHistoryWindow.EdgeState.Available
+        }
+        compose.waitForIdle()
+        model.updateText("Synthetic new fix")
+        assertTrue(model.send())
+        compose.waitUntil(10_000) {
+            model.timeline.value.later == CoachHistoryWindow.EdgeState.Exhausted &&
+                model.timeline.value.highlighted == null &&
+                model.timeline.value.exchanges.lastOrNull()?.turn?.text == "Synthetic new fix"
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Synthetic new fix").assertIsDisplayed()
+    }
+
+    @Test fun removedFoodCardShowsMealAndUndoRestoresIt() {
+        start()
+        val egg = FoodItem(UUID.randomUUID(), "Synthetic egg", 2.0, "piece", NutritionValues(140.0, 1.0, 12.0, 10.0),
+            NutritionProvenance.estimate, "Synthetic", true, emptyMap())
+        val butter = FoodItem(UUID.randomUUID(), "Synthetic butter", 1.0, "tablespoon", NutritionValues(104.0, 0.0, 0.0, 11.5),
+            NutritionProvenance.estimate, "Synthetic", true, emptyMap())
+        val loggedTurn = turn("Synthetic eggs and butter")
+        val loggedReceipt = db().applyCoachWrites(loggedTurn.id, listOf(CoachWrite.Food(today, listOf(egg, butter), null)), at = now).single()
+        db().transaction(null) { it.finishCoachTurn(loggedTurn.id, "Done.") }
+
+        val meal = db().read { it.meal(loggedReceipt.mealID!!) }!!
+        val deleteTurn = turn("delete the butter")
+        db().applyCoachWrites(deleteTurn.id, listOf(CoachWrite.Manual(CoachManualEdit.DeleteItem(meal.id, butter.id, meal.revision))), at = now)
+        val summary = db().coachCommittedSummary(deleteTurn.id, context.resources)
+        db().transaction(null) { it.finishCoachTurn(deleteTurn.id, summary) }
+
+        launch()
+        waitForText("Removed Synthetic butter.")
+        compose.onNodeWithText("Record unavailable").assertDoesNotExist()
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitUntil(10_000) { db().read { it.meal(meal.id) }?.items?.map { it.name } == listOf("Synthetic egg", "Synthetic butter") }
     }
 }

@@ -158,6 +158,8 @@ fun CoachScreen(
     val newest = state.exchanges.lastOrNull()?.turn?.id
     val following = remember(newest) { listState.atLatest() }
     LaunchedEffect(newest) { if (following && state.highlighted == null) listState.scrollToItem(0) }
+    // Sending always shows the newest message, even after "Ask Pip" opened an older one.
+    LaunchedEffect(model) { model.saves.collect { listState.scrollToItem(0) } }
 
     // A seek lands on its highlighted exchange.
     LaunchedEffect(state.highlighted, rows.firstOrNull()?.turn?.id) {

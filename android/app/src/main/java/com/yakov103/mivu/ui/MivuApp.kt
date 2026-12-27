@@ -485,7 +485,7 @@ private fun Shell(repository: DiaryRepository, profileID: UUID, onMealCaptured: 
                     onLogMeal = { navController.navigate(Route.Composer) },
                     onAddWeight = { navController.navigate(Route.WeightEditor()) },
                     onEditGoals = { navController.navigate(Route.Goals) },
-                    onPipOffer = tellCoach,
+                    onPipOffer = tellCoach.takeIf { connectionState.provider != CoachProvider.onDevice },
                     update = update, whatsNew = whatsNew, onUpdate = { rateMivu(host::tryStart) },
                     timeZone = timeZone,
                     onUseDeviceZone = { appScope.launch { repository.timeZones.follow(profileID) } },
