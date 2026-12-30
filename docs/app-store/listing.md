@@ -51,8 +51,8 @@ PRIVATE BY DESIGN
 • Back up to a folder you choose, or export your diary and photos at any time.
 
 AI THAT USES YOUR OWN PLAN
-Connect your ChatGPT account to estimate nutrition and chat with Coach. Requests
-use your ChatGPT plan, and you can manage usage or disconnect in Settings. Mivu
+Connect an eligible paid plan to estimate nutrition and chat with Coach.
+You can manage usage or disconnect in Settings. Mivu
 asks before anything is shared with OpenAI. On supported iPhones, Apple
 Intelligence can log meals on-device without an account.
 
