@@ -149,11 +149,12 @@ fun CoachCameraScreen(
     val capture = remember { ImageCapture.Builder().setFlashMode(flash).build() }
     var camera by remember { mutableStateOf<Camera?>(null) }
     var zoom by remember { mutableStateOf<ZoomState?>(null) }
-    val lenses = remember(camera) {
-        lensZooms(camera?.cameraInfo?.physicalCameraInfos.orEmpty().map { it.intrinsicZoomRatio }.filter { it > 0f })
+    val lenses = remember(zoom?.minZoomRatio, zoom?.maxZoomRatio) {
+        zoom?.let { lensZooms(it.minZoomRatio, it.maxZoomRatio) }.orEmpty()
     }
+    val hasFlash = remember(camera) { cameraCapability { camera?.cameraInfo?.hasFlashUnit() } == true }
     val setZoom = { ratio: Float ->
-        zoom?.let { camera?.cameraControl?.setZoomRatio(clampedZoom(ratio, lenses, it.minZoomRatio, it.maxZoomRatio)) }
+        zoom?.let { camera?.cameraControl?.setZoomRatio(ratio.coerceIn(it.minZoomRatio, it.maxZoomRatio)) }
         Unit
     }
     val zoomBy = { scale: Float -> zoom?.let { setZoom(it.zoomRatio * scale) }; Unit }
@@ -180,7 +181,7 @@ fun CoachCameraScreen(
         camera = bound
         // Both end with the destination: CameraX unbinds and LiveData stops observing when [owner] is destroyed.
         bound.cameraInfo.cameraState.observe(owner) { interrupted = it.error != null }
-        bound.cameraInfo.zoomState.observe(owner) { zoom = it }
+        cameraCapability { bound.cameraInfo.zoomState }?.observe(owner) { zoom = it }
     }
 
     val status = when {
@@ -250,7 +251,7 @@ fun CoachCameraScreen(
                         Text(pluralStringResource(R.plurals.camera_photo_count, MAX_PHOTOS, draft.photos.size, MAX_PHOTOS), color = Color.White, style = MaterialTheme.typography.labelLarge)
                     }
                 }
-                if (status == null && camera?.cameraInfo?.hasFlashUnit() == true) {
+                if (status == null && hasFlash) {
                     Box(Modifier.padding(start = 8.dp)) {
                         CameraFlashButton(flash) { flash = it; capture.flashMode = it; saveFlash(context, it) }
                     }

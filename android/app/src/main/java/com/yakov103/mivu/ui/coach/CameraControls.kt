@@ -72,15 +72,14 @@ const val DIAL_DP_PER_DOUBLING = 90f
 
 private fun tenths(zoom: Float) = (zoom * 10).roundToInt() / 10f
 
-/** One zoom per back lens, widest first, as the phone reports them; empty on a single-lens camera. */
-fun lensZooms(intrinsicRatios: List<Float>): List<Float> =
-    intrinsicRatios.map(::tenths).distinct().sorted().takeIf { it.size > 1 } ?: emptyList()
+/** CameraX physical lenses throw on intrinsicZoomRatio. Offer only supported logical zoom shortcuts. */
+fun lensZooms(min: Float, max: Float): List<Float> {
+    if (min <= 0f || min > 1f || max < 1f || !min.isFinite() || !max.isFinite()) return emptyList()
+    val stops = listOf(min, 1f, 2f, 5f).filter { it <= max }.distinctBy(::tenths)
+    return if (stops.size > 1) stops else emptyList()
+}
 
-/** Past twice the longest lens the picture is too soft to read a plate or a label; never past what the camera allows. */
-fun clampedZoom(zoom: Float, lenses: List<Float>, min: Float, max: Float): Float =
-    zoom.coerceIn(maxOf(min, lenses.firstOrNull() ?: min), minOf(max, lenses.lastOrNull()?.times(2) ?: max))
-
-/** The lens in use: the longest one the zoom has reached. */
+/** The selected shortcut: the highest one the zoom has reached. */
 fun currentLens(zoom: Float, lenses: List<Float>): Float? = lenses.lastOrNull { it <= zoom + 0.01f } ?: lenses.firstOrNull()
 
 fun zoomText(zoom: Float, locale: Locale): String =
@@ -115,8 +114,8 @@ fun CameraFlashButton(mode: Int, onChange: (Int) -> Unit) {
 const val LENS_BAR_TAG = "cameraLensBar"
 
 /**
- * One button per back lens; the lens in use shows the live zoom. Sliding a finger along the buttons turns a zoom dial,
- * as in the system camera; a still finger is a tap on a lens. Hidden on a single-lens camera. [onZoomBy] takes a ratio.
+ * One button per zoom shortcut; the selected one shows the live zoom. Sliding a finger along the buttons turns a zoom dial,
+ * as in the system camera; a still finger is a tap on a lens. Hidden without multiple stops. [onZoomBy] takes a ratio.
  */
 @Composable
 fun CameraLensBar(zoom: Float, lenses: List<Float>, onZoom: (Float) -> Unit, onZoomBy: (Float) -> Unit) {
@@ -180,4 +179,10 @@ private fun DrawScope.drawZoomDial(zoom: Float, lenses: List<Float>, measurer: T
     lenses.forEach { mark(it, lens = true) }
     drawLine(Color.Yellow.copy(alpha = alpha), Offset(cx, arcTop - 6.dp.toPx()), Offset(cx, arcTop + 16.dp.toPx()), 2.dp.toPx())
     label("${zoomText(zoom, locale)}×", Color.Yellow, TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), Offset(cx, top + 9.dp.toPx()))
+}
+
+internal inline fun <T> cameraCapability(read: () -> T): T? = try {
+    read()
+} catch (_: UnsupportedOperationException) {
+    null
 }

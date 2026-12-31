@@ -7,19 +7,20 @@ import org.junit.Test
 
 /** iOS CoachCameraSession.lensFactors / clampedZoom and CoachCameraControls zoomText / dial / flash cycle. */
 class CameraControlsTest {
-    @Test fun lensesFromRatios() {
-        assertEquals(listOf(0.5f, 1f, 5f), lensZooms(listOf(1f, 0.5f, 5f, 1.0001f)))
-        assertEquals(emptyList<Float>(), lensZooms(listOf(1f)))
-        assertEquals(emptyList<Float>(), lensZooms(emptyList()))
+    @Test fun unsupportedCameraCapabilityIsOptional() {
+        val ratio = cameraCapability<Float> {
+            throw UnsupportedOperationException("Physical camera doesn't support this function")
+        }
+        assertEquals(null, ratio)
+        assertEquals(true, cameraCapability { true })
     }
 
-    @Test fun clampToTwiceLongestLens() = assertEquals(10f, clampedZoom(30f, listOf(0.5f, 1f, 5f), 0.5f, 30f))
-
-    @Test fun clampRespectsCameraMax() = assertEquals(8f, clampedZoom(9f, listOf(0.5f, 1f, 5f), 0.5f, 8f))
-
-    @Test fun clampWithoutLensesUsesCameraRange() {
-        assertEquals(0.5f, clampedZoom(0.1f, emptyList(), 0.5f, 10f))
-        assertEquals(10f, clampedZoom(20f, emptyList(), 0.5f, 10f))
+    @Test fun zoomShortcutsRespectLogicalCameraRange() {
+        assertEquals(listOf(0.5f, 1f, 2f, 5f), lensZooms(0.5f, 30f))
+        assertEquals(listOf(1f, 2f), lensZooms(1f, 4f))
+        assertEquals(listOf(0.65f, 1f), lensZooms(0.65f, 1.5f))
+        assertEquals(emptyList<Float>(), lensZooms(1f, 1f))
+        assertEquals(emptyList<Float>(), lensZooms(Float.NaN, 8f))
     }
 
     @Test fun currentLensFollowsZoom() {
