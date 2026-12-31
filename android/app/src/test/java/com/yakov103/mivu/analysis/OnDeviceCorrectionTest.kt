@@ -20,6 +20,18 @@ class OnDeviceCorrectionTest {
     private fun change(item: FoodItem, message: String, change: LocalFix.Change, number: Double, unit: String, among: List<FoodItem> = emptyList()) =
         runBlocking { OnDeviceCorrection.correction(item, among, message) { _, _ -> LocalFix(change, number, unit) } }
 
+    @Test fun leftoversAreSubtractedOnlyWhenUnambiguous() {
+        val toast = food("Toast", 2.0, "slice", 160.0)
+        for (message in listOf("I left a quarter.", "השארתי רבע", "Dejé un cuarto", "Я оставил четверть")) {
+            assertEquals(message, FoodCorrection(quantity = 1.5), change(toast, message, LocalFix.Change.share, 0.25, ""))
+        }
+        assertEquals(FoodCorrection(quantity = 0.5), change(toast, "I left three quarters", LocalFix.Change.share, 0.75, ""))
+        assertEquals(FoodCorrection(quantity = 1.0), change(toast, "I left half", LocalFix.Change.share, 0.5, ""))
+        assertEquals(FoodCorrection(quantity = 0.5), change(toast, "I ate a quarter", LocalFix.Change.share, 0.25, ""))
+        assertNull(change(toast, "I left a quarter of a slice", LocalFix.Change.share, 0.25, "slice"))
+        assertNull(change(toast, "I left a quarter?", LocalFix.Change.remove, 0.0, ""))
+    }
+
     @Test fun readsAmountsAndCalories() {
         val toast = food("Toast", 2.0, "slice", 43.0)
         val butter = food("Butter", 1.0, "tablespoon", 104.0)

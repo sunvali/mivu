@@ -93,6 +93,15 @@ class OnDeviceInferenceTest {
     private fun items(r: com.yakov103.mivu.coach.CoachInferenceResult) = args(r)["items"]!!.jsonArray.map { it.jsonObject }
     private fun JsonObject.num(key: String) = getValue(key).jsonPrimitive.double
 
+    @Test fun aReplacementIsNotANewMealEvenIfTheModelCallsItOne() {
+        val ctx = context(listOf(meal(item("Toast"))))
+        for ((prefix, bread) in listOf("It was" to "rye bread", "Era" to "pan", "Это был" to "хлеб", "זה היה" to "לחם")) {
+            val turn = LocalTurn(LocalTurn.Intent.log, listOf(food(bread, kcal = 80.0)))
+            assertTrue(run("$prefix $bread", turn, ctx).calls.isEmpty())
+            assertEquals("log_food", run(bread, turn, ctx).calls.single().name)
+        }
+    }
+
     @Test fun resultsUseTheSharedReplayableItemShape() {
         val call = run("200g chicken", LocalTurn(LocalTurn.Intent.log, listOf(food("chicken", 200.0, "g", kcal = 1.0))))
         assertEquals("gemini-nano", call.model)

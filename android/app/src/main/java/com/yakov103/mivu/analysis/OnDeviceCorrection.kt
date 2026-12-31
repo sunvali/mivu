@@ -67,6 +67,9 @@ object OnDeviceCorrection {
         """(?<![\p{L}])(?:(?:half|quarter|third)\s+(?:of\s+)?the|mitad\s+de|половину|חצי\s+מה)(?![\p{L}])""",
         RegexOption.IGNORE_CASE,
     )
+    private val LEFTOVER = Regex(
+        """^(?:i left|dejé|я оставила?|השארתי)\s+""", RegexOption.IGNORE_CASE,
+    )
     // Reductions and choices of two amounts are declined rather than misread as a new total or full removal.
     private val AMOUNT_REDUCTION = Regex(
         """(?<![\p{L}])(?:less|fewer|minus|subtract|menos|restar|resta|r[eé]stale|reducir|reduce|меньше|минус|вычесть|вычти|уменьшить|уменьши|убавить|убавь|פחות|מינוס|לחסר|תחסיר|להפחית|תפחית)(?![\p{L}])|(?:^|\s)-\s*\d""",
@@ -117,6 +120,19 @@ object OnDeviceCorrection {
         val itemWords = nameWords(item.name)
         val said = nameWords(rest) - itemWords
         if (among.any { food -> food.id != item.id && mentionsOtherFood(said, food.name, itemWords) }) return null
+        // An uneaten share is the opposite of the model's usual "share eaten".
+        // Only a whole-portion fraction is clear here. "A quarter of a slice" is different.
+        val leftover = LEFTOVER.find(rest.trimStart())
+        if (leftover != null) {
+            val fraction = rest.trim().drop(leftover.value.length).trimEnd('.', '!').lowercase()
+            val eaten = when (fraction) {
+                "a quarter", "one quarter", "1/4", "¼", "un cuarto", "четверть", "רבע" -> 0.75
+                "half", "1/2", "½", "la mitad", "половину", "חצי" -> 0.5
+                "three quarters", "3/4", "¾", "tres cuartos", "три четверти", "שלושה רבעים" -> 0.25
+                else -> return null
+            }
+            return FoodCorrection(quantity = item.quantity * eaten)
+        }
         if (isChoiceOfAmounts(rest, item) || isAmountReduction(rest, item)) return null
 
         var kcal: Double? = null
