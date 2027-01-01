@@ -293,7 +293,7 @@ struct MealThumbnail: View {
             DiaryPhotoPreview(model: model, reference: reference, height: size).frame(width: size)
         } else {
             RoundedRectangle(cornerRadius: 14).fill(Color.diarySummarySurface).frame(width: size, height: size)
-                .overlay { Image(systemName: "fork.knife").font(.title3).foregroundStyle(Color.diaryAccent) }
+                .overlay { Image(systemName: "fork.knife").font(size < 36 ? .footnote : .title3).foregroundStyle(Color.diaryAccent) }
         }
     }
 }

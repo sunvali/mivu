@@ -55,7 +55,8 @@ the real screenshots before the PR.
    reply. AI-written follow-ups stay a non-goal, as the coach-reply spec already says.
 5. **Follow-ups come from app rules by reply type** and are shown in the same row. They are not
    shown in-thread.
-6. **The re-log chip mixes two sources.** It uses yesterday's meal in the same slot, and falls back
+6. **The re-log chip mixes two sources.** (Changed 2027-01-02: a usual meal now comes first and logs
+   in one tap; see [usual meals](../../development/coach-chat-behavior.md#usual-meals).) It uses yesterday's meal in the same slot, and falls back
    to the user's most frequent meal in that slot over the last 14 days.
 7. **The re-log chip is a "rich" chip.** It has a 30 pt round thumbnail and the meal's kcal, and
    its label names the meal, e.g. "Usual dinner · 540". The thumbnail is the meal's photo, cropped

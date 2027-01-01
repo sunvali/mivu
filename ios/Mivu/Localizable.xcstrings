@@ -96,6 +96,29 @@
         }
       }
     },
+    "%@, %lld calories, %@" : {
+      "comment" : "VoiceOver label for the usual meal offer: title, calories, foods",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$lld calorías, %3$@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$lld קלוריות, %3$@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, калорий: %2$lld, %3$@"
+          }
+        }
+      }
+    },
     "A letter from Pip" : {
       "comment" : "Heading of Pip's weekly letter, on screen and on the shared picture",
       "localizations" : {
@@ -658,6 +681,29 @@
         }
       }
     },
+    "Hide for today" : {
+      "comment" : "Menu item and VoiceOver action: puts away the usual meal offer until tomorrow",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar por hoy"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הסתרה להיום"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скрыть на сегодня"
+          }
+        }
+      }
+    },
     "Hide suggestions" : {
       "comment" : "Button that collapses the Coach quick-prompt chips",
       "localizations" : {
@@ -840,6 +886,29 @@
         }
       }
     },
+    "Log" : {
+      "comment" : "Button that logs the usual meal shown beside it",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrar"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רישום"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Записать"
+          }
+        }
+      }
+    },
     "Log a snack…" : {
       "localizations" : {
         "he" : {
@@ -979,6 +1048,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Записывает одно фото, без чата."
+          }
+        }
+      }
+    },
+    "Logs this meal now" : {
+      "comment" : "VoiceOver hint on a usual meal: one tap logs it",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registra esta comida ahora"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "רושם את הארוחה הזו עכשיו"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Записывает это блюдо сейчас"
           }
         }
       }
@@ -2597,6 +2689,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обычный обед"
+          }
+        }
+      }
+    },
+    "Usual snack" : {
+      "comment" : "Offer on Today and Coach chip: log the person's most frequent snack again",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snack de siempre"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הנשנוש הקבוע"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обычный перекус"
           }
         }
       }
