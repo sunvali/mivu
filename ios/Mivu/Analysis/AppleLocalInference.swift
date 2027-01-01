@@ -112,7 +112,7 @@ extension AppleInference {
             func matches(_ item: FoodItem) -> Int { nameWords(item.name).intersection(messageWords).count }
             let best = latest.items.map(matches).max() ?? 0, matched = best > 0 ? latest.items.filter { matches($0) == best } : []
             guard matched.count < 2 else { return try declined() } // "The chicken", with chicken soup and chicken salad.
-            let elsewhere = matched.isEmpty && context.meals.contains { $0.items.contains { matches($0) > 0 } }
+            let elsewhere = matched.isEmpty && context.meals.contains { $0.items.contains { !nameWords($0.name).subtracting(servings).isDisjoint(with: messageWords) } }
             // In "I left a quarter" the model can name the quarter as the food; the correction checks what the share is of.
             let target = matched.first ?? ((isAmount || named.isEmpty) && !elsewhere && latest.items.count == 1 ? latest.items.first : nil)
             if let target {
@@ -177,7 +177,8 @@ extension AppleInference {
         // shortcut: ml counts as grams, close for drinks; use FNDDS "fl oz" portions if density matters.
         // Only a weighed amount or a portion naming the person's own unit is trusted; synonyms and default servings
         // measured worse than the model's estimate (e.g. a 60 g default "cookie" serving).
-        let portion = (try? table.portionGrams(code: match.code, unit: food.unit)).flatMap { $0 }.map { $0 * food.quantity }
+        let one = try? table.portionGrams(code: match.code, unit: food.unit) ?? (NutritionTable.words(food.unit) == ["piece"] ? table.wholeGrams(match, named: food.searchName + " " + food.name) : nil)
+        let portion = one.map { $0 * food.quantity }
         guard let grams = weighed ? food.quantity : portion, grams > 0 else { return nil }
         return (match, grams)
     }

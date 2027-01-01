@@ -165,8 +165,8 @@ struct AppleInferenceTests {
             try await AppleInference.respondLocally(input, namespace: tools, pick: { _, options in
                 (options.firstIndex { $0.description == "Cookie, chocolate chip" } ?? -1) + 1
             }) { _ in
-                // FNDDS has no "piece" portion for this cookie.
-                AppleInference.LocalTurn(intent: .log, foods: [.init(name: "chocolate chip cookie", searchName: "chocolate chip cookie", quantity: 1, unit: "piece",
+                // FNDDS has no "handful" portion for this cookie.
+                AppleInference.LocalTurn(intent: .log, foods: [.init(name: "chocolate chip cookie", searchName: "chocolate chip cookie", quantity: 1, unit: "handful",
                                                                       kcal: 80, carbs: 10, protein: 1, fat: 4, kcalPer100g: 480, carbsPer100g: 62, proteinPer100g: 5, fatPer100g: 24)],
                                          editFood: nil, editQuantity: nil)
             }

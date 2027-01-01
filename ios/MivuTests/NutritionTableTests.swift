@@ -16,7 +16,8 @@ struct NutritionTableTests {
     @Test func portionsResolveUnitsAndSynonymsButNoDefaultServing() throws {
         let apple = try #require(try table.search("apple").first)
         #expect(try table.portionGrams(code: apple.code, unit: "medium") == 200)
-        #expect(try table.portionGrams(code: apple.code, unit: "piece") == nil, "No default serving: the caller keeps the model estimate")
+        let rice = try #require(try table.search("rice").first)
+        #expect(try table.portionGrams(code: rice.code, unit: "piece") == nil, "No default serving: the caller keeps the model estimate")
         let cola = try #require(try table.search("diet cola").first { $0.description == "Soft drink, cola, diet" })
         #expect(try table.portionGrams(code: cola.code, unit: "can") == 360)
         let pizza = try #require(try table.search("pepperoni pizza", limit: 30).first { $0.description == "Pizza with pepperoni, stuffed crust" })
@@ -53,5 +54,20 @@ struct NutritionTableTests {
         #expect(try grams("Shrimp toast", "slice") == nil, "Half a slice is not one")
         #expect(try grams("Cheese, NFS", "slice") == 21)
         #expect(try grams("Beer", "bottle") == 360, "Not the 40 fl oz one")
+        #expect(try grams("Carrots, raw", "piece") == nil, "A whole carrot is not one slice of it")
+    }
+
+    // The table has no "piece" of a food people count, so "two bananas" kept an estimate for one.
+    @Test func onePieceOfACountedFoodIsTheWholeOne() throws {
+        func whole(_ description: String, _ name: String) throws -> Double? {
+            try table.wholeGrams(try #require(try table.search(description, limit: 50).first { $0.description == description }), named: name)
+        }
+        for (food, name, grams) in [("Banana, raw", "bananas", 126.0), ("Egg, whole, raw", "egg", 50), ("Apple, raw", "apple", 200), ("Orange, raw", "orange", 154),
+                                    ("Carrots, raw", "carrot", 60), ("Cookie, NFS", "cookies", 30), ("Croissant", "croissant", 57)] {
+            #expect(try whole(food, name) == grams, "\(food)")
+        }
+        #expect(try whole("Pie, apple", "apple pie") ?? 0 < 300, "Not the whole pie")
+        #expect(try whole("Fish, cod, fried", "fried fish") == nil, "Not the whole fish")
+        #expect(try whole("Taco or tostada salad, meatless", "tostada") == nil, "Another food")
     }
 }

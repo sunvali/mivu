@@ -302,11 +302,14 @@ struct AppleCorrectionTests {
 
     @Test func onlyOneSliceCorrectsTheOnlyFood() async throws {
         guard #available(iOS 27.0, *) else { Issue.record("Apple inference requires iOS 27"); return }
-        let (store, profile, root) = try await setUp([Self.food("Toast", 2, "slice", 160)]); defer { try? FileManager.default.removeItem(at: root) }
-        let result = try await send("only one slice", reply: nil, turn: .init(intent: .log, foods: [.init(name: "pizza slice", searchName: "pizza", quantity: 1, unit: "slice", kcal: 200, carbs: 0, protein: 0, fat: 0, kcalPer100g: 0, carbsPer100g: 0, proteinPer100g: 0, fatPer100g: 0)], editFood: nil, editQuantity: nil),
-                                    fix: Fix(change: .total, number: 1, unit: "slice"), store, profile)
-        #expect(result.receipts.count == 1)
-        #expect(try await meals(store).flatMap(\.items).map(\.quantity) == [1])
+        let (store, profile, root) = try await setUp([Self.food("Pizza slice", 1, "slice", 207)]); defer { try? FileManager.default.removeItem(at: root) }
+        func log(_ text: String, _ name: String, _ quantity: Double, fix: Fix? = nil) async throws -> CoachTurnResult {
+            try await send(text, reply: nil, turn: .init(intent: .log, foods: [.init(name: name, searchName: name, quantity: quantity, unit: "slice", kcal: 160, carbs: 0, protein: 0, fat: 0, kcalPer100g: 0, carbsPer100g: 0, proteinPer100g: 0, fatPer100g: 0)], editFood: nil, editQuantity: nil), fix: fix, store, profile)
+        }
+        _ = try await log("two slices of toast", "toast", 2)
+        // An earlier "pizza slice" is not what "slice" names.
+        #expect(try await log("only one slice", "pizza slice", 1, fix: Fix(change: .total, number: 1, unit: "slice")).receipts.count == 1)
+        #expect(try await meals(store).flatMap(\.items).map { "\($0.name) \($0.quantity)" }.sorted() == ["Pizza slice 1.0", "toast 1.0"])
     }
 
     @Test func removingTheOnlyFoodAsksThenRemovesTheMeal() async throws {
