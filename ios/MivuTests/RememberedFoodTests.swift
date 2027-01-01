@@ -41,7 +41,8 @@ struct RememberedFoodTests {
         #expect(value("Milk", 120, per: 250, "ml").kcal == 48 && value("Rice", 1300, per: 1, "kg").kcal == 130 && value("Rice", 1300, per: 1, "kg").unit == "g")
         #expect(value("Oil", 120, "tablespoon").unit == "tbsp" && value("Oil", 120, "tbsp").kcal == 120)
         #expect(value("Bread", 250, per: 3, "slice").applied(to: item("Bread", 3, "slice"))?.nutrition.kcal == 250)
-        for (name, kcal, quantity, unit) in [("", 80, 1, "slice"), ("Bread", -1, 1, "slice"), ("Bread", 80, 0, "slice"), ("Bread", 80, 1, " "), ("Bread", .nan, 1, "slice")] {
+        let broken: [(String, Double, Double, String)] = [("", 80, 1, "slice"), ("Bread", -1, 1, "slice"), ("Bread", 80, 0, "slice"), ("Bread", 80, 1, " "), ("Bread", .nan, 1, "slice")]
+        for (name, kcal, quantity, unit) in broken {
             #expect(RememberedFood(name: name, kcal: kcal, per: quantity, unit: unit) == nil)
         }
     }

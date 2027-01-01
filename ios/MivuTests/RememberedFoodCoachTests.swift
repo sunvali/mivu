@@ -9,7 +9,12 @@ private actor Replies {
     func next(_ input: [CoachInferenceInput]) throws -> CoachInferenceResult {
         sent.append(input.map { if case let .message(_, text, _) = $0 { return text }; if case let .functionOutput(_, output) = $0 { return output }; return "" }.joined(separator: "\n"))
         guard !replies.isEmpty else { throw CoachError.limitExceeded }
-        return replies.removeFirst()
+        var reply = replies.removeFirst()
+        // A real model copies the revision it was sent.
+        if let revision = sent.last?.matches(of: /"diaryRevision":(\d+)/).last?.output.1 {
+            for index in reply.calls.indices { reply.calls[index].arguments = reply.calls[index].arguments.replacing("\"SENT\"", with: revision) }
+        }
+        return reply
     }
 }
 
@@ -50,7 +55,7 @@ private actor Replies {
 
         let logged = try await say("two slices of bread", store, owner, bread())
         let second = try await lastItem(store)
-        #expect(second.nutrition.kcal == 160 && second.nutrition.carbs == 40 * 160 / 220 && second.remembered == true)
+        #expect(second.nutrition.kcal == 160 && abs((second.nutrition.carbs ?? 0) - 40 * 160 / 220) < 0.001 && second.remembered == true)
         #expect(logged.1.contains("\"rememberedFoods\"") && logged.1.contains("Calories they state now win"))
         let receipt = DiaryDatabase.coachCommittedReceipt(try #require(logged.0.receipts.first))
         #expect(receipt.items.first?.ownCalories == .remembered && receipt.items.first?.ownValue?.valueText == "80 kcal per slice")
@@ -72,10 +77,11 @@ private actor Replies {
         try await store.changeRememberedFoods(expectedProfileID: owner) { $0.remember(RememberedFood(name: "Oat milk", kcal: 45, per: 100, unit: "ml")!) }
         let unrelated = try await say("How was my week?", store, owner, call("get_preferences", [:]), then: "Fine.")
         #expect(!unrelated.1.contains("Oat milk") && !unrelated.1.contains("rememberedFoods"))
-        let changed = try await say("I am vegetarian", store, owner, call("get_preferences", [:]), call("update_preferences", ["expected_diary_revision": try await store.diaryHead(expectedProfileID: owner).revision + 2, "preferences": "Vegetarian"]))
+        let changed = try await say("I am vegetarian", store, owner, call("get_preferences", [:]), call("update_preferences", ["expected_diary_revision": "SENT", "preferences": "Vegetarian"]))
         #expect(!changed.1.contains("Oat milk"))
         #expect(try await store.rememberedFoods(expectedProfileID: owner).count == 1)
         let asked = try await say("What do you remember?", store, owner, call("get_remembered_foods", [:]), then: "Oat milk is 45 kcal per 100 ml.")
+        // Without the "per 100" in what was sent, this correct answer is refused as an unknown number.
         #expect(asked.1.contains("Oat milk") && asked.0.assistantText == "Oat milk is 45 kcal per 100 ml.")
     }
 

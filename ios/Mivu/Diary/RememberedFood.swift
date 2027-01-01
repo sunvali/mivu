@@ -91,6 +91,7 @@ struct RememberedFood: Codable, Equatable, Sendable, Identifiable {
 /// The result of `get_remembered_foods`.
 struct RememberedFoodList: Codable {
     var rememberedFoods: [RememberedFood]
+    var basis = "kcal is for one unit, or for 100 when the unit is g or ml"
     var text: String {
         rememberedFoods.isEmpty ? String(localized: "I don’t remember calories for any food yet.")
             : rememberedFoods.map { "\($0.name): \($0.valueText)" }.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.joined(separator: "\n")

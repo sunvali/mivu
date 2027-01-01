@@ -112,7 +112,7 @@ struct CoachEngine: Sendable {
                         if let goal = try JSONDecoder().decode(Goals.self, from: Data(json.utf8)).effective { goals.append(goal) }
                     }
                     let receipts = stored.receipts.map(DiaryDatabase.coachCommittedReceipt)
-                    var sources = [turn.text, try coachJSON(context)] + [noticed].compactMap { $0 } + toolOutputs + (try progress.map(coachJSON)) + (try workouts.map(coachJSON)) + (try goals.map(coachJSON))
+                    var sources = [turn.text, try coachJSON(context), own] + [noticed].compactMap { $0 } + toolOutputs + (try progress.map(coachJSON)) + (try workouts.map(coachJSON)) + (try goals.map(coachJSON))
                     // After a save, prose may say how each saved day now stands.
                     for date in Set(receipts.compactMap(\.targetLocalDate)) {
                         sources.append(try coachJSON(await store.coachProgress(endingOn: date, days: 1, finalizingTurnID: turnID, expectedProfileID: expectedProfileID)))
