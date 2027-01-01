@@ -220,6 +220,7 @@ struct DiaryRootView: View {
         }
         .task(id: "\(model.activeDay?.id.uuidString ?? "")\(model.changeGeneration)\(pipNoticesOn)") { await model.loadMorningRecap(); await model.loadPipNotice() }
         .task(id: model.activeDay?.id) { await model.loadUsualMealTimes() }
+        .task(id: "\(model.activeDay?.id.uuidString ?? "")\(model.changeGeneration)") { await model.loadRecentMeals() }
         .onChange(of: model.readModel, initial: true) { _, readModel in
             publishWidgetSnapshot(readModel, usualMealMinutes: model.usualMealMinutes); syncDayProgressActivity(readModel)
         }
@@ -727,6 +728,22 @@ struct TodayView: View {
     @State private var showGoals = false
     @State private var showSnapItShortcuts = false
     private let snapItTip = SnapItTip()
+    /// The usual meal one tap just logged, while its toast offers Undo.
+    @State private var loggedUsual: (meal: UsualMeal, receipt: CoachReceipt, at: Date)?
+    /// The offer the person put away, with its day.
+    @AppStorage("usualMealHidden", store: DiaryLaunch.defaults) private var hiddenUsual = ""
+    @State private var clock = Date()
+    private var offeredUsual: UsualMeal? {
+        _ = clock // re-evaluates every minute
+        guard pipNoticesOn, !showsUsualToast, let usual = model.usualMeal(), hiddenUsual != model.hiddenKey(usual) else { return nil }
+        return usual
+    }
+    /// Gone once the meal is undone or edited elsewhere, when this Undo no longer fits.
+    private var showsUsualToast: Bool { model.todaysMeals.contains { $0.id == loggedUsual?.receipt.mealID && $0.revision == 1 } }
+    private func usualCard(_ usual: UsualMeal) -> some View {
+        UsualMealCard(usual: usual, model: model, log: { logUsual(usual) }) { withAnimation { hiddenUsual = model.hiddenKey(usual) } }
+            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+    }
     @State private var savedMealID: UUID?
     @State private var choosingZone = false
     @AppStorage("morningCardDismissedDay") private var dismissedMorningDay = ""
@@ -753,6 +770,10 @@ struct TodayView: View {
     @ViewBuilder private var leadingSections: some View {
         if model.sampleMode { Section { SampleBanner().listRowInsets(EdgeInsets()).listRowBackground(Color.clear) } }
         if let snapshot = model.readModel {
+            // At the largest text the bar has no room for it, so it scrolls with the day.
+            if typeSize.isAccessibilitySize, !isLiveDay, let usual = offeredUsual {
+                Section { usualCard(usual).diaryCardRow() }
+            }
             if let savedMealID, let meal = model.meal(savedMealID) {
                 Section {
                     let lateDay = lateMealDay(meal)
@@ -873,13 +894,19 @@ struct TodayView: View {
     @ViewBuilder private var captureActions: some View {
         if model.readModel != nil, !isLiveDay {
             VStack(spacing: isShort ? 0 : 8) {
+                // One message above the buttons at a time.
                 if let id = loggedMealID {
                     quickLogToast(id).padding(.bottom, isShort ? 8 : 0)
+                } else if let loggedUsual, showsUsualToast {
+                    usualLoggedToast(loggedUsual.meal, loggedUsual.receipt, at: loggedUsual.at).padding(.bottom, isShort ? 8 : 0)
+                } else if let usual = offeredUsual {
+                    if !typeSize.isAccessibilitySize { usualCard(usual).padding(.bottom, isShort ? 8 : 0) }
+                } else {
+                    // Inline, not a popover: a popover still closing left Today deaf to taps once the steps sheet was dismissed.
+                    // No arrow: Snap It shares its row, so a centred arrow would point between two buttons.
+                    TipView(snapItTip, arrowEdge: nil) { _ in snapItTip.invalidate(reason: .actionPerformed); showSnapItShortcuts = true }
+                        .tipBackground(Color.diarySurface).tipViewStyle(SnapItTipStyle())
                 }
-                // Inline, not a popover: a popover still closing left Today deaf to taps once the steps sheet was dismissed.
-                // No arrow: Snap It shares its row, so a centred arrow would point between two buttons.
-                TipView(snapItTip, arrowEdge: nil) { _ in snapItTip.invalidate(reason: .actionPerformed); showSnapItShortcuts = true }
-                    .tipBackground(Color.diarySurface).tipViewStyle(SnapItTipStyle())
                 // Side by side keeps the bar short; stacked only when the labels no longer fit.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { primaryCaptureActions }
@@ -897,6 +924,13 @@ struct TodayView: View {
                 }
             }
             .animation(reduceMotion ? nil : .default, value: loggedMealID)
+            .animation(reduceMotion ? nil : .snappy, value: offeredUsual?.meal.id)
+            .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { clock = $0 }
+            .task(id: loggedUsual?.receipt.operationKey) {
+                guard loggedUsual != nil else { return }
+                try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 10 : 5))
+                if !Task.isCancelled { withAnimation { loggedUsual = nil } }
+            }
             .padding(.horizontal, 20).padding(.top, isShort ? 6 : 24).padding(.bottom, isShort ? 0 : 8)
             .frame(maxWidth: .infinity)
             // A bar, not an inset: the day fades in above the buttons so it reads as scrollable, while text never shows through them.
@@ -909,21 +943,41 @@ struct TodayView: View {
         }
     }
     private func quickLogToast(_ id: UUID) -> some View {
+        loggedToast(detail: quickLogAnalyzing ? String(localized: "Analyzing your photo") : String(localized: "Analyzes when ChatGPT is connected"),
+                    button: String(localized: "Add Note"), buttonID: "quickLogAddNote") { onAddQuickLogNote?(id) }
+            .accessibilityIdentifier("quickLogToast")
+    }
+    private func usualLoggedToast(_ usual: UsualMeal, _ receipt: CoachReceipt, at: Date) -> some View {
+        loggedToast(detail: String(localized: "\(usual.title) · \(usual.kcal) kcal"), button: String(localized: "Undo"), buttonID: "usualMealUndo") {
+            // Undo lands where Log was, so the second half of a double tap must not take the meal back.
+            guard Date().timeIntervalSince(at) > 1, let owner = model.readModel?.profile.id else { return }
+            withAnimation { loggedUsual = nil } // first, so a second tap has nothing to undo
+            Task { await model.change { try await model.store.undoCoachChange(operationKey: receipt.operationKey, expectedProfileID: owner) } }
+        }
+        .accessibilityIdentifier("usualMealToast")
+    }
+    private func logUsual(_ usual: UsualMeal) {
+        Task {
+            guard let receipt = await model.logUsualMeal(usual) else { return }
+            withAnimation { loggedUsual = (usual, receipt, Date()) }
+            AccessibilityNotification.Announcement(String(localized: "Meal logged")).post()
+        }
+    }
+    private func loggedToast(detail: String, button: String, buttonID: String, action: @escaping () -> Void) -> some View {
         let icon = Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.diaryAccent).accessibilityHidden(true)
         let copy = VStack(alignment: .leading, spacing: 2) {
             Text("Meal logged").font(.subheadline.weight(.semibold)).foregroundStyle(Color.diaryText)
-            Text(quickLogAnalyzing ? "Analyzing your photo" : "Analyzes when ChatGPT is connected")
-                .font(.caption).foregroundStyle(Color.diarySecondary)
+            Text(detail).font(.caption).foregroundStyle(Color.diarySecondary)
         }
-        let addNote = Button { onAddQuickLogNote?(id) } label: {
-            Text("Add Note").font(.subheadline.weight(.semibold)).foregroundStyle(Color.diaryAccent)
+        let trailing = Button(action: action) {
+            Text(button).font(.subheadline.weight(.semibold)).foregroundStyle(Color.diaryAccent)
                 .frame(minWidth: 44, minHeight: 44).contentShape(.rect)
-        }.accessibilityIdentifier("quickLogAddNote")
+        }.accessibilityIdentifier(buttonID)
         return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { icon; copy.fixedSize(); Spacer(minLength: 8); addNote.fixedSize() }
+            HStack(spacing: 12) { icon; copy.fixedSize(); Spacer(minLength: 8); trailing.fixedSize() }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) { icon; copy }
-                addNote
+                trailing
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -932,9 +986,9 @@ struct TodayView: View {
         .background(Color.diarySurface, in: .rect(cornerRadius: 28, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.diaryRule))
         .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2) // the bar must leave room for the day
         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("quickLogToast")
     }
     @ViewBuilder private var primaryCaptureActions: some View {
         // Reuses the Shortcuts camera; disabled when it couldn't open now, so a tap never fires later.

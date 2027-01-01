@@ -379,12 +379,16 @@ extension DiaryDatabase {
 }
 
 extension DiaryDatabase {
+    private static func plainNumber(_ value: Double) -> String { value.formatted(.number.grouping(.never).locale(.current)) }
+    static func savedLine(kcal: Double?) -> String {
+        kcal.map { String(localized: "Saved — about **\(plainNumber(($0 / 10).rounded() * 10))** kcal.") } ?? String(localized: "Saved.")
+    }
     func coachReceiptSummary(turnID: UUID, expectedProfileID: UUID) throws -> String {
         try domainRead(expectedProfileID: expectedProfileID) { head in
             let transaction = DiaryTransaction(database: self, head: head)
             guard let turn = try transaction.turn(id: turnID) else { throw DiaryError.notFound }
             var summaries: [String] = [], skipsTold = false
-            func number(_ value: Double) -> String { value.formatted(.number.grouping(.never).locale(.current)) }
+            func number(_ value: Double) -> String { Self.plainNumber(value) }
             for receipt in turn.receipts {
                 let facts = Self.coachCommittedReceipt(receipt)
                 if let range = receipt.operationKey.range(of: "/undo/") {
@@ -450,7 +454,7 @@ extension DiaryDatabase {
                     else {
                         let calories = facts.items.map { $0.nutrition?.kcal }
                         let total = calories.contains(nil) || calories.isEmpty ? nil : calories.compactMap { $0 }.reduce(0, +)
-                        summaries.append(total.map { String(localized: "Saved — about **\(number(($0 / 10).rounded() * 10))** kcal.") } ?? String(localized: "Saved."))
+                        summaries.append(Self.savedLine(kcal: total))
                     }
                 } else if let id = receipt.weightID {
                     do {

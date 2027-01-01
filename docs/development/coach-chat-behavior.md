@@ -250,6 +250,32 @@ today's newest reply carries the card, the offer counts as answered on Today
 and Coach, and the pinned morning check-in steps aside so it cannot cover the
 list.
 
+## Usual meals
+
+The phone works out usual meals from the diary; nothing extra is stored and no
+model is asked (`UsualMeals`).
+
+- A meal is usual when a similar one was eaten at about the same time on at
+  least three of the last 21 days, on two of the last seven days that have a
+  meal around then, and on 30% of those days. Meals are similar when most of
+  their calories come from the same foods, so an extra banana or a slightly
+  different name does not hide a habit and a shared coffee does not make one.
+  The version eaten on the most days is offered, the newest on a tie.
+- It is offered from 90 minutes before to three hours after its usual time, on
+  Today above the capture buttons and as the first chip in Coach, until
+  something is eaten for it. A small drink before it does not count as the
+  meal. "Hide for today" puts Today's card away; turning off **Pip's
+  observations** keeps it away.
+- One tap logs exactly those foods and amounts at the current time. The chat
+  message, the meal and the finished reply commit in one transaction, so it
+  works without a connection or a provider, and it has the ordinary receipt and
+  Undo. A second tap, in either place, finds nothing to log.
+- When nothing is usual, the "Same breakfast" chip still fills the message with
+  yesterday's meal for the person to check and send.
+- ChatGPT is told which saved meals are usual, so "log my usual breakfast"
+  copies the same meal with `copy_meal`. The iPhone's own model is not told;
+  there the chip and the card do it.
+
 ## Partial success
 
 If a turn has committed receipts and a later step fails, the turn completes as

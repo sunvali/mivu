@@ -175,6 +175,7 @@ struct MealDetailView: View {
     @State private var stagedPhotoID: UUID?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.isWideLayout) private var isWide
+    @ScaledMetric(relativeTo: .body) private var foodTileSize = 40.0
     @AppStorage("portionsShowGrams", store: DiaryLaunch.defaults) private var showGrams = false
     /// This meal's own day decides, wherever the meal was opened from.
     private var dayPlan: TrackingPlan? { model.meal(mealID).flatMap { model.portionPlan(forDay: $0.dayID) } }
@@ -448,20 +449,28 @@ struct MealDetailView: View {
             FoodCheckButton(item) { checkedItem = item }
         }
     }
+    @ViewBuilder private func amount(_ item: FoodItem) -> some View {
+        Text("\(item.quantity.formatted()) \(item.shownUnit)").font(.subheadline).monospacedDigit().foregroundStyle(Color.diarySecondary)
+        Text(item.nutrition.kcal.map { String(localized: "\($0.formatted(.number.precision(.fractionLength(0)))) kcal") } ?? String(localized: "— kcal"))
+            .font(.subheadline.weight(.medium)).monospacedDigit()
+    }
     private func foodRowActions(_ item: FoodItem, meal: MealReadModel) -> some View {
         HStack(spacing: 12) {
             Button {
                 beginEditing(item, revision: meal.revision, submissionID: nil)
             } label: {
                 HStack(alignment: .center, spacing: 12) {
+                    // At the largest sizes the words need the room more than the picture does.
+                    if !typeSize.isAccessibilitySize { foodTile(item) }
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.provenance == .sample ? String(localized: "Apple (sample)") : item.name).font(.body.weight(.semibold)).directionFromContent(item.name)
-                        Text("\(item.quantity.formatted()) \(item.shownUnit)").font(.subheadline).monospacedDigit().foregroundStyle(Color.diarySecondary)
+                        // Under the name, so the picture does not squeeze it between the buttons.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 12) { amount(item) }
+                            VStack(alignment: .leading, spacing: 4) { amount(item) }
+                        }
                         if item.uncertain { Text("Portion or nutrients are uncertain").font(.caption).foregroundStyle(Color.diarySecondary) }
                     }
-                    Spacer(minLength: 8)
-                    Text(item.nutrition.kcal.map { String(localized: "\($0.formatted(.number.precision(.fractionLength(0)))) kcal") } ?? String(localized: "— kcal"))
-                        .font(.subheadline.weight(.medium)).monospacedDigit()
                 }
                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).contentShape(Rectangle())
             }
@@ -535,6 +544,9 @@ struct MealDetailView: View {
             }
         }.padding(.vertical, 12)
     }
+    private func foodTile(_ item: FoodItem) -> some View {
+        FoodEmojiTile(emojis: [FoodEmoji.emoji(for: item.name)].compactMap { $0 }, size: foodTileSize)
+    }
     private func itemRow(_ item: FoodItem, editable: Bool, reviewSubmissionID: UUID? = nil) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Button {
@@ -545,10 +557,13 @@ struct MealDetailView: View {
                         Text(item.provenance == .sample ? String(localized: "Apple (sample)") : item.name).font(.body.weight(.medium)).directionFromContent(item.name)
                         Text("\(item.quantity.formatted()) \(item.shownUnit)").monospacedDigit().foregroundStyle(Color.diarySecondary)
                     } else {
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text(item.provenance == .sample ? String(localized: "Apple (sample)") : item.name).font(.body.weight(.medium)).directionFromContent(item.name)
+                        HStack(spacing: 12) {
+                            foodTile(item)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.provenance == .sample ? String(localized: "Apple (sample)") : item.name).font(.body.weight(.medium)).directionFromContent(item.name)
+                                Text("\(item.quantity.formatted()) \(item.shownUnit)").font(.subheadline).monospacedDigit().foregroundStyle(Color.diarySecondary)
+                            }
                             Spacer(minLength: 8)
-                            Text("\(item.quantity.formatted()) \(item.shownUnit)").monospacedDigit().foregroundStyle(Color.diarySecondary)
                             Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(Color.diarySecondary).accessibilityHidden(true)
                         }
                     }

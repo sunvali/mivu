@@ -1,0 +1,50 @@
+import Foundation
+
+/// A food's name as comparable words: "Breads", "bread" and "a slice of bread" are one food, "rye bread" is another.
+/// shortcut: rough word endings for the four languages Mivu ships, not a dictionary; add a language's endings when it ships.
+enum FoodName {
+    /// Words that say how much or join other words, never which food.
+    private static let small = Set("""
+        a an the of with and slice piece cup glass bowl serving portion
+        de del con y el la un una rebanada pieza taza vaso porcion racion
+        של עם פרוסה חתיכה כוס קערה מנה
+        с со и из ломтик кусок кусочек чашка стакан порция
+        """.split(whereSeparator: \.isWhitespace).map { stem(String($0)) })
+    // Longest first; й is already и here, because names are compared without accents.
+    private static let russianEndings = ["ого", "его", "ому", "ему", "ыми", "ими", "ами", "ями", "ая", "яя", "ое", "ее", "ые", "ие", "ыи", "ии", "ои", "еи",
+                                         "ых", "их", "ов", "ев", "ом", "ем", "ам", "ям", "ах", "ях"]
+
+    static func words(_ name: String) -> [String] {
+        let plain = name.replacing(/\([^)]*\)/, with: " ").filter { !"'’׳״\"".contains($0) }
+        let all = (plain.contains(where: \.isLetter) ? plain : name).folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+            .split { !$0.isLetter && !$0.isNumber }.map { stem(String($0)) }
+        let telling = all.filter { !small.contains($0) }
+        // A leading count ("2 slices of bread") is an amount; a number elsewhere ("milk 3%") tells foods apart.
+        let named = Array(telling.drop { $0.allSatisfy(\.isNumber) })
+        return named.isEmpty ? all : named
+    }
+
+    private static func stem(_ word: String) -> String {
+        var word = word
+        guard let first = word.unicodeScalars.first(where: { $0.properties.isAlphabetic }) else { return word }
+        switch first.value {
+        case 0x0590...0x05FF:
+            word = String(word.map { ["ם": "מ", "ן": "נ", "ץ": "צ", "ף": "פ", "ך": "כ"][$0] ?? $0 }).replacing("יי", with: "י")
+            if word.count >= 4, word.hasSuffix("ימ") || word.hasSuffix("ות") { return String(word.dropLast(2)) }
+            if word.count >= 3, word.hasSuffix("ה") { return String(word.dropLast()) }
+            return word.count >= 4 && word.hasSuffix("ת") ? String(word.dropLast()) : word
+        case 0x0400...0x04FF:
+            if let ending = russianEndings.first(where: word.hasSuffix), word.count - ending.count >= 3 { word.removeLast(ending.count) }
+            else if word.count >= 3, let last = word.last, "аяоеыиуюь".contains(last) { word.removeLast() }
+            // булочек and булочки, огурец and огурцы: the vowel before the last letter comes and goes.
+            if word.count >= 5, ["ек", "ок", "ец"].contains(where: word.hasSuffix) { word.remove(at: word.index(word.endIndex, offsetBy: -2)) }
+            return word
+        default:
+            if word.count > 3, word.hasSuffix("s"), !word.hasSuffix("ss") { word.removeLast() }
+            if word.count > 3, word.hasSuffix("e") { word.removeLast() }
+            // berry and berries, nuez and nueces, loaf and loaves.
+            if word.count > 2, let last = word.last, let other = (["y": "i", "z": "c", "f": "v"] as [Character: Character])[last] { word.removeLast(); word.append(other) }
+            return word
+        }
+    }
+}

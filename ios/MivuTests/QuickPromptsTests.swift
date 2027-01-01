@@ -19,13 +19,13 @@ struct QuickPromptsTests {
         meal.items.map { CoachCommittedItem(itemID: $0.id, name: $0.name, quantity: $0.quantity, unit: $0.unit) }
     }
     private func recent(_ day: Int, _ meal: MealReadModel) -> RecentMeal { RecentMeal(localDate: "2026-11-\(day)", meal: meal) }
-    private func input(hour: Int = 12, todaysMeals: [MealReadModel] = [], recent: [RecentMeal] = [], kcalTarget: Double? = 1600,
+    private func input(hour: Int = 12, todaysMeals: [MealReadModel] = [], recent: [RecentMeal] = [], usual: UsualMeal? = nil, kcalTarget: Double? = 1600,
                        proteinEaten: Double? = nil, proteinTarget: Double? = nil, weighedToday: Bool = false,
                        morningCardShowing: Bool = false, latest: QuickPromptLatest? = nil, limit: Int = 4, wide: Bool = false,
                        hidden: Set<String> = [], notice: PipNotice? = nil, canSuggest: Bool = true,
                        kitchenPromptsShowing: Bool = false) -> QuickPromptInput {
         QuickPromptInput(hour: hour, today: "2026-11-17", yesterday: "2026-11-16", calendar: calendar, todaysMeals: todaysMeals,
-                         recent: recent, kcalEaten: nil, kcalTarget: kcalTarget, proteinEaten: proteinEaten, proteinTarget: proteinTarget,
+                         recent: recent, usual: usual, kcalEaten: nil, kcalTarget: kcalTarget, proteinEaten: proteinEaten, proteinTarget: proteinTarget,
                          weighedToday: weighedToday, morningCardShowing: morningCardShowing, latest: latest, limit: limit, wide: wide, hidden: hidden,
                          notice: notice, canSuggest: canSuggest, kitchenPromptsShowing: kitchenPromptsShowing)
     }
@@ -84,13 +84,18 @@ struct QuickPromptsTests {
         #expect(chips.first?.action == .relog(mealID: source.id, text: "For breakfast I had oats 1 bowl", excerpt: "Same breakfast · 320 kcal"))
     }
 
-    @Test func frequentMealIsUsedWhenYesterdayHasNone() {
-        let older = meal(day: 10, hour: 19, items: [("Rice", 1, "cup"), ("chicken", 150, "g")], kcal: 540)
-        let newer = meal(day: 12, hour: 19, items: [("chicken ", 150, "g"), ("rice", 1, "cup")], kcal: 540)
-        let other = meal(day: 14, hour: 19, items: [("pasta", 1, "bowl")], kcal: 600)
-        let chips = QuickPrompts.choose(input(hour: 20, recent: [recent(14, other), recent(12, newer), recent(10, older)]))
-        #expect(chips.first?.title == "Usual dinner")
-        #expect(chips.first?.action == .relog(mealID: newer.id, text: "For dinner I had chicken 150 g, rice 1 cup", excerpt: "Usual dinner · 540 kcal"))
+    @Test func aUsualMealLogsAtOnceAndReplacesYesterdays() {
+        let usual = UsualMeal(meal: meal(day: 14, hour: 8, kcal: 410), kcal: 410, minute: 480)
+        let chips = QuickPrompts.choose(input(hour: 8, recent: [recent(16, meal(day: 16, hour: 8))], usual: usual))
+        #expect(chips.first == QuickPrompt(id: "relog", title: "Usual breakfast", symbol: nil, kcal: 410, meal: usual.meal, action: .log(usual)))
+        #expect(chips.filter { $0.id == "relog" }.count == 1)
+        // The on-device model can use it too: no model is involved.
+        #expect(QuickPrompts.choose(input(hour: 8, usual: usual, canSuggest: false)).first?.action == .log(usual))
+    }
+
+    @Test func twoEqualMealsBeforeYesterdayAreNotYetUsual() {
+        let chips = QuickPrompts.choose(input(hour: 20, recent: [recent(12, meal(day: 12, hour: 19)), recent(10, meal(day: 10, hour: 19))]))
+        #expect(!chips.map(\.id).contains("relog"))
     }
 
     @Test func afterAMealLogTheFollowUpsLeadWithTheQuestion() {
