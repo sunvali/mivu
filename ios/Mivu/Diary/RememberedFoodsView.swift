@@ -51,7 +51,8 @@ struct RememberedFoodEditor: View {
     @State private var unit: String
     @State private var saving = false
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var focused: Bool
+    private enum Field { case name, calories }
+    @FocusState private var focused: Field?
     private static let units = ["g", "ml", "slice", "piece", "cup", "glass", "bowl", "serving", "tbsp", "tsp", "can", "bottle"]
 
     init(model: DiaryViewModel, food: RememberedFood?) {
@@ -69,10 +70,11 @@ struct RememberedFoodEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("Food") { TextField("Bread", text: $name).multilineTextAlignment(.trailing).focused($focused).accessibilityIdentifier("rememberedName") }.frame(minHeight: 44)
+                    LabeledContent("Food") { TextField("Bread", text: $name).multilineTextAlignment(.trailing).focused($focused, equals: .name).accessibilityIdentifier("rememberedName") }
+                        .frame(minHeight: 44).contentShape(.rect).onTapGesture { focused = .name }
                     LabeledContent("Calories") {
-                        TextField(text: $kcal, prompt: Text(verbatim: "80")) { Text("Calories") }.keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit().accessibilityIdentifier("rememberedCalories")
-                    }.frame(minHeight: 44)
+                        TextField(text: $kcal, prompt: Text(verbatim: "80")) { Text("Calories") }.keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit().focused($focused, equals: .calories).accessibilityIdentifier("rememberedCalories")
+                    }.frame(minHeight: 44).contentShape(.rect).onTapGesture { focused = .calories }
                     Picker(String(localized: "For", comment: "What amount the calories are for, such as 100 g or 1 slice"), selection: $unit) {
                         ForEach(Self.units.contains(unit) ? Self.units : [unit] + Self.units, id: \.self) { unit in
                             Text(verbatim: "\(["g", "ml"].contains(unit) ? 100.formatted() : 1.formatted()) \(FoodItem.shownUnit(unit))").tag(unit)
@@ -87,7 +89,7 @@ struct RememberedFoodEditor: View {
             }
             .scrollContentBackground(.hidden).background(Color.diaryCanvas).foregroundStyle(Color.diaryText).tint(.diaryAccent)
             .navigationTitle(food == nil ? "Add a food" : "Your value").navigationBarTitleDisplayMode(.inline)
-            .onAppear { focused = food == nil }
+            .onAppear { if food == nil { focused = .name } }
             .disabled(saving)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
