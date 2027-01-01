@@ -74,6 +74,7 @@ class OnDeviceCoachTest {
                         LocalTurn.Food("Chicken soup", "chicken soup", 1.0, "bowl", kcal = 150.0, protein = 12.0),
                     ),
                 )
+                "rye bread" in text -> LocalTurn(LocalTurn.Intent.log, listOf(LocalTurn.Food("Rye bread", "bread", 1.0, "slice", kcal = 80.0)))
                 "only toast" in text -> LocalTurn(LocalTurn.Intent.log, listOf(LocalTurn.Food("Toast", "toast", 2.0, "slice", kcal = 43.0)))
                 "banana" in text -> LocalTurn(LocalTurn.Intent.log, listOf(LocalTurn.Food("Banana", "banana", 1.0, "piece", kcal = 105.0, carbs = 27.0)))
                 "make it three eggs" in text -> LocalTurn(LocalTurn.Intent.edit, editFood = "eggs", editQuantity = 3.0)
@@ -87,6 +88,7 @@ class OnDeviceCoachTest {
         }
         override suspend fun pick(phrase: String, options: List<NutritionTable.Food>) = 0 // keep the model's estimate
         override suspend fun fix(item: FoodItem, message: String): LocalFix = when {
+            "quarter" in message -> LocalFix(LocalFix.Change.share, 0.25)
             "2 slices" in message -> LocalFix(LocalFix.Change.total, 2.0, "slice")
             "one teaspoon" in message -> LocalFix(LocalFix.Change.share, 1.0, "teaspoon")
             "three eggs" in message -> LocalFix(LocalFix.Change.total, 3.0, "eggs")
@@ -129,6 +131,26 @@ class OnDeviceCoachTest {
         return db.captureCoachSubmission(CoachSubmissionPayload(UUID.randomUUID(), text, emptyList(),
             CoachCaptureContext(Instant.now().truncatedTo(ChronoUnit.SECONDS), h.profile.timeZoneID, h.activeDayID,
                 h.previousDayConfirmedAt, h.activeConversationSegmentID), reply = reply), h.revision)
+    }
+
+    @Test fun leftoverFractionIsNotTheEatenFraction() {
+        val logged = send("only toast")
+        drain(false)
+        val mealID = stored(logged.id).receipts.single().mealID!!
+        val toast = db.read { it.meal(mealID) }!!.items.single()
+        send("I left a quarter", CoachReply(CoachReply.Target.Item(mealID, toast.id), "Toast"))
+        drain(false)
+        assertEquals(1.5, db.read { it.meal(mealID) }!!.items.single().quantity, 0.0)
+    }
+
+    @Test fun unquotedReplacementDoesNotLogAnotherFood() {
+        send("only toast")
+        drain(false)
+        val before = db.snapshot().meals
+        val edit = send("It was rye bread")
+        drain(false)
+        assertTrue(stored(edit.id).receipts.isEmpty())
+        assertEquals(before, db.snapshot().meals)
     }
 
     @Test fun logsAndUndoes() {

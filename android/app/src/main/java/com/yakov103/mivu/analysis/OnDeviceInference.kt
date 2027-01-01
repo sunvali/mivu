@@ -176,6 +176,10 @@ object OnDeviceInference {
         val latest = usableReplied ?: context.focus?.lastChanged?.let { changed -> complete.firstOrNull { it.id == changed.mealID } }
             ?: complete.maxByOrNull { it.eatenAt }
 
+        // A correction may be classified as a new meal. The local model cannot replace a food.
+        if (turn.intent == LocalTurn.Intent.log && images.isEmpty() && latest != null &&
+            REPLACEMENT.containsMatchIn(message.trimStart())) return declined()
+
         if (turn.intent == LocalTurn.Intent.edit) {
             if (context.replyTo?.target is CoachReply.Target.Day || context.replyTo?.target is CoachReply.Target.Message) return declined()
             val editWords = OnDeviceCorrection.nameWords(message)
@@ -308,5 +312,8 @@ object OnDeviceInference {
     const val DONE = "Done."
     const val NOTHING = "Nothing to change."
     private const val MARKER = "Context: "
+    private val REPLACEMENT = Regex(
+        """^(?:it was|that was|era|eran|это был[аио]?|זה היה|זו הייתה|זאת הייתה)\s+""", RegexOption.IGNORE_CASE,
+    )
     private val NEGATION = Regex("""(?<![\p{L}])(?:no|not|without|sin|без|не|בלי|ללא|לא)(?![\p{L}])""", RegexOption.IGNORE_CASE)
 }
