@@ -305,7 +305,8 @@ struct FoodEmojiTile: View {
     var body: some View {
         RoundedRectangle(cornerRadius: size / 4).fill(Color.diarySummarySurface).frame(width: size, height: size)
             .overlay {
-                if emojis.count > 1 {
+                // Two would be cut off in the small round picture of a Coach chip.
+                if emojis.count > 1, size >= 36 {
                     picture(emojis[0], 0.43).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     picture(emojis[1], 0.43).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 } else {
