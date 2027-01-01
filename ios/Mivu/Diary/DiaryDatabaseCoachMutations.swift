@@ -4,40 +4,22 @@ import SQLite3
 extension DiaryDatabase {
     func applyCoachWrites(_ writes: [CoachWrite], turnID: UUID, mode: CoachWriteMode = .uninterrupted,
                           at: Date, expected: DiaryHead, maximumBytes: Int) throws -> DiaryCommit<[CoachReceipt]> {
-        guard at.timeIntervalSince1970.isFinite else { throw DiaryError.invalidData }
-        return try transaction(expected: expected, maximumBytes: maximumBytes) { transaction in
-            guard var turn = try transaction.turn(id: turnID) else { throw DiaryError.notFound }
-            if writes.filter({ if case .food = $0 { true } else { false } }).count == 1, let mealID = try transaction.answeredPhotoMeal(turn) {
-                turn = try transaction.adoptAnsweredPhotoMeal(mealID, turn: turn)
-            }
-            let normalized = try transaction.validateCoachWrites(writes, turn: turn, mode: mode, at: at)
-            var results: [CoachReceipt] = [], newReceipts: [CoachReceipt] = []
-            for write in normalized {
-                let key = "\(turnID)/\(write.target)"
-                if let prior = turn.receipts.first(where: { $0.operationKey == key }) { results.append(prior); continue }
-                let before = try transaction.undoSnapshot(write, turn: turn), held = try transaction.deletedSnapshot(write)
-                var receipt = try transaction.applyCoachWrite(write, turn: turn, at: at)
-                receipt.operationKey = key; receipt.commandFingerprint = try write.commandFingerprint()
-                if let before, let mealID = receipt.mealID { try transaction.saveUndo(key: key, turnID: turnID, mealID: mealID, before: before) }
-                if let held {
-                    try transaction.saveDeletedUndo(key: key, turnID: turnID, snapshot: held, at: at)
-                    // Tells the model this delete can still be undone.
-                    var result = try JSONSerialization.jsonObject(with: Data(receipt.resultJSON.utf8)) as? [String: Any] ?? [:]
-                    result["undo_key"] = key; result["undo_until"] = "next message"
-                    receipt.resultJSON = String(decoding: try JSONSerialization.data(withJSONObject: result, options: .sortedKeys), as: UTF8.self)
-                }
-                newReceipts.append(receipt); results.append(receipt)
-            }
-            if !newReceipts.isEmpty {
-                // Photo/day helpers can update visible links before the final proposed-revision receipts exist.
-                guard var final = try transaction.turn(id: turnID) else { throw DiaryError.notFound }
-                final.receipts.append(contentsOf: newReceipts)
-                if let id = final.pendingMealID, let row = try transaction.records("meal", clause: "id = ?", values: [.text(id.uuidString)], limit: 1).first {
-                    final.pendingMealRevision = try decode(DiaryMeal.self, row).revision
-                }
-                try transaction.saveTurn(final)
-            }
-            return results
+        try transaction(expected: expected, maximumBytes: maximumBytes) { try $0.applyCoachWrites(writes, turnID: turnID, mode: mode, at: at) }
+    }
+    /// Logs a meal the person already had: the chat message, the meal and the finished reply commit together, so no model ever sees it.
+    func logMealAgain(_ meal: MealReadModel, payload: CoachSubmissionPayload, expected: DiaryHead, maximumBytes: Int) throws -> DiaryCommit<CoachReceipt> {
+        try transaction(expected: expected, maximumBytes: maximumBytes) { transaction in
+            try transaction.appendCapture(payload)
+            // Finished before the meal is written: a turn cannot be read back while it holds this commit's own receipt.
+            guard var turn = try transaction.turn(id: payload.submissionID) else { throw DiaryError.notFound }
+            turn.state = .completed; turn.assistantText = Self.savedLine(kcal: meal.totals.kcal)
+            try transaction.saveTurn(turn)
+            let items = meal.items.map { var item = $0; item.id = UUID(); return item }, context = payload.context
+            let title = meal.title.flatMap { $0.names(meal.items) ? $0.text : nil }
+            let receipts = try transaction.applyCoachWrites([.food(date: wakingDateLabel(context.capturedAt, zone: context.timeZoneID), items: items, eatenAt: nil, title: title)],
+                                                            turnID: turn.id, mode: .uninterrupted, answersPhoto: false, at: context.capturedAt)
+            guard let receipt = receipts.first else { throw DiaryError.notFound }
+            return receipt
         }
     }
     func validateCoachWrites(_ writes: [CoachWrite], turnID: UUID, mode: CoachWriteMode, at: Date, expectedProfileID: UUID) throws {
@@ -50,6 +32,42 @@ extension DiaryDatabase {
 }
 
 extension DiaryTransaction {
+    /// `answersPhoto` is false for a write that is not a reply, so it never lands on the photo meal Pip just asked about.
+    func applyCoachWrites(_ writes: [CoachWrite], turnID: UUID, mode: CoachWriteMode, answersPhoto: Bool = true, at: Date) throws -> [CoachReceipt] {
+        guard at.timeIntervalSince1970.isFinite else { throw DiaryError.invalidData }
+        guard var turn = try self.turn(id: turnID) else { throw DiaryError.notFound }
+        if answersPhoto, writes.filter({ if case .food = $0 { true } else { false } }).count == 1, let mealID = try answeredPhotoMeal(turn) {
+            turn = try adoptAnsweredPhotoMeal(mealID, turn: turn)
+        }
+        let normalized = try validateCoachWrites(writes, turn: turn, mode: mode, at: at)
+        var results: [CoachReceipt] = [], newReceipts: [CoachReceipt] = []
+        for write in normalized {
+            let key = "\(turnID)/\(write.target)"
+            if let prior = turn.receipts.first(where: { $0.operationKey == key }) { results.append(prior); continue }
+            let before = try undoSnapshot(write, turn: turn), held = try deletedSnapshot(write)
+            var receipt = try applyCoachWrite(write, turn: turn, at: at)
+            receipt.operationKey = key; receipt.commandFingerprint = try write.commandFingerprint()
+            if let before, let mealID = receipt.mealID { try saveUndo(key: key, turnID: turnID, mealID: mealID, before: before) }
+            if let held {
+                try saveDeletedUndo(key: key, turnID: turnID, snapshot: held, at: at)
+                // Tells the model this delete can still be undone.
+                var result = try JSONSerialization.jsonObject(with: Data(receipt.resultJSON.utf8)) as? [String: Any] ?? [:]
+                result["undo_key"] = key; result["undo_until"] = "next message"
+                receipt.resultJSON = String(decoding: try JSONSerialization.data(withJSONObject: result, options: .sortedKeys), as: UTF8.self)
+            }
+            newReceipts.append(receipt); results.append(receipt)
+        }
+        if !newReceipts.isEmpty {
+            // Photo/day helpers can update visible links before the final proposed-revision receipts exist.
+            guard var final = try self.turn(id: turnID) else { throw DiaryError.notFound }
+            final.receipts.append(contentsOf: newReceipts)
+            if let id = final.pendingMealID, let row = try records("meal", clause: "id = ?", values: [.text(id.uuidString)], limit: 1).first {
+                final.pendingMealRevision = try database.decode(DiaryMeal.self, row).revision
+            }
+            try saveTurn(final)
+        }
+        return results
+    }
     /// The empty photo meal whose food or portion question this text-only turn answers: the turn just before it, or the Pip message it replies to.
     func answeredPhotoMeal(_ turn: CoachTurn) throws -> UUID? {
         guard turn.pendingMealID == nil, turn.receipts.isEmpty, turn.photoIDs.isEmpty else { return nil }

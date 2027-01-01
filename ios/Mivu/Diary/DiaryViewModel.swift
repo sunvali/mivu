@@ -197,6 +197,10 @@ enum DiaryCaptureResult: Equatable, Sendable {
                 _ = try await store.importProfile(QuickPromptsUITestFixture.snapshot())
                 profiles = try await store.profiles()
             }
+            if UsualMealsUITestFixture.isEnabled, profiles.isEmpty {
+                _ = try await store.importProfile(UsualMealsUITestFixture.snapshot())
+                profiles = try await store.profiles()
+            }
             if PortionsUITestFixture.isEnabled, profiles.isEmpty {
                 _ = try await store.importProfile(PortionsUITestFixture.snapshot())
                 profiles = try await store.profiles()
@@ -396,8 +400,8 @@ enum DiaryCaptureResult: Equatable, Sendable {
         return PipNotices.candidates(PipNoticeInput(today: today, reports: progress.dailyReports ?? [], meals: meals, loggedDays: logged, calendar: calendar, halfLogged: halfLogged))
     }
     /// The person's usual meal times for the widgets' Pip, kept with the day they were read for so another profile's never publish.
-    private var usualMeals: (dayID: UUID, minutes: [Int])?
-    var usualMealMinutes: [Int]? { usualMeals.flatMap { $0.dayID == activeDay?.id && !$0.minutes.isEmpty ? $0.minutes : nil } }
+    private var usualTimes: (dayID: UUID, minutes: [Int])?
+    var usualMealMinutes: [Int]? { usualTimes.flatMap { $0.dayID == activeDay?.id && !$0.minutes.isEmpty ? $0.minutes : nil } }
     /// One bounded read per active day: the seven days ending yesterday, as Pip's notices read them.
     func loadUsualMealTimes() async {
         guard let token = selection, let day = activeDay, let profile = readModel?.head.profile else { return }
@@ -405,7 +409,56 @@ enum DiaryCaptureResult: Equatable, Sendable {
         guard let from = week.first, let to = week.last,
               let meals = try? await store.recentMeals(from: from, to: to, expectedProfileID: profile.id), selection == token else { return }
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: profile.timeZoneID) ?? .current
-        usualMeals = (day.id, WidgetSnapshot.usualMealMinutes(meals, calendar: calendar))
+        usualTimes = (day.id, WidgetSnapshot.usualMealMinutes(meals, calendar: calendar))
+    }
+    /// The three weeks before today and the usual meals in them, with their owner and day, so a profile switch or a new day never offers a stale one.
+    private var loadedMeals: (profileID: UUID, today: String, recent: [RecentMeal], usual: [UsualMeal])?
+    private var currentMeals: (profileID: UUID, today: String, recent: [RecentMeal], usual: [UsualMeal])? {
+        loadedMeals.flatMap { $0.profileID == readModel?.head.profile.id && $0.today == today ? $0 : nil }
+    }
+    /// Before the morning starts a day, the calendar still says which day it is.
+    private var today: String? { readModel.map { $0.activeDay?.localDate ?? ProgressAnalytics.dateLabel(.now, zone: $0.profile.timeZoneID) } }
+    /// Saved meals before today, newest first.
+    var recentMeals: [RecentMeal] { currentMeals?.recent ?? [] }
+    var usualMeals: [UsualMeal] { currentMeals?.usual ?? [] }
+    /// One bounded read per diary change. A failed read only costs the offers.
+    func loadRecentMeals() async {
+        guard let token = selection, let today, let profile = readModel?.head.profile else { return }
+        let days = ProgressAnalytics.window(endingOn: today, days: UsualMeals.days, offset: 1, zone: profile.timeZoneID)
+        guard let from = days.first, let to = days.last,
+              let recent = try? await store.recentMeals(from: from, to: to, limit: 150, expectedProfileID: profile.id) else { return }
+        let calendar = diaryCalendar(profile.timeZoneID)
+        let usual = await Task.detached { UsualMeals.find(recent, calendar: calendar) }.value
+        guard selection == token, !Task.isCancelled else { return }
+        loadedMeals = (profile.id, today, recent, usual)
+    }
+    /// The usual meal for this time of day, until something is eaten for it.
+    func usualMeal(at now: Date = UsualMeals.now) -> UsualMeal? {
+        guard !sampleMode, let zone = readModel?.profile.timeZoneID else { return nil }
+        let calendar = diaryCalendar(zone)
+        return UsualMeals.offer(usualMeals, minute: UsualMeals.minute(of: now, calendar), todaysMeals: todaysMeals, calendar: calendar)
+    }
+    private func diaryCalendar(_ zone: String) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: zone) ?? .current; return calendar
+    }
+    /// Logs the usual meal on this phone alone. The receipt's key undoes it.
+    func logUsualMeal(_ usual: UsualMeal, at now: Date = UsualMeals.now) async -> CoachReceipt? {
+        // Asked again here, so a second tap, on Today or in Coach, finds nothing left to log.
+        guard !isSaving, !isChangingProfile, let token = selection, usualMeal(at: now) == usual else { return nil }
+        isSaving = true; defer { isSaving = false }
+        do {
+            let receipt = try await store.logMealAgain(usual.meal, text: usual.title, at: now, expectedSelection: token)
+            guard selection == token, !isChangingProfile else { return nil }
+            captureReceipt = receipt.turnID
+            companionCaptureEvent = CompanionEvent(profileID: token.identity.profileID, operationID: receipt.turnID, kind: .saved, committedAt: Date())
+            do { try await refresh(profileID: token.identity.profileID) }
+            catch {
+                // Without today's meals the offer would come back for a meal that is already saved.
+                loadedMeals = nil
+                errorMessage = String(localized: "Saved on this iPhone. Reload the diary to refresh totals.")
+            }
+            return receipt
+        } catch { if selection == token { present(error) }; return nil }
     }
     /// Follows the phone's time zone at an activity point; a failed write leaves the state alone so the next sync retries.
     func syncTimeZone(now: Date = Date()) async {

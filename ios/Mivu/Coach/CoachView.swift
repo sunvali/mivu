@@ -54,7 +54,7 @@ struct CoachView: View {
     @AppStorage("coachReplyTipLeft", store: DiaryLaunch.defaults) private var replyTipLeft = 3
     @State private var replyTip: Bool?
     @State private var replyTipSeen = false
-    @State private var clockHour = Calendar.current.component(.hour, from: .now)
+    @State private var clock = Date()
     @State private var windowHeight: CGFloat = 0
     @State private var promptsOverflow = false
     @State private var fillTaps = 0
@@ -282,15 +282,13 @@ struct CoachView: View {
             coach.synchronizeDraftOwnership(); restoreKeyboard = false; showPhotos = false; editing = false; pane = nil
             stopListening()
         }
-        // Quick prompts follow the diary and the hour.
-        .task(id: coach.diary.changeGeneration) { await coach.refreshRecentMeals() }
+        // Quick prompts follow the diary and the clock.
         .task {
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(60))
-                let hour = Calendar.current.component(.hour, from: .now); if hour != clockHour { clockHour = hour }
+                try? await Task.sleep(for: .seconds(60)); clock = .now
             }
         }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { clockHour = Calendar.current.component(.hour, from: .now) } }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { clock = .now } }
         // The whole window, keyboard included: a short one (the closed Duo) keeps the row to two chips.
         .background { Color.clear.onGeometryChange(for: CGFloat.self, of: \.size.height) { windowHeight = $0 }.ignoresSafeArea() }
         .sensoryFeedback(.selection, trigger: fillTaps)
@@ -828,7 +826,7 @@ struct CoachView: View {
         // Before the morning starts a day, today's date still drives the chips.
         let today = model.activeDay?.localDate ?? ProgressAnalytics.dateLabel(.now, zone: model.profile.timeZoneID)
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: model.profile.timeZoneID) ?? .current
-        _ = clockHour // re-evaluates when the hour turns
+        _ = clock // re-evaluates every minute
         var hour = calendar.component(.hour, from: .now)
         #if DEBUG
         if let fixed = QuickPromptsUITestFixture.hour { hour = fixed }
@@ -837,7 +835,7 @@ struct CoachView: View {
         return QuickPrompts.choose(QuickPromptInput(
             hour: hour, today: today,
             yesterday: ProgressAnalytics.window(endingOn: today, days: 1, offset: 1, zone: model.profile.timeZoneID).first ?? "",
-            calendar: calendar, todaysMeals: saved, recent: coach.recentMeals,
+            calendar: calendar, todaysMeals: saved, recent: coach.diary.recentMeals, usual: coach.diary.usualMeal(),
             kcalEaten: totals.kcal, kcalTarget: model.activeGoal?.targets.kcal,
             proteinEaten: totals.protein, proteinTarget: model.activeGoal?.targets.protein,
             weighedToday: model.weight != nil, morningCardShowing: showsMorningCard, latest: latestForQuickPrompts,
@@ -951,20 +949,14 @@ struct CoachView: View {
             }
         }
         .accessibilityLabel(prompt.kcal.map { String(localized: "\(prompt.title), \($0) calories") } ?? prompt.title)
-        .accessibilityHint(prompt.action.opensCamera ? String(localized: "Opens the camera") : prompt.sends ? String(localized: "Sends to Coach") : String(localized: "Fills the message"))
+        .accessibilityHint(prompt.action.opensCamera ? String(localized: "Opens the camera") : prompt.sends ? String(localized: "Sends to Coach") : prompt.logs ? String(localized: "Logs this meal now") : String(localized: "Fills the message"))
         .accessibilityIdentifier("coachQuickPrompt-" + prompt.id)
     }
     private func quickPromptThumbnail(_ prompt: QuickPrompt) -> some View {
-        Group {
-            if let photo = prompt.photo { DiaryPhotoPreview(model: coach.diary, reference: photo, height: 28).frame(width: 28, height: 28) }
-            else {
-                Image(systemName: "fork.knife").font(.footnote.weight(.medium)).foregroundStyle(Color.diaryAccent)
-                    .frame(width: 28, height: 28).background(Color.diaryAccent.opacity(0.12))
-            }
-        }
-        .clipShape(.circle).accessibilityHidden(true)
+        Group { if let meal = prompt.meal { MealThumbnail(meal: meal, model: coach.diary, size: 28) } }
+            .clipShape(.circle).accessibilityHidden(true)
     }
-    /// Fill and re-log chips only write the draft; nothing is sent until the person taps Send.
+    /// Fill and "Same" chips only write the draft; nothing is sent until the person taps Send. A usual meal logs at once, with undo on its receipt.
     private func use(_ prompt: QuickPrompt) {
         switch prompt.action {
         case .fill(let text):
@@ -976,6 +968,8 @@ struct CoachView: View {
             coach.attachmentDraft.text = text
             coach.attachmentDraft.reply = CoachReply(target: .meal(mealID: mealID), excerpt: excerpt)
             editing = true; fillTaps += 1
+        case .log(let usual):
+            Task { if await coach.diary.logUsualMeal(usual) != nil { await coach.timeline?.jumpToLatest() } }
         case .send(let text):
             coach.attachmentDraft.text = text; sendTaps += 1
             // Pip's offer is used up only once its message is really on its way.

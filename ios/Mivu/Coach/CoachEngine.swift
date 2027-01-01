@@ -13,11 +13,12 @@ struct CoachEngine: Sendable {
     let chooseModel: @Sendable (String) async -> String
     /// What Pip told the person today, if anything, so a reply to it makes sense; read per attempt and never stored.
     let pipNotice: @Sendable () async -> String?
+    let usualMeals: @Sendable () async -> [UsualMeal]
     init(store: DiaryStore, infer: @escaping @Sendable ([CoachInferenceInput], Data) async throws -> CoachInferenceResult, lookup: @escaping @Sendable (String) async throws -> [FoodEvidenceRecord] = { _ in throw FoodEvidenceClient.Failure.notConfigured }, prepareImages: @escaping @Sendable ([Data]) async throws -> [Data] = { $0 }, onActivity: @escaping @Sendable (CoachActivity) async -> Void = { _ in }, onConsulted: @escaping @Sendable (CoachConsulted) async -> Void = { _ in },
          chooseModel: @escaping @Sendable (String) async -> String = { _ in #"{"changed":false,"reason":"unavailable"}"# },
-         pipNotice: @escaping @Sendable () async -> String? = { nil }) {
+         pipNotice: @escaping @Sendable () async -> String? = { nil }, usualMeals: @escaping @Sendable () async -> [UsualMeal] = { [] }) {
         self.store = store; self.infer = infer; self.lookup = lookup; self.prepareImages = prepareImages; self.onActivity = onActivity; self.onConsulted = onConsulted
-        self.chooseModel = chooseModel; self.pipNotice = pipNotice
+        self.chooseModel = chooseModel; self.pipNotice = pipNotice; self.usualMeals = usualMeals
     }
     func run(turnID: UUID, expectedProfileID: UUID) async throws -> CoachTurnResult {
         do { return try await attempt(turnID: turnID, expectedProfileID: expectedProfileID, isFinal: false) }
@@ -48,13 +49,14 @@ struct CoachEngine: Sendable {
             let noticed = await pipNotice()
             // They may not have opened the screen that shows it, so it is a note, never "as I told you".
             let pipSaid = noticed.map { "Pip's note for the person today: \"\($0)\" The app computed it from their diary; they may not have seen it. " } ?? ""
+            let usual = try UsualMeals.instruction(await usualMeals())
             // Food check rules follow the stable rules, so both stay a cacheable prefix for this person.
             // The day and picks rules never vary, so they ride in the leading message and the request keeps its shape.
             var input: [CoachInferenceInput] = [.message(role: .developer, text: Self.stableRules + DayReview.instruction + CoachPicks.instruction)]
                 + (FoodWatch.instruction(context.profile.dietTags).map { [.message(role: .developer, text: $0)] } ?? [])
                 + (TrackingPlan.instruction(context.goal).map { [.message(role: .developer, text: $0)] } ?? [])
                 + Self.historyMessages(context.recentTurns)
-                + [.message(role: .developer, text: "The app language is \(Self.appLanguage). The captured local clock is \(diaryLocalClock(context.capturedAt, zone: context.captureTimeZoneID)). \(WakingDayInstruction.text(context: context)) \(reply)\(pipSaid)Context: " + (try coachJSON(bare)))]
+                + [.message(role: .developer, text: "The app language is \(Self.appLanguage). The captured local clock is \(diaryLocalClock(context.capturedAt, zone: context.captureTimeZoneID)). \(WakingDayInstruction.text(context: context)) \(reply)\(pipSaid)\(usual)Context: " + (try coachJSON(bare)))]
                 + capturedInput(text: turn.text, images: images)
             var knownMeals = context.meals
             // The quoted meal was just read in full, even when it is older than the context window.

@@ -508,8 +508,17 @@ actor DiaryStore {
         return try pagedConnection(expectedProfileID: expectedProfileID).database.coachFindMeals(query: query, from: from, to: to, expectedProfileID: expectedProfileID)
     }
 
-    func recentMeals(from: String, to: String, expectedProfileID: UUID) throws -> [RecentMeal] {
-        return try pagedConnection(expectedProfileID: expectedProfileID).database.recentMeals(from: from, to: to, expectedProfileID: expectedProfileID)
+    func recentMeals(from: String, to: String, limit: Int = 60, expectedProfileID: UUID) throws -> [RecentMeal] {
+        return try pagedConnection(expectedProfileID: expectedProfileID).database.recentMeals(from: from, to: to, limit: limit, expectedProfileID: expectedProfileID)
+    }
+
+    /// One tap on a usual meal: a finished chat exchange with the normal receipt and undo, and no model involved.
+    func logMealAgain(_ meal: MealReadModel, text: String, at: Date, expectedSelection: DiarySelectionOwnership) throws -> CoachReceipt {
+        let owner = expectedSelection.identity.profileID
+        let prepared = try coachCapturePreparation(at: at, expectedProfileID: owner)
+        guard prepared.ownership == expectedSelection else { throw DiaryError.wrongOwner }
+        let payload = try CoachSubmissionPayload(submissionID: UUID(), text: text, attachments: [], context: prepared.context)
+        return try pagedMutation(owner) { try $0.logMealAgain(meal, payload: payload, expected: $1, maximumBytes: maximumFileBytes) }
     }
 
     func coachContext(turnID: UUID, expectedProfileID: UUID) throws -> CoachContext {

@@ -73,14 +73,18 @@ struct QuickPrompt: Equatable, Identifiable, Sendable {
         var opensCamera: Bool { if case .camera = self { true } else { false } }
         /// Fills the box with a saved meal and quotes it, so Coach can copy it exactly.
         case relog(mealID: UUID, text: String, excerpt: String)
+        /// Logs a usual meal at once, on the phone.
+        case log(UsualMeal)
     }
     var id: String
     var title: String
     var symbol: String?
     var kcal: Int? = nil
-    var photo: DiaryPhotoReference? = nil
+    /// The saved meal behind a re-log chip, for its picture.
+    var meal: MealReadModel? = nil
     var action: Action
     var sends: Bool { if case .send = action { true } else { false } }
+    var logs: Bool { if case .log = action { true } else { false } }
 }
 
 /// What Coach replied last, when it is recent enough to suggest a next step.
@@ -97,8 +101,10 @@ struct QuickPromptInput: Sendable {
     var yesterday: String
     var calendar: Calendar
     var todaysMeals: [MealReadModel]
-    /// Saved meals from yesterday back 14 days, newest first.
+    /// Saved meals before today, newest first.
     var recent: [RecentMeal]
+    /// The usual meal for this time of day, while nothing was eaten for it.
+    var usual: UsualMeal? = nil
     var kcalEaten: Double?
     var kcalTarget: Double?
     var proteinEaten: Double?
@@ -170,7 +176,9 @@ enum QuickPrompts {
         let slot = MealSlot.at(hour: input.hour)
         let logged = input.todaysMeals.contains { MealSlot.at(hour: input.calendar.component(.hour, from: $0.eatenAt)) == slot }
         var chips: [QuickPrompt] = []
-        if !logged, let relog = relog(input, slot: slot) { chips.append(relog) }
+        if let usual = input.usual {
+            chips.append(QuickPrompt(id: "relog", title: usual.title, symbol: nil, kcal: usual.kcal, meal: usual.meal, action: .log(usual)))
+        } else if !logged, let same = same(input, slot: slot) { chips.append(same) }
         if let question = question(input) { chips.append(question) }
         chips.append(logged
             ? QuickPrompt(id: "log.snack", title: String(localized: "Log a snack…"), symbol: "fork.knife", action: .fill(String(localized: "For a snack I had ")))
@@ -212,39 +220,20 @@ enum QuickPrompts {
             : QuickPrompt(id: "ask.balanced", title: String(localized: "Was it balanced?"), symbol: "leaf.fill", action: .send(String(localized: "Was it balanced?")))
     }
 
-    private static func relog(_ input: QuickPromptInput, slot: MealSlot) -> QuickPrompt? {
-        let candidates = input.recent.filter {
+    /// Yesterday's meal, for the person to check and send: one day is not yet a habit.
+    private static func same(_ input: QuickPromptInput, slot: MealSlot) -> QuickPrompt? {
+        let yesterday = input.recent.first {
             // A date-only meal sits at the day's start, so its hour says nothing about the slot.
-            $0.meal.isSaved && !$0.meal.items.isEmpty && $0.meal.timePrecision != .dateOnly && MealSlot.at(hour: input.calendar.component(.hour, from: $0.meal.eatenAt)) == slot
-        }
-        let title: String, source: MealReadModel
-        if let yesterday = candidates.first(where: { $0.localDate == input.yesterday }) {
-            title = slot.sameTitle; source = yesterday.meal
-        } else {
-            // Candidates are newest first, so on a tie the group seen first is the most recent; its first meal is its newest.
-            var groups: [String: [MealReadModel]] = [:], order: [String] = []
-            for meal in candidates.map(\.meal) {
-                let key = foodsKey(meal)
-                if groups[key] == nil { order.append(key) }
-                groups[key, default: []].append(meal)
-            }
-            var best: [MealReadModel] = []
-            for key in order where groups[key]!.count > best.count { best = groups[key]! }
-            guard best.count >= 2 else { return nil }
-            title = slot.usualTitle; source = best[0]
+            $0.localDate == input.yesterday && $0.meal.isSaved && !$0.meal.items.isEmpty && $0.meal.timePrecision != .dateOnly
+                && MealSlot.at(hour: input.calendar.component(.hour, from: $0.meal.eatenAt)) == slot
         }
         // The chip shows the meal's kcal, so every food must know its calories.
-        guard source.items.allSatisfy({ $0.nutrition.kcal != nil }), let kcal = source.totals.kcal else { return nil }
+        guard let source = yesterday?.meal, source.items.allSatisfy({ $0.nutrition.kcal != nil }), let kcal = source.totals.kcal else { return nil }
         let foods = source.items.map { item in
             "\(item.name.trimmingCharacters(in: .whitespacesAndNewlines)) \(item.quantity.formatted(.number.precision(.fractionLength(0...2)))) \(item.shownUnit)"
         }.joined(separator: ", ")
         let kcalValue = Int(kcal.rounded())
-        return QuickPrompt(id: "relog", title: title, symbol: nil, kcal: kcalValue, photo: source.photos.first,
-                           action: .relog(mealID: source.id, text: slot.fill(foods),
-                                          excerpt: String(localized: "\(title) · \(kcalValue) kcal")))
-    }
-
-    private static func foodsKey(_ meal: MealReadModel) -> String {
-        meal.items.map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.sorted().joined(separator: "|")
+        return QuickPrompt(id: "relog", title: slot.sameTitle, symbol: nil, kcal: kcalValue, meal: source,
+                           action: .relog(mealID: source.id, text: slot.fill(foods), excerpt: String(localized: "\(slot.sameTitle) · \(kcalValue) kcal")))
     }
 }
