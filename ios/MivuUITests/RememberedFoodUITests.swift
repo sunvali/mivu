@@ -34,7 +34,11 @@ import XCTest
 
         app.buttons["profileSettings"].tap()
         let row = app.buttons["rememberedFoods"]
-        for _ in 0..<4 where !row.isHittable { app.swipeUp() }
+        // The list is lazy and the open Duo shows less of it, so drag a little at a time.
+        for _ in 0..<12 where !row.exists || !row.isHittable {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -220)))
+        }
         row.tap()
         let food = app.buttons["rememberedFood"]
         XCTAssertTrue(food.waitForExistence(timeout: 5)); XCTAssertTrue(food.label.contains("90 kcal per slice"))

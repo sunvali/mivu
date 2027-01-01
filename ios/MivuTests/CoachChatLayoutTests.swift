@@ -41,6 +41,30 @@ private struct AccessibleCoachTimeline: View {
         return view.subviews.lazy.compactMap { table(in: $0) }.first
     }
 
+    /// A card that gets shorter than the part scrolled past used to be pushed off screen and pulled back forever, which froze Coach.
+    @Test func aRowShorterThanItsSavedPlaceStaysInView() async throws {
+        let source = AccessibleCoachPageSource()
+        defer { Task { await source.gate.releaseAll() } }
+        let model = CoachTimelineViewModel(source: { try await source.page($0, $1) })
+        await model.loadLatest()
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 500)
+        window.rootViewController = UIHostingController(rootView: AccessibleCoachTimeline(model: model, onAccessibilityPageRequestReady: { _ in }))
+        window.makeKeyAndVisible()
+        defer { window.rootViewController = nil; window.isHidden = true }
+        try await waitFor { self.table(in: window)?.hasApplied(model) == true }
+        let table = try #require(table(in: window))
+        table.layoutIfNeeded()
+        let id = try #require(table.measuredAnchor()).rowID
+        table.followsLatest = false
+        table.readingAnchor = CoachViewportAnchor(rowID: id, offset: -200, focusedExchangeID: nil)
+        table.restorePosition()
+        let frame = try #require(table.measuredFrames()[id])
+        #expect(frame.minY < 0 && frame.maxY > 0, "Its end stays in view, close to where the reader was")
+        table.readingAnchor = nil
+    }
+
     @Test func nativeAccessibilityPagingBridgePreservesReaderDeduplicatesAndRejectsExhaustedRequests() async throws {
         let source = AccessibleCoachPageSource()
         defer { Task { await source.gate.releaseAll() } }

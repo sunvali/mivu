@@ -6,6 +6,7 @@ struct RememberedFoodsView: View {
     @State private var editing: RememberedFood?
     @State private var adding = false
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var tileSize = 36.0
     private var foods: [RememberedFood] { model.rememberedFoods.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
 
     var body: some View {
@@ -15,8 +16,9 @@ struct RememberedFoodsView: View {
                     Button { editing = food } label: {
                         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
                         layout {
-                            Text(food.name).directionFromContent(food.name).foregroundStyle(Color.diaryText).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(food.valueText).monospacedDigit().foregroundStyle(Color.diarySecondary)
+                            FoodEmojiTile(emojis: [FoodEmoji.emoji(for: food.name)].compactMap(\.self), size: tileSize)
+                            Text(food.name).directionFromContent(food.name).foregroundStyle(Color.diaryText).frame(minWidth: 80, maxWidth: .infinity, alignment: .leading)
+                            Text(food.valueText).monospacedDigit().foregroundStyle(Color.diarySecondary).layoutPriority(1)
                         }
                         .multilineTextAlignment(.leading).frame(minHeight: 44).contentShape(.rect)
                     }

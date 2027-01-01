@@ -225,22 +225,24 @@ struct CoachReceiptView: View {
             let groups = presentation.itemGroups, values = presentation.itemValues
             ForEach(Array(presentation.itemRows.enumerated()), id: \.offset) { index, row in
                 let pills = portions.map { Portions.pills(groups: groups[index].groups, nutrition: groups[index].nutrition, sizes: $0.sizes) } ?? []
-                VStack(alignment: .leading, spacing: 2) {
-                    if dynamicTypeSize.isAccessibilitySize {
-                        VStack(alignment: .leading, spacing: 2) { Text(row.name).directionFromContent(row.name); Text(row.amount).foregroundStyle(Color.diarySecondary); Text("\(row.kcal) kcal").monospacedDigit() }
-                    } else {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            picture(row.name)
-                            Text(row.name).lineLimit(2).directionFromContent(row.name)
-                            Text(row.amount).foregroundStyle(Color.diarySecondary).lineLimit(1)
-                            Spacer(minLength: 8)
-                            Text(row.kcal).monospacedDigit().foregroundStyle(Color.diarySecondary)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if !dynamicTypeSize.isAccessibilitySize { picture(row.name) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        if dynamicTypeSize.isAccessibilitySize {
+                            VStack(alignment: .leading, spacing: 2) { Text(row.name).directionFromContent(row.name); Text(row.amount).foregroundStyle(Color.diarySecondary); Text("\(row.kcal) kcal").monospacedDigit() }
+                        } else {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(row.name).lineLimit(2).directionFromContent(row.name)
+                                Text(row.amount).foregroundStyle(Color.diarySecondary).lineLimit(1)
+                                Spacer(minLength: 8)
+                                Text(row.kcal).monospacedDigit().foregroundStyle(Color.diarySecondary)
+                            }
                         }
+                        if let plan = portions { PortionPills(groups: groups[index].groups, nutrition: groups[index].nutrition, sizes: plan.sizes) }
+                        if let value = values[index] { Text(value).font(.caption.weight(.medium)).foregroundStyle(Color.diaryAccent).accessibilityIdentifier("coachReceiptOwnValue") }
+                        ForEach(Array(row.checks.enumerated()), id: \.offset) { _, check in FoodCheckMark(check: check) }
+                        if row.removed { Text("Removed").font(.caption.weight(.medium)).foregroundStyle(Color.diarySecondary) }
                     }
-                    if let plan = portions { PortionPills(groups: groups[index].groups, nutrition: groups[index].nutrition, sizes: plan.sizes) }
-                    if let value = values[index] { Text(value).font(.caption.weight(.medium)).foregroundStyle(Color.diaryAccent).accessibilityIdentifier("coachReceiptOwnValue") }
-                    ForEach(Array(row.checks.enumerated()), id: \.offset) { _, check in FoodCheckMark(check: check) }
-                    if row.removed { Text("Removed").font(.caption.weight(.medium)).foregroundStyle(Color.diarySecondary) }
                 }
                 .padding(.vertical, 2)
                 .accessibilityElement(children: .ignore)
