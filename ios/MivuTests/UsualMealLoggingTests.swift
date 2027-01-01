@@ -70,6 +70,13 @@ import Testing
         #expect(model.todaysMeals.contains { $0.totals.kcal == 410 && $0.photos.isEmpty })
     }
 
+    @Test func hidingAnOfferLastsOneDayEvenBeforeTheDayStarts() async throws {
+        let (model, usual, _, root) = try await opened(); defer { try? FileManager.default.removeItem(at: root) }
+        let day = try #require(model.activeDay)
+        var snack = usual; snack.minute = 16 * 60 + 30
+        #expect(model.hiddenKey(usual).contains(day.localDate) && model.hiddenKey(usual) != model.hiddenKey(snack))
+    }
+
     @Test func coachIsToldWhichMealIsUsual() async throws {
         let (model, usual, _, root) = try await opened(); defer { try? FileManager.default.removeItem(at: root) }
         let note = try UsualMeals.instruction(model.usualMeals)

@@ -910,13 +910,17 @@ struct CoachView: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: wraps)
                 if let kcal = prompt.kcal { Text(kcal, format: .number).font(.caption).foregroundStyle(Color.diarySecondary).monospacedDigit() }
+                if prompt.logs {
+                    // Unlike "Same breakfast", this one saves right away.
+                    Image(systemName: "plus.circle.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.diaryAccent).accessibilityHidden(true)
+                }
                 if prompt.sends {
                     // Echoes the Send button: this chip asks right away.
                     Image(systemName: "arrow.up").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.diaryActionText)
                         .frame(width: 18, height: 18).background(Color.diaryAccent, in: .circle).accessibilityHidden(true)
                 }
             }
-            .padding(.leading, prompt.kcal != nil ? 3 : prompt.sends ? 12 : 10).padding(.trailing, prompt.sends ? 7 : 12)
+            .padding(.leading, prompt.kcal != nil ? 3 : prompt.sends ? 12 : 10).padding(.trailing, prompt.sends || prompt.logs ? 7 : 12)
             .padding(.vertical, wraps ? 6 : 0)
             .frame(minHeight: 34)
             .background {

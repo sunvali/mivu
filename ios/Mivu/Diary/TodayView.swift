@@ -729,15 +729,20 @@ struct TodayView: View {
     @State private var showSnapItShortcuts = false
     private let snapItTip = SnapItTip()
     /// The usual meal one tap just logged, while its toast offers Undo.
-    @State private var loggedUsual: (meal: UsualMeal, key: String)?
-    /// The day and time of the offer the person put away.
+    @State private var loggedUsual: (meal: UsualMeal, receipt: CoachReceipt, at: Date)?
+    /// The offer the person put away, with its day.
     @AppStorage("usualMealHidden", store: DiaryLaunch.defaults) private var hiddenUsual = ""
     @State private var clock = Date()
-    private func hiddenKey(_ usual: UsualMeal) -> String { "\(model.activeDay?.id.uuidString ?? "")\(usual.slot)" }
     private var offeredUsual: UsualMeal? {
         _ = clock // re-evaluates every minute
-        guard pipNoticesOn, let usual = model.usualMeal(), hiddenUsual != hiddenKey(usual) else { return nil }
+        guard pipNoticesOn, !showsUsualToast, let usual = model.usualMeal(), hiddenUsual != model.hiddenKey(usual) else { return nil }
         return usual
+    }
+    /// Gone once the meal is undone or edited elsewhere, when this Undo no longer fits.
+    private var showsUsualToast: Bool { model.todaysMeals.contains { $0.id == loggedUsual?.receipt.mealID && $0.revision == 1 } }
+    private func usualCard(_ usual: UsualMeal) -> some View {
+        UsualMealCard(usual: usual, model: model, log: { logUsual(usual) }) { withAnimation { hiddenUsual = model.hiddenKey(usual) } }
+            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
     }
     @State private var savedMealID: UUID?
     @State private var choosingZone = false
@@ -765,6 +770,10 @@ struct TodayView: View {
     @ViewBuilder private var leadingSections: some View {
         if model.sampleMode { Section { SampleBanner().listRowInsets(EdgeInsets()).listRowBackground(Color.clear) } }
         if let snapshot = model.readModel {
+            // At the largest text the bar has no room for it, so it scrolls with the day.
+            if typeSize.isAccessibilitySize, !isLiveDay, let usual = offeredUsual {
+                Section { usualCard(usual).diaryCardRow() }
+            }
             if let savedMealID, let meal = model.meal(savedMealID) {
                 Section {
                     let lateDay = lateMealDay(meal)
@@ -888,12 +897,10 @@ struct TodayView: View {
                 // One message above the buttons at a time.
                 if let id = loggedMealID {
                     quickLogToast(id).padding(.bottom, isShort ? 8 : 0)
-                } else if let loggedUsual {
-                    usualLoggedToast(loggedUsual.meal, key: loggedUsual.key).padding(.bottom, isShort ? 8 : 0)
+                } else if let loggedUsual, showsUsualToast {
+                    usualLoggedToast(loggedUsual.meal, loggedUsual.receipt, at: loggedUsual.at).padding(.bottom, isShort ? 8 : 0)
                 } else if let usual = offeredUsual {
-                    UsualMealCard(usual: usual, model: model, log: { logUsual(usual) }) { withAnimation { hiddenUsual = hiddenKey(usual) } }
-                        .padding(.bottom, isShort ? 8 : 0)
-                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    if !typeSize.isAccessibilitySize { usualCard(usual).padding(.bottom, isShort ? 8 : 0) }
                 } else {
                     // Inline, not a popover: a popover still closing left Today deaf to taps once the steps sheet was dismissed.
                     // No arrow: Snap It shares its row, so a centred arrow would point between two buttons.
@@ -919,7 +926,7 @@ struct TodayView: View {
             .animation(reduceMotion ? nil : .default, value: loggedMealID)
             .animation(reduceMotion ? nil : .snappy, value: offeredUsual?.meal.id)
             .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { clock = $0 }
-            .task(id: loggedUsual?.key) {
+            .task(id: loggedUsual?.receipt.operationKey) {
                 guard loggedUsual != nil else { return }
                 try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 10 : 5))
                 if !Task.isCancelled { withAnimation { loggedUsual = nil } }
@@ -940,18 +947,19 @@ struct TodayView: View {
                     button: String(localized: "Add Note"), buttonID: "quickLogAddNote") { onAddQuickLogNote?(id) }
             .accessibilityIdentifier("quickLogToast")
     }
-    private func usualLoggedToast(_ usual: UsualMeal, key: String) -> some View {
+    private func usualLoggedToast(_ usual: UsualMeal, _ receipt: CoachReceipt, at: Date) -> some View {
         loggedToast(detail: String(localized: "\(usual.title) · \(usual.kcal) kcal"), button: String(localized: "Undo"), buttonID: "usualMealUndo") {
-            guard let owner = model.readModel?.profile.id else { return }
+            // Undo lands where Log was, so the second half of a double tap must not take the meal back.
+            guard Date().timeIntervalSince(at) > 1, let owner = model.readModel?.profile.id else { return }
             withAnimation { loggedUsual = nil } // first, so a second tap has nothing to undo
-            Task { await model.change { try await model.store.undoCoachChange(operationKey: key, expectedProfileID: owner) } }
+            Task { await model.change { try await model.store.undoCoachChange(operationKey: receipt.operationKey, expectedProfileID: owner) } }
         }
         .accessibilityIdentifier("usualMealToast")
     }
     private func logUsual(_ usual: UsualMeal) {
         Task {
             guard let receipt = await model.logUsualMeal(usual) else { return }
-            withAnimation { loggedUsual = (usual, receipt.operationKey) }
+            withAnimation { loggedUsual = (usual, receipt, Date()) }
             AccessibilityNotification.Announcement(String(localized: "Meal logged")).post()
         }
     }
@@ -978,6 +986,7 @@ struct TodayView: View {
         .background(Color.diarySurface, in: .rect(cornerRadius: 28, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.diaryRule))
         .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2) // the bar must leave room for the day
         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
         .accessibilityElement(children: .contain)
     }

@@ -438,6 +438,8 @@ enum DiaryCaptureResult: Equatable, Sendable {
         let calendar = diaryCalendar(zone)
         return UsualMeals.offer(usualMeals, minute: UsualMeals.minute(of: now, calendar), todaysMeals: todaysMeals, calendar: calendar)
     }
+    /// One offer on one day. By date: a day row may not exist yet in the morning.
+    func hiddenKey(_ usual: UsualMeal) -> String { "\(readModel?.profile.id.uuidString ?? "")/\(today ?? "")/\(usual.minute)" }
     private func diaryCalendar(_ zone: String) -> Calendar {
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: zone) ?? .current; return calendar
     }
