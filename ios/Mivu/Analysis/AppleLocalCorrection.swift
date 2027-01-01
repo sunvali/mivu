@@ -34,13 +34,16 @@ extension AppleInference {
         if let name = rest.range(of: item.name), let end = rest[name.upperBound...].range(of: ": ") { rest = String(rest[end.upperBound...]) }
         let said = nameWords(rest).subtracting(nameWords(item.name))
         guard foods.allSatisfy({ nameWords($0.name).isDisjoint(with: said) }) else { return nil }
+        if rest.contains(leftover) || rest.contains(wholeShareLeft) { return eatenShare(of: item, leaving: rest).map { FoodCorrection(quantity: item.quantity * $0) } }
+        let unnamed = rest.replacing(item.name, with: "")
+        guard !unnamed.contains(lessWords), !offersAChoice(unnamed) else { return nil }
         func numbers(_ text: String) -> [Double] { CoachReplyCheck.numbers(in: text).map { NSDecimalNumber(decimal: $0).doubleValue } }
 
         // shortcut: calorie, per-serving and nutrient words cover the shipped languages; add a language's words when it ships.
         var kcal: Double?
         if rest.contains(/kcal|(?:^|[^\p{L}])cals?\b|calor|ккал|калор|קלור|קק["״]ל/.ignoresCase()) {
-            // "80 kcal per slice" or "per 100 g" is not the food's total.
-            guard !rest.contains(/\b(?:per|each|apiece|cada|por|за)\b|кажд|לכל|כל אח/.ignoresCase()) else { return nil }
+            // "80 kcal per slice", "per 100 g" or "add 50 kcal" is not the food's total.
+            guard !rest.contains(/\b(?:per|each|apiece|cada|por|за|add|another|otras?|ещё|еще)\b|кажд|добав|לכל|כל אח|עוד|תוסיף/.ignoresCase()) else { return nil }
             let stated = rest.matches(of: /\d[\d.,]*\s*(?:kcal|cals?\b|calor|ккал|калор|קלור|קק["״]ל)\p{L}*/.ignoresCase())
             // "calories: 160" states it too, but in "the calories are wrong, I only had 1 slice" the number is something else.
             let labelled = rest.matches(of: /(?:kcal|cals?|calor\p{L}*|ккал|калор\p{L}*|קלור\p{L}*|קק["״]ל)(?:\s*[:=]|\s+(?:to|is|are|was|were|should|be|about|around|a|es|son|eran|unas|около|было|это|הן|היו)\b|\s+ל-?)*\s*\d[\d.,]*(?![\d.,]*\d|\s*\p{L})/.ignoresCase())
@@ -67,18 +70,25 @@ extension AppleInference {
 
     private static func amount(of item: FoodItem, in message: String, totalOnly: Bool, numbers: [Double],
                                read: (FoodItem, String) async throws -> LocalFix) async throws -> FoodCorrection? {
-        let fix = try await read(item, message)
+        var fix = try await read(item, message)
         let named = names(fix.unit, in: message), same = unitKey(fix.unit) == unitKey(item.unit) || countsItself(item, as: fix.unit)
         let nameWords = NutritionTable.words(item.name)
         if fix.change == .remove {
+            // "Remove one slice" of three, or another food in its place, does not remove this one.
+            guard !replaces(Self.nameWords(item.name), in: message), removedAmounts(of: item, in: message, numbers: numbers).allSatisfy({ $0 == item.quantity }) else { return nil }
             // "It was rye bread" reads as remove, with the other food as its unit.
             return named && !same && nameWords.isDisjoint(with: NutritionTable.words(fix.unit)) ? nil : FoodCorrection(removes: true)
         }
-        guard ![.differentFood, .unclear].contains(fix.change), fix.number.isFinite, fix.number > 0 else { return nil }
+        guard ![.differentFood, .unclear].contains(fix.change), fix.number.isFinite, fix.number > 0, !message.contains(removalWords), !message.contains(uneatenWords) else { return nil }
+        // Measured: "I ate another egg" reads as one egg in total.
+        if fix.change == .total, message.contains(anotherWords) {
+            guard !message.contains(/\b(?:no|not|не)\b|n['’]t\b|\bלא\b/.ignoresCase()) else { return nil }
+            fix.change = .more
+        }
         // A number written in digits must be one the message states.
         let fractions = message.matches(of: /(\d+)\s*\/\s*(\d+)/).compactMap { match in Double(match.1).flatMap { top in Double(match.2).map { top / $0 } } }
         let stated = numbers + fractions
-        guard stated.isEmpty ? saysNumber(fix.number, in: message) || fix.change == .more : stated.contains(where: { abs($0 - fix.number) < 0.01 }) else { return nil }
+        guard stated.isEmpty ? saysNumber(fix.number, in: message) || fix.change == .more && fix.number == 1 : stated.contains(where: { abs($0 - fix.number) < 0.01 }) else { return nil }
 
         let converts = !same && diaryUnitConversion(from: item.unit, to: fix.unit) != nil
         guard same || converts || !named else { return nil } // "One cup" of a food saved in slices has no known size.
@@ -94,11 +104,81 @@ extension AppleInference {
         return FoodCorrection(quantity: fix.number, unit: unit)
     }
 
+    // MARK: Wording the model misreads, in the shipped languages; add a language's words when it ships.
+
+    private static var leftover: Regex<Substring> { /\b(?:left|leftovers?|uneaten|dej[eéoó]|sobr(?:a|an|ó|o|aron)|qued(?:a|an|ó|o|aron)|оставил\p{L}*|остал\p{L}*|недоел\p{L}*|השארתי|השארנו|נשאר\p{L}*|נותר\p{L}*)\b/.ignoresCase() }
+    /// "I left a quarter", "no comí la mitad": a share of the whole food, and what that share is of.
+    private static var wholeShareLeft: Regex<(Substring, share: Substring, rest: Substring)> { /^\s*(?:(?:i|i['’]ve|i have|me|я|אני)\s+)?(?:left|didn['’]?t (?:eat|finish)|did not (?:eat|finish)|dej[eé]|sobró|quedó|no (?:me )?(?:comí|terminé)|оставила?|осталась|осталось|не (?:съел|доел)а?|недоела?|השארתי|נשאר|נשארה|לא (?:אכלתי|סיימתי|גמרתי))\s+(?:(?:a|one|un|una|la|el)\s+)?(?<share>three[ -]quarters|3\/4|¾|tres cuartos|tres cuartas partes|три четверти|שלושה רבעים|שלושת רבעי|quarter|1\/4|¼|cuarto|cuarta parte|четверть|רבע|half|1\/2|½|mitad|половину|половина|חצי|מחצית)(?![\p{L}\d\/])(?<rest>.*)$/.ignoresCase() }
+    private static var fractionWords: Regex<Substring> { /\b(?:half|quarters?|thirds?|medi[ao]|mitad|cuart[ao]s?|terci[ao]s?|половин\p{L}*|полтор\p{L}*|четверт\p{L}*|трет\p{L}*)\b|חצי|מחצית|רבע|שליש/.ignoresCase() }
+    private static var lessWords: Regex<Substring> { /\b(?:less|fewer|minus|menos|меньше|поменьше|минус|פחות|מינוס)\b/.ignoresCase() }
+    private static var removalWords: Regex<Substring> { /\b(?:remove|delete|take (?:\S+ )?(?:off|away)|quit[ae]|elimina|borra|убери|убрать|удали|удалить|תוריד\p{L}*|הורד|תסיר\p{L}*|הסר|תמחק\p{L}*|מחק)\b/.ignoresCase() }
+    /// "I skipped one slice" is not one slice in total.
+    private static var uneatenWords: Regex<Substring> { /\b(?:(?:didn['’]?t|did not|never) (?:eat|ate|finish|have|had)|skip(?:ped)?|gave|threw|wasted|no (?:me )?(?:com[ií]|terminé)|me salté|tiré|regalé|не (?:съел|доел|ел)а?|пропустила?|выбросила?|отдала?|לא (?:אכלתי|סיימתי|גמרתי)|דילגתי|ויתרתי|זרקתי|נתתי)\b/.ignoresCase() }
+    /// "I just had", "только что" and "רק עכשיו" mean a moment ago, not an amount.
+    private static var onlyWords: Regex<Substring> { /\b(?:only|just(?=\s+(?:(?:an?|one|two|three|half)\b|\d))|s[oó]lo|solamente|только(?!\s+что)|лишь|רק(?!\s+(?:עכשיו|הרגע)))\b/.ignoresCase() }
+    private static var anotherWords: Regex<Substring> { /\b(?:another|otr[oa]s?|ещё|еще|עוד)\b(?!\s+(?:vez|раз|פעם))/.ignoresCase() }
+
+    /// Whether `message` is only about a share of the whole food that was left.
+    static func saysWhatWasLeft(_ message: String) -> Bool { message.contains(wholeShareLeft) }
+
+    /// Whether `message` is only about how much of the `saved` words was eaten ("only one slice"), with no other food among those `read` in it.
+    static func saysOnlySome(of saved: Set<String>, in message: String, read: [String]) -> Bool {
+        message.contains(onlyWords) && !saved.isDisjoint(with: NutritionTable.words(message)) && read.allSatisfy { NutritionTable.words($0).isSubset(of: saved) }
+    }
+
+    /// The share eaten when `message` leaves a share of all of it. "A quarter of a slice" is another amount.
+    private static func eatenShare(of item: FoodItem, leaving message: String) -> Double? {
+        guard let match = message.firstMatch(of: wholeShareLeft) else { return nil }
+        let rest = String(match.rest)
+        guard nameWords(rest).isSubset(of: nameWords(item.name)), !rest.contains(where: \.isNumber), !names(item.unit, in: rest),
+              item.quantity == 1 || rest.isEmpty || !countsItself(item, as: rest) else { return nil }
+        let share = match.share
+        return share.contains(/3|¾|three|tres|три|שלוש/.ignoresCase()) ? 0.25 : share.contains(/4|¼|quarter|cuart|четверт|רבע/.ignoresCase()) ? 0.75 : 0.5
+    }
+
+    private static func spelledNumber(_ word: some StringProtocol) -> Double? {
+        let formatter = NumberFormatter(); formatter.numberStyle = .spellOut
+        return ["en", "es", "he", "ru"].lazy.compactMap { formatter.locale = Locale(identifier: $0); return formatter.number(from: word.lowercased())?.doubleValue }.first
+    }
+
+    /// "2 or 3 slices", "2-3", "two to three": no one amount.
+    private static func offersAChoice(_ message: String) -> Bool {
+        if message.contains(/\b(?:or(?!\s+so\b)|o|или|או|between|entre|между|בין)\b/.ignoresCase()) { return true }
+        // "Change it from 2 to 3" says which one.
+        if message.contains(changeWords) { return false }
+        return message.matches(of: /([\p{L}\d.,]+)(?:\s*[-–—]\s*|\s+(?:to|a|до|עד)\s+)([\p{L}\d.,]+)/.ignoresCase()).contains { match in
+            [match.1, match.2].allSatisfy { Double($0) != nil || spelledNumber($0) != nil } && spelledNumber(match.0) == nil // "twenty-five"
+        }
+    }
+
+    /// The amounts a removal names: its numbers, and one for "a slice" or a bare "slice". "This one" is no amount.
+    private static func removedAmounts(of item: FoodItem, in message: String, numbers: [Double]) -> [Double] {
+        let words = message.replacing(/\b(?:this|that|the) one\b/.ignoresCase(), with: "").split { !$0.isLetter }.map(String.init)
+        let amounts = numbers + words.compactMap { spelledNumber($0) }
+        let unitIsTheFood = NutritionTable.words(item.name).contains(unitKey(item.unit)), article = zip(words, words.dropFirst()).contains { first, next in
+            ["a", "an"].contains(first.lowercased()) && (unitKey(next) == unitKey(item.unit) || !NutritionTable.words(next).isDisjoint(with: NutritionTable.words(item.name)))
+        }
+        return amounts.isEmpty && (article || !unitIsTheFood && names(item.unit, in: message)) ? [1] : amounts
+    }
+
+    private static var changeWords: Regex<Substring> { /\b(?:chang\p{L}*|replace\p{L}*|swap\p{L}*|cambi\p{L}*|reemplaz\p{L}*|измени\p{L}*|замени\p{L}*|поменя\p{L}*|שנה|תשנה|תשני|לשנות|תחליף|תחליפי|להחליף)\b/.ignoresCase() }
+
+    /// Whether `message` puts another food in the place of one with these name words: "it was rye bread", "rye bread, not toast".
+    static func replaces(_ names: Set<String>, in message: String) -> Bool {
+        if message.contains(changeWords) { return true }
+        let opening = /^\s*(?:(?:no|not|sorry|oops|actually|perdón|en realidad|нет|ой|на самом деле|לא|סליחה|בעצם)[\s,.]+)*(?:it was|it's|that was|they were|those were|i meant|era|eran|fue|quise decir|quería decir|это был[аио]?|я имела? в виду|זה היה|זו הייתה|זאת הייתה|אלה היו|התכוונתי)\b/.ignoresCase()
+        // "That was a mistake, delete it" puts nothing in its place.
+        if message.contains(opening) || message.contains(/^\s*(?:no|нет|לא)\s*,/.ignoresCase()) { return !message.contains(removalWords) && !message.contains(/mistake|error|ошибк|טעות/.ignoresCase()) }
+        return message.matches(of: /\b(?:not|no|instead of|en vez de|en lugar de|не|вместо|לא|ולא|במקום)\s+(?:(?:the|a|el|la|un|una)\s+)?(\p{L}+)/.ignoresCase()).contains { match in
+            names.contains { $0.commonPrefix(with: match.1.lowercased()).count >= max(3, $0.count - 2) }
+        }
+    }
+
     /// Whether a whole number is written as a word ("one", "una", "три", "שלוש"), so "add cheese" is not one slice.
-    /// Two letters are enough: number words change their endings in these languages. Fractions are not checked.
+    /// Two letters are enough: number words change their endings in these languages.
     /// shortcut: the shipped languages only; add a language's code when it ships.
     private static func saysNumber(_ number: Double, in message: String) -> Bool {
-        guard number.rounded() == number else { return true }
+        guard number.rounded() == number else { return message.contains(fractionWords) }
         let tokens = message.lowercased().split { !$0.isLetter }
         if number == 1, tokens.contains(where: { ["a", "an"].contains($0) }) { return true }
         let formatter = NumberFormatter(); formatter.numberStyle = .spellOut

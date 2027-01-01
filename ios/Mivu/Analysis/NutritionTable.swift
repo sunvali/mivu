@@ -31,28 +31,61 @@ struct NutritionTable: Sendable {
                  per100Grams: NutritionValues(kcal: sqlite3_column_double(statement, 2), carbs: sqlite3_column_double(statement, 3),
                                               protein: sqlite3_column_double(statement, 4), fat: sqlite3_column_double(statement, 5)))
         }
-        let lead = Self.words(phrase.split(separator: " ").first.map(String.init) ?? "")
-        func score(_ food: Food) -> (Int, Int, Int) {
-            let words = Self.words(food.description)
-            let firstWord = Self.words(food.description.split(separator: ",").first.map(String.init) ?? "")
-            return (words.intersection(terms).count, firstWord.isDisjoint(with: Set(terms).union(lead)) ? 0 : 1, -food.description.count)
+        // "toast" has to find "Bread, white, toasted".
+        func stems(_ text: some StringProtocol) -> Set<String> { Set(Self.words(String(text)).map { $0.count > 4 && $0.hasSuffix("ed") ? String($0.dropLast(2)) : $0 }).subtracting(["with", "and"]) }
+        let wanted = stems(phrase), lead = stems(phrase.split(separator: " ").first ?? "")
+        func score(_ food: Food) -> (Int, Int, Int, Int) {
+            let parts = food.description.split(separator: ",").map(stems), head = parts.first ?? []
+            // A plain food is a heading or a quality of its own ("Rice, white", "Bread, rye, toasted"); inside a longer
+            // name the word means another food ("Rice milk", "Melba toast").
+            let plain = !head.isEmpty && head.isSubset(of: wanted) ? 2 : wanted.count == 1 && parts.contains(wanted) ? 1 : 0
+            return (stems(food.description).intersection(wanted).count, plain, head.isDisjoint(with: wanted.union(lead)) ? 0 : 1, -food.description.count)
         }
-        return Array(foods.enumerated().sorted { score($0.element) != score($1.element) ? score($0.element) > score($1.element) : $0.offset < $1.offset }
-            .map(\.element).prefix(limit))
+        let ranked = foods.enumerated().sorted { score($0.element) != score($1.element) ? score($0.element) > score($1.element) : $0.offset < $1.offset }.map(\.element)
+        // "Milk, NFS" is milk: offered skim and whole beside it, the model picked either.
+        if let exact = ranked.first(where: { stems($0.description.replacing("NFS", with: "")) == wanted }) { return [exact] }
+        return Array(ranked.prefix(limit))
     }
 
-    /// Grams for one of `unit`: a portion naming the unit or a synonym, general "NFS" first. No default serving:
-    /// FNDDS "Quantity not specified" is often several units (a 60 g "cookie") and measured worse than the model.
+    /// Grams for one of `unit`: a portion of one that names the unit or a synonym. General "NFS" comes first, then the bare
+    /// unit, then a medium one, then the closest to the usual amount, so a slice of bread is not the 10 g "snack-size".
+    /// No default serving: FNDDS "Quantity not specified" is often several units (a 60 g "cookie") and measured worse than the model.
     func portionGrams(code: Int, unit: String) throws -> Double? {
-        let portions = try rows("select description, grams from portions where code = ?", code) { statement in
-            (description: String(cString: sqlite3_column_text(statement, 0)), grams: sqlite3_column_double(statement, 1))
-        }
+        let all = try portions(code: code)
+        let portions = all.filter { $0.description.hasPrefix("1 ") }, usual = all.first { $0.description == "Quantity not specified" }?.grams
         let synonyms: [String: [String]] = ["slice": ["slice", "piece"], "glass": ["glass", "cup"],
                                             "bowl": ["bowl", "cup"], "mug": ["mug", "cup"], "bar": ["bar", "piece"]]
-        let unitWords = Self.words(unit)
-        let wanted = Set(unitWords.flatMap { synonyms[$0] ?? [$0] })
-        let matches = portions.filter { !Self.words($0.description).isDisjoint(with: wanted) }
-        return (matches.first { $0.description.contains("NFS") } ?? matches.min { $0.description.count < $1.description.count })?.grams
+        let unitWords = Self.words(unit), wanted = unitWords.map { Set(synonyms[$0] ?? [$0]) }
+        func score(_ description: String, _ grams: Double) -> (Int, Int, Int, Int, Double) {
+            // "1 cup, pieces" is a cup, not a piece.
+            let words = Self.words(description), head = Self.words(String(description.prefix { $0 != "," && $0 != "(" }))
+            return (wanted.count { !$0.isDisjoint(with: head) }, description.contains("NFS") ? 1 : 0,
+                    words.isSubset(of: wanted.reduce([]) { $0.union($1) }) && !description.contains("(") ? 1 : 0,
+                    words.isDisjoint(with: ["medium", "regular", "standard"]) ? 0 : 1, usual.map { -abs(grams - $0) } ?? -Double(description.count))
+        }
+        // "1 piece/slice" is a slice: a whole carrot is not 5 g.
+        let matches = portions.filter { score($0.description, $0.grams).0 > 0 && !(unitWords == ["piece"] && $0.description.contains("piece/slice")) }
+        return matches.max { score($0.description, $0.grams) < score($1.description, $1.grams) }?.grams
+    }
+
+    /// Grams of one whole `food`, for food people count: "two bananas" are two pieces, and the table has "1 banana", "1 fruit" or "1 medium".
+    /// Only for an entry headed by the food that was named (a tostada is not a taco salad), and only near the usual amount
+    /// (a piece of pie is not the whole 1,200 g one).
+    func wholeGrams(_ food: Food, named name: String) throws -> Double? {
+        let heading = Self.words(String(food.description.prefix { $0 != "," })), sizes: Set = ["medium", "regular"]
+        guard !heading.isEmpty, heading.isSubset(of: Self.words(name)) else { return nil }
+        let portions = try portions(code: food.code)
+        guard let usual = portions.first(where: { $0.description == "Quantity not specified" })?.grams else { return nil }
+        func rank(_ description: String, _ grams: Double) -> (Int, Double) { (Self.words(description).isDisjoint(with: sizes) ? 0 : 1, -abs(grams - usual)) }
+        return portions.filter { portion in
+            let words = Self.words(String(portion.description.prefix { $0 != "," && $0 != "(" }))
+            return portion.description.hasPrefix("1 ") && portion.grams <= usual * 1.5 && !words.isEmpty
+                && (words.isSubset(of: sizes) || !words.isDisjoint(with: heading.union(["fruit"])))
+        }.max { rank($0.description, $0.grams) < rank($1.description, $1.grams) }?.grams
+    }
+
+    private func portions(code: Int) throws -> [(description: String, grams: Double)] {
+        try rows("select description, grams from portions where code = ?", code) { (String(cString: sqlite3_column_text($0, 0)), sqlite3_column_double($0, 1)) }
     }
 
     private func rows<T>(_ sql: String, _ value: Any, _ read: (OpaquePointer) -> T) throws -> [T] {
