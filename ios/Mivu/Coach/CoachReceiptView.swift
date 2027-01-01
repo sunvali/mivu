@@ -218,9 +218,10 @@ struct CoachReceiptView: View {
                 let pills = portions.map { Portions.pills(groups: groups[index].groups, nutrition: groups[index].nutrition, sizes: $0.sizes) } ?? []
                 VStack(alignment: .leading, spacing: 2) {
                     if dynamicTypeSize.isAccessibilitySize {
-                        VStack(alignment: .leading, spacing: 2) { Text(row.name).directionFromContent(row.name); Text(row.amount).foregroundStyle(Color.diarySecondary); Text("\(row.kcal) kcal").monospacedDigit() }
+                        VStack(alignment: .leading, spacing: 2) { picture(row.name); Text(row.name).directionFromContent(row.name); Text(row.amount).foregroundStyle(Color.diarySecondary); Text("\(row.kcal) kcal").monospacedDigit() }
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            picture(row.name)
                             Text(row.name).lineLimit(2).directionFromContent(row.name)
                             Text(row.amount).foregroundStyle(Color.diarySecondary).lineLimit(1)
                             Spacer(minLength: 8)
@@ -270,6 +271,8 @@ struct CoachReceiptView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("coachReceipt-" + receipt.operationKey)
     }
+    /// The food's emoji at text size, without a tile, so the card stays a short list.
+    private func picture(_ name: String) -> some View { Text(verbatim: FoodEmoji.emoji(for: name) ?? FoodEmoji.neutral).accessibilityHidden(true) }
     private var receiptStatus: some View {
         Text(undoState == .undone ? String(localized: "Undone") : presentation.committedStatus).font(.subheadline.weight(.semibold))
     }

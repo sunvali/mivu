@@ -292,9 +292,31 @@ struct MealThumbnail: View {
         if let reference = meal.photos.first, let model {
             DiaryPhotoPreview(model: model, reference: reference, height: size).frame(width: size)
         } else {
-            RoundedRectangle(cornerRadius: 14).fill(Color.diarySummarySurface).frame(width: size, height: size)
-                .overlay { Image(systemName: "fork.knife").font(size < 36 ? .footnote : .title3).foregroundStyle(Color.diaryAccent) }
+            FoodEmojiTile(emojis: FoodEmoji.emojis(for: meal), size: size)
         }
+    }
+}
+
+/// The picture of a food or meal without a photo: one emoji, two for a meal of two foods, a plate when nothing fits.
+/// Decoration beside a name, so it stays silent for VoiceOver and out of the row's text.
+struct FoodEmojiTile: View {
+    var emojis: [String]
+    let size: CGFloat
+    var body: some View {
+        RoundedRectangle(cornerRadius: size / 4).fill(Color.diarySummarySurface).frame(width: size, height: size)
+            .overlay {
+                if emojis.count > 1 {
+                    picture(emojis[0], 0.43).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    picture(emojis[1], 0.43).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                } else {
+                    picture(emojis.first ?? FoodEmoji.neutral, 0.58)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+    /// Sized by the tile, which already follows the text size.
+    private func picture(_ emoji: String, _ share: CGFloat) -> some View {
+        Text(verbatim: emoji).font(.system(size: size * share)).fixedSize().padding(size * 0.05)
     }
 }
 

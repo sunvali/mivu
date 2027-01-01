@@ -61,7 +61,10 @@ the real screenshots before the PR.
 7. **The re-log chip is a "rich" chip.** It has a 30 pt round thumbnail and the meal's kcal, and
    its label names the meal, e.g. "Usual dinner · 540". The thumbnail is the meal's photo, cropped
    round, when one exists, and otherwise the `fork.knife` SF Symbol in the accent colour on a tint
-   disc. **Emoji are never used.** The chip has a 9% accent tint fill and no border. Its kcal is
+   disc. **Emoji are only ever pictures of foods** (owner, 2027-01-01, replacing "Emoji are never
+   used"): a food or meal without a photo may show its `FoodEmoji` in place of the `fork.knife`
+   symbol. Buttons, menus and all other icons, such as the symbols on fill chips, stay SF Symbols.
+   The chip has a 9% accent tint fill and no border. Its kcal is
    13 pt, secondary colour, regular weight, with tabular digits.
 8. **Pip's bubble stays but is kept short.** It is a mood line of three words or fewer that never
    repeats the reply or the chips ("Morning!", "Lunch is in!", "Dinner time?").
@@ -198,8 +201,8 @@ Send chips send exactly their label as the message.
   - Any change to the "See {date}" follow-up or to the #145 answer chips.
   - Server-side work.
 - **Anti-goals:** chips that change the diary without the user pressing Send; a cluttered bottom
-  of the screen; stale chips; chips cut off mid-label on the device widths above; emoji or
-  gradients that clash with precision glass.
+  of the screen; stale chips; chips cut off mid-label on the device widths above; emoji for
+  anything but a food, or gradients that clash with precision glass.
 
 ## Builder's calls (made during brainstorming; the owner may override)
 
