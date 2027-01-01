@@ -126,6 +126,11 @@ struct AppleCorrectionTests {
             #expect(try await change(item, message, .total, number, unit) == nil, "\(message)")
             #expect(try await change(item, message, .remove, number, unit) == nil, "\(message), read as remove")
         }
+        // Not eaten is not the total either.
+        for (item, message, unit) in [(toast, "I didn't eat one slice", "slice"), (toast, "I skipped one slice", "slice"), (toast, "I gave one slice away", "slice"),
+                                      (tostada, "no comí una rebanada", "rebanada"), (hebrew, "לא אכלתי פרוסה אחת", "פרוסה"), (russian, "не съел один ломтик", "ломтик")] {
+            #expect(try await change(item, message, .total, 1, unit) == nil, "\(message)")
+        }
         #expect(try await change(toast, "50 kcal less", .total, 50, "") == nil)
         #expect(try await change(toast, "add 50 kcal", .total, 50, "") == nil)
         #expect(try await change(toast, "150-200 kcal", .total, 200, "") == nil)
@@ -272,6 +277,36 @@ struct AppleCorrectionTests {
         #expect(try await left("I left a quarter of the rice", "rice").receipts.isEmpty)
         #expect(try await left("I left a quarter", "quarter").receipts.count == 1) // Measured.
         #expect(try await meals(store).flatMap(\.items).map(\.quantity) == [1.5])
+    }
+
+    // Measured: "only one slice" logged a pizza slice, and "only one banana" a second banana.
+    @Test func onlySoMuchOfASavedFoodIsNeverANewMeal() async throws {
+        guard #available(iOS 27.0, *) else { Issue.record("Apple inference requires iOS 27"); return }
+        let (store, profile, root) = try await setUp([Self.food("Toast", 2, "slice", 160), Self.food("Banana", 2, "piece", 180)]); defer { try? FileManager.default.removeItem(at: root) }
+        func log(_ text: String, _ name: String, _ unit: String, fix: Fix? = nil) async throws -> CoachTurnResult {
+            try await send(text, reply: nil, turn: .init(intent: .log, foods: [.init(name: name, searchName: name, quantity: 1, unit: unit, kcal: 200, carbs: 0, protein: 0, fat: 0, kcalPer100g: 0, carbsPer100g: 0, proteinPer100g: 0, fatPer100g: 0)], editFood: nil, editQuantity: nil), fix: fix, store, profile)
+        }
+        for message in ["only one slice", "I only had one slice", "I had one slice"] {
+            #expect(try await log(message, "pizza slice", "slice").receipts.isEmpty, "\(message)")
+        }
+        #expect(try await log("only one banana", "banana", "piece").receipts.isEmpty, "A correction or a second banana: unclear")
+        #expect(try await meals(store).map { $0.items.map(\.quantity) } == [[2, 2]])
+        #expect(try await log("just a coffee", "coffee", "cup").receipts.count == 1, "Another food is a new meal")
+        #expect(try await meals(store).count == 2)
+        // "Just" and "только что" also mean a moment ago.
+        for (message, name) in [("I just had a coffee", "coffee"), ("I just ate a banana", "banana"), ("I just ate a banana", "banana"), ("I just had a coffee", "coffee"), ("только что выпил coffee", "coffee"), ("רק עכשיו שתיתי coffee", "coffee")] {
+            #expect(try await log(message, name, "cup").receipts.count == 1, "\(message)")
+        }
+        #expect(try await meals(store).flatMap(\.items).map(\.quantity).sorted() == [1, 1, 1, 1, 1, 1, 1, 2, 2])
+    }
+
+    @Test func onlyOneSliceCorrectsTheOnlyFood() async throws {
+        guard #available(iOS 27.0, *) else { Issue.record("Apple inference requires iOS 27"); return }
+        let (store, profile, root) = try await setUp([Self.food("Toast", 2, "slice", 160)]); defer { try? FileManager.default.removeItem(at: root) }
+        let result = try await send("only one slice", reply: nil, turn: .init(intent: .log, foods: [.init(name: "pizza slice", searchName: "pizza", quantity: 1, unit: "slice", kcal: 200, carbs: 0, protein: 0, fat: 0, kcalPer100g: 0, carbsPer100g: 0, proteinPer100g: 0, fatPer100g: 0)], editFood: nil, editQuantity: nil),
+                                    fix: Fix(change: .total, number: 1, unit: "slice"), store, profile)
+        #expect(result.receipts.count == 1)
+        #expect(try await meals(store).flatMap(\.items).map(\.quantity) == [1])
     }
 
     @Test func removingTheOnlyFoodAsksThenRemovesTheMeal() async throws {

@@ -93,15 +93,18 @@ extension AppleInference {
         let turn = try await generate(LocalPrompt(text: message, images: images))
         let words = NutritionTable.words
         let messageWords = words(message)
-        // Without a photo, a food counts only when the message names it.
-        let foods = turn.foods.filter { !images.isEmpty || !words($0.name).isDisjoint(with: messageWords) }
+        // Without a photo, a food counts only when the message names it; the "slice" in "only one slice" names no pizza slice.
+        let servings: Set = ["slice", "piece", "cup", "glass", "bowl", "can", "bottle", "serving", "portion"]
+        let foods = turn.foods.filter { !images.isEmpty || !words($0.name).subtracting(servings).isDisjoint(with: messageWords) }
 
         // "It" is the meal the conversation last changed; date-only meal times tie, so eatenAt is only the fallback.
         let complete = context.meals.filter { $0.omittedItemCount == 0 }
         let latest = replied ?? context.focus?.lastChanged.flatMap { changed in complete.first { $0.id == changed.mealID } }
             ?? complete.max { $0.eatenAt < $1.eatenAt }
-        let left = images.isEmpty && saysWhatWasLeft(message)
-        if turn.intent == .edit || left, let latest {
+        let savedNames = (latest?.items ?? []).reduce(into: Set<String>()) { $0.formUnion(nameWords($1.name)) }
+        let savedUnits = (latest?.items ?? []).reduce(into: Set<String>()) { $0.formUnion(words($1.unit)) }.subtracting(savedNames)
+        let isAmount = images.isEmpty && (saysWhatWasLeft(message) || saysOnlySome(of: savedUnits, in: message, read: foods.map(\.name)))
+        if turn.intent == .edit || isAmount, let latest {
             if case .day = context.replyTo?.target { return try declined() } // A day does not say which meal.
             // A named food must match a saved one; "make it three" names none and is safe only for a single-item meal.
             // Only words the message says count: on-device the model invents names ("chocolate" for "make it three").
@@ -111,17 +114,18 @@ extension AppleInference {
             guard matched.count < 2 else { return try declined() } // "The chicken", with chicken soup and chicken salad.
             let elsewhere = matched.isEmpty && context.meals.contains { $0.items.contains { matches($0) > 0 } }
             // In "I left a quarter" the model can name the quarter as the food; the correction checks what the share is of.
-            let target = matched.first ?? ((left || named.isEmpty) && !elsewhere && latest.items.count == 1 ? latest.items.first : nil)
+            let target = matched.first ?? ((isAmount || named.isEmpty) && !elsewhere && latest.items.count == 1 ? latest.items.first : nil)
             if let target {
                 guard images.isEmpty, let correction = try await correction(of: target, among: latest.items, message: message, read: read) else { return try declined() }
                 return try result(text: "", calls: [try call(correction, item: target, meal: latest)])
             }
             // Left over is a bare food mention such as "coke zero", or a change to a food that is not there or in an earlier meal.
             let mention = foods.reduce(into: Set<String>()) { $0.formUnion(words($1.name + " " + $1.unit)) }
-            guard !left, !foods.isEmpty, messageWords.isSubset(of: mention) || (turn.editFood == nil && turn.editQuantity == nil && !elsewhere) else { return try declined() }
+            guard !isAmount, !foods.isEmpty, messageWords.isSubset(of: mention) || (turn.editFood == nil && turn.editQuantity == nil && !elsewhere) else { return try declined() }
         }
         // The model often reads "it was rye bread" as a new meal. It cannot replace a food, and must not add one.
-        if turn.intent != .other, images.isEmpty, let latest, replaces(latest.items.reduce(into: []) { $0.formUnion(nameWords($1.name)) }, in: message) { return try declined() }
+        // "Only one banana" can be less of the saved one or a second one.
+        if turn.intent != .other, images.isEmpty, replaces(savedNames, in: message) || saysOnlySome(of: savedNames.union(savedUnits), in: message, read: foods.map(\.name)) { return try declined() }
         if turn.intent != .other, !foods.isEmpty {
             // Same "today" CoachEngine tells the cloud model: the open day on a travel day.
             let date = today

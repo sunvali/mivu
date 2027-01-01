@@ -79,7 +79,7 @@ extension AppleInference {
             // "It was rye bread" reads as remove, with the other food as its unit.
             return named && !same && nameWords.isDisjoint(with: NutritionTable.words(fix.unit)) ? nil : FoodCorrection(removes: true)
         }
-        guard ![.differentFood, .unclear].contains(fix.change), fix.number.isFinite, fix.number > 0, !message.contains(removalWords) else { return nil }
+        guard ![.differentFood, .unclear].contains(fix.change), fix.number.isFinite, fix.number > 0, !message.contains(removalWords), !message.contains(uneatenWords) else { return nil }
         // Measured: "I ate another egg" reads as one egg in total.
         if fix.change == .total, message.contains(anotherWords) {
             guard !message.contains(/\b(?:no|not|не)\b|n['’]t\b|\bלא\b/.ignoresCase()) else { return nil }
@@ -112,10 +112,19 @@ extension AppleInference {
     private static var fractionWords: Regex<Substring> { /\b(?:half|quarters?|thirds?|medi[ao]|mitad|cuart[ao]s?|terci[ao]s?|половин\p{L}*|полтор\p{L}*|четверт\p{L}*|трет\p{L}*)\b|חצי|מחצית|רבע|שליש/.ignoresCase() }
     private static var lessWords: Regex<Substring> { /\b(?:less|fewer|minus|menos|меньше|поменьше|минус|פחות|מינוס)\b/.ignoresCase() }
     private static var removalWords: Regex<Substring> { /\b(?:remove|delete|take (?:\S+ )?(?:off|away)|quit[ae]|elimina|borra|убери|убрать|удали|удалить|תוריד\p{L}*|הורד|תסיר\p{L}*|הסר|תמחק\p{L}*|מחק)\b/.ignoresCase() }
+    /// "I skipped one slice" is not one slice in total.
+    private static var uneatenWords: Regex<Substring> { /\b(?:(?:didn['’]?t|did not|never) (?:eat|ate|finish|have|had)|skip(?:ped)?|gave|threw|wasted|no (?:me )?(?:com[ií]|terminé)|me salté|tiré|regalé|не (?:съел|доел|ел)а?|пропустила?|выбросила?|отдала?|לא (?:אכלתי|סיימתי|גמרתי)|דילגתי|ויתרתי|זרקתי|נתתי)\b/.ignoresCase() }
+    /// "I just had", "только что" and "רק עכשיו" mean a moment ago, not an amount.
+    private static var onlyWords: Regex<Substring> { /\b(?:only|just(?=\s+(?:(?:an?|one|two|three|half)\b|\d))|s[oó]lo|solamente|только(?!\s+что)|лишь|רק(?!\s+(?:עכשיו|הרגע)))\b/.ignoresCase() }
     private static var anotherWords: Regex<Substring> { /\b(?:another|otr[oa]s?|ещё|еще|עוד)\b(?!\s+(?:vez|раз|פעם))/.ignoresCase() }
 
     /// Whether `message` is only about a share of the whole food that was left.
     static func saysWhatWasLeft(_ message: String) -> Bool { message.contains(wholeShareLeft) }
+
+    /// Whether `message` is only about how much of the `saved` words was eaten ("only one slice"), with no other food among those `read` in it.
+    static func saysOnlySome(of saved: Set<String>, in message: String, read: [String]) -> Bool {
+        message.contains(onlyWords) && !saved.isDisjoint(with: NutritionTable.words(message)) && read.allSatisfy { NutritionTable.words($0).isSubset(of: saved) }
+    }
 
     /// The share eaten when `message` leaves a share of all of it. "A quarter of a slice" is another amount.
     private static func eatenShare(of item: FoodItem, leaving message: String) -> Double? {
