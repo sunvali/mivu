@@ -99,6 +99,12 @@ enum CoachUITestInference {
             name = "correct_item"
             arguments = ["meal_id": meal.id.uuidString, "item_id": bread.id.uuidString,
                          "expected_revision": meal.revision, "quantity": bread.quantity / 2]
+        } else if text.contains("bread is 90 kcal per slice") {
+            guard let meal = context.meals.last(where: { $0.items.contains(where: { $0.name == "Bread" }) }),
+                  let bread = meal.items.first(where: { $0.name == "Bread" }) else { throw CoachError.invalidArguments }
+            name = "edit_item"
+            arguments = ["meal_id": meal.id.uuidString, "item_id": bread.id.uuidString, "expected_revision": meal.revision,
+                         "nutrients": [["nutrient": "kcal", "value": 90 * bread.quantity]]]
         } else {
             let items: [[String: Any]]
             var reviewFirst = false

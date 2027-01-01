@@ -276,6 +276,39 @@ model is asked (`UsualMeals`).
   copies the same meal with `copy_meal`. The iPhone's own model is not told;
   there the chip and the card do it.
 
+## Remembered foods
+
+The person can teach Pip the calories of a food: "bread is 80 kcal per slice"
+(`RememberedFood`). The list is part of the profile, so backups, exports,
+imports and deleting the profile cover it, and a diary without one is stored as
+before.
+
+- Nothing is remembered without a yes. After a calorie correction the newest
+  receipt asks "Use 80 kcal per slice for Bread from now on?", the food editor
+  has a switch that is off, and Coach calls `remember_food` only when asked.
+- The app, not the model, puts the value on a food, in one place for ChatGPT
+  and the iPhone's own model (`RememberedFood.apply`, after a tool call is
+  parsed). The receipt then says "Your value: 80 kcal per slice". Usual meals
+  and copied meals take the value too.
+- The name must be the same food word for word. Plurals and "slice of" do not
+  matter in the four shipped languages; any other word makes another food, so
+  "banana bread" and "rye bread" are not bread.
+- The amount must be countable: the same unit, or grams to kilograms and
+  millilitres to spoons. "Two slices" with a value per 100 g keeps the estimate
+  and does not say "Your value".
+- Only calories are remembered. Protein, carbs and fat of the new estimate are
+  scaled by the same factor, so they still fit the calories.
+- Calories stated in the message win, and so does a nutrition label in the
+  photo.
+- Meals already logged never change. A new value replaces the old one for that
+  food and way of measuring.
+- Settings, **Foods Pip remembers**, lists, adds, changes and deletes them.
+  Coach does the same with `get_remembered_foods`, `remember_food` and
+  `forget_food`. With the iPhone's own model the app reads fixed wordings
+  itself (`LocalMemoryRequest`).
+- A request to ChatGPT carries only the values of foods named in that message.
+  The whole list goes only when `get_remembered_foods` is called.
+
 ## Partial success
 
 If a turn has committed receipts and a later step fails, the turn completes as

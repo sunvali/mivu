@@ -23,6 +23,8 @@ import SwiftUI
     var explicitNutrients: Set<String> = []
     /// The portion groups as chosen here; nil until a chip is touched on a food that was never grouped.
     var groups: [String]?
+    /// Turned on by the person: the corrected calories become this food's standing value too.
+    var remembers = false
 
     convenience init?(model: DiaryViewModel, mealID: UUID, item: FoodItem, revision: Int?, submissionID: UUID?, plan: TrackingPlan?) {
         guard let selection = model.selection, !model.isChangingProfile else { return nil }
@@ -75,6 +77,12 @@ import SwiftUI
             try await model.store.editItem(mealID: mealID, item: updated.droppingChecks(ifRenamedFrom: item), explicitNutrients: explicitNutrients,
                                            reviewSubmissionID: submissionID, expectedRevision: revision, expectedProfileID: owner)
         }
+    }
+
+    /// The value the typed calories stand for, offered only when they were typed.
+    var value: RememberedFood? {
+        guard explicitNutrients.contains("kcal"), let edited, let result = try? diaryCorrectedItem(edited, previous: item, explicitNutrients: explicitNutrients) else { return nil }
+        return RememberedFood(result)
     }
 
     func deleteFood(in model: DiaryViewModel) async -> Bool {
@@ -132,7 +140,10 @@ struct FoodItemEditorSheet: View {
                        deleteFood: saved && several ? { await draft.deleteFood(in: model) } : nil,
                        deleteMeal: saved && !several ? { await deleteMeal() } : nil,
                        askPip: meal.map { meal in { askPip(about: draft.item, in: meal) } }) { updated, explicitNutrients in
-            await draft.save(updated, explicitNutrients: explicitNutrients, in: model)
+            guard await draft.save(updated, explicitNutrients: explicitNutrients, in: model) else { return false }
+            // The meal is saved either way; a value that could not be kept shows the diary's own error.
+            if draft.remembers, let value = draft.value { _ = await model.remember(value) }
+            return true
         }
     }
 
@@ -767,6 +778,14 @@ private struct FoodItemEditor: View {
                     if draft.showDetails {
                         TextField("Name", text: $draft.name).focused($editingField, equals: "Name")
                         nutrientField(String(localized: "Energy (kcal)"), text: nutrientBinding("kcal", $draft.kcal), identifier: "itemCalories")
+                        if let value = draft.value {
+                            Toggle(isOn: $draft.remembers) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Remember for next time")
+                                    Text("\(value.name): \(value.valueText)").font(.footnote).foregroundStyle(Color.diarySecondary)
+                                }
+                            }.frame(minHeight: 44).accessibilityIdentifier("rememberFoodToggle")
+                        }
                         nutrientField(String(localized: "Protein (g)"), text: nutrientBinding("protein", $draft.protein))
                         nutrientField(String(localized: "Carbs (g)"), text: nutrientBinding("carbs", $draft.carbs))
                         nutrientField(String(localized: "Fat (g)"), text: nutrientBinding("fat", $draft.fat))

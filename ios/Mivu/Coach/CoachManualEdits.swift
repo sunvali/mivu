@@ -33,6 +33,8 @@ enum CoachManualEdit: Sendable {
     case retry(mealID: UUID, revision: Int)
     case goals(date: String, targets: [CoachNutrientEdit], weight: Double?, clearWeight: Bool, exerciseCredit: Bool?, revision: Int?, plan: CoachPlanEdit? = nil)
     case preferences(timezone: String?, text: String?, revision: Int, dietOn: [String] = [], dietOff: [String] = [])
+    case remember(RememberedFood)
+    case forget(name: String)
     case startDay(revision: Int)
     case coverage(date: String, completeness: DayCompleteness)
     /// Nil dates mean the last 30 days; without `onlyUnfinished` every day of the period is skipped.
@@ -61,6 +63,9 @@ enum CoachManualEdit: Sendable {
         case .retry(let id, _): "retry_meal/\(id)"
         case .goals(let date, _, _, _, _, _, _): "set_goals/\(date)"
         case .preferences: "update_preferences"
+        // Under update_preferences, the one prefix every version accepts on a receipt that belongs to no day.
+        case .remember: "update_preferences/remember"
+        case .forget: "update_preferences/forget"
         case .startDay: "start_day"
         case .coverage(let date, _): "set_day_coverage/\(date)"
         case .skipDays(let from, let to, let only, _): "skip_days/\(from ?? "recent")/\(to ?? "recent")/\(only ? "unfinished" : "all")"
@@ -267,6 +272,13 @@ extension CoachTools {
             let text = optional("preferences") ? try string("preferences", maximum: 10_000, allowEmpty: true) : nil
             guard timezone != nil || text != nil || !dietOn.isEmpty || !dietOff.isEmpty, Set(dietOn).isDisjoint(with: dietOff) else { throw CoachError.invalidArguments }
             write = .preferences(timezone: timezone, text: text, revision: try revision("expected_diary_revision", allowZero: true), dietOn: dietOn, dietOff: dietOff)
+        case "remember_food":
+            try keys(["name", "kcal", "per_quantity", "unit"], ["name", "kcal", "per_quantity", "unit"])
+            guard let kcal = number(args["kcal"]), let quantity = number(args["per_quantity"]),
+                  let food = RememberedFood(name: try string("name"), kcal: kcal, per: quantity, unit: try string("unit")) else { throw CoachError.invalidArguments }
+            write = .remember(food)
+        case "forget_food":
+            try keys(["name"], ["name"]); write = .forget(name: try string("name"))
         case "start_day":
             try keys(["expected_diary_revision"], ["expected_diary_revision"]); write = .startDay(revision: try revision("expected_diary_revision", allowZero: true))
         case "set_day_coverage":
@@ -293,7 +305,7 @@ extension CoachTools {
             guard let destination = CoachDestination(rawValue: try string("destination")) else { throw CoachError.invalidArguments }; write = .open(destination)
         default: throw CoachError.invalidTool
         }
-        let distinctPatches: Set<String> = ["edit_item", "set_goals", "update_preferences", "move_meal", "set_day_coverage", "attach_photos"]
+        let distinctPatches: Set<String> = ["edit_item", "set_goals", "update_preferences", "remember_food", "forget_food", "move_meal", "set_day_coverage", "attach_photos"]
         var patchKey: String?
         if distinctPatches.contains(call.name) {
             var patch = args.filter { !$0.key.hasPrefix("expected_") && !($0.value is NSNull) }

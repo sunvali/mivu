@@ -69,10 +69,19 @@ extension AppleInference {
                 let line = CoachReplyLines.factLine(progress: [progress], goals: eaten > 0 ? [] : [goal].compactMap(\.self), workouts: [], preferencesRead: false, today: today)
                 return try result(text: goal?.targets.kcal == nil ? line + " " + String(localized: "Set a calorie target to see how much is left.") : line, calls: [])
             }
+            if let list = outputs.lazy.compactMap({ try? JSONDecoder().decode(RememberedFoodList.self, from: Data($0.utf8)) }).first { return try result(text: list.text, calls: []) }
             // Once the save step has run, CoachEngine words the reply from its own receipts.
             return try result(text: "Done.", calls: [])
         }
         let message = texts.joined(separator: "\n")
+        switch images.isEmpty ? LocalMemoryRequest.read(message) : nil {
+        case .list: return try result(text: "", calls: [try call("get_remembered_foods", [:])])
+        case .remember(let food): return try result(text: "", calls: [try call("remember_food", ["name": food.name, "kcal": food.kcal, "per_quantity": food.amount, "unit": food.unit])])
+        case .forget(let name) where context.profile.rememberedFoods?.contains { $0.names(name) } == true: return try result(text: "", calls: [try call("forget_food", ["name": name])])
+        case .forget: return try result(text: String(localized: "I don’t remember calories for that food. Settings shows the foods I do."), calls: [])
+        case .unclear: return try result(text: String(localized: "Tell me the food, its calories and what amount they are for, such as one slice or one cup."), calls: [])
+        case nil: break
+        }
         let replied = context.replyTo?.meal
         switch context.replyTo?.target {
         case .item(_, let itemID):

@@ -50,13 +50,14 @@ struct CoachEngine: Sendable {
             // They may not have opened the screen that shows it, so it is a note, never "as I told you".
             let pipSaid = noticed.map { "Pip's note for the person today: \"\($0)\" The app computed it from their diary; they may not have seen it. " } ?? ""
             let usual = try UsualMeals.instruction(await usualMeals())
+            let own = context.profile.rememberedFoods == nil ? "" : "profile.rememberedFoods holds the person's own calories for foods in this message, per unit or per 100 g or ml. When they ate one, log it under that name and, if it fits what they said, in that unit; the app applies the value. Calories they state now win. "
             // Food check rules follow the stable rules, so both stay a cacheable prefix for this person.
             // The day and picks rules never vary, so they ride in the leading message and the request keeps its shape.
             var input: [CoachInferenceInput] = [.message(role: .developer, text: Self.stableRules + DayReview.instruction + CoachPicks.instruction)]
                 + (FoodWatch.instruction(context.profile.dietTags).map { [.message(role: .developer, text: $0)] } ?? [])
                 + (TrackingPlan.instruction(context.goal).map { [.message(role: .developer, text: $0)] } ?? [])
                 + Self.historyMessages(context.recentTurns)
-                + [.message(role: .developer, text: "The app language is \(Self.appLanguage). The captured local clock is \(diaryLocalClock(context.capturedAt, zone: context.captureTimeZoneID)). \(WakingDayInstruction.text(context: context)) \(reply)\(pipSaid)\(usual)Context: " + (try coachJSON(bare)))]
+                + [.message(role: .developer, text: "The app language is \(Self.appLanguage). The captured local clock is \(diaryLocalClock(context.capturedAt, zone: context.captureTimeZoneID)). \(WakingDayInstruction.text(context: context)) \(reply)\(pipSaid)\(usual)\(own)Context: " + (try coachJSON(bare)))]
                 + capturedInput(text: turn.text, images: images)
             var knownMeals = context.meals
             // The quoted meal was just read in full, even when it is older than the context window.
@@ -158,9 +159,10 @@ struct CoachEngine: Sendable {
                 guard Set(response.calls.map(\.callID)).count == response.calls.count,
                       response.calls.allSatisfy({ !$0.callID.isEmpty && $0.callID.utf8.count <= 256 }) else { throw CoachError.invalidArguments }
                 let currentTurn = try await store.coachResult(turnID: turnID, expectedProfileID: expectedProfileID)
+                let remembered = try await store.rememberedFoods(expectedProfileID: expectedProfileID)
                 let commands: [CoachCommand], writes: [CoachWrite], clarification: (CoachClarification, [CoachReply.Target], String?, [String])?
                 do {
-                    commands = try response.calls.map { try CoachTools.parse($0, meals: knownMeals, evidence: evidence, receipts: currentTurn.receipts, workouts: knownWorkouts, found: foundMeals, zone: context.captureTimeZoneID, watched: watches.map(\.subject)).estimated(by: response.model) }
+                    commands = try response.calls.map { try CoachTools.parse($0, meals: knownMeals, evidence: evidence, receipts: currentTurn.receipts, workouts: knownWorkouts, found: foundMeals, zone: context.captureTimeZoneID, watched: watches.map(\.subject)).estimated(by: response.model, remembered: remembered, message: turn.text) }
                     writes = commands.compactMap { command -> CoachWrite? in if case .write(let write) = command { return write }; return nil }
                     clarification = commands.compactMap({ command -> (CoachClarification, [CoachReply.Target], String?, [String])? in if case .clarification(let kind, let candidates, let about, let options) = command { return (kind, candidates, about, options) }; return nil }).first
                     guard clarification == nil || commands.count == 1 else { throw CoachError.invalidArguments }
@@ -236,6 +238,7 @@ struct CoachEngine: Sendable {
                             outputs[index] = try coachJSON(records)
                         } catch is CancellationError { throw CancellationError() }
                         catch { outputs[index] = "{\"available\":false,\"reason\":\"Nutrition lookup unavailable. Use clearly uncertain estimates.\"}" }
+                    case .rememberedFoods: outputs[index] = try coachJSON(RememberedFoodList(rememberedFoods: remembered))
                     case .setModel(let name): outputs[index] = await chooseModel(name)
                     case .suggest(let options): picks = options; outputs[index] = try CoachPicks.output(options)
                     case .reviewDays(let from, let to):

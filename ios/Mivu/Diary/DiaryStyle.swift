@@ -469,7 +469,8 @@ extension NutritionProvenance {
 extension FoodItem {
     /// "Estimated nutrition · ChatGPT": the provenance plus the Coach model that produced it, unless the person edited it.
     var sourceCaption: String {
-        [provenance.description, provenance == .user ? nil : estimatedByLabel].compactMap { $0 }.joined(separator: " · ")
+        if remembered == true, let value = RememberedFood(self) { return String(localized: "Your value: \(value.valueText)") }
+        return [provenance.description, provenance == .user ? nil : estimatedByLabel].compactMap { $0 }.joined(separator: " · ")
     }
 }
 

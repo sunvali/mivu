@@ -326,7 +326,7 @@ extension DiaryDatabase {
         }
         do { try validateItems(items) } catch { return value }
         value.items = items.map { CoachCommittedItem(itemID: $0.id, name: $0.name, quantity: $0.quantity, unit: $0.unit,
-            nutrition: $0.nutrition, provenance: $0.provenance, uncertain: $0.uncertain, checks: $0.checks, groups: $0.groups) }
+            nutrition: $0.nutrition, provenance: $0.provenance, uncertain: $0.uncertain, checks: $0.checks, groups: $0.groups, ownCalories: $0.remembered == true ? .remembered : $0.nutrientSources["kcal"] == .user ? .corrected : nil) }
         return value
     }
 
@@ -472,6 +472,7 @@ extension DiaryDatabase {
                     guard try transaction.records("goal", clause: "id = ?", values: [.text(id.uuidString)], limit: 1).first != nil else { throw DiaryError.notFound }
                     summaries.append(String(localized: "Your goals are updated."))
                 } else if receipt.destination != nil { summaries.append(String(localized: "Use the Settings link to continue.")) }
+                else if receipt.operationKey.contains("/update_preferences"), let line = (try? JSONDecoder().decode(RememberedFoodResult.self, from: Data(receipt.resultJSON.utf8)))?.line { summaries.append(line) }
                 else if receipt.operationKey.contains("/update_preferences") { summaries.append(String(localized: "Your preferences are updated.")) }
                 else if receipt.operationKey.contains("/skip_days/") {
                     // Two periods in one message share one card, so one sentence covers both.

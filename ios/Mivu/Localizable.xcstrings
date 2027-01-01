@@ -27,6 +27,52 @@
         }
       }
     },
+    "%@ kcal per %@" : {
+      "comment" : "A remembered calorie value; the unit is a serving such as slice or cup",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kcal por %2$@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ קק״ל ל%2$@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ккал за 1 %2$@"
+          }
+        }
+      }
+    },
+    "%@ kcal per 100 %@" : {
+      "comment" : "A remembered calorie value; the unit is g or ml",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kcal por 100 %2$@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ קק״ל ל־100 %2$@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ккал на 100 %2$@"
+          }
+        }
+      }
+    },
     "%@ time" : {
       "comment" : "Tag in the Today header: the diary is on this city's time; %@ is a city name",
       "localizations" : {
@@ -253,6 +299,29 @@
         }
       }
     },
+    "Add a food" : {
+      "comment" : "Button and screen title: add a food with the person's own calories",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir un alimento"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הוספת מאכל"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить продукт"
+          }
+        }
+      }
+    },
     "Add Snap It to your Lock Screen, Control Center or Action button." : {
       "localizations" : {
         "he" : {
@@ -298,6 +367,52 @@
         }
       }
     },
+    "bottle" : {
+      "comment" : "Food unit after a quantity: one bottle",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "botella"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בקבוק"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "бут."
+          }
+        }
+      }
+    },
+    "Bread" : {
+      "comment" : "Example food name shown in an empty field",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pan"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לחם"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хлеб"
+          }
+        }
+      }
+    },
     "Calories left?" : {
       "comment" : "Coach quick-prompt chip question sent to Coach about calories remaining today",
       "localizations" : {
@@ -317,6 +432,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сколько калорий осталось?"
+          }
+        }
+      }
+    },
+    "can" : {
+      "comment" : "Food unit after a quantity: one can",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lata"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פחית"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "банк."
           }
         }
       }
@@ -341,6 +479,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Целиакия"
+          }
+        }
+      }
+    },
+    "Change" : {
+      "comment" : "Button that edits the calories Pip remembers for a food",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שינוי"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить"
+          }
+        }
+      }
+    },
+    "Change the calories for %@" : {
+      "comment" : "Spoken label of the Change button; the food name",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar las calorías de %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "שינוי הקלוריות של %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить калории: %@"
           }
         }
       }
@@ -526,6 +710,52 @@
         }
       }
     },
+    "Foods Pip remembers" : {
+      "comment" : "Settings row and screen listing foods with the person's own calories",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alimentos que Pip recuerda"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מאכלים שפיפ זוכר"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что Пип помнит о еде"
+          }
+        }
+      }
+    },
+    "For" : {
+      "comment" : "What amount the calories are for, such as 100 g or 1 slice",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "עבור"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "За"
+          }
+        }
+      }
+    },
     "For a snack I had " : {
       "localizations" : {
         "he" : {
@@ -654,6 +884,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На обед было: %@"
+          }
+        }
+      }
+    },
+    "From now on I’ll use **%@** for %@." : {
+      "comment" : "Pip confirms a remembered calorie value, e.g. 80 kcal per slice, then the food name",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A partir de ahora usaré **%1$@** para %2$@."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "מעכשיו אשתמש ב־**%1$@** עבור %2$@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Теперь для «%2$@» я беру **%1$@**."
+          }
+        }
+      }
+    },
+    "glass" : {
+      "comment" : "Food unit after a quantity: one glass",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vaso"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כוס"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "стак."
           }
         }
       }
@@ -790,6 +1066,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Обучающее видео"
+          }
+        }
+      }
+    },
+    "I don’t remember calories for any food yet." : {
+      "comment" : "Pip's answer when nothing is remembered",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no recuerdo las calorías de ningún alimento."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אני עדיין לא זוכר קלוריות של אף מאכל."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Я пока не помню калории ни для одного продукта."
+          }
+        }
+      }
+    },
+    "I don’t remember calories for that food. Settings shows the foods I do." : {
+      "comment" : "Pip's answer when asked to forget a food it does not remember",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tengo calorías guardadas para ese alimento. En Ajustes están los alimentos que recuerdo."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אין לי קלוריות שמורות למאכל הזה. המאכלים שאני זוכר מופיעים בהגדרות."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для этого продукта у меня нет сохранённых калорий. Что я помню, видно в настройках."
+          }
+        }
+      }
+    },
+    "I no longer remember calories for %@." : {
+      "comment" : "Pip confirms it forgot a remembered value; the food name",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no recuerdo las calorías de %@."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אני כבר לא זוכר קלוריות עבור %@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Я больше не помню калории для «%@»."
           }
         }
       }
@@ -1664,6 +2009,51 @@
         }
       }
     },
+    "Pip remembers: %@" : {
+      "comment" : "After the person agreed, e.g. Pip remembers: 80 kcal per slice",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pip recuerda: %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פיפ זוכר: %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пип помнит: %@"
+          }
+        }
+      }
+    },
+    "Pip uses your calories for these foods instead of an estimate. Meals you already logged stay as they are." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pip usa tus calorías para estos alimentos en lugar de una estimación. Las comidas ya registradas no cambian."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פיפ משתמש בקלוריות שלך למאכלים האלה במקום בהערכה. ארוחות שכבר נרשמו לא משתנות."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для этих продуктов Пип берёт твои калории вместо оценки. Уже записанные приёмы пищи не меняются."
+          }
+        }
+      }
+    },
     "Pip wrote me a letter about my week in Mivu. Try it:" : {
       "comment" : "Message sent to a friend with the picture of Pip's letter; the App Store link follows it",
       "localizations" : {
@@ -1935,6 +2325,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Недавние продукты"
+          }
+        }
+      }
+    },
+    "Remember" : {
+      "comment" : "Button: Pip keeps the calories shown beside it for this food",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordar"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לזכור"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запомнить"
+          }
+        }
+      }
+    },
+    "Remember for next time" : {
+      "comment" : "Switch in the food editor: keep the typed calories for this food",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordar para la próxima vez"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לזכור לפעם הבאה"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запомнить на будущее"
           }
         }
       }
@@ -2398,6 +2834,29 @@
         }
       }
     },
+    "Tell me the food, its calories and what amount they are for, such as one slice or one cup." : {
+      "comment" : "Pip's answer when a request to remember misses a part",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dime el alimento, sus calorías y para qué cantidad son, por ejemplo una rebanada o una taza."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "כדאי לציין את המאכל, את הקלוריות ולאיזו כמות הן, למשל פרוסה אחת או כוס אחת."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Назови продукт, его калории и на какое количество они, например на один ломтик или одну чашку."
+          }
+        }
+      }
+    },
     "The food you logged most was %@, in %lld meals." : {
       "comment" : "A sentence in Pip's weekly letter about the person's own diary; warm, one short sentence, no blame, no gendered forms; %@ is a food name the person wrote, in any language; the number is 2 or more",
       "localizations" : {
@@ -2556,6 +3015,29 @@
         }
       }
     },
+    "Use %@ for %@ from now on?" : {
+      "comment" : "Pip offers to remember a correction: the value, e.g. 80 kcal per slice, then the food name",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Usar %1$@ para %2$@ a partir de ahora?"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "להשתמש מעכשיו ב־%1$@ עבור %2$@?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всегда считать %2$@ как %1$@?"
+          }
+        }
+      }
+    },
     "Use %@ time" : {
       "comment" : "Dialog button: follow the phone's time zone; %@ is a city name",
       "localizations" : {
@@ -2575,6 +3057,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Перейти на время: %@"
+          }
+        }
+      }
+    },
+    "Used for foods you log from now on." : {
+      "comment" : "Under the fields of a remembered calorie value",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se usa para los alimentos que registres a partir de ahora."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בשימוש למאכלים שיירשמו מעכשיו."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Применяется к еде, которую ты запишешь с этого момента."
           }
         }
       }
@@ -2757,6 +3262,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тренд за неделю?"
+          }
+        }
+      }
+    },
+    "You can also tell Pip, for example: “Remember my oat milk is 45 kcal per 100 ml.”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También puedes decírselo a Pip, por ejemplo: «Recuerda que mi leche de avena tiene 45 kcal por 100 ml»."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "אפשר גם לומר לפיפ, למשל: ”תזכור שחלב שיבולת שועל הוא 45 קק״ל ל־100 מ״ל“."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Можно и просто сказать Пипу, например: «Запомни: овсяное молоко — 45 ккал на 100 мл»."
           }
         }
       }
@@ -34181,6 +34708,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На сегодня всё готово"
+          }
+        }
+      }
+    },
+    "Your value" : {
+      "comment" : "Title of the screen that edits a remembered calorie value",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu valor"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הערך שלך"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Твоё значение"
+          }
+        }
+      }
+    },
+    "Your value: %@" : {
+      "comment" : "Under a food whose calories come from the person's remembered value, e.g. Your value: 80 kcal per slice",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu valor: %@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הערך שלך: %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Твоё значение: %@"
           }
         }
       }

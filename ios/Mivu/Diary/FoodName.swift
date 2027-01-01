@@ -15,13 +15,16 @@ enum FoodName {
                                          "ых", "их", "ов", "ев", "ом", "ем", "ам", "ям", "ах", "ях"]
 
     static func words(_ name: String) -> [String] {
-        let plain = name.replacing(/\([^)]*\)/, with: " ").filter { !"'’׳״\"".contains($0) }
-        let all = (plain.contains(where: \.isLetter) ? plain : name).folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-            .split { !$0.isLetter && !$0.isNumber }.map { stem(String($0)) }
-        let telling = all.filter { !small.contains($0) }
+        let all = stems(name), telling = all.filter { !small.contains($0) }
         // A leading count ("2 slices of bread") is an amount; a number elsewhere ("milk 3%") tells foods apart.
         let named = Array(telling.drop { $0.allSatisfy(\.isNumber) })
         return named.isEmpty ? all : named
+    }
+    /// Every word, also those that only say how much.
+    static func stems(_ text: String) -> [String] {
+        let plain = text.replacing(/\([^)]*\)/, with: " ").filter { !"'’׳״\"".contains($0) }
+        return (plain.contains(where: \.isLetter) ? plain : text).folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+            .split { !$0.isLetter && !$0.isNumber }.map { stem(String($0)) }
     }
 
     private static func stem(_ word: String) -> String {

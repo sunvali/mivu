@@ -10,6 +10,8 @@ struct DiaryProfile: Codable, Equatable, Sendable, Identifiable {
     var about: ProfileAbout? = nil
     /// Diet chips of a profile without onboarding answers, which cannot exist without a height and birth year.
     var looseDietTags: [String]? = nil
+    /// Calories the person asked Pip to keep for their foods; nil for diaries without any.
+    var rememberedFoods: [RememberedFood]? = nil
 
     /// The diet chips, wherever they are stored.
     var dietTags: [String] {
@@ -106,6 +108,8 @@ struct FoodItem: Codable, Equatable, Sendable, Identifiable {
     /// The `FoodGroup`s this food counts in for portions: nil when never grouped (it then counts from its grams), empty when free.
     /// Strings, so a backup from a newer build with more groups still loads.
     var groups: [String]? = nil
+    /// True while the calories come from a `RememberedFood`; a new name or a calorie correction ends it.
+    var remembered: Bool? = nil
 
     /// The unit as people read it. Coach writes units in English ("g", "slice"), and the stored value stays as written.
     var shownUnit: String { FoodItem.shownUnit(unit) }
@@ -122,6 +126,9 @@ struct FoodItem: Codable, Equatable, Sendable, Identifiable {
         case "cups": String(localized: "cups", comment: "Food unit after a quantity: several cups")
         case "serving": String(localized: "serving", comment: "Food unit after a quantity: one serving")
         case "servings": String(localized: "servings", comment: "Food unit after a quantity: several servings")
+        case "glass": String(localized: "glass", comment: "Food unit after a quantity: one glass")
+        case "can": String(localized: "can", comment: "Food unit after a quantity: one can")
+        case "bottle": String(localized: "bottle", comment: "Food unit after a quantity: one bottle")
         case "bowl": String(localized: "bowl", comment: "Food unit after a quantity: one bowl")
         case "medium": String(localized: "medium")
         case "tbsp": String(localized: "tbsp", comment: "Food unit after a quantity: tablespoon")
@@ -508,6 +515,7 @@ func validateDiaryMetadataFields(schemaVersion: Int, revision: Int, profile: Dia
           profile.name.count <= 200, ["en", "he"].contains(profile.language),
           TimeZone(identifier: profile.timeZoneID) != nil, profile.preferences.count <= 10_000,
           profile.about.map(validAbout) ?? true, validDietTags(profile.looseDietTags ?? []),
+          (profile.rememberedFoods ?? []).count <= RememberedFood.maximumCount, (profile.rememberedFoods ?? []).allSatisfy(\.isValid),
           lineage == nil || (!lineage!.isEmpty && lineage!.count <= 256 && unique(lineage!)),
           previousDayConfirmedAt == nil || previousDayConfirmedAt!.timeIntervalSince1970.isFinite else { throw DiaryError.invalidData }
 }

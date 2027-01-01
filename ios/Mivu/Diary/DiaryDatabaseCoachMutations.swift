@@ -226,6 +226,8 @@ extension DiaryTransaction {
                 guard try exactGoal(on: date)?.revision == revision else { throw DiaryError.staleRevision }
                 guard Set(targets.map(\.nutrient)).count == targets.count, targets.allSatisfy({ ["kcal", "carbs", "protein", "fat"].contains($0.nutrient) }) else { throw DiaryError.invalidData }
             case .preferences(_, _, let revision, _, _): guard head.revision == revision else { throw DiaryError.staleRevision }
+            case .remember: break
+            case .forget(let name): guard (head.profile.rememberedFoods ?? []).contains(where: { $0.names(name) }) else { throw DiaryError.notFound }
             case .startDay(let revision):
                 guard head.revision == revision else { throw DiaryError.staleRevision }
                 guard wakingDateLabel(turn.capturedAt, zone: turn.captureTimeZoneID) == wakingDateLabel(at, zone: head.profile.timeZoneID), try head.activeDayID.map({ try database.trackingDay(id: $0).startAt <= turn.capturedAt }) ?? true else { throw DiaryError.ambiguousDay }
@@ -525,8 +527,18 @@ extension DiaryTransaction {
             let kept = profile.dietTags.filter { !dietOff.contains($0) }
             if !dietOn.isEmpty || !dietOff.isEmpty { profile.dietTags = kept + dietOn.filter { !kept.contains($0) } }
             try updateProfile(profile, expectedProfile: nil)
+            profile.rememberedFoods = nil // read with get_remembered_foods
             struct Result: Encodable { var profile: DiaryProfile; var diaryRevision: Int }
             receipt.resultJSON = try coachJSON(Result(profile: profile, diaryRevision: head.revision + 1))
+        case .remember(let food):
+            var profile = head.profile; profile.remember(food)
+            try updateProfile(profile, expectedProfile: nil)
+            receipt.resultJSON = try coachJSON(RememberedFoodResult(remembered: food))
+        case .forget(let name):
+            var profile = head.profile; let forgotten = profile.rememberedFoods?.first { $0.names(name) }
+            profile.forget { $0.names(name) }
+            try updateProfile(profile, expectedProfile: nil)
+            receipt.resultJSON = try coachJSON(RememberedFoodResult(forgotten: forgotten))
         case .startDay:
             let day = try startDay(at: turn.capturedAt); receipt.dayID = day.id; receipt.resultJSON = try coachJSON(day)
         case .coverage(let date, let completeness):
