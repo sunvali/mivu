@@ -218,7 +218,7 @@ struct CoachReceiptView: View {
                 let pills = portions.map { Portions.pills(groups: groups[index].groups, nutrition: groups[index].nutrition, sizes: $0.sizes) } ?? []
                 VStack(alignment: .leading, spacing: 2) {
                     if dynamicTypeSize.isAccessibilitySize {
-                        VStack(alignment: .leading, spacing: 2) { picture(row.name); Text(row.name).directionFromContent(row.name); Text(row.amount).foregroundStyle(Color.diarySecondary); Text("\(row.kcal) kcal").monospacedDigit() }
+                        VStack(alignment: .leading, spacing: 2) { Text(row.name).directionFromContent(row.name); Text(row.amount).foregroundStyle(Color.diarySecondary); Text("\(row.kcal) kcal").monospacedDigit() }
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             picture(row.name)

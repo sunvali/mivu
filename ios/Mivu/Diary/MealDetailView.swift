@@ -460,9 +460,9 @@ struct MealDetailView: View {
                 beginEditing(item, revision: meal.revision, submissionID: nil)
             } label: {
                 HStack(alignment: .center, spacing: 12) {
+                    // At the largest sizes the words need the room more than the picture does.
                     if !typeSize.isAccessibilitySize { foodTile(item) }
                     VStack(alignment: .leading, spacing: 4) {
-                        if typeSize.isAccessibilitySize { foodTile(item) }
                         Text(item.provenance == .sample ? String(localized: "Apple (sample)") : item.name).font(.body.weight(.semibold)).directionFromContent(item.name)
                         // Under the name, so the picture does not squeeze it between the buttons.
                         ViewThatFits(in: .horizontal) {
@@ -554,15 +554,16 @@ struct MealDetailView: View {
             } label: {
                 VStack(alignment: .leading, spacing: 8) {
                     if typeSize.isAccessibilitySize {
-                        foodTile(item)
                         Text(item.provenance == .sample ? String(localized: "Apple (sample)") : item.name).font(.body.weight(.medium)).directionFromContent(item.name)
                         Text("\(item.quantity.formatted()) \(item.shownUnit)").monospacedDigit().foregroundStyle(Color.diarySecondary)
                     } else {
                         HStack(spacing: 12) {
                             foodTile(item)
-                            Text(item.provenance == .sample ? String(localized: "Apple (sample)") : item.name).font(.body.weight(.medium)).directionFromContent(item.name)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.provenance == .sample ? String(localized: "Apple (sample)") : item.name).font(.body.weight(.medium)).directionFromContent(item.name)
+                                Text("\(item.quantity.formatted()) \(item.shownUnit)").font(.subheadline).monospacedDigit().foregroundStyle(Color.diarySecondary)
+                            }
                             Spacer(minLength: 8)
-                            Text("\(item.quantity.formatted()) \(item.shownUnit)").monospacedDigit().foregroundStyle(Color.diarySecondary)
                             Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundStyle(Color.diarySecondary).accessibilityHidden(true)
                         }
                     }

@@ -65,6 +65,8 @@ struct FoodEmojiTests {
         #expect(FoodEmoji.emojis(for: meal([], note: "Desayuné huevos con pan y café")) == ["🥚", "☕"])
         #expect(FoodEmoji.emojis(for: meal([], note: "На завтрак два яйца и тост")) == ["🥚", "🍞"])
         #expect(FoodEmoji.emojis(for: meal([], note: "Eggs, salt, toast and water")) == ["🥚", "🍞"])
+        #expect(FoodEmoji.emojis(for: meal([], note: "No bacon, just eggs")) == ["🥚"])
+        #expect(FoodEmoji.emojis(for: meal([], note: "Pizza instead of burger")) == ["🍕"])
         #expect(FoodEmoji.emojis(for: meal([], note: "Leftovers from yesterday")).isEmpty)
         #expect(FoodEmoji.emojis(for: meal([])).isEmpty)
     }
@@ -225,6 +227,61 @@ struct FoodEmojiTests {
         """
 
     private static let traps = """
+        🥬 Морская капуста
+        🧂 Морская соль
+        🐟 Морской окунь
+        🐟 Морская рыба
+        🐟 Тунец морской
+        🧃 Клюквенный морс
+        🍄 Mushroom bacon
+        🍆 Eggplant bacon
+        🌱 Soy bacon
+        🌱 Jackfruit pulled pork
+        🌱 Seitan ribs
+        🌱 Quorn sausages
+        🌱 Vegan eggs
+        🌱 Vegan egg scramble
+        🍳 Vegetarian omelette
+        🥩 Бекон из говядины
+        🥩 Говяжий бекон
+        🍗 Бекон из индейки
+        🍗 Ветчина из индейки
+        🍖 בייקון טלה
+        🥔 Chicken flavored chips
+        🥔 Bacon flavored chips
+        🥔 Ham flavor chips
+        -- חטיף בטעם בייקון
+        🥔 Sour cream & onion chips
+        🥔 Cheese and onion crisps
+        🧂 Chicken salt
+        🍄 Chicken of the Woods
+        🫙 Duck sauce
+        -- Head cheese
+        🧀 Колбасный сыр
+        🧀 Сыр колбасный копченый
+        🥪 Torta ahogada
+        🌶️ Banana peppers
+        -- Passion fruit
+        -- Dragon fruit
+        🍓 Fruit salad
+        🍊 פרי הדר
+        🦐 Коктейль из креветок
+        🍬 Птичье молоко
+        🍆 Egg plant parm
+        🥬 Stuffed grape leaves
+        🥤 Чайный гриб
+        🫓 Тортилья с курицей
+        🐟 Imitation crab
+        🍫 ביצת שוקולד
+        🥩 Chicken fried steak
+        🥓 Bacon
+        🍖 Ham
+        🥓 Bacon and eggs
+        🥨 No salt crackers
+        🍨 No sugar added ice cream
+        🫘 Butter beans
+        -- Рыбий жир
+        🍵 Зеленый чай
         🥛 Almond milk
         🥛 Oat milk, unsweetened
         🥛 Soy milk
@@ -329,7 +386,7 @@ struct FoodEmojiTests {
         🥛 Chocolate milk
         🧀 Cream cheese
         🍲 Cream of mushroom soup
-        🐟 Fish sauce
+        🫙 Fish sauce
         🐟 Fish and chips
         🍗 Chicken with veggies
         🍗 Pollo con vegetales

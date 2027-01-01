@@ -40,6 +40,7 @@ nonisolated enum FoodEmoji {
         // "Alcohol-free beer" and "בירה ללא אלכוהול" are soft drinks.
         let soft = text.contains("0.0") || text.contains("0,0") || tokens.contains { token in FoodEmojiWords.alcoholFree.contains { token.hasPrefix($0) } }
         let plant = tokens.contains { token in FoodEmojiWords.plantBased.contains { $0.last == "*" ? token.hasPrefix($0.dropLast()) : token == $0 } }
+        let eggFree = tokens.contains { token in FoodEmojiWords.eggFree.contains { token.hasPrefix($0) } }
         var groups: [[Match]] = [[]], linked = false, skipping = false, index = 0
         func startGroup() { groups.append([]); linked = false; skipping = false }
         while index < tokens.count {
@@ -50,7 +51,7 @@ nonisolated enum FoodEmoji {
             }
             index += 1
             if token == "|" || FoodEmojiWords.and.contains(token) { startGroup() }
-            // What follows "with", "without" or "in" only describes the food before it.
+            // What follows "with", "without", "in" or "instead of" is not the food itself.
             else if FoodEmojiWords.with.contains(token) { skipping = true }
             else if FoodEmojiWords.in.contains(token) { skipping = skipping || groups.contains { !$0.isEmpty } }
             else if FoodEmojiWords.of.contains(token) { linked = linked || index < 2 || !FoodEmojiWords.measures.contains(tokens[index - 2]) }
@@ -78,6 +79,7 @@ nonisolated enum FoodEmoji {
             if word.kind == .side, matches.allSatisfy(\.linked), !FoodEmojiWords.meaty.contains(word.emoji) { return nil }
             var emoji = word.emoji
             if soft, FoodEmojiWords.alcoholic.contains(emoji) { emoji = "🥤" }
+            else if eggFree, FoodEmojiWords.eggs.contains(emoji) { emoji = "🌱" }
             else if FoodEmojiWords.meaty.contains(emoji) {
                 // "Black bean burger", "קציצות מעדשים", "котлеты из чечевицы".
                 let other = matches.map(\.word).first { word.kind == .side ? $0.kind == .food : FoodEmojiWords.meatForms.contains(emoji) && FoodEmojiWords.replacesMeat.contains($0.emoji) }
@@ -100,10 +102,12 @@ nonisolated enum FoodEmoji {
         }
         result = result.replacing("meat free", with: "meatless").replacing("plant based", with: "plantbased")
         let words = result.split(separator: " ")
-        // "Gluten free bread", "sugar-free": the word before "free" is what the food does not have.
-        return words.enumerated().filter { index, word in
-            word != "free" && !(index + 1 < words.count && words[index + 1] == "free" && !FoodEmojiWords.alcoholFree.contains { word.hasPrefix($0) })
-        }.map(\.element)
+        // "Gluten free bread", "bacon flavored chips", "no salt crackers": that word is not the food.
+        return words.indices.filter { index in
+            let word = words[index], next = index + 1 < words.count ? words[index + 1] : "", previous = index > 0 ? words[index - 1] : ""
+            if FoodEmojiWords.alcoholFree.contains(where: { word.hasPrefix($0) }) { return true }
+            return !["free", "flavor", "flavored", "flavoured", "no"].contains(word) && !["free", "flavor", "flavored", "flavoured"].contains(next) && previous != "no"
+        }.map { words[$0] }
     }
 
     /// The longest known phrase that starts here.
