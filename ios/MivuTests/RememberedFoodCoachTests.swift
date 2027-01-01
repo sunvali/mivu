@@ -9,12 +9,12 @@ private actor Replies {
     func next(_ input: [CoachInferenceInput]) throws -> CoachInferenceResult {
         sent.append(input.map { if case let .message(_, text, _) = $0 { return text }; if case let .functionOutput(_, output) = $0 { return output }; return "" }.joined(separator: "\n"))
         guard !replies.isEmpty else { throw CoachError.limitExceeded }
-        var reply = replies.removeFirst()
+        let reply = replies.removeFirst()
         // A real model copies the revision it was sent.
-        if let revision = sent.last?.matches(of: /"diaryRevision":(\d+)/).last?.output.1 {
-            for index in reply.calls.indices { reply.calls[index].arguments = reply.calls[index].arguments.replacing("\"SENT\"", with: revision) }
-        }
-        return reply
+        guard let revision = sent.last?.matches(of: /"diaryRevision":(\d+)/).last?.output.1 else { return reply }
+        return CoachInferenceResult(model: reply.model, text: reply.text, calls: reply.calls.map {
+            CoachToolCall(id: $0.id, callID: $0.callID, name: $0.name, namespace: $0.namespace, arguments: $0.arguments.replacing("\"SENT\"", with: revision))
+        }, outputItems: reply.outputItems)
     }
 }
 
