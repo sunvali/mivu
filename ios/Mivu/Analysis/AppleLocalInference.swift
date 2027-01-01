@@ -100,7 +100,8 @@ extension AppleInference {
         let complete = context.meals.filter { $0.omittedItemCount == 0 }
         let latest = replied ?? context.focus?.lastChanged.flatMap { changed in complete.first { $0.id == changed.mealID } }
             ?? complete.max { $0.eatenAt < $1.eatenAt }
-        if turn.intent == .edit, let latest {
+        let left = images.isEmpty && saysWhatWasLeft(message)
+        if turn.intent == .edit || left, let latest {
             if case .day = context.replyTo?.target { return try declined() } // A day does not say which meal.
             // A named food must match a saved one; "make it three" names none and is safe only for a single-item meal.
             // Only words the message says count: on-device the model invents names ("chocolate" for "make it three").
@@ -109,15 +110,18 @@ extension AppleInference {
             let best = latest.items.map(matches).max() ?? 0, matched = best > 0 ? latest.items.filter { matches($0) == best } : []
             guard matched.count < 2 else { return try declined() } // "The chicken", with chicken soup and chicken salad.
             let elsewhere = matched.isEmpty && context.meals.contains { $0.items.contains { matches($0) > 0 } }
-            let target = matched.first ?? (named.isEmpty && !elsewhere && latest.items.count == 1 ? latest.items.first : nil)
+            // In "I left a quarter" the model can name the quarter as the food; the correction checks what the share is of.
+            let target = matched.first ?? ((left || named.isEmpty) && !elsewhere && latest.items.count == 1 ? latest.items.first : nil)
             if let target {
                 guard images.isEmpty, let correction = try await correction(of: target, among: latest.items, message: message, read: read) else { return try declined() }
                 return try result(text: "", calls: [try call(correction, item: target, meal: latest)])
             }
             // Left over is a bare food mention such as "coke zero", or a change to a food that is not there or in an earlier meal.
             let mention = foods.reduce(into: Set<String>()) { $0.formUnion(words($1.name + " " + $1.unit)) }
-            guard !foods.isEmpty, messageWords.isSubset(of: mention) || (turn.editFood == nil && turn.editQuantity == nil && !elsewhere) else { return try declined() }
+            guard !left, !foods.isEmpty, messageWords.isSubset(of: mention) || (turn.editFood == nil && turn.editQuantity == nil && !elsewhere) else { return try declined() }
         }
+        // The model often reads "it was rye bread" as a new meal. It cannot replace a food, and must not add one.
+        if turn.intent != .other, images.isEmpty, let latest, replaces(latest.items.reduce(into: []) { $0.formUnion(nameWords($1.name)) }, in: message) { return try declined() }
         if turn.intent != .other, !foods.isEmpty {
             // Same "today" CoachEngine tells the cloud model: the open day on a travel day.
             let date = today
@@ -155,15 +159,17 @@ extension AppleInference {
     /// The matched table entry and total grams, or nil to keep the model's estimate.
     private static func tableMatch(_ food: LocalTurn.Food, weighed: Bool, table: NutritionTable,
                                    pick: (String, [NutritionTable.Food]) async throws -> Int) async throws -> (NutritionTable.Food, Double)? {
-        var options = (try? table.search(food.searchName)) ?? []
-        if options.isEmpty { options = (try? table.search(food.name)) ?? [] }
-        guard !options.isEmpty else { return nil }
-        let choice: Int
-        do { choice = try await pick("\(food.quantity.formatted()) \(food.unit) \(food.name)", options) }
-        catch is CancellationError { throw CancellationError() }
-        catch { return nil } // A failed pick keeps the estimate rather than failing the turn.
-        guard options.indices.contains(choice - 1) else { return nil }
-        let match = options[choice - 1]
+        // A general search name can miss the food: toast searched as "bread" has no match until its own name is tried.
+        var found: NutritionTable.Food?
+        for phrase in food.searchName == food.name ? [food.name] : [food.searchName, food.name] where found == nil {
+            guard let options = try? table.search(phrase), !options.isEmpty else { continue }
+            do {
+                let choice = try await pick("\(food.quantity.formatted()) \(food.unit) \(food.name)", options)
+                found = options.indices.contains(choice - 1) ? options[choice - 1] : nil
+            } catch is CancellationError { throw CancellationError() }
+            catch { return nil } // A failed pick keeps the estimate rather than failing the turn.
+        }
+        guard let match = found else { return nil }
         // shortcut: ml counts as grams, close for drinks; use FNDDS "fl oz" portions if density matters.
         // Only a weighed amount or a portion naming the person's own unit is trusted; synonyms and default servings
         // measured worse than the model's estimate (e.g. a 60 g default "cookie" serving).

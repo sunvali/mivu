@@ -137,6 +137,24 @@ struct AppleInferenceTests {
         #expect(sent.first?.hasPrefix("2 slice pepperoni pizza |") == true)
     }
 
+    @Test func toastSearchedAsBreadStillFindsToast() async throws {
+        guard #available(iOS 27.0, *) else { Issue.record("Apple inference requires iOS 27"); return }
+        let root = URL.temporaryDirectory.appending(path: "AppleLocal-" + UUID().uuidString); defer { try? FileManager.default.removeItem(at: root) }
+        let store = DiaryStore(directory: root); let profile = DiaryProfile(name: "Synthetic")
+        _ = try await store.createProfile(profile); _ = try await store.startDay()
+        let turn = try await capturedTurn(store, text: "two slices of toast", photos: [], expectedProfileID: profile.id)
+        _ = try await CoachEngine(store: store, infer: { input, tools in
+            // Measured: none of the plain breads is toast, and the estimate that was kept is low.
+            try await AppleInference.respondLocally(input, namespace: tools, pick: { _, options in
+                (options.firstIndex { $0.description == "Bread, white, toasted" } ?? -1) + 1
+            }) { _ in
+                AppleInference.LocalTurn(intent: .log, foods: [.init(name: "toast", searchName: "bread", quantity: 2, unit: "slice", kcal: 120, carbs: 20, protein: 4, fat: 2,
+                                                                      kcalPer100g: 250, carbsPer100g: 45, proteinPer100g: 9, fatPer100g: 3)], editFood: nil, editQuantity: nil)
+            }
+        }).run(turnID: turn.id, expectedProfileID: profile.id)
+        #expect(try await store.snapshotForExport().meals.first?.items.first?.nutrition.kcal == 146.5)
+    }
+
     @Test func localUnitWithoutAMatchingPortionKeepsTheModelEstimate() async throws {
         guard #available(iOS 27.0, *) else { Issue.record("Apple inference requires iOS 27"); return }
         let root = URL.temporaryDirectory.appending(path: "AppleLocal-" + UUID().uuidString); defer { try? FileManager.default.removeItem(at: root) }
