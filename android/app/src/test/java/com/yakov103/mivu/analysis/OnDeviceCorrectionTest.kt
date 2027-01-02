@@ -241,7 +241,7 @@ class OnDeviceCorrectionTest {
             Triple("en", "About the Toast from Tue 22 Dec: I left 1/4", 0.25), Triple("en", "I left a quarter of it", 0.25), Triple("en", "I left a quarter of the toast", 0.25),
             Triple("en", "I didn't eat a quarter", 0.25), Triple("en", "I didn’t finish half", 0.5), Triple("es", "dejé la mitad", 0.5), Triple("es", "dejé tres cuartos", 0.75),
             Triple("es", "no comí la mitad", 0.5), Triple("he", "השארתי חצי", 0.5), Triple("he", "השארתי שלושה רבעים", 0.75), Triple("he", "לא אכלתי רבע", 0.25),
-            Triple("ru", "оставила половину", 0.5), Triple("ru", "оставил три четверти", 0.75), Triple("ru", "не съел четверть", 0.25),
+            Triple("ru", "оставила половину", 0.5), Triple("ru", "оставил три четверти", 0.75), Triple("ru", "не съел четверть", 0.25), Triple("ru", "оставил половину тоста", 0.5),
         )) assertEquals(message, FoodCorrection(quantity = 4 * (1 - left)), change(toasts.getValue(language), message, share, left, ""))
         // A share of one slice, or an unstated share, is something else.
         for ((language, message, number) in listOf(
@@ -297,12 +297,17 @@ class OnDeviceCorrectionTest {
         assertNull("Another food", change(toast, "I ate another egg", total, 1.0, "egg"))
         for (kind in listOf(total, LocalFix.Change.more)) assertNull(change(toast, "I did not eat another slice", kind, 1.0, "slice"))
         for (kind in listOf(total, LocalFix.Change.more)) assertNull("The number is not in the message", change(toast, "another few slices", kind, 3.0, "slice"))
-        assertNull("Four in all, not six", change(toast, "I had another 2, so 4 slices", total, 4.0, "slice"))
+        // The number is the whole amount when it is not the one that "another" adds.
+        for (message in listOf("one more thing, I had 3 slices", "3 slices, I had another look", "no, it was 3, not another", "I had another one, so 3 slices", "я ещё утром съел 3 ломтика")) {
+            assertEquals(message, FoodCorrection(quantity = 3.0), change(toast, message, total, 3.0, "slice"))
+        }
+        assertEquals(FoodCorrection(quantity = 4.0), change(toast, "I ate another 2 slices", total, 2.0, "slice"))
+        assertEquals(FoodCorrection(quantity = 3.0), change(food("ביצה", 2.0, "יחידה", 140.0), "ביצה אחת נוספת", total, 1.0, "ביצה"))
     }
 
     @Test fun aRemovalIsOfAllOfItAndNeverAReplacement() {
         val toast = toasts.getValue("en")
-        for ((language, message) in listOf("en" to "change the toast to rye bread", "en" to "It was rye bread", "en" to "rye bread, not toast", "en" to "no, it was rye bread",
+        for ((language, message) in listOf("en" to "change the toast to rye bread", "en" to "can you change it to rye bread", "en" to "It was rye bread", "en" to "rye bread, not toast", "en" to "no, it was rye bread",
             "es" to "era pan de centeno", "es" to "pan de centeno, no tostada", "he" to "זה היה לחם שיפון", "he" to "לחם שיפון, לא טוסט", "ru" to "это был ржаной хлеб", "ru" to "ржаной хлеб, а не тост")) {
             for (unit in listOf("", toasts.getValue(language).unit)) assertNull("$message, $unit", change(toasts.getValue(language), message, remove, 0.0, unit))
         }

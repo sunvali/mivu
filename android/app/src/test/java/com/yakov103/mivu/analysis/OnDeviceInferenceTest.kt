@@ -116,6 +116,25 @@ class OnDeviceInferenceTest {
         }
     }
 
+    @Test fun anOrdinaryMealAfterASavedOneIsStillLogged() {
+        val saved = context(listOf(meal(item("Coffee with milk", 1.0, "cup"))))
+        for ((message, name) in listOf("I changed my mind and got a salad" to "salad", "cambié de idea y comí una ensalada" to "ensalada", "שנה טובה, אכלתי תפוח" to "תפוח",
+            "black coffee, no milk" to "black coffee", "I had tea with no milk" to "tea")) {
+            assertEquals(message, "log_food", run(message, LocalTurn(LocalTurn.Intent.log, listOf(food(name, kcal = 50.0))), saved).calls.singleOrNull()?.name)
+        }
+    }
+
+    @Test fun onlySoMuchOfAnotherFoodLeavesTheSavedOneAlone() {
+        val one = { _: FoodItem, _: String -> LocalFix(LocalFix.Change.total, 1.0, "") }
+        for ((saved, message, other) in listOf(Triple(item("Orange juice", 2.0, "glass"), "only one glass of wine", "wine"), Triple(item("Toast", 3.0, "slice"), "just one slice of pizza", "pizza"),
+            Triple(item("Tostada", 3.0, "rebanada"), "solo una rebanada de pizza", "pizza"), Triple(item("טוסט", 3.0, "פרוסה"), "רק פרוסה אחת של פיצה", "פיצה"), Triple(item("Кофе", 2.0, "чашка"), "только одна чашка чая", "чая"))) {
+            val ctx = context(listOf(meal(saved)))
+            assertTrue(message, run(message, LocalTurn(LocalTurn.Intent.edit, editFood = other), ctx, fix = one).calls.isEmpty())
+            assertEquals(message, "log_food", run(message, LocalTurn(LocalTurn.Intent.log, listOf(food(other, kcal = 90.0))), ctx, fix = one).calls.single().name)
+            assertTrue("$message, named in another language", run(message, LocalTurn(LocalTurn.Intent.log, listOf(food("qqq", kcal = 90.0))), ctx, fix = one).calls.isEmpty())
+        }
+    }
+
     @Test fun aTypedLeftoverChangesTheSavedFoodAndLogsNothing() {
         val toast = item("Toast", 2.0, "slice"); val both = meal(item("Egg", 2.0, "egg"), toast)
         val reading = { _: FoodItem, _: String -> LocalFix(LocalFix.Change.share, 0.25, "slice") }
@@ -140,6 +159,10 @@ class OnDeviceInferenceTest {
             for (meals in listOf(emptyList(), listOf(meal(item("Toast", 3.0, "slice"))))) assertTrue(message, run(message, turn, context(meals)).calls.isEmpty())
         }
         // Something was eaten too.
+        for ((message, name) in listOf("Skipped lunch then ate a burger" to "burger", "skipped breakfast then had eggs" to "eggs", "Left the office with a donut" to "donut", "Gave in to a cookie" to "cookie",
+            "never had such a good pizza" to "pizza", "не ела с утра поэтому съела пиццу" to "пиццу", "dejé el trabajo temprano con un helado" to "helado", "לא אכלתי בבוקר ואז אכלתי תפוח" to "תפוח")) {
+            assertEquals(message, "log_food", run(message, LocalTurn(LocalTurn.Intent.log, listOf(food(name, kcal = 200.0)))).calls.singleOrNull()?.name)
+        }
         assertEquals("log_food", run("I didn't eat anything except a banana", LocalTurn(LocalTurn.Intent.log, listOf(food("banana")))).calls.single().name)
         assertEquals("log_food", run("my mom gave me a banana", LocalTurn(LocalTurn.Intent.log, listOf(food("banana")))).calls.single().name)
         assertEquals("log_food", run("I skipped lunch but had a banana", LocalTurn(LocalTurn.Intent.log, listOf(food("banana")))).calls.single().name)

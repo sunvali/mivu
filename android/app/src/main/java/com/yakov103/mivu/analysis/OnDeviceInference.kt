@@ -182,8 +182,8 @@ object OnDeviceInference {
 
         val savedNames = latest?.items.orEmpty().flatMapTo(mutableSetOf()) { OnDeviceCorrection.nameWords(it.name) }
         val savedUnits = latest?.items.orEmpty().flatMapTo(mutableSetOf()) { NutritionTable.words(it.unit) } - savedNames
-        val read = foods.map { it.name }
-        val isAmount = images.isEmpty() && '?' !in message && (OnDeviceCorrection.saysWhatWasLeft(message) || OnDeviceCorrection.saysOnlySome(savedUnits, message, read))
+        val isAmount = images.isEmpty() && '?' !in message && (OnDeviceCorrection.saysWhatWasLeft(message) ||
+            OnDeviceCorrection.saysOnlySome(savedUnits, message) && OnDeviceCorrection.saysNothingBut(savedNames + savedUnits, message))
         if (turn.intent == LocalTurn.Intent.edit || isAmount) {
             if (context.replyTo?.target is CoachReply.Target.Day || context.replyTo?.target is CoachReply.Target.Message) return declined()
             val editWords = OnDeviceCorrection.nameWords(message)
@@ -218,8 +218,10 @@ object OnDeviceInference {
         }
         // The model can read a replacement, or food that was not eaten, as a new meal. It cannot replace a food, and must not
         // add one. "Only one banana" can be less of the saved one or a second one.
-        if (turn.intent != LocalTurn.Intent.other && images.isEmpty() && (OnDeviceCorrection.saysNotEaten(message) ||
-                latest != null && (OnDeviceCorrection.replaces(savedNames, message) || OnDeviceCorrection.saysOnlySome(savedNames + savedUnits, message, read)))
+        fun isSaved(food: LocalTurn.Food) = OnDeviceCorrection.saysNothingBut(savedNames + savedUnits, food.name)
+        if (turn.intent != LocalTurn.Intent.other && images.isEmpty() && (OnDeviceCorrection.saysNotEaten(message, foods.map { it.name }) ||
+                latest != null && OnDeviceCorrection.replaces(latest.items.map { it.name }, message) ||
+                OnDeviceCorrection.saysOnlySome(savedNames + savedUnits, message) && foods.all(::isSaved))
         ) return declined()
         if (turn.intent != LocalTurn.Intent.other && foods.isNotEmpty()) {
             val mayBeSliced = images.isNotEmpty() || messageWords.any { NutritionTable.unitWord(it) == "slice" }
