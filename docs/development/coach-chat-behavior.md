@@ -291,15 +291,18 @@ before.
   parsed). The receipt then says "Your value: 80 kcal per slice". Usual meals
   and copied meals take the value too.
 - The name must be the same food word for word. Plurals and "slice of" do not
-  matter in the four shipped languages; any other word makes another food, so
-  "banana bread" and "rye bread" are not bread.
+  matter in the four shipped languages; any other word or percentage makes
+  another food, so "banana bread" is not bread and "1% milk" is not "3% milk".
 - The amount must be countable: the same unit, or grams to kilograms and
   millilitres to spoons. "Two slices" with a value per 100 g keeps the estimate
   and does not say "Your value".
 - Only calories are remembered. Protein, carbs and fat of the new estimate are
   scaled by the same factor, so they still fit the calories.
 - Calories stated in the message win, and so does a nutrition label in the
-  photo.
+  photo. Amounts, times and percentages in the message are not calories. When a
+  single food is logged as one serving and the model missed the stated number,
+  the app uses it; for more servings nobody can tell each from all, so the
+  model's own number stays.
 - Meals already logged never change. A new value replaces the old one for that
   food and way of measuring.
 - Settings, **Foods Pip remembers**, lists, adds, changes and deletes them.
