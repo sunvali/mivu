@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.14.0](https://github.com/sunvali/mivu/compare/ios-v1.13.1...ios-v1.14.0) (2027-01-02)
+
+
+### Features
+
+* **ios:** log a usual meal with one tap ([#262](https://github.com/sunvali/mivu/issues/262)) ([bc851f2](https://github.com/sunvali/mivu/commit/bc851f25cdfebd3f49ce274f825947491fd24554))
+* **ios:** remember the calories you give a food ([#267](https://github.com/sunvali/mivu/issues/267)) ([d433672](https://github.com/sunvali/mivu/commit/d433672d95d38fcbf9b89cf6ece93e9b39a47d41))
+* **ios:** show a fitting emoji for foods logged without a photo ([#263](https://github.com/sunvali/mivu/issues/263)) ([dac3770](https://github.com/sunvali/mivu/commit/dac3770c2a87d65f6e349b79d01585dc092feff5))
+
+
+### Bug Fixes
+
+* **coach:** change the food you started from with the on-device Coach ([#252](https://github.com/sunvali/mivu/issues/252)) ([2c82082](https://github.com/sunvali/mivu/commit/2c8208224214cdac966ab3f334a671c8e72d12cb))
+* **ios:** keep on-device amounts right and never log a replacement twice ([#265](https://github.com/sunvali/mivu/issues/265)) ([f495b75](https://github.com/sunvali/mivu/commit/f495b75ef4130db98a372b7ebca87e2a11247088))
+* **ios:** keep the diary true to what the person did ([#253](https://github.com/sunvali/mivu/issues/253)) ([334938d](https://github.com/sunvali/mivu/commit/334938daf846ebfed1c9c852246a5fb0b656a9a8))
+
 ## [1.13.1](https://github.com/sunvali/mivu/compare/ios-v1.13.0...ios-v1.13.1) (2026-12-24)
 
 
