@@ -43,7 +43,7 @@ object OnDeviceCorrection {
     )
     private val PER_UNIT_AFTER_KCAL = Regex("""^(?:a|an)\s+\p{L}+""", RegexOption.IGNORE_CASE)
     private val KCAL_DELTA_OR_NEGATION = Regex(
-        """(?<![\p{L}])(?:not|less|more|extra|add|plus|minus|lower|higher|too|fewer|menos|más|mas|no|не|меньше|больше|плюс|минус|лишн|פחות|יותר|לא|להוסיף|להוריד)(?![\p{L}])|(?:^|\s)[+-]\s*\d""",
+        """(?<![\p{L}])(?:not|less|more|another|extra|add|plus|minus|lower|higher|too|fewer|menos|más|mas|no|не|меньше|больше|плюс|минус|лишн|פחות|יותר|לא|עוד|להוסיף|תוסיף|תוסיפי|להוריד|otr[oa]s?|añad\p{L}*|agreg\p{L}*|ещё|еще|добав\p{L}*)(?![\p{L}])|(?:^|\s)[+-]\s*\d""",
         RegexOption.IGNORE_CASE,
     )
     private val STATED_KCAL = Regex("""$DIGIT_RUN\s*(?:kcal|cals?(?![\p{L}])|calor|ккал|калор|קלור|קק["״]ל)\p{L}*""", RegexOption.IGNORE_CASE)
@@ -59,24 +59,41 @@ object OnDeviceCorrection {
         RegexOption.IGNORE_CASE,
     )
     private val FRACTION_WORDS = Regex(
-        """(?<![\p{L}])(?:half|quarter|third|quarters|thirds|medio|media|mitad|cuarto|tercio|половина|половину|пол|четверть|треть|חצי|רבע|שליש)(?![\p{L}])""",
+        """(?<![\p{L}])(?:half|quarters?|thirds?|medi[oa]s?(?!\s+lunas?)|mitad|cuart[oa]s?|tercios?|половин\p{L}*|пол|полтор\p{L}*|четверт\p{L}*|трет\p{L}*|חצי|מחצית|רבע|רבעים|רבעי|שליש|שלישים)(?![\p{L}])""",
         RegexOption.IGNORE_CASE,
     )
-    private val MORE_ONE_WORDS = Regex("""(?<![\p{L}])(?:another|extra|otra|otro|ещё|еще|עוד)(?![\p{L}])""", RegexOption.IGNORE_CASE)
+    private val MORE_ONE_WORDS = Regex("""(?<![\p{L}])(?:another|extra|otra|otro|ещё|еще|עוד|נוסף|נוספת)(?![\p{L}])""", RegexOption.IGNORE_CASE)
+    /** "Another egg", "one more egg": added to the saved amount, also when the model reads it as the total. */
+    private val ADDS = phrase("""(?:another|otr[oa]s?|ещё|еще|עוד)(?!\s+(?:vez|раз|פעם|time))|(?:one|two|three|four|five|\d+)\s+more(?!\s+than)|(?:un[oa]?|dos|tres|\d+)(?:\s+\p{L}+)?\s+más(?=\s*[.!]*$)|на\s+\S+(?:\s+\S+)?\s+больше|נוספ(?:ת|ים|ות)|נוסף""")
+    private val NOT = phrase("""no(?!\s*,)|not|never|\p{L}+n['’]t|не|לא(?!\s*,)""")
     private val OF_TOTAL_SHARE = Regex(
         """(?<![\p{L}])(?:(?:half|quarter|third)\s+(?:of\s+)?the|mitad\s+de|половину|חצי\s+מה)(?![\p{L}])""",
         RegexOption.IGNORE_CASE,
     )
-    private val LEFTOVER = Regex(
-        """^(?:i left|dejé|я оставила?|השארתי)\s+""", RegexOption.IGNORE_CASE,
+    private const val SHARE = """three[ -]quarters|3/4|¾|tres cuartos|tres cuartas partes|три четверти|שלושה רבעים|שלושת רבעי|quarter|1/4|¼|cuarto|cuarta parte|четверть|רבע|half|1/2|½|mitad|половину|половина|חצי|מחצית"""
+    /** "I left a quarter", "no comí la mitad": a share of the whole food, and what that share is of. */
+    private val SHARE_LEFT = Regex(
+        """^\s*(?:(?:i|i['’]ve|i have|me|я|אני)\s+)?(?:left|didn['’]?t (?:eat|finish)|did not (?:eat|finish)|dej[eé]|sobró|quedó|no (?:me )?(?:comí|terminé)|оставила?|осталась|осталось|""" +
+            """не (?:съел|доел)а?|недоела?|השארתי|נשאר|נשארה|לא (?:אכלתי|סיימתי|גמרתי))\s+(?:(?:a|one|un|una|la|el)\s+)?($SHARE)(?![\p{L}\d/])(.*)$""",
+        RegexOption.IGNORE_CASE,
     )
+    private val LEFTOVER = phrase("""left|leftovers?|uneaten|dej[eéoó]|sobr(?:a|an|ó|o|aron)|qued(?:a|an|ó|o|aron)|оставил\p{L}*|остал\p{L}*|недоел\p{L}*|השארתי|השארנו|נשאר\p{L}*|נותר\p{L}*""")
+    /** A message that is only about food not eaten: "I skipped one slice", not "I skipped lunch but had a banana". */
+    private val NOT_EATEN = Regex(
+        """^\s*(?:(?:i|me|я|אני)\s+)?(?:left(?!\s*over)|skipped|gave|threw|(?:didn['’]?t|did not|never) (?:eat|ate|finish|have|had)|dej[eé]|no (?:me )?(?:com[ií]|terminé)|(?:me )?salté|tiré|""" +
+            """оставила?|не (?:съел|доел|ел)а?|недоела?|пропустила?|выбросила?|השארתי|לא (?:אכלתי|סיימתי|גמרתי)|דילגתי|ויתרתי|זרקתי)(?![\p{L}])(?!.*(?:[,;:.?]\s*\p{L}|(?<![\p{L}])(?:but|and|instead|so|except|only|just|besides|until|pero|y|sino|excepto|salvo|solo|но|и|а|зато|кроме|только|אבל|חוץ|רק|ו\p{L}+)(?![\p{L}])))""",
+        RegexOption.IGNORE_CASE,
+    )
+    /** "I just had", "только что" and "רק עכשיו" mean a moment ago, not an amount. */
+    private val ONLY = phrase("""only|just(?=\s+(?:(?:an?|one|two|three|half)(?![\p{L}])|\d))|s[oó]lo|solamente|только(?!\s+что)|лишь|רק(?!\s+(?:עכשיו|הרגע))""")
     // Reductions and choices of two amounts are declined rather than misread as a new total or full removal.
     private val AMOUNT_REDUCTION = Regex(
-        """(?<![\p{L}])(?:less|fewer|minus|subtract|menos|restar|resta|r[eé]stale|reducir|reduce|меньше|минус|вычесть|вычти|уменьшить|уменьши|убавить|убавь|פחות|מינוס|לחסר|תחסיר|להפחית|תפחית)(?![\p{L}])|(?:^|\s)-\s*\d""",
+        """(?<![\p{L}])(?:less|fewer|minus|subtract|menos|restar|resta|r[eé]stale|reducir|reduce|меньше|поменьше|минус|вычесть|вычти|уменьшить|уменьши|убавить|убавь|פחות|מינוס|לחסר|תחסיר|להפחית|תפחית)(?![\p{L}])|(?:^|\s)-\s*\d""",
         RegexOption.IGNORE_CASE,
     )
     private val PARTIAL_REMOVE = Regex(
-        """(?<![\p{L}])(?:remove|delete|drop|off|take\s+away|didn['’]?t|did\s+not|quitar|quita|qu[ií]tale|quitarle|eliminar|elimina|borrar|borra|sacar|saca|s[aá]cale|no\s+com[ií]|убрать|убери|удалить|удали|снять|не\s+съел\p{L}*|не\s+ел\p{L}*|להסיר|תסיר|הסר|למחוק|תמחק|מחק|להוריד|תוריד|הורד|לא\s+אכלתי)(?![\p{L}])""",
+        """(?<![\p{L}])(?:remove|delete|drop|off|take\s+away|didn['’]?t|did\s+not|quitar|quita|qu[ií]tale|quitarle|eliminar|elimina|borrar|borra|sacar|saca|s[aá]cale|no\s+com[ií]|убрать|убери|удалить|удали|снять|не\s+съел\p{L}*|не\s+ел\p{L}*|להסיר|תסיר|הסר|למחוק|תמחק|מחק|להוריד|תוריד|הורד|לא\s+(?:אכלתי|סיימתי|גמרתי)|""" +
+            """never\s+(?:ate|had)|skip(?:ped)?|gave|threw|wasted|no\s+(?:me\s+)?(?:com[ií]|terminé)|(?:me\s+)?salté|tiré|regalé|не\s+доел\p{L}*|пропустил\p{L}*|выбросил\p{L}*|отдал\p{L}*|דילגתי|ויתרתי|זרקתי|נתתי)(?![\p{L}])""",
         RegexOption.IGNORE_CASE,
     )
     private val BARE_SINGULAR_UNIT = Regex(
@@ -89,7 +106,15 @@ object OnDeviceCorrection {
     private val RANGE_WORD = Regex("""(?<![\p{L}])(?:to|עד|до)(?![\p{L}])""", RegexOption.IGNORE_CASE)
     private val SPANISH_A_RANGE = Regex("""(?<![\p{L}])\d+\s+a\s+\d+(?![\p{L}])""", RegexOption.IGNORE_CASE)
     private val BETWEEN_RANGE = Regex("""(?<![\p{L}])(?:between|entre|между|בין)(?![\p{L}])""", RegexOption.IGNORE_CASE)
-    private val REPLACE_HINT = Regex("""(?<![\p{L}])(?:change|changed|cambiar|cambia|изменить|измени|לשנות|תשנה)(?![\p{L}])""", RegexOption.IGNORE_CASE)
+    private val CHANGE = phrase("""chang\p{L}*|replace\p{L}*|swap\p{L}*|c[aá]mbi\p{L}*|reempl[aá]z\p{L}*|измени\p{L}*|замени\p{L}*|поменя\p{L}*|שנה|תשנה|תשני|לשנות|תחליף|תחליפי|להחליף""")
+    private val REPLACEMENT = Regex(
+        """^\s*(?:(?:no|not|sorry|oops|actually|perdón|en realidad|нет|ой|на самом деле|לא|סליחה|בעצם)[\s,.]+)*(?:it was|it['’]s|that was|they were|those were|i meant|era|eran|fue|quise decir|quería decir|""" +
+            """это был[аио]?|я имела? в виду|זה היה|זו הייתה|זאת הייתה|אלה היו|התכוונתי)(?![\p{L}])|^\s*(?:no|нет|לא)\s*,""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val MISTAKE = phrase("""mistake|error|ошибк\p{L}*|טעות""")
+    private val INSTEAD_OF = Regex("""(?<![\p{L}])(?:not|no|instead of|en vez de|en lugar de|не|вместо|לא|ולא|במקום)\s+(?:(?:the|a|el|la|un|una)\s+)?(\p{L}+)""", RegexOption.IGNORE_CASE)
+    private val THIS_ONE = phrase("""(?:this|that|the) one""")
     private val COUNTED_PREFIXES = listOf("piece", "whole", "small", "medium", "large", "pieza", "unidad", "шт", "יחיד", "חתיכ")
     private val CONVERTIBLE_UNIT_ALIASES: Map<String, Set<String>> = mapOf(
         "mg" to setOf("mg", "milligram", "milligrams", "מ״ג", "мг"),
@@ -100,6 +125,38 @@ object OnDeviceCorrection {
         "tsp" to setOf("tsp", "teaspoon", "teaspoons", "כפית", "כפיות", "cucharadita", "cucharaditas"),
         "tbsp" to setOf("tbsp", "tablespoon", "tablespoons", "כף", "כפות", "cucharada", "cucharadas"),
     )
+
+    private fun phrase(words: String) = Regex("""(?<![\p{L}])(?:$words)(?![\p{L}])""", RegexOption.IGNORE_CASE)
+
+    /** Whether [message] is only about a share of the whole food that was left. */
+    fun saysWhatWasLeft(message: String) = SHARE_LEFT.containsMatchIn(message)
+
+    /** Whether [message] is only about food that was not eaten, so it must not be logged. */
+    fun saysNotEaten(message: String) = NOT_EATEN.containsMatchIn(message)
+
+    /** Whether [message] is only about how much of the [saved] words was eaten ("only one slice"), with no other food among those [read] in it. */
+    fun saysOnlySome(saved: Set<String>, message: String, read: List<String>): Boolean {
+        fun isSaved(word: String) = saved.any { sameWord(it, word) }
+        return ONLY.containsMatchIn(message) && NutritionTable.words(message).any(::isSaved) && read.all { NutritionTable.words(it).all(::isSaved) }
+    }
+
+    /** Whether [message] puts another food in the place of one with these [names]: "it was rye bread", "rye bread, not toast". */
+    fun replaces(names: Set<String>, message: String): Boolean = when {
+        CHANGE.containsMatchIn(message) -> true
+        // "That was a mistake, delete it" puts nothing in its place.
+        REPLACEMENT.containsMatchIn(message) -> !PARTIAL_REMOVE.containsMatchIn(message) && !MISTAKE.containsMatchIn(message)
+        // "No toast" on its own takes it away.
+        else -> INSTEAD_OF.findAll(message).any { match ->
+            message.removeRange(match.range).any { it.isLetter() } && names.any { sameWord(it, match.groupValues[1].lowercase()) }
+        }
+    }
+
+    /** The same word, allowing other endings where a plural is more than an "s": ломтик/ломтика, פרוסה/פרוסות. */
+    private fun sameWord(a: String, b: String): Boolean {
+        val first = NutritionTable.unitWord(a)
+        val second = NutritionTable.unitWord(b)
+        return first == second || first[0] > 'ʯ' && first.commonPrefixWith(second).length >= maxOf(3, maxOf(first.length, second.length) - 2)
+    }
 
     /** The words of a food's name, without the small ones any sentence has. */
     fun nameWords(text: String): Set<String> {
@@ -121,18 +178,8 @@ object OnDeviceCorrection {
         val said = nameWords(rest) - itemWords
         if (among.any { food -> food.id != item.id && mentionsOtherFood(said, food.name, itemWords) }) return null
         // An uneaten share is the opposite of the model's usual "share eaten".
-        // Only a whole-portion fraction is clear here. "A quarter of a slice" is different.
-        val leftover = LEFTOVER.find(rest.trimStart())
-        if (leftover != null) {
-            val fraction = rest.trim().drop(leftover.value.length).trimEnd('.', '!').lowercase()
-            val eaten = when (fraction) {
-                "a quarter", "one quarter", "1/4", "¼", "un cuarto", "четверть", "רבע" -> 0.75
-                "half", "1/2", "½", "la mitad", "половину", "חצי" -> 0.5
-                "three quarters", "3/4", "¾", "tres cuartos", "три четверти", "שלושה רבעים" -> 0.25
-                else -> return null
-            }
-            return FoodCorrection(quantity = item.quantity * eaten)
-        }
+        if (SHARE_LEFT.containsMatchIn(rest)) return eatenShare(item, rest)?.let { FoodCorrection(quantity = item.quantity * it) }
+        if (LEFTOVER.containsMatchIn(rest.replace(item.name, " ", ignoreCase = true))) return null
         if (isChoiceOfAmounts(rest, item) || isAmountReduction(rest, item)) return null
 
         var kcal: Double? = null
@@ -165,6 +212,18 @@ object OnDeviceCorrection {
         if (kcal == item.nutrition.kcal) kcal = null
         val result = FoodCorrection(quantity = quantity, unit = unit, kcal = kcal)
         return if (result == FoodCorrection()) null else result
+    }
+
+    /** The share eaten when [message] leaves a share of all of [item]. "A quarter of a slice" is another amount. */
+    private fun eatenShare(item: FoodItem, message: String): Double? {
+        val (share, rest) = SHARE_LEFT.find(message)?.destructured ?: return null
+        if (!nameWords(item.name).containsAll(nameWords(rest)) || rest.any { it.isDigit() || it == '?' } || names(item.unit, rest) ||
+            (item.quantity != 1.0 && rest.isNotBlank() && countsItself(item, rest))) return null
+        return when {
+            Regex("3|¾|three|tres|три|שלוש", RegexOption.IGNORE_CASE).containsMatchIn(share) -> 0.25
+            Regex("4|¼|quarter|cuart|четверт|רבע", RegexOption.IGNORE_CASE).containsMatchIn(share) -> 0.75
+            else -> 0.5
+        }
     }
 
     /** Whether [said] names another food in the meal, including Cyrillic case endings ("масле" for "Масло"). */
@@ -200,14 +259,22 @@ object OnDeviceCorrection {
         stated: List<Double>,
         read: suspend (FoodItem, String) -> LocalFix,
     ): FoodCorrection? {
-        val fix = read(item, message)
+        var fix = read(item, message)
         val named = names(fix.unit, message)
         val same = unitKey(fix.unit) == unitKey(item.unit) || countsItself(item, fix.unit)
         val itemNameWords = NutritionTable.words(item.name)
         if (fix.change == LocalFix.Change.remove) {
             // "It was rye bread" reads as remove, with the other food as its unit.
-            return if (fix.unit.isNotBlank() && !same && itemNameWords.none { it in NutritionTable.words(fix.unit) }) null
+            return if (fix.unit.isNotBlank() && !same && itemNameWords.none { it in NutritionTable.words(fix.unit) } ||
+                replaces(nameWords(item.name), message) || namesPartOf(item, message)) null
             else FoodCorrection(removes = true)
+        }
+        if (PARTIAL_REMOVE.containsMatchIn(message)) return null // "I skipped one slice" is not one slice in total.
+        val adds = ADDS.containsMatchIn(message)
+        if ((adds || fix.change == LocalFix.Change.more) && NOT.containsMatchIn(message)) return null
+        if (adds && fix.change == LocalFix.Change.total) {
+            if (stated.size > 1) return null // "Another 2, so 4 slices."
+            fix = fix.copy(change = LocalFix.Change.more)
         }
         if (fix.change == LocalFix.Change.differentFood || fix.change == LocalFix.Change.unclear || !fix.number.isFinite() || fix.number <= 0.0) {
             return null
@@ -313,7 +380,7 @@ object OnDeviceCorrection {
     private fun saysNumber(number: Double, message: String, item: FoodItem, fix: LocalFix): Boolean {
         if (floor(number) != number) return FRACTION_WORDS.containsMatchIn(message)
         val n = number.toLong()
-        if (n !in 1L..1000L) return false
+        if (n !in 1L..1000L || FRACTION_WORDS.containsMatchIn(message)) return false // "Three quarters" is not three.
         if (fix.change == LocalFix.Change.more && n == 1L && MORE_ONE_WORDS.containsMatchIn(message)) return true
         val lowered = message.lowercase()
         val ordered = LETTERS.findAll(lowered).map { it.value }.toList()
@@ -394,8 +461,16 @@ object OnDeviceCorrection {
 
     private fun isAmountReduction(text: String, item: FoodItem): Boolean {
         if (AMOUNT_REDUCTION.containsMatchIn(text)) return true
-        if (!PARTIAL_REMOVE.containsMatchIn(text)) return false
-        return hasAnyAmount(text, item) || (item.quantity > 1.0 && BARE_SINGULAR_UNIT.containsMatchIn(text))
+        return PARTIAL_REMOVE.containsMatchIn(text) && namesPartOf(item, text)
+    }
+
+    /** Whether [text] names an amount that is not all of [item]: "one slice" or "the slice" of three. "This one" is no amount. */
+    private fun namesPartOf(item: FoodItem, text: String): Boolean {
+        val clean = THIS_ONE.replace(text, " ")
+        if (statedNumbers(cleanForAmount(clean, item)).let { it.isNotEmpty() && it.all { number -> number == item.quantity } }) return false
+        val unit = unitKey(item.unit)
+        val singular = unit !in NutritionTable.words(item.name) && LETTERS.findAll(clean.lowercase()).any { it.value == unit }
+        return hasAnyAmount(clean, item) || item.quantity > 1.0 && (singular || BARE_SINGULAR_UNIT.containsMatchIn(clean))
     }
 
     private fun isChoiceOfAmounts(text: String, item: FoodItem): Boolean {
@@ -411,7 +486,7 @@ object OnDeviceCorrection {
             val after = clean.substring(match.range.last + 1)
             if (hasAnyAmount(after, item) && (hasAnyAmount(before, item) || namesUnitOrFood(before, item))) return true
         }
-        if (!REPLACE_HINT.containsMatchIn(clean)) {
+        if (!CHANGE.containsMatchIn(clean)) {
             for (match in RANGE_WORD.findAll(clean)) {
                 val before = clean.substring(0, match.range.first)
                 val after = clean.substring(match.range.last + 1)
@@ -473,7 +548,7 @@ object OnDeviceCorrection {
     }
 
     private fun unitKey(unit: String): String {
-        val key = unit.trim().lowercase()
+        val key = NutritionTable.unitWord(unit.trim().trimEnd('.').lowercase())
         return if (key.length > 3 && key.endsWith("s")) key.dropLast(1) else key
     }
 
