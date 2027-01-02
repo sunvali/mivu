@@ -163,14 +163,17 @@ class OnDeviceInferenceTest {
     @Test fun whatWasNotEatenIsNeverLogged() {
         for ((message, name) in listOf("I skipped one slice" to "pizza slice", "I skipped one slice of toast" to "toast", "I didn't eat one slice of toast" to "toast", "I left one slice of toast" to "toast", "I gave one slice of toast away" to "toast",
             "no comí una tostada" to "tostada", "me salté una tostada" to "tostada", "לא אכלתי טוסט אחד" to "טוסט", "דילגתי על טוסט" to "טוסט", "я не съел один тост" to "тост", "пропустил тост" to "тост",
-            "I didn't eat the toast at all" to "toast", "I didn't eat any toast" to "toast", "I didn't eat the toast because it burned" to "toast", "I skipped the second slice of toast" to "toast",
+            "I didn't eat the toast at all" to "toast", "I didn't eat any toast" to "toast", "I never ate the toast" to "toast", "I skipped one cup of coffee" to "coffee", "I gave the toast to my dog" to "toast", "I didn't eat the toast because it burned" to "toast", "I skipped the second slice of toast" to "toast",
             "I left one slice of toast on the plate" to "toast", "я не съел этот тост" to "тост", "не съел второй тост" to "тост", "no comí la segunda tostada" to "tostada")) {
             val turn = LocalTurn(LocalTurn.Intent.log, listOf(food(name, unit = "slice", kcal = 80.0)))
             for (meals in listOf(emptyList(), listOf(meal(item("Toast", 3.0, "slice"))))) assertTrue(message, run(message, turn, context(meals)).calls.isEmpty())
         }
         // Something was eaten too.
         for ((message, name) in listOf("Skipped lunch then ate a burger" to "burger", "skipped breakfast then had eggs" to "eggs", "Left the office with a donut" to "donut", "Gave in to a cookie" to "cookie",
-            "never had such a good pizza" to "pizza", "не ела с утра поэтому съела пиццу" to "пиццу", "dejé el trabajo temprano con un helado" to "helado", "לא אכלתי בבוקר ואז אכלתי תפוח" to "תפוח")) {
+            "never had such a good pizza" to "pizza", "never ate sushi this good" to "sushi", "Skipped breakfast for a coffee" to "coffee", "Skipped lunch today with a smoothie" to "smoothie",
+            "I didn't eat today, just a banana" to "banana", "I didn't eat, had a banana" to "banana", "I didn't have sugar in my coffee" to "coffee",
+            "me salté el desayuno con un café" to "café", "пропустил обед ради яблока" to "яблока", "דילגתי על ארוחת בוקר לטובת בננה" to "בננה",
+            "не ела с утра поэтому съела пиццу" to "пиццу", "dejé el trabajo temprano con un helado" to "helado", "לא אכלתי בבוקר ואז אכלתי תפוח" to "תפוח")) {
             assertEquals(message, "log_food", run(message, LocalTurn(LocalTurn.Intent.log, listOf(food(name, kcal = 200.0)))).calls.singleOrNull()?.name)
         }
         assertEquals("log_food", run("I didn't eat anything except a banana", LocalTurn(LocalTurn.Intent.log, listOf(food("banana")))).calls.single().name)

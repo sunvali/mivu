@@ -80,10 +80,10 @@ object OnDeviceCorrection {
     private val LEFTOVER = phrase("""left|leftovers?|uneaten|dej[eéoó]|sobr(?:a|an|ó|o|aron)|qued(?:a|an|ó|o|aron)|оставил\p{L}*|остал\p{L}*|недоел\p{L}*|השארתי|השארנו|נשאר\p{L}*|נותר\p{L}*""")
     /** Words that say nothing but how much was eaten or left. */
     private val PLAIN_WORDS = NutritionTable.words(
-        "the had have ate eat eaten was were that this there only just away left skip skipped gave threw didn did not never finish finished today all any rest last plate " +
-            "solo sólo solamente los las del comí comi tomé había hubo fue era eran dejé deje salté tiré terminé hoy " +
-            "אכלתי שתיתי היה הייתה היו היום השארתי דילגתי ויתרתי זרקתי סיימתי גמרתי " +
-            "только лишь съел съела выпил выпила было был была доел доела оставил оставила пропустил пропустила выбросил выбросила недоел недоела сегодня",
+        "the had have ate eat eaten was were that this there only just away left skip skipped gave threw didn did not never finish finished today all any rest second first third last other " +
+            "solo sólo solamente los las del comí comi tomé había hubo fue era eran dejé deje salté tiré terminé hoy este esta segunda segundo primera primer última último otra otro taza vaso " +
+            "אכלתי שתיתי היה הייתה היו היום השארתי דילגתי ויתרתי זרקתי סיימתי גמרתי כוס " +
+            "только лишь съел съела выпил выпила было был была доел доела оставил оставила пропустил пропустила выбросил выбросила недоел недоела сегодня этот эту второй вторую первый первую последний чашку стакан",
     )
     private val SMALL_WORDS = "of it at my an to in on so up we me is ve de la el un lo mi yo en se ya al של את על לא רק זה אז גם לי не на но из за до же мы по ну".split(" ").toSet()
     private val NOT_EATEN = Regex(
@@ -91,14 +91,8 @@ object OnDeviceCorrection {
             """оставила?|не (?:съел|доел|ел)а?|недоела?|пропустила?|выбросила?|השארתי|לא (?:אכלתי|סיימתי|גמרתי)|דילגתי|ויתרתי|זרקתי)(?![\p{L}])""",
         RegexOption.IGNORE_CASE,
     )
-    /** These can only be about food; "left the office", "gave in" and "never had such a good pizza" are not. */
-    private val CLEARLY_NOT_EATEN = Regex(
-        """(?:skipped|(?:didn['’]?t|did not|never) (?:eat|ate|finish)|no (?:me )?(?:com[ií]|terminé)|salté|не (?:съел|доел|ел)а?|недоела?|пропустила?|לא (?:אכלתי|סיימתי|גמרתי)|דילגתי)$""", RegexOption.IGNORE_CASE,
-    )
-    private val SOMETHING_ELSE = Regex(
-        """[,;:.?]\s*\p{L}|(?<![\p{L}])(?:but|and|then|so|instead|except|only|just|besides|until|ate|had|got|drank|pero|y|entonces|luego|sino|excepto|salvo|solo|comí|tomé|""" +
-            """но|и|а|зато|кроме|только|потом|поэтому|съела?|выпила?|אבל|חוץ|רק|אכלתי|שתיתי|ו\p{L}+)(?![\p{L}])""", RegexOption.IGNORE_CASE,
-    )
+    private val NEVER = phrase("never")
+    private val SOMETHING_ELSE = phrase("""only|just|ate|had|solo|comí|только|съела?|רק|אכלתי""")
     /** "I just had", "только что" and "רק עכשיו" mean a moment ago, not an amount. */
     private val ONLY = phrase("""only|just(?=\s+(?:(?:an?|one|two|three|half)(?![\p{L}])|\d))|s[oó]lo|solamente|только(?!\s+что)|лишь|רק(?!\s+(?:עכשיו|הרגע))""")
     // Reductions and choices of two amounts are declined rather than misread as a new total or full removal.
@@ -146,11 +140,15 @@ object OnDeviceCorrection {
     /** Whether [message] is only about a share of the whole food that was left. */
     fun saysWhatWasLeft(message: String) = SHARE_LEFT.containsMatchIn(message)
 
-    /** Whether [message] is only about [foods] that were not eaten, so they must not be logged: not "skipped lunch then had eggs". */
+    /** Whether [message] is about [foods] that were not eaten, so they must not be logged: "skipped the toast", not "skipped breakfast for a coffee". */
     fun saysNotEaten(message: String, foods: List<String>): Boolean {
         val said = NOT_EATEN.find(message) ?: return false
-        return CLEARLY_NOT_EATEN.containsMatchIn(said.value) && !SOMETHING_ELSE.containsMatchIn(message.substring(said.range.last + 1)) ||
-            saysNothingBut(foods.flatMapTo(mutableSetOf(), NutritionTable::words) + setOf("slice", "piece"), message)
+        val names = foods.flatMapTo(mutableSetOf(), NutritionTable::words) - OnDeviceInference.SERVINGS
+        if (NEVER.containsMatchIn(said.value)) return saysNothingBut(names + OnDeviceInference.SERVINGS, message) // "Never ate sushi this good."
+        val rest = message.substring(said.range.last + 1)
+        val food = LETTERS.findAll(rest).firstOrNull { word -> NutritionTable.words(word.value).any { it in names } } ?: return false
+        val between = rest.substring(0, food.range.first)
+        return between.none { it in ",;:.?" } && !SOMETHING_ELSE.containsMatchIn(between) && saysNothingBut(OnDeviceInference.SERVINGS, between)
     }
 
     /** Whether [message] says how little was eaten and names one of the [saved] words: "only one slice". */

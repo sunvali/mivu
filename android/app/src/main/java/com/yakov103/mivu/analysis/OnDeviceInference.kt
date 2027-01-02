@@ -344,6 +344,6 @@ object OnDeviceInference {
     const val DONE = "Done."
     const val NOTHING = "Nothing to change."
     private const val MARKER = "Context: "
-    private val SERVINGS = setOf("slice", "piece", "cup", "glass", "bowl", "can", "bottle", "serving", "portion")
+    val SERVINGS = setOf("slice", "piece", "cup", "glass", "bowl", "can", "bottle", "serving", "portion")
     private val NEGATION = Regex("""(?<![\p{L}])(?:no|not|without|sin|без|не|בלי|ללא|לא)(?![\p{L}])""", RegexOption.IGNORE_CASE)
 }
