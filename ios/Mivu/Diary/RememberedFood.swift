@@ -63,20 +63,37 @@ struct RememberedFood: Codable, Equatable, Sendable, Identifiable {
     }
 
     /// Foods about to be logged, with the person's own calories. What `message` says, or a label in its photo, wins;
-    /// foods copied from an earlier meal have no message.
+    /// a usual meal logged with one tap has no message.
     static func apply(_ foods: [RememberedFood], to items: [FoodItem], message: String? = nil) -> [FoodItem] {
-        var said = CoachReplyCheck.numbers(in: message ?? "").map { NSDecimalNumber(decimal: $0).doubleValue }
-        for item in items { said.firstIndex(of: item.quantity).map { _ = said.remove(at: $0) } } // "120 g of bread" is an amount.
-        let givesCalories = items.count == 1 && !said.isEmpty && message?.contains(calorieWords) == true
-        func states(_ kcal: Double?, _ quantity: Double) -> Bool {
-            guard let kcal, quantity > 0 else { return false }
-            return [kcal, kcal / quantity, kcal / quantity * 100].contains { value in said.contains { abs($0 - value) < 0.5 } }
+        let said = message.map { numbers(in: $0, besidesAmountsOf: items) } ?? []
+        func states(_ item: FoodItem) -> Bool {
+            guard let kcal = item.nutrition.kcal, item.quantity > 0 else { return false }
+            let each = kcal / item.quantity * amount(of: item.unit)
+            return said.contains { abs($0.value - kcal) < 0.5 || abs($0.value - each) < 0.5 }
         }
         return items.map { item in
-            if !givesCalories, !states(item.nutrition.kcal, item.quantity), message == nil || item.provenance != .confirmedLabel,
-               let applied = foods.lazy.compactMap({ $0.applied(to: item) }).first { return applied }
             // A copy of a food whose value was forgotten since keeps its calories, but they are nobody's standing value.
-            var item = item; item.remembered = nil; return item
+            var kept = item; kept.remembered = nil
+            guard !states(item), message == nil || item.provenance != .confirmedLabel, let applied = foods.lazy.compactMap({ $0.applied(to: item) }).first else { return kept }
+            guard items.count == 1, let number = said.first else { return applied }
+            // They gave a number the model missed: it is the calories of one serving. For more servings nobody can tell each from all, so the estimate stays.
+            guard said.count == 1, number.isCalories, item.quantity == 1,
+                  var told = RememberedFood(name: item.name, kcal: number.value, per: 1, unit: item.unit)?.applied(to: item) else { return kept }
+            told.remembered = nil; return told
+        }
+    }
+    /// The numbers in a message that can be calories, so not amounts, times or percentages.
+    /// `isCalories`: followed by "kcal", or by nothing, as in "this bread was 120".
+    private static func numbers(in message: String, besidesAmountsOf items: [FoodItem]) -> [(value: Double, isCalories: Bool)] {
+        var amounts = items.map(\.quantity)
+        return message.replacing(/\d+[:\/]\d+/, with: " ").matches(of: /(\d{1,3}(?:,\d{3})+|\d+(?:[.,]\d+)?)\s*([\p{L}״"']*)(.?)/).compactMap { match in
+            let word = String(match.2), next = match.3.first
+            let text = match.1.contains(/,\d{3}/) ? match.1.replacing(",", with: "") : match.1.replacing(",", with: ".")
+            guard let value = Double(text), next != "%" || !word.isEmpty else { return nil }
+            if let index = amounts.firstIndex(of: value) { amounts.remove(at: index); return nil } // "120 g of bread" is an amount.
+            let isNamed = word.contains(calorieWords)
+            guard isNamed || (value > 24 && (!FoodUnit.isKnown(word) || FoodUnit.key(word) == "piece")) else { return nil } // "at 8", "30 g", but "120 each"
+            return (value, isNamed || (word.isEmpty && next.map(\.isPunctuation) != false))
         }
     }
     /// The foods a message names, which are the only ones sent with it.

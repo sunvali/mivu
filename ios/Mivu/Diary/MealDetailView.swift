@@ -794,7 +794,10 @@ private struct FoodItemEditor: View {
                         if draft.item.uncertain { Label("Portion or nutrients are uncertain", systemImage: "info.circle").font(.subheadline).foregroundStyle(Color.diarySecondary) }
                     }
                 } footer: {
-                    if draft.showDetails { Text("Leave unknown values blank. Changing only the amount scales the recorded nutrients. Changes update this meal only.") }
+                    if draft.showDetails {
+                        if draft.remembers, draft.value != nil { Text("Leave unknown values blank. Changing only the amount scales the recorded nutrients. Changes update this meal, and Pip uses these calories from now on.") }
+                        else { Text("Leave unknown values blank. Changing only the amount scales the recorded nutrients. Changes update this meal only.") }
+                    }
                 }
                 if askPip != nil || deleteFood != nil || deleteMeal != nil {
                     Section {

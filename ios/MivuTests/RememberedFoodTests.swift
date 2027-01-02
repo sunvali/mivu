@@ -63,9 +63,21 @@ struct RememberedFoodTests {
         #expect(try #require(value("Bread", 80, "slice").applied(to: item("Bread", 1, "slice", nil))).nutrition == NutritionValues(kcal: 80))
     }
 
-    @Test(arguments: [("this bread was 120", 1.0, 120.0), ("2 slices of bread, 120 each", 2, 240), ("2 slices of bread for 300", 2, 300), ("bread, 120 kcal", 1, 110), ("לחם 120 קלוריות", 1, 100)])
+    @Test(arguments: [("this bread was 120", 1.0, 120.0), ("2 slices of bread, 120 each", 2, 240), ("2 slices of bread for 300", 2, 300), ("bread for 50 rubles", 1, 110)])
     func whatTheMessageSaysWins(_ message: String, _ quantity: Double, _ kcal: Double) {
         #expect(RememberedFood.apply([value("Bread", 80, "slice")], to: [item("Bread", quantity, "slice", kcal)], message: message)[0].nutrition.kcal == kcal)
+    }
+
+    /// The small on-device model can miss the number, so the app reads it.
+    @Test(arguments: ["I had a slice of bread, this bread was 120", "bread, 120 kcal", "לחם 120 קלוריות", "один хлеб, 120 ккал", "pan, 120 calorías"])
+    func caloriesTheModelMissedAreTheOnesStated(_ message: String) {
+        let bread = RememberedFood.apply([value("Bread", 80, "slice")], to: [item("Bread", 1, "slice", 100)], message: message)[0]
+        #expect(bread.nutrition.kcal == 120 && bread.nutrition.carbs == 44 * 1.2 && bread.remembered == nil)
+    }
+
+    @Test(arguments: [("I drank 200 ml of milk at 1 pm", 122.0), ("200 ml of milk at 13:30", 122), ("200 ml milk, 1% fat", 84), ("200 мл молока в 8", 120)])
+    func timesAndPercentagesAreNotCalories(_ message: String, _ estimate: Double) {
+        #expect(RememberedFood.apply([value("Milk", 60, per: 100, "ml")], to: [item("Milk", 200, "ml", estimate)], message: message)[0].nutrition.kcal == 120)
     }
 
     @Test(arguments: ["two slices of bread", "2 slices of bread and a 90 kcal yogurt", "2 slices of bread, 1 yogurt", ""])

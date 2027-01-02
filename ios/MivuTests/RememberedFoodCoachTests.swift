@@ -132,7 +132,9 @@ private actor Replies {
     @Test(arguments: [("forget my bread", "bread"), ("Olvida el pan", "pan"), ("забудь про хлеб", "хлеб"), ("תשכח את הלחם", "לחם"), ("Forget the bread value", "bread")])
     func onDeviceForgetting(_ message: String, _ name: String) { #expect(LocalMemoryRequest.read(message) == .forget(name)) }
 
-    @Test(arguments: ["I forgot to log bread", "two slices of bread", "remember to drink water", "I can’t remember what I ate", "no recuerdo", "80 kcal per slice"])
+    @Test(arguments: ["I forgot to log bread", "two slices of bread", "remember to drink water", "I can’t remember what I ate", "no recuerdo", "80 kcal per slice",
+                      "what did I eat yesterday? I can’t remember", "מה אכלתי אתמול, אני לא זוכר", "remember to add 2 eggs, 140 kcal", "Recuerda añadir 2 huevos, 140 kcal",
+                      "תזכור להוסיף 2 ביצים, 140 קלוריות", "forget it", "forget breakfast", "forget the last meal"])
     func otherMessagesGoToTheModel(_ message: String) { #expect(LocalMemoryRequest.read(message) == nil) }
 
     @Test(arguments: ["remember bread is 80 kcal", "remember I ate 200 kcal of chips", "תזכור שלחם הוא 80 קלוריות"])

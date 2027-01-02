@@ -13,11 +13,13 @@ enum LocalMemoryRequest: Equatable {
     static func read(_ message: String) -> LocalMemoryRequest? {
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: ".!¿?"))
             .replacing(/^(?:pip|פיפ|пип)[\s,:]+/.ignoresCase(), with: "").replacing(/^(?:please|por favor|пожалуйста|בבקשה)[\s,]+/.ignoresCase(), with: "")
-        if text.contains(/^(?:what|which)\b.*\bremember|^(?:qué|que|cuáles)\b.*\brecuerdas|^(?:что|какие)(?=\s).*(?:помнишь|запомнил)|^(?:מה|אילו|איזה)\s.*(?:זוכר|זכרת)/.ignoresCase()) { return .list }
+        if text.contains(/^(?:what|which)\b[^?.!,]*\b(?:you|pip)\s+remember|^(?:qué|que|cuáles)\b[^?.!,]*\brecuerdas|^(?:что|какие)(?=\s)[^?.!,]*(?:помнишь|запомнил)|^(?:מה|אילו|איזה)\s[^?.!,]*(?:אתה|את|פיפ)\s+(?:זוכר|זכרת)/.ignoresCase()) { return .list }
         if let match = text.firstMatch(of: /^(?:forget|stop remembering|olvida|забудьте|забудь|תשכחי|תשכח|שכחי|שכח)(?:\s+(?:about|lo de|про|о|על))?\s+(.+)$/.ignoresCase()) {
-            return .forget(food(String(match.1).replacing(/\s+(?:value|calories|kcal)$/.ignoresCase(), with: "")))
+            let name = food(String(match.1).replacing(/\s+(?:value|calories|kcal)$/.ignoresCase(), with: ""))
+            // "Forget it" and "forget breakfast" are about the chat or a meal.
+            return name.contains(/^(?:it|this|that|everything|last\b.*|(?:\w+ )?(?:breakfast|lunch|dinner|snack|meal)|eso|todo|desayuno|almuerzo|cena|[uú]ltim.*|это|вс[её]|завтрак|обед|ужин|последн.*|זה|הכל|ארוחה|ארוחת.*|הארוחה.*)$/.ignoresCase()) ? nil : .forget(name)
         }
-        guard let match = text.firstMatch(of: /^(?:remember|recuerda|запомните|запомни|תזכרי|תזכור|זכרי|זכור)\s*([:,])?\s*(?:that\b|que\b|что(?=\s))?\s*(.+)$/.ignoresCase()) else { return nil }
+        guard let match = text.firstMatch(of: /^(?:remember|recuerda|запомните|запомни|תזכרי|תזכור|זכרי|זכור)\s*([:,])?\s*(?:that\b|que\b|что(?=\s))?\s*(?!\s*(?:to\b|añadir|agregar|anotar|registrar|добавить|записать|להוסיף|לרשום))(.+)$/.ignoresCase()) else { return nil }
         // "תזכור שלחם" joins the "that" to the food.
         let rest = match.1 == nil ? String(match.2).replacing(/^ש(?=\p{Hebrew}{2})/, with: "") : String(match.2)
         guard let value = value(in: rest), let kcal = value.kcal, !value.name.isEmpty else {

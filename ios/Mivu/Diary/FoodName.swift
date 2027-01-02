@@ -15,16 +15,24 @@ enum FoodName {
                                          "ых", "их", "ов", "ев", "ом", "ем", "ам", "ям", "ах", "ях"]
 
     static func words(_ name: String) -> [String] {
-        let all = stems(name), telling = all.filter { !small.contains($0) }
+        let all = stems(name)
+        // "Cup noodles" are a food, "a cup of noodles" an amount.
+        let telling = all.enumerated().filter { !small.contains($1) || ($0 == 0 && ["cup", "bowl", "glass"].contains($1) && all.count > 1 && !small.contains(all[1])) }.map(\.element)
         // A leading count ("2 slices of bread") is an amount; a number elsewhere ("milk 3%") tells foods apart.
         let named = Array(telling.drop { $0.allSatisfy(\.isNumber) })
         return named.isEmpty ? all : named
     }
     /// Every word, also those that only say how much.
     static func stems(_ text: String) -> [String] {
-        let plain = text.replacing(/\([^)]*\)/, with: " ").filter { !"'’׳״\"".contains($0) }
+        // "3% milk" and "milk 3%" are one food, "1% milk" another.
+        let percents = text.matches(of: /(\d+)(?:[.,](\d+))?\s*%/).map { "\(Double("\($0.1).\($0.2 ?? "0")") ?? 0)%" }.sorted()
+        let text = text.replacing(/\d+(?:[.,]\d+)?\s*%/, with: " ")
+        // "(30 g)" says how much, "(skim)" which food.
+        let plain = text.replacing(/\(([^)]*)\)/) { match in
+            stems(String(match.1)).allSatisfy { $0.allSatisfy(\.isNumber) || small.contains($0) || FoodUnit.isKnown($0) } ? " " : " \(match.1) "
+        }.filter { !"'’׳״\"".contains($0) }
         return (plain.contains(where: \.isLetter) ? plain : text).folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-            .split { !$0.isLetter && !$0.isNumber }.map { stem(String($0)) }
+            .split { !$0.isLetter && !$0.isNumber }.map { stem(String($0)) } + percents
     }
 
     private static func stem(_ word: String) -> String {

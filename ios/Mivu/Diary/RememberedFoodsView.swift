@@ -16,7 +16,7 @@ struct RememberedFoodsView: View {
                     Button { editing = food } label: {
                         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
                         layout {
-                            FoodEmojiTile(emojis: [FoodEmoji.emoji(for: food.name)].compactMap(\.self), size: tileSize)
+                            if !typeSize.isAccessibilitySize { FoodEmojiTile(emojis: [FoodEmoji.emoji(for: food.name)].compactMap(\.self), size: tileSize) }
                             Text(food.name).directionFromContent(food.name).foregroundStyle(Color.diaryText).frame(minWidth: 80, maxWidth: .infinity, alignment: .leading)
                             Text(food.valueText).monospacedDigit().foregroundStyle(Color.diarySecondary).layoutPriority(1)
                         }
@@ -51,6 +51,7 @@ struct RememberedFoodEditor: View {
     @State private var unit: String
     @State private var saving = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     private enum Field { case name, calories }
     @FocusState private var focused: Field?
     private static let units = ["g", "ml", "slice", "piece", "cup", "glass", "bowl", "serving", "tbsp", "tsp", "can", "bottle"]
@@ -70,10 +71,10 @@ struct RememberedFoodEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("Food") { TextField("Bread", text: $name).multilineTextAlignment(.trailing).focused($focused, equals: .name).accessibilityIdentifier("rememberedName") }
+                    LabeledContent("Food") { TextField("Bread", text: $name).multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing).focused($focused, equals: .name).accessibilityIdentifier("rememberedName") }
                         .frame(minHeight: 44).contentShape(.rect).onTapGesture { focused = .name }
                     LabeledContent("Calories") {
-                        TextField(text: $kcal, prompt: Text(verbatim: "80")) { Text("Calories") }.keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit().focused($focused, equals: .calories).accessibilityIdentifier("rememberedCalories")
+                        TextField(text: $kcal, prompt: Text(verbatim: "80")) { Text("Calories") }.keyboardType(.decimalPad).multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing).monospacedDigit().focused($focused, equals: .calories).accessibilityIdentifier("rememberedCalories")
                     }.frame(minHeight: 44).contentShape(.rect).onTapGesture { focused = .calories }
                     Picker(String(localized: "For", comment: "What amount the calories are for, such as 100 g or 1 slice"), selection: $unit) {
                         ForEach(Self.units.contains(unit) ? Self.units : [unit] + Self.units, id: \.self) { unit in
@@ -87,6 +88,7 @@ struct RememberedFoodEditor: View {
                 }
                 if let message = model.errorMessage { Section { Label(LocalizedStringKey(message), systemImage: "exclamationmark.circle").foregroundStyle(Color.diaryError) } }
             }
+            .scrollDismissesKeyboard(.interactively)
             .scrollContentBackground(.hidden).background(Color.diaryCanvas).foregroundStyle(Color.diaryText).tint(.diaryAccent)
             .navigationTitle(food == nil ? "Add a food" : "Your value").navigationBarTitleDisplayMode(.inline)
             .onAppear { if food == nil { focused = .name } }
@@ -123,12 +125,17 @@ struct RememberFoodOffer: View {
                 if let kept {
                     Label { Text("Pip remembers: \(kept.valueText)") } icon: { Image(systemName: "checkmark").foregroundStyle(Color.diarySuccess) }
                         .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("foodRemembered")
-                    Button { editing = kept } label: { Text("Change", comment: "Button that edits the calories Pip remembers for a food").fontWeight(.semibold).frame(minWidth: 44, minHeight: 44) }
+                    Button { editing = kept } label: { Text("Change", comment: "Button that edits the calories Pip remembers for a food").fontWeight(.semibold).foregroundStyle(Color.diaryAccent).frame(minWidth: 44, minHeight: 44) }
                         .accessibilityLabel("Change the calories for \(kept.name)").accessibilityIdentifier("changeRememberedFood")
                 } else {
                     Text("Use \(food.valueText) for \(food.name) from now on?").frame(maxWidth: .infinity, alignment: .leading)
-                    Button { Task { accepted = await model.remember(food) } } label: {
-                        Text("Remember", comment: "Button: Pip keeps the calories shown beside it for this food").fontWeight(.semibold)
+                    Button {
+                        Task {
+                            accepted = await model.remember(food)
+                            if accepted { AccessibilityNotification.Announcement(String(localized: "Pip remembers: \(food.valueText)")).post() }
+                        }
+                    } label: {
+                        Text("Remember", comment: "Button: Pip keeps the calories shown beside it for this food").fontWeight(.semibold).foregroundStyle(Color.diaryAccent)
                             .padding(.horizontal, 16).frame(minHeight: 36).background(Color.diaryAccent.opacity(0.12), in: .capsule).frame(minHeight: 44)
                     }
                     .accessibilityIdentifier("rememberFood")
@@ -137,6 +144,7 @@ struct RememberFoodOffer: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .font(.subheadline).foregroundStyle(Color.diaryText).tint(.diaryAccent).buttonStyle(.borderless)
+        .sensoryFeedback(.success, trigger: accepted) { _, accepted in accepted }
         .sheet(item: $editing) { RememberedFoodEditor(model: model, food: $0) }
     }
 }

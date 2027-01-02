@@ -45,7 +45,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ ккал за 1 %2$@"
+            "value" : "%1$@ ккал на 1 %2$@"
           }
         }
       }
@@ -751,7 +751,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "За"
+            "value" : "На"
           }
         }
       }
@@ -1204,6 +1204,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Продолжай в том же духе. До встречи через неделю!"
+          }
+        }
+      }
+    },
+    "Leave unknown values blank. Changing only the amount scales the recorded nutrients. Changes update this meal, and Pip uses these calories from now on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deja los valores desconocidos en blanco. Si cambias solo la cantidad, se ajustan los nutrientes registrados. Los cambios actualizan esta comida y Pip usará estas calorías a partir de ahora."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ערכים לא ידועים אפשר להשאיר ריקים. שינוי הכמות בלבד משנה את הרכיבים התזונתיים שנרשמו באותו יחס. השינויים מעדכנים את הארוחה הזו, ומעכשיו פיפ ישתמש בקלוריות האלה."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неизвестные значения оставь пустыми. Если изменить только количество, записанные питательные вещества пересчитаются. Изменения относятся к этому приёму пищи, и дальше Пип будет брать эти калории."
           }
         }
       }
@@ -3033,7 +3055,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Всегда считать %2$@ как %1$@?"
+            "value" : "Всегда считать %1$@ для «%2$@»?"
           }
         }
       }
@@ -3073,7 +3095,7 @@
         "he" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "בשימוש למאכלים שיירשמו מעכשיו."
+            "value" : "יחול על מאכלים שתרשמו מעכשיו."
           }
         },
         "ru" : {
