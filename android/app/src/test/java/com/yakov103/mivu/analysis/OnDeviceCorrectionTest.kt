@@ -302,6 +302,15 @@ class OnDeviceCorrectionTest {
             assertEquals(message, FoodCorrection(quantity = 3.0), change(toast, message, total, 3.0, "slice"))
         }
         assertEquals(FoodCorrection(quantity = 4.0), change(toast, "I ate another 2 slices", total, 2.0, "slice"))
+        assertEquals(FoodCorrection(quantity = 3.0), change(toast, "another slice with one egg", total, 1.0, "slice"))
+        for (kind in listOf(total, share)) {
+            for ((message, unit) in listOf("I had another half slice" to "slice", "comí otra media rebanada" to "rebanada", "ещё половину ломтика" to "ломтик", "עוד חצי פרוסה" to "פרוסה")) {
+                assertEquals("$message, $kind", FoodCorrection(quantity = 2.5), change(toast, message, kind, 0.5, unit))
+            }
+            for (message in listOf("another one and a half slices", "another 1 1/2 slices", "another 1.5 slices")) assertEquals("$message, $kind", FoodCorrection(quantity = 3.5), change(toast, message, kind, 1.5, "slice"))
+            assertNull("Half of what? $kind", change(toast, "another half", kind, 0.5, ""))
+        }
+        assertEquals(FoodCorrection(quantity = 0.5), change(toast, "one more thing, I had half a slice", total, 0.5, "slice"))
         assertEquals(FoodCorrection(quantity = 3.0), change(food("ביצה", 2.0, "יחידה", 140.0), "ביצה אחת נוספת", total, 1.0, "ביצה"))
     }
 

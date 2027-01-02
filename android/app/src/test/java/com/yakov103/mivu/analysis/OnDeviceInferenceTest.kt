@@ -108,6 +108,7 @@ class OnDeviceInferenceTest {
         for ((saved, message, name) in listOf(
             Triple("Toast", "no, it was rye bread", "rye bread"), Triple("Toast", "I meant rye bread", "rye bread"), Triple("Toast", "rye bread, not toast", "rye bread"),
             Triple("Toast", "change the toast to rye bread", "rye bread"), Triple("Toast", "not toast, rye bread", "rye bread"), Triple("Tostada", "no, era pan de centeno", "pan de centeno"), Triple("Tostada", "pan de centeno, no tostada", "pan de centeno"),
+            Triple("Pan blanco", "pan de centeno, no pan blanco", "pan de centeno"), Triple("Pan tostado", "pan integral, no pan tostado", "pan integral"), Triple("White bread", "rye bread, no white bread", "rye bread"),
             Triple("טוסט", "לא, זה היה לחם שיפון", "לחם שיפון"), Triple("טוסט", "התכוונתי ללחם שיפון", "ללחם שיפון"), Triple("Тост", "нет, это был ржаной хлеб", "ржаной хлеб"),
             Triple("Тост", "ржаной хлеб, а не тост", "ржаной хлеб"),
         )) {
@@ -135,6 +136,13 @@ class OnDeviceInferenceTest {
         }
     }
 
+    @Test fun aTwoLetterFoodIsAnotherFoodToo() {
+        for ((saved, message, tea) in listOf(Triple(item("Café", 2.0, "taza"), "solo una taza de té", "té"), Triple(item("קפה", 2.0, "כוס"), "רק כוס אחת של תה", "תה"))) {
+            val result = run(message, LocalTurn(LocalTurn.Intent.log, listOf(food(tea, kcal = 2.0))), context(listOf(meal(saved))), fix = { _, _ -> LocalFix(LocalFix.Change.total, 1.0, "") })
+            assertTrue(message, result.calls.isEmpty())
+        }
+    }
+
     @Test fun aTypedLeftoverChangesTheSavedFoodAndLogsNothing() {
         val toast = item("Toast", 2.0, "slice"); val both = meal(item("Egg", 2.0, "egg"), toast)
         val reading = { _: FoodItem, _: String -> LocalFix(LocalFix.Change.share, 0.25, "slice") }
@@ -154,7 +162,9 @@ class OnDeviceInferenceTest {
 
     @Test fun whatWasNotEatenIsNeverLogged() {
         for ((message, name) in listOf("I skipped one slice" to "pizza slice", "I skipped one slice of toast" to "toast", "I didn't eat one slice of toast" to "toast", "I left one slice of toast" to "toast", "I gave one slice of toast away" to "toast",
-            "no comí una tostada" to "tostada", "me salté una tostada" to "tostada", "לא אכלתי טוסט אחד" to "טוסט", "דילגתי על טוסט" to "טוסט", "я не съел один тост" to "тост", "пропустил тост" to "тост")) {
+            "no comí una tostada" to "tostada", "me salté una tostada" to "tostada", "לא אכלתי טוסט אחד" to "טוסט", "דילגתי על טוסט" to "טוסט", "я не съел один тост" to "тост", "пропустил тост" to "тост",
+            "I didn't eat the toast at all" to "toast", "I didn't eat any toast" to "toast", "I didn't eat the toast because it burned" to "toast", "I skipped the second slice of toast" to "toast",
+            "I left one slice of toast on the plate" to "toast", "я не съел этот тост" to "тост", "не съел второй тост" to "тост", "no comí la segunda tostada" to "tostada")) {
             val turn = LocalTurn(LocalTurn.Intent.log, listOf(food(name, unit = "slice", kcal = 80.0)))
             for (meals in listOf(emptyList(), listOf(meal(item("Toast", 3.0, "slice"))))) assertTrue(message, run(message, turn, context(meals)).calls.isEmpty())
         }

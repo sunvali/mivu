@@ -80,15 +80,24 @@ object OnDeviceCorrection {
     private val LEFTOVER = phrase("""left|leftovers?|uneaten|dej[eéoó]|sobr(?:a|an|ó|o|aron)|qued(?:a|an|ó|o|aron)|оставил\p{L}*|остал\p{L}*|недоел\p{L}*|השארתי|השארנו|נשאר\p{L}*|נותר\p{L}*""")
     /** Words that say nothing but how much was eaten or left. */
     private val PLAIN_WORDS = NutritionTable.words(
-        "the had have ate eat eaten was were that this there only just away left skip skipped gave threw didn did not never finish finished today " +
+        "the had have ate eat eaten was were that this there only just away left skip skipped gave threw didn did not never finish finished today all any rest last plate " +
             "solo sólo solamente los las del comí comi tomé había hubo fue era eran dejé deje salté tiré terminé hoy " +
             "אכלתי שתיתי היה הייתה היו היום השארתי דילגתי ויתרתי זרקתי סיימתי גמרתי " +
             "только лишь съел съела выпил выпила было был была доел доела оставил оставила пропустил пропустила выбросил выбросила недоел недоела сегодня",
     )
+    private val SMALL_WORDS = "of it at my an to in on so up we me is ve de la el un lo mi yo en se ya al של את על לא רק זה אז גם לי не на но из за до же мы по ну".split(" ").toSet()
     private val NOT_EATEN = Regex(
         """^\s*(?:(?:i|me|я|אני)\s+)?(?:left(?!\s*over)|skipped|gave(?!\s+in(?![\p{L}]))|threw|(?:didn['’]?t|did not|never) (?:eat|ate|finish|have|had)|dej[eé]|no (?:me )?(?:com[ií]|terminé)|(?:me )?salté|tiré|""" +
             """оставила?|не (?:съел|доел|ел)а?|недоела?|пропустила?|выбросила?|השארתי|לא (?:אכלתי|סיימתי|גמרתי)|דילגתי|ויתרתי|זרקתי)(?![\p{L}])""",
         RegexOption.IGNORE_CASE,
+    )
+    /** These can only be about food; "left the office", "gave in" and "never had such a good pizza" are not. */
+    private val CLEARLY_NOT_EATEN = Regex(
+        """(?:skipped|(?:didn['’]?t|did not|never) (?:eat|ate|finish)|no (?:me )?(?:com[ií]|terminé)|salté|не (?:съел|доел|ел)а?|недоела?|пропустила?|לא (?:אכלתי|סיימתי|גמרתי)|דילגתי)$""", RegexOption.IGNORE_CASE,
+    )
+    private val SOMETHING_ELSE = Regex(
+        """[,;:.?]\s*\p{L}|(?<![\p{L}])(?:but|and|then|so|instead|except|only|just|besides|until|ate|had|got|drank|pero|y|entonces|luego|sino|excepto|salvo|solo|comí|tomé|""" +
+            """но|и|а|зато|кроме|только|потом|поэтому|съела?|выпила?|אבל|חוץ|רק|אכלתי|שתיתי|ו\p{L}+)(?![\p{L}])""", RegexOption.IGNORE_CASE,
     )
     /** "I just had", "только что" and "רק עכשיו" mean a moment ago, not an amount. */
     private val ONLY = phrase("""only|just(?=\s+(?:(?:an?|one|two|three|half)(?![\p{L}])|\d))|s[oó]lo|solamente|только(?!\s+что)|лишь|רק(?!\s+(?:עכשיו|הרגע))""")
@@ -138,8 +147,11 @@ object OnDeviceCorrection {
     fun saysWhatWasLeft(message: String) = SHARE_LEFT.containsMatchIn(message)
 
     /** Whether [message] is only about [foods] that were not eaten, so they must not be logged: not "skipped lunch then had eggs". */
-    fun saysNotEaten(message: String, foods: List<String>) =
-        NOT_EATEN.containsMatchIn(message) && saysNothingBut(foods.flatMapTo(mutableSetOf(), NutritionTable::words) + setOf("slice", "piece"), message)
+    fun saysNotEaten(message: String, foods: List<String>): Boolean {
+        val said = NOT_EATEN.find(message) ?: return false
+        return CLEARLY_NOT_EATEN.containsMatchIn(said.value) && !SOMETHING_ELSE.containsMatchIn(message.substring(said.range.last + 1)) ||
+            saysNothingBut(foods.flatMapTo(mutableSetOf(), NutritionTable::words) + setOf("slice", "piece"), message)
+    }
 
     /** Whether [message] says how little was eaten and names one of the [saved] words: "only one slice". */
     fun saysOnlySome(saved: Set<String>, message: String) =
@@ -147,7 +159,8 @@ object OnDeviceCorrection {
 
     /** Whether each word of [message] is one of [words], a number or a plain word, so it names no other food, as "only one glass of wine" does. */
     fun saysNothingBut(words: Set<String>, message: String) =
-        NutritionTable.words(message).all { word -> word in PLAIN_WORDS || word in ALL_NUMBER_WORDS || words.any { sameWord(it, word) } }
+        NutritionTable.words(message).all { word -> word in PLAIN_WORDS || word in ALL_NUMBER_WORDS || words.any { sameWord(it, word) } } &&
+            LETTERS.findAll(message.lowercase()).all { it.value.length != 2 || it.value in SMALL_WORDS } // "Té" and "תה" are foods.
 
     /** Whether [message] puts another food in the place of one of the [foods]: "it was rye bread", "rye bread, not toast". */
     fun replaces(foods: List<String>, message: String): Boolean = when {
@@ -158,8 +171,9 @@ object OnDeviceCorrection {
         else -> INSTEAD_OF.findAll(message).any { match ->
             val (not, other) = match.destructured
             message.removeRange(match.range).any { it.isLetter() } && foods.map(::nameWords).any { names ->
-                // "Black coffee, no milk" replaces no coffee with milk.
-                names.any { sameWord(it, other.lowercase()) } && (names.size == 1 || !not.equals("no", ignoreCase = true))
+                // "Black coffee, no milk" replaces no coffee with milk; "no pan blanco" names all of it.
+                val named = NutritionTable.words(message.substring(match.range.first))
+                names.any { sameWord(it, other.lowercase()) } && (!not.equals("no", ignoreCase = true) || names.all { name -> named.any { sameWord(name, it) } })
             }
         }
     }
@@ -283,9 +297,10 @@ object OnDeviceCorrection {
             else FoodCorrection(removes = true)
         }
         if (PARTIAL_REMOVE.containsMatchIn(message)) return null // "I skipped one slice" is not one slice in total.
-        val adds = adds(fix.number, message)
+        val adds = adds(fix.number, item, message)
         if ((adds || fix.change == LocalFix.Change.more) && NOT.containsMatchIn(message)) return null
-        if (adds && fix.change == LocalFix.Change.total) fix = fix.copy(change = LocalFix.Change.more)
+        if (adds && fix.change == LocalFix.Change.share && !named) return null // "Another half" of what?
+        if (adds) fix = fix.copy(change = LocalFix.Change.more)
         if (fix.change == LocalFix.Change.differentFood || fix.change == LocalFix.Change.unclear || !fix.number.isFinite() || fix.number <= 0.0) {
             return null
         }
@@ -319,16 +334,21 @@ object OnDeviceCorrection {
     }
 
     /** Whether [message] adds [number], as in "another egg" or "another 2 slices", and not "one more thing, I had 3". */
-    private fun adds(number: Double, message: String): Boolean {
+    private fun adds(number: Double, item: FoodItem, message: String): Boolean {
         val match = ADDS.find(message) ?: return false
         fun amounts(text: String) = statedNumbers(text) + LETTERS.findAll(text.lowercase()).mapNotNull { word ->
             NUMBER_WORDS.entries.firstOrNull { word.value in it.value }?.key?.toDouble()
         }
+        val rest = message.substring(match.range.last + 1).trim()
+        if (floor(number) != number) { // "Another one and a half slices."
+            val added = match.value + " " + rest.split(Regex("""[,;:]|\.\s""")).first().split(' ').take(4).joinToString(" ")
+            return statedNumbers(added).any { abs(it - number) < 0.01 } || FRACTION_WORDS.containsMatchIn(added)
+        }
         // The added number is part of the phrase or beside it: "ביצה אחת נוספת", "ещё одно яйцо".
         val before = message.substring(0, match.range.first).trim().substringAfterLast(' ')
-        val after = message.substring(match.range.last + 1).trim().substringBefore(' ')
+        val after = rest.substringBefore(' ')
         val near = amounts("$before ${match.value} $after")
-        return if (near.isEmpty()) number == 1.0 && amounts(message).isEmpty() else number in near
+        return if (near.isEmpty()) number == 1.0 && (amounts(message).isEmpty() || names(item.unit, after) || countsItself(item, after)) else number in near
     }
 
     /** The tool call that saves [correction]; removing a meal's only food asks first, as the food editor does. */
