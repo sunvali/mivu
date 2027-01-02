@@ -57,6 +57,12 @@ struct AppleCorrectionTests {
         }
     }
 
+    @Test(arguments: ["80 kcal per slice", "Toast is 80 kcal a slice", "it’s 80 calories per slice", "80 ккал на ломтик", "80 קלוריות לפרוסה", "160 kcal for 2 slices"])
+    func caloriesPerServingAreMultipliedByTheApp(_ message: String) async throws {
+        guard #available(iOS 27.0, *) else { Issue.record("Apple inference requires iOS 27"); return }
+        #expect(try await change(Self.food("Toast", 2, "slice", 43), message, .total, 1, "slice") == .init(kcal: 160))
+    }
+
     @Test func unclearMessagesChangeNothing() async throws {
         guard #available(iOS 27.0, *) else { Issue.record("Apple inference requires iOS 27"); return }
         let toast = Self.food("Toast", 2, "slice", 43), chicken = Self.food("Chicken", 200, "g", 330)
@@ -64,7 +70,8 @@ struct AppleCorrectionTests {
         #expect(try await change(toast, "the calories are wrong it was 1 slice", .total, 1, "slice") == nil, "Not 1 kcal")
         #expect(try await change(toast, "one more slice, 240 kcal", .more, 1, "slice") == nil, "Not down to one slice")
         #expect(try await change(toast, "why so low?", .unclear, 0, "") == nil)
-        #expect(try await change(toast, "80 kcal per slice", .total, 1, "slice") == nil)
+        #expect(try await change(toast, "265 kcal per 100 g", .total, 1, "slice") == nil)
+        #expect(try await change(toast, "add 80 kcal per slice", .total, 1, "slice") == nil)
         #expect(try await change(toast, "one cup", .total, 1, "cup") == nil)
         #expect(try await change(toast, "it was 3", .total, 5, "slice") == nil, "The number is not in the message")
         #expect(try await change(chicken, "it has 60 g protein", .total, 60, "g") == nil)

@@ -32,7 +32,7 @@ enum LocalMemoryRequest: Equatable {
     }
 
     /// "bread is 80 kcal per slice", "pan: 80 calorías por rebanada", "хлеб 80 ккал на ломтик", "לחם 80 קלוריות לפרוסה".
-    private static func value(in text: String) -> (name: String, kcal: Double?, quantity: Double, unit: String?)? {
+    static func value(in text: String) -> (name: String, kcal: Double?, quantity: Double, unit: String?)? {
         let pattern = /^(.*?)[\s:=,–-]*(\d+(?:[.,]\d+)?)\s*(?:kcal|cals?|calor\p{L}*|ккал|калор\p{L}*|קלור\p{L}*|קק["״]?ל)(?![\p{L}])\s*(.*)$/.ignoresCase()
         guard let match = text.firstMatch(of: pattern) else { return nil }
         func number(_ text: Substring) -> Double? { Double(text.replacingOccurrences(of: ",", with: ".")) }

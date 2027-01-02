@@ -42,7 +42,13 @@ extension AppleInference {
         // shortcut: calorie, per-serving and nutrient words cover the shipped languages; add a language's words when it ships.
         var kcal: Double?
         if rest.contains(/kcal|(?:^|[^\p{L}])cals?\b|calor|ккал|калор|קלור|קק["״]ל/.ignoresCase()) {
-            // "80 kcal per slice", "per 100 g" or "add 50 kcal" is not the food's total.
+            // "Bread is 80 kcal per slice", and nothing else, gives the total for any number of slices.
+            if let each = LocalMemoryRequest.value(in: rest), let value = each.kcal, let unit = each.unit,
+               Set(FoodName.words(each.name)).isSubset(of: FoodName.words(item.name) + FoodName.stems("it is its it’s was should be my this")),
+               let total = RememberedFood(name: item.name, kcal: value, per: each.quantity, unit: unit)?.applied(to: item)?.nutrition.kcal {
+                return total == item.nutrition.kcal ? nil : FoodCorrection(kcal: total)
+            }
+            // Otherwise "80 kcal per slice", "per 100 g" or "add 50 kcal" is not the food's total.
             guard !rest.contains(/\b(?:per|each|apiece|cada|por|за|add|another|otras?|ещё|еще)\b|кажд|добав|לכל|כל אח|עוד|תוסיף/.ignoresCase()) else { return nil }
             let stated = rest.matches(of: /\d[\d.,]*\s*(?:kcal|cals?\b|calor|ккал|калор|קלור|קק["״]ל)\p{L}*/.ignoresCase())
             // "calories: 160" states it too, but in "the calories are wrong, I only had 1 slice" the number is something else.
