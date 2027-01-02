@@ -1230,7 +1230,7 @@ struct CoachView: View {
             }
             ForEach(turn.receipts.filter(CoachReceiptPresentation.showsCard), id: \.operationKey) { receipt in
                 CoachReceiptView(receipt: receipt, target: coach.receiptTarget(receipt), undoState: coach.undoState(receipt),
-                                 undo: { Task { await coach.undo(receipt) } }) {
+                                 undo: { Task { await coach.undo(receipt) } }, diary: coach.timeline?.window.isLatest(turn.id) == true ? coach.diary : nil) {
                     if let id = receipt.mealID { pane = .meal(id) }
                     else if let id = receipt.workoutID { pane = .workout(id) }
                 }

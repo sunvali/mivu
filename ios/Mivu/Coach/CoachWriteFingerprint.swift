@@ -9,7 +9,7 @@ extension CoachWrite {
         }
         func foods(_ items: [FoodItem]) throws -> [[String: Any]] {
             // The estimating model and its food checks are labels, not the command: a retry by the other model must match its receipt.
-            try items.map { item in var result = try object(item); result.removeValue(forKey: "id"); result.removeValue(forKey: "estimatedBy"); result.removeValue(forKey: "checks"); result.removeValue(forKey: "groups"); return result }
+            try items.map { item in var result = try object(item); result.removeValue(forKey: "id"); result.removeValue(forKey: "estimatedBy"); result.removeValue(forKey: "checks"); result.removeValue(forKey: "groups"); result.removeValue(forKey: "remembered"); return result }
         }
         func workout(_ draft: WorkoutDraft) throws -> [String: Any] {
             ["kind": draft.kind.rawValue, "duration": draft.durationMinutes, "exercises": try draft.exercises.map(object), "burn": nullable(draft.estimatedBurnKcal), "source": nullable(draft.burnSource?.rawValue)]
@@ -52,6 +52,8 @@ extension CoachWrite {
                 arguments = ["timezone": nullable(timezone), "text": nullable(text), "revision": revision]
                 if !dietOn.isEmpty { arguments["dietOn"] = dietOn.sorted() }
                 if !dietOff.isEmpty { arguments["dietOff"] = dietOff.sorted() }
+            case .remember(let food): arguments = ["name": food.name, "kcal": food.kcal, "unit": food.unit]
+            case .forget(let name): arguments = ["name": name]
             case .coverage(_, let completeness): arguments = ["coverage": completeness.rawValue]
             case .skipDays(_, _, _, let keep): arguments = ["keep": keep]
             case .undo, .open: break

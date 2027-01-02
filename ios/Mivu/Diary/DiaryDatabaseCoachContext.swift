@@ -169,6 +169,9 @@ extension DiaryDatabase {
             let transaction = DiaryTransaction(database: self, head: head), work = try workerItem(turnID, head: head)
             var profile = head.profile
             profile.name = coachBoundedText(profile.name, bytes: 512); profile.preferences = coachBoundedText(profile.preferences, bytes: 8192)
+            // Only the foods this message names are sent; the app itself puts the values on what gets logged.
+            let named = RememberedFood.mentioned(in: work.text, profile.rememberedFoods ?? [])
+            profile.rememberedFoods = named.isEmpty ? nil : named
             let previous = try domainStatement("SELECT t.id, t.payload FROM coach_index i JOIN coach_turn t ON t.id = i.turnID WHERE i.sequence < ? ORDER BY i.sequence DESC LIMIT 12", [.integer(Int(work.sequence))])
             defer { sqlite3_finalize(previous) }
             var recent: [CoachContext.Turn] = []

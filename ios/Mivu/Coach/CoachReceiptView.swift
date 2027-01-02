@@ -159,6 +159,13 @@ struct CoachReceiptPresentation: Equatable {
         guard let live = liveItems else { return receipt.items.map { ($0.groups, $0.nutrition ?? NutritionValues()) } }
         return receipt.items.map { (live[$0.itemID]?.groups, live[$0.itemID]?.nutrition ?? NutritionValues()) }
     }
+    /// "Your value: 80 kcal per slice" under each food whose calories are the person's own standing value.
+    var itemValues: [String?] { receipt.items.map { $0.ownCalories == .remembered ? $0.ownValue.map { String(localized: "Your value: \($0.valueText)") } : nil } }
+    /// The calories this card's correction gave a food, for Pip to offer to remember.
+    var correctedValue: RememberedFood? {
+        guard Self.write(receipt.operationKey).hasPrefix("edit_item/"), let item = receipt.items.first(where: { $0.itemID == receipt.itemID }), item.ownCalories == .corrected else { return nil }
+        return item.ownValue
+    }
     /// What VoiceOver reads for one food row, its check marks included.
     static func spoken(_ row: (name: String, amount: String, kcal: String, checks: [FoodCheck], removed: Bool)) -> String {
         let food = row.kcal == "—" ? String(localized: "\(row.name), \(row.amount), calories unknown") : String(localized: "\(row.name), \(row.amount), \(row.kcal) calories")
@@ -199,6 +206,8 @@ struct CoachReceiptView: View {
     let target: CoachReceiptTarget
     var undoState: CoachUndoState? = nil
     var undo: () -> Void = {}
+    /// Set on the newest exchange only, so an offer to remember never piles up in the chat.
+    var diary: DiaryViewModel? = nil
     let open: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ShownPortions private var todaysPortions
@@ -213,28 +222,31 @@ struct CoachReceiptView: View {
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 12) { receiptStatus; Spacer(minLength: 0); committedDate }
             }
-            let groups = presentation.itemGroups
+            let groups = presentation.itemGroups, values = presentation.itemValues
             ForEach(Array(presentation.itemRows.enumerated()), id: \.offset) { index, row in
                 let pills = portions.map { Portions.pills(groups: groups[index].groups, nutrition: groups[index].nutrition, sizes: $0.sizes) } ?? []
-                VStack(alignment: .leading, spacing: 2) {
-                    if dynamicTypeSize.isAccessibilitySize {
-                        VStack(alignment: .leading, spacing: 2) { Text(row.name).directionFromContent(row.name); Text(row.amount).foregroundStyle(Color.diarySecondary); Text("\(row.kcal) kcal").monospacedDigit() }
-                    } else {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            picture(row.name)
-                            Text(row.name).lineLimit(2).directionFromContent(row.name)
-                            Text(row.amount).foregroundStyle(Color.diarySecondary).lineLimit(1)
-                            Spacer(minLength: 8)
-                            Text(row.kcal).monospacedDigit().foregroundStyle(Color.diarySecondary)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if !dynamicTypeSize.isAccessibilitySize { picture(row.name) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        if dynamicTypeSize.isAccessibilitySize {
+                            VStack(alignment: .leading, spacing: 2) { Text(row.name).directionFromContent(row.name); Text(row.amount).foregroundStyle(Color.diarySecondary); Text("\(row.kcal) kcal").monospacedDigit() }
+                        } else {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(row.name).lineLimit(2).directionFromContent(row.name)
+                                Text(row.amount).foregroundStyle(Color.diarySecondary).lineLimit(1)
+                                Spacer(minLength: 8)
+                                Text(row.kcal).monospacedDigit().foregroundStyle(Color.diarySecondary)
+                            }
                         }
+                        if let plan = portions { PortionPills(groups: groups[index].groups, nutrition: groups[index].nutrition, sizes: plan.sizes) }
+                        if let value = values[index] { Text(value).font(.caption.weight(.medium)).foregroundStyle(Color.diaryAccent).accessibilityIdentifier("coachReceiptOwnValue") }
+                        ForEach(Array(row.checks.enumerated()), id: \.offset) { _, check in FoodCheckMark(check: check) }
+                        if row.removed { Text("Removed").font(.caption.weight(.medium)).foregroundStyle(Color.diarySecondary) }
                     }
-                    if let plan = portions { PortionPills(groups: groups[index].groups, nutrition: groups[index].nutrition, sizes: plan.sizes) }
-                    ForEach(Array(row.checks.enumerated()), id: \.offset) { _, check in FoodCheckMark(check: check) }
-                    if row.removed { Text("Removed").font(.caption.weight(.medium)).foregroundStyle(Color.diarySecondary) }
                 }
                 .padding(.vertical, 2)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(([CoachReceiptPresentation.spoken(row)] + (pills.isEmpty ? [] : [PortionPills.spoken(pills)])).joined(separator: ", "))
+                .accessibilityLabel(([CoachReceiptPresentation.spoken(row)] + [values[index]].compactMap(\.self) + (pills.isEmpty ? [] : [PortionPills.spoken(pills)])).joined(separator: ", "))
                 .accessibilityAddTraits(.isStaticText)
                 .accessibilityIdentifier("coachReceiptQuantity")
             }
@@ -265,6 +277,7 @@ struct CoachReceiptView: View {
             } else {
                 HStack(spacing: 12) { undoButton; Spacer(minLength: 0); reviewButton }
             }
+            if let diary, undoState != .undone, let food = presentation.correctedValue { RememberFoodOffer(food: food, model: diary) }
         }
         .font(.subheadline)
         .modifier(DiarySummaryCardStyle(padding: 14))

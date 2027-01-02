@@ -720,6 +720,7 @@ func diaryCorrectedItem(_ item: FoodItem, previous: FoodItem, explicitNutrients:
     let conversion = diaryUnitConversion(from: previous.unit, to: item.unit)
     var edited = item
     edited.nutrientSources = previous.nutrientSources
+    if explicitNutrients.contains("kcal") || FoodName.words(item.name) != FoodName.words(previous.name) { edited.remembered = nil }
     var basis = NutritionValues()
     for (name, field) in nutrients {
         let explicit = explicitNutrients.contains(name)

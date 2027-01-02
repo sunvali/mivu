@@ -494,6 +494,16 @@ actor DiaryStore {
         return try pagedMutation(expectedProfileID) { try $0.updateProfile(profile, expectedProfile: expectedProfile, expected: $1, maximumBytes: maximumFileBytes) }
     }
 
+    func rememberedFoods(expectedProfileID: UUID) throws -> [RememberedFood] {
+        try diaryHead(expectedProfileID: expectedProfileID).profile.rememberedFoods ?? []
+    }
+    /// One read and write, so a change made meanwhile in Coach or Settings is kept.
+    func changeRememberedFoods(expectedProfileID: UUID, _ change: @Sendable (inout DiaryProfile) -> Void) throws {
+        let latest = try diaryHead(expectedProfileID: expectedProfileID).profile
+        var updated = latest; change(&updated)
+        try updateProfile(updated, expectedProfile: latest, expectedProfileID: expectedProfileID)
+    }
+
     func preparePendingCoachTurn(turnID: UUID, expectedProfileID: UUID) throws -> CoachTurnResult {
         try pagedMutation(expectedProfileID) { try $0.prepareCoachWork(turnID: turnID, at: currentTime(), expected: $1, maximumBytes: maximumFileBytes) }
         return try coachResult(turnID: turnID, expectedProfileID: expectedProfileID)
@@ -618,7 +628,8 @@ actor DiaryStore {
     func coachPreferences(expectedProfileID: UUID) throws -> String {
         return try pagedConnection(expectedProfileID: expectedProfileID).database.domainRead(expectedProfileID: expectedProfileID) { head in
             struct Preferences: Encodable { var profile: DiaryProfile; var diaryRevision: Int }
-            return try coachJSON(Preferences(profile: head.profile, diaryRevision: head.revision))
+            var profile = head.profile; profile.rememberedFoods = nil // read with get_remembered_foods
+            return try coachJSON(Preferences(profile: profile, diaryRevision: head.revision))
         }
 
     }

@@ -439,7 +439,8 @@ final class CoachTimelineTable: UITableView {
             super.layoutSubviews()
             // Actual visible stable-ID cell geometry is the correction source.
             if let frame = measuredFrames()[anchor.rowID] {
-                let delta = frame.minY - anchor.offset
+                // A row now shorter than the part scrolled past it keeps its end in view; off screen it would be scrolled back forever.
+                let delta = frame.minY - max(anchor.offset, 1 - frame.height)
                 guard abs(delta) > 0.25 else { return }
                 setContentOffset(CGPoint(x: contentOffset.x, y: max(-adjustedContentInset.top, contentOffset.y + delta)), animated: false)
             } else if let index = rows.firstIndex(where: { $0.id == .exchange(anchor.rowID) }) {

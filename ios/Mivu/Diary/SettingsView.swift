@@ -30,7 +30,7 @@ struct SettingsView: View {
     private var hasUnsavedChanges: Bool { fields.isDirty || !nutritionDraft.text.isEmpty }
 
     private enum SettingsSection: Hashable {
-        case profiles, preferences, backup, connection, nutritionSource, feedback
+        case profiles, preferences, rememberedFoods, backup, connection, nutritionSource, feedback
     }
     var body: some View {
         List {
@@ -58,6 +58,9 @@ struct SettingsView: View {
                         .accessibilityIdentifier("snapItShortcuts")
                     NavigationLink(value: SettingsSection.preferences) { settingsRow(String(localized: "Diary preferences"), symbol: "list.bullet.rectangle", color: .diaryCarbs) }
                         .accessibilityIdentifier("diaryPreferences")
+                    NavigationLink(value: SettingsSection.rememberedFoods) {
+                        settingsRow(String(localized: "Foods Pip remembers"), symbol: "bookmark", color: .diaryFat, value: model.rememberedFoods.isEmpty ? nil : model.rememberedFoods.count.formatted())
+                    }.accessibilityIdentifier("rememberedFoods")
                     NavigationLink(value: SettingsSection.backup) { settingsRow(String(localized: "Backup & export"), symbol: "square.and.arrow.up", color: .diaryProtein) }
                     NavigationLink(value: SettingsSection.connection) {
                         settingsRow(String(localized: "Coach AI"), symbol: "sparkles", color: .diaryFat,
@@ -191,13 +194,17 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private func settingsDetail(_ section: SettingsSection) -> some View {
-        if section == .feedback { FeedbackView() } else { settingsForm(section) }
+        switch section {
+        case .feedback: FeedbackView()
+        case .rememberedFoods: RememberedFoodsView(model: model)
+        default: settingsForm(section)
+        }
     }
 
     @ViewBuilder private func settingsForm(_ section: SettingsSection) -> some View {
         Form {
             switch section {
-            case .feedback: EmptyView() // its own screen, see settingsDetail
+            case .feedback, .rememberedFoods: EmptyView() // their own screens, see settingsDetail
             case .profiles:
             Section("Private local profile") {
                 if let profile = model.readModel?.profile { Text(profile.name).font(.headline) }
@@ -416,6 +423,7 @@ struct SettingsView: View {
         switch section {
         case .profiles: String(localized: "Local profiles")
         case .preferences: String(localized: "Diary preferences")
+        case .rememberedFoods: String(localized: "Foods Pip remembers")
         case .backup: String(localized: "Backup & export")
         case .connection: String(localized: "Coach AI")
         case .nutritionSource: String(localized: "Nutrition source")

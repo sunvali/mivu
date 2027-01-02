@@ -21,6 +21,11 @@ struct CoachCommittedItem: Codable, Equatable, Sendable {
     var uncertain: Bool? = nil
     var checks: [FoodCheck]? = nil
     var groups: [String]? = nil
+    /// Whether the calories are the person's own: from a remembered food, or corrected on this one.
+    enum OwnCalories: String, Codable, Sendable { case remembered, corrected }
+    var ownCalories: OwnCalories? = nil
+    /// What those calories come to for one serving or 100 g.
+    var ownValue: RememberedFood? { nutrition?.kcal.flatMap { RememberedFood(name: name, kcal: $0, per: quantity, unit: unit) } }
 }
 
 /// Committed linkage for presentation. Replay continues to use CoachReceipt.

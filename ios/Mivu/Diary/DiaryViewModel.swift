@@ -428,7 +428,11 @@ enum DiaryCaptureResult: Equatable, Sendable {
         guard let from = days.first, let to = days.last,
               let recent = try? await store.recentMeals(from: from, to: to, limit: 150, expectedProfileID: profile.id) else { return }
         let calendar = diaryCalendar(profile.timeZoneID)
-        let usual = await Task.detached { UsualMeals.find(recent, calendar: calendar) }.value
+        // The offer shows and logs the calories the person taught Pip since, as Coach would.
+        let remembered = profile.rememberedFoods ?? []
+        let usual = await Task.detached {
+            UsualMeals.find(recent.map { var entry = $0; entry.meal.items = RememberedFood.apply(remembered, to: entry.meal.items); return entry }, calendar: calendar)
+        }.value
         guard selection == token, !Task.isCancelled else { return }
         loadedMeals = (profile.id, today, recent, usual)
     }
@@ -437,6 +441,19 @@ enum DiaryCaptureResult: Equatable, Sendable {
         guard !sampleMode, let zone = readModel?.profile.timeZoneID else { return nil }
         let calendar = diaryCalendar(zone)
         return UsualMeals.offer(usualMeals, minute: UsualMeals.minute(of: now, calendar), todaysMeals: todaysMeals, calendar: calendar)
+    }
+    var rememberedFoods: [RememberedFood] { readModel?.profile.rememberedFoods ?? [] }
+    /// Keeps the person's value for a food, in place of `old` when it is being changed.
+    func remember(_ food: RememberedFood, replacing old: RememberedFood? = nil) async -> Bool {
+        guard let owner = selection?.identity.profileID else { return false }
+        return await change { try await store.changeRememberedFoods(expectedProfileID: owner) { profile in
+            if let old { profile.forget { $0.id == old.id } }
+            profile.remember(food)
+        } }
+    }
+    func forget(_ food: RememberedFood) async -> Bool {
+        guard let owner = selection?.identity.profileID else { return false }
+        return await change { try await store.changeRememberedFoods(expectedProfileID: owner) { $0.forget { $0.id == food.id } } }
     }
     /// One offer on one day. By date: a day row may not exist yet in the morning.
     func hiddenKey(_ usual: UsualMeal) -> String { "\(readModel?.profile.id.uuidString ?? "")/\(today ?? "")/\(usual.minute)" }

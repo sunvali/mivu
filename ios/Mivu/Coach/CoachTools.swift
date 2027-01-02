@@ -61,10 +61,13 @@ enum CoachCommand: Sendable {
     case suggest([CoachPick])
     /// Missed or half-logged days to show as a list; nothing is skipped.
     case reviewDays(from: String?, to: String?)
+    case rememberedFoods
 
-    /// New foods remember the model that estimated them; edits keep the food's original source.
-    func estimated(by model: String) -> CoachCommand {
-        func tag(_ items: [FoodItem]) -> [FoodItem] { items.map { var item = $0; item.estimatedBy = model; return item } }
+    /// New foods remember the model that estimated them, and take the calories the person taught Pip; edits keep the food's original source.
+    func estimated(by model: String, remembered: [RememberedFood] = [], message: String? = nil) -> CoachCommand {
+        func tag(_ items: [FoodItem]) -> [FoodItem] {
+            RememberedFood.apply(remembered, to: items.map { var item = $0; item.estimatedBy = model; return item }, message: message)
+        }
         switch self {
         case let .write(.food(date, items, eatenAt, reviewFirst, title)):
             return .write(.food(date: date, items: tag(items), eatenAt: eatenAt, reviewFirst: reviewFirst, title: title))
@@ -93,7 +96,7 @@ enum CoachTools {
     /// The iOS engine passes the subjects the person's diet chips make Pip check: that adds the chip
     /// switch to update_preferences, and `checks` on foods when there is a subject.
     /// `portions` adds `groups` on foods, for a person whose goal counts in portions.
-    /// `picks` adds suggest_options, review_days and skip_days, which only the iOS engine sends.
+    /// `picks` adds suggest_options, review_days, skip_days and the remembered food tools, which only the iOS engine sends.
     static func declarations(checking watched: [String]? = nil, portions: Bool = false, picks: Bool = false) throws -> Data {
         let subjects = watched ?? []
         let groups: [String: Any]? = portions ? ["type": "array", "description": "The portion groups this food counts in, following the portion rules. Empty for a free food.",
@@ -136,7 +139,11 @@ enum CoachTools {
                     .merging(["name": string, "reason": string, "kcal": number, "carbs": number, "protein": number, "fat": number]) { _, new in new },
                 required: ["name", "reason", "kcal", "carbs", "protein", "fat"])]], required: ["options"])),
             ("review_days", DayReview.reviewDescription, object(["from_date": string, "to_date": string], required: [])),
-            ("skip_days", DayReview.skipDescription, object(["only_unfinished": ["type": "boolean"], "from_date": string, "to_date": string, "keep_dates": ["type": "array", "items": string]], required: ["only_unfinished"]))
+            ("skip_days", DayReview.skipDescription, object(["only_unfinished": ["type": "boolean"], "from_date": string, "to_date": string, "keep_dates": ["type": "array", "items": string]], required: ["only_unfinished"])),
+            ("get_remembered_foods", "Read every food whose calories the person asked Pip to remember. Call it when they ask what Pip remembers about their foods.", object([:], required: [])),
+            ("remember_food", "From now on use the person's own calories for a food, replacing any value it had. Only when they ask to remember, always use or change a value, or agree to it; never on your own, and do not offer it: the app offers after a correction. Foods already logged do not change. kcal is for per_quantity of unit: 45 kcal per 100 ml is kcal 45, per_quantity 100, unit ml; ask for the amount when they gave none. name is the food alone, in their words. Write unit in English, such as g, ml, slice, piece or cup.",
+             object(["name": string, "kcal": ["type": "number"], "per_quantity": ["type": "number"], "unit": string], required: ["name", "kcal", "per_quantity", "unit"])),
+            ("forget_food", "Stop using the remembered calories for a food, when the person asks. name is the food as it is remembered; call get_remembered_foods first when their words may differ. Foods already logged do not change.", object(["name": string], required: ["name"]))
         ] : [])
         let tools = schemas.map { ["type":"function", "name":$0.0, "description":$0.1, "parameters":$0.2, "strict":true] as [String: Any] }
         return try JSONSerialization.data(withJSONObject: ["type":"namespace", "name":namespace, "description":"Private local diary and progress operations", "tools":tools])
@@ -260,6 +267,7 @@ enum CoachTools {
         case "suggest_options": try keys(["options"], ["options"]); return .suggest(try CoachPicks.parse(args["options"], watched: watched))
         case "review_days":
             try keys(["from_date", "to_date"], []); let period = try dayPeriod(args); return .reviewDays(from: period.from, to: period.to)
+        case "get_remembered_foods": try keys([], []); return .rememberedFoods
         case "lookup_nutrition":
             try keys(["query"], ["query"]); let query = try string("query")
             guard query.utf8.count <= 200 else { throw CoachError.invalidArguments }; return .lookup(query)
