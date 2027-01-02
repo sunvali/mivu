@@ -75,6 +75,10 @@ class OnDeviceCoachTest {
                     ),
                 )
                 "rye bread" in text -> LocalTurn(LocalTurn.Intent.log, listOf(LocalTurn.Food("Rye bread", "bread", 1.0, "slice", kcal = 80.0)))
+                "two slices of toast" in text -> LocalTurn(LocalTurn.Intent.log, listOf(LocalTurn.Food("toast", "bread", 2.0, "slice", kcal = 43.0)))
+                "two bananas" in text -> LocalTurn(LocalTurn.Intent.log, listOf(LocalTurn.Food("bananas", "banana", 2.0, "piece", kcal = 105.0)))
+                "another egg" in text -> LocalTurn(LocalTurn.Intent.log, listOf(LocalTurn.Food("egg", "egg", 1.0, "piece", kcal = 155.0)))
+                "one slice" in text -> LocalTurn(LocalTurn.Intent.log, listOf(LocalTurn.Food("pizza slice", "pizza", 1.0, "slice", kcal = 285.0)))
                 "only toast" in text -> LocalTurn(LocalTurn.Intent.log, listOf(LocalTurn.Food("Toast", "toast", 2.0, "slice", kcal = 43.0)))
                 "banana" in text -> LocalTurn(LocalTurn.Intent.log, listOf(LocalTurn.Food("Banana", "banana", 1.0, "piece", kcal = 105.0, carbs = 27.0)))
                 "make it three eggs" in text -> LocalTurn(LocalTurn.Intent.edit, editFood = "eggs", editQuantity = 3.0)
@@ -86,8 +90,11 @@ class OnDeviceCoachTest {
                 else -> LocalTurn(LocalTurn.Intent.other)
             }
         }
-        override suspend fun pick(phrase: String, options: List<NutritionTable.Food>) = 0 // keep the model's estimate
+        @Volatile var match: String? = null // null keeps the model's estimate
+        override suspend fun pick(phrase: String, options: List<NutritionTable.Food>) = options.indexOfFirst { it.description == match } + 1
         override suspend fun fix(item: FoodItem, message: String): LocalFix = when {
+            "one slice" in message -> LocalFix(LocalFix.Change.total, 1.0, "slice")
+            "another egg" in message -> LocalFix(LocalFix.Change.total, 1.0, "egg")
             "quarter" in message -> LocalFix(LocalFix.Change.share, 0.25)
             "2 slices" in message -> LocalFix(LocalFix.Change.total, 2.0, "slice")
             "one teaspoon" in message -> LocalFix(LocalFix.Change.share, 1.0, "teaspoon")
@@ -113,6 +120,7 @@ class OnDeviceCoachTest {
         app.chatGPT.onDeviceForTest = model
         app.chatGPT.choose(CoachProvider.onDevice)
         app.foregroundForTest = true
+        model.match = null
         drain() // turns left by earlier tests finish first
     }
 
@@ -151,6 +159,39 @@ class OnDeviceCoachTest {
         drain(false)
         assertTrue(stored(edit.id).receipts.isEmpty())
         assertEquals(before, db.snapshot().meals)
+    }
+
+    private fun log(text: String, match: String): Pair<UUID, FoodItem> {
+        model.match = match
+        val turn = send(text)
+        drain(false)
+        val mealID = stored(turn.id).receipts.single().mealID!!
+        return mealID to db.read { it.meal(mealID) }!!.items.single()
+    }
+
+    @Test fun everydayFoodsGetAnOrdinaryPortionFromTheBundledTable() {
+        assertEquals(146.5, log("two slices of toast", "Bread, white, toasted").second.nutrition.kcal!!, 0.0)
+        assertEquals(244.4, log("two bananas", "Banana, raw").second.nutrition.kcal!!, 0.1)
+        assertEquals(71.5, log("I ate another egg", "Egg, whole, raw").second.nutrition.kcal!!, 0.1)
+    }
+
+    @Test fun onlyAndSkippedAndAnotherSaveTheRightAmountOrNothing() {
+        val (mealID, _) = log("two slices of toast", "Bread, white, toasted")
+        val count = db.snapshot().meals.size
+        fun quantity() = db.read { it.meal(mealID) }!!.items.single().quantity
+        val skipped = send("I skipped one slice")
+        drain(false)
+        assertTrue(stored(skipped.id).assistantText!!.startsWith("I couldn't do that."))
+        assertEquals(2.0, quantity(), 0.0)
+        send("only one slice")
+        drain(false)
+        assertEquals(1.0, quantity(), 0.0)
+        assertEquals(count, db.snapshot().meals.size)
+
+        val (eggMeal, egg) = log("I ate another egg", "Egg, whole, raw")
+        send("I ate another egg", CoachReply(CoachReply.Target.Item(eggMeal, egg.id), "egg"))
+        drain(false)
+        assertEquals(listOf(2.0), db.read { it.meal(eggMeal) }!!.items.map { it.quantity })
     }
 
     @Test fun logsAndUndoes() {

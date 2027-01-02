@@ -75,7 +75,8 @@ class OnDeviceInferenceTest {
         override suspend fun fix(item: FoodItem, message: String): LocalFix = readFix(item, message)
     }
 
-    private class Table(val foods: List<NutritionTable.Food> = emptyList(), val portions: Map<String, Double> = emptyMap()) : FoodTable {
+    private class Table(val foods: List<NutritionTable.Food> = emptyList(), val portions: Map<String, Double> = emptyMap(), val whole: Double? = null) : FoodTable {
+        override fun wholeGrams(food: NutritionTable.Food, named: String) = whole
         override fun search(phrase: String) = foods.filter { f -> NutritionTable.words(phrase).any { it in NutritionTable.words(f.description) } }
         override fun portionGrams(code: Int, unit: String) = portions[unit]
     }
@@ -100,6 +101,151 @@ class OnDeviceInferenceTest {
             assertTrue(run("$prefix $bread", turn, ctx).calls.isEmpty())
             assertEquals("log_food", run(bread, turn, ctx).calls.single().name)
         }
+    }
+
+    // Each is typed without quoting a food, and read as a new meal.
+    @Test fun aTypedReplacementLogsNothing() {
+        for ((saved, message, name) in listOf(
+            Triple("Toast", "no, it was rye bread", "rye bread"), Triple("Toast", "I meant rye bread", "rye bread"), Triple("Toast", "rye bread, not toast", "rye bread"),
+            Triple("Toast", "change the toast to rye bread", "rye bread"), Triple("Toast", "not toast, rye bread", "rye bread"), Triple("Tostada", "no, era pan de centeno", "pan de centeno"), Triple("Tostada", "pan de centeno, no tostada", "pan de centeno"),
+            Triple("Pan blanco", "pan de centeno, no pan blanco", "pan de centeno"), Triple("Pan tostado", "pan integral, no pan tostado", "pan integral"), Triple("White bread", "rye bread, no white bread", "rye bread"),
+            Triple("טוסט", "לא, זה היה לחם שיפון", "לחם שיפון"), Triple("טוסט", "התכוונתי ללחם שיפון", "ללחם שיפון"), Triple("Тост", "нет, это был ржаной хлеб", "ржаной хлеб"),
+            Triple("Тост", "ржаной хлеб, а не тост", "ржаной хлеб"),
+        )) {
+            val turn = LocalTurn(LocalTurn.Intent.log, listOf(food(name, unit = "slice", kcal = 80.0)))
+            assertTrue(message, run(message, turn, context(listOf(meal(item(saved, 2.0, "slice"))))).calls.isEmpty())
+        }
+    }
+
+    @Test fun anOrdinaryMealAfterASavedOneIsStillLogged() {
+        val saved = context(listOf(meal(item("Coffee with milk", 1.0, "cup"))))
+        for ((message, name) in listOf("I changed my mind and got a salad" to "salad", "cambié de idea y comí una ensalada" to "ensalada", "שנה טובה, אכלתי תפוח" to "תפוח",
+            "black coffee, no milk" to "black coffee", "I had tea with no milk" to "tea")) {
+            assertEquals(message, "log_food", run(message, LocalTurn(LocalTurn.Intent.log, listOf(food(name, kcal = 50.0))), saved).calls.singleOrNull()?.name)
+        }
+    }
+
+    @Test fun onlySoMuchOfAnotherFoodLeavesTheSavedOneAlone() {
+        val one = { _: FoodItem, _: String -> LocalFix(LocalFix.Change.total, 1.0, "") }
+        for ((saved, message, other) in listOf(Triple(item("Orange juice", 2.0, "glass"), "only one glass of wine", "wine"), Triple(item("Toast", 3.0, "slice"), "just one slice of pizza", "pizza"),
+            Triple(item("Tostada", 3.0, "rebanada"), "solo una rebanada de pizza", "pizza"), Triple(item("טוסט", 3.0, "פרוסה"), "רק פרוסה אחת של פיצה", "פיצה"), Triple(item("Кофе", 2.0, "чашка"), "только одна чашка чая", "чая"))) {
+            val ctx = context(listOf(meal(saved)))
+            assertTrue(message, run(message, LocalTurn(LocalTurn.Intent.edit, editFood = other), ctx, fix = one).calls.isEmpty())
+            assertEquals(message, "log_food", run(message, LocalTurn(LocalTurn.Intent.log, listOf(food(other, kcal = 90.0))), ctx, fix = one).calls.single().name)
+            assertTrue("$message, named in another language", run(message, LocalTurn(LocalTurn.Intent.log, listOf(food("qqq", kcal = 90.0))), ctx, fix = one).calls.isEmpty())
+        }
+    }
+
+    @Test fun aTwoLetterFoodIsAnotherFoodToo() {
+        for ((saved, message, tea) in listOf(Triple(item("Café", 2.0, "taza"), "solo una taza de té", "té"), Triple(item("קפה", 2.0, "כוס"), "רק כוס אחת של תה", "תה"))) {
+            val result = run(message, LocalTurn(LocalTurn.Intent.log, listOf(food(tea, kcal = 2.0))), context(listOf(meal(saved))), fix = { _, _ -> LocalFix(LocalFix.Change.total, 1.0, "") })
+            assertTrue(message, result.calls.isEmpty())
+        }
+    }
+
+    @Test fun aTypedLeftoverChangesTheSavedFoodAndLogsNothing() {
+        val toast = item("Toast", 2.0, "slice"); val both = meal(item("Egg", 2.0, "egg"), toast)
+        val reading = { _: FoodItem, _: String -> LocalFix(LocalFix.Change.share, 0.25, "slice") }
+        for (intent in listOf(LocalTurn.Intent.log, LocalTurn.Intent.edit)) {
+            val changed = run("I left a quarter of the toast", LocalTurn(intent, listOf(food("toast", 0.25, "slice")), editFood = "toast", editQuantity = 25.0), context(listOf(both)), fix = reading)
+            assertEquals(toast.id.toString(), args(changed)["item_id"]!!.jsonPrimitive.content)
+            assertEquals(1.5, args(changed).num("quantity"), 0.0)
+        }
+        // Of which food, with two in the meal?
+        assertTrue(run("I left a quarter", LocalTurn(LocalTurn.Intent.log, listOf(food("quarter"))), context(listOf(both)), fix = reading).calls.isEmpty())
+        for ((message, named) in listOf("I left a quarter" to "quarter", "dejé un cuarto" to "cuarto", "השארתי רבע" to "רבע", "я оставил четверть" to "четверть")) {
+            val changed = run(message, LocalTurn(LocalTurn.Intent.log, listOf(food(named)), editFood = named), context(listOf(meal(toast))), fix = reading)
+            assertEquals(message, 1.5, args(changed).num("quantity"), 0.0)
+        }
+        assertTrue(run("I left a quarter of the rice", LocalTurn(LocalTurn.Intent.edit, editFood = "rice"), context(listOf(meal(toast))), fix = reading).calls.isEmpty())
+    }
+
+    @Test fun whatWasNotEatenIsNeverLogged() {
+        for ((message, name) in listOf("I skipped one slice" to "pizza slice", "I skipped one slice of toast" to "toast", "I didn't eat one slice of toast" to "toast", "I left one slice of toast" to "toast", "I gave one slice of toast away" to "toast",
+            "no comí una tostada" to "tostada", "me salté una tostada" to "tostada", "לא אכלתי טוסט אחד" to "טוסט", "דילגתי על טוסט" to "טוסט", "я не съел один тост" to "тост", "пропустил тост" to "тост",
+            "I didn't eat the toast at all" to "toast", "I didn't eat any toast" to "toast", "I never ate the toast" to "toast", "I skipped one cup of coffee" to "coffee", "I gave the toast to my dog" to "toast", "I didn't eat the toast because it burned" to "toast", "I skipped the second slice of toast" to "toast",
+            "I left one slice of toast on the plate" to "toast", "я не съел этот тост" to "тост", "не съел второй тост" to "тост", "no comí la segunda tostada" to "tostada")) {
+            val turn = LocalTurn(LocalTurn.Intent.log, listOf(food(name, unit = "slice", kcal = 80.0)))
+            for (meals in listOf(emptyList(), listOf(meal(item("Toast", 3.0, "slice"))))) assertTrue(message, run(message, turn, context(meals)).calls.isEmpty())
+        }
+        // Something was eaten too.
+        for ((message, name) in listOf("Skipped lunch then ate a burger" to "burger", "skipped breakfast then had eggs" to "eggs", "Left the office with a donut" to "donut", "Gave in to a cookie" to "cookie",
+            "never had such a good pizza" to "pizza", "never ate sushi this good" to "sushi", "Skipped breakfast for a coffee" to "coffee", "Skipped lunch today with a smoothie" to "smoothie",
+            "I didn't eat today, just a banana" to "banana", "I didn't eat, had a banana" to "banana", "I didn't have sugar in my coffee" to "coffee",
+            "me salté el desayuno con un café" to "café", "пропустил обед ради яблока" to "яблока", "דילגתי על ארוחת בוקר לטובת בננה" to "בננה",
+            "не ела с утра поэтому съела пиццу" to "пиццу", "dejé el trabajo temprano con un helado" to "helado", "לא אכלתי בבוקר ואז אכלתי תפוח" to "תפוח")) {
+            assertEquals(message, "log_food", run(message, LocalTurn(LocalTurn.Intent.log, listOf(food(name, kcal = 200.0)))).calls.singleOrNull()?.name)
+        }
+        assertEquals("log_food", run("I didn't eat anything except a banana", LocalTurn(LocalTurn.Intent.log, listOf(food("banana")))).calls.single().name)
+        assertEquals("log_food", run("my mom gave me a banana", LocalTurn(LocalTurn.Intent.log, listOf(food("banana")))).calls.single().name)
+        assertEquals("log_food", run("I skipped lunch but had a banana", LocalTurn(LocalTurn.Intent.log, listOf(food("banana")))).calls.single().name)
+        assertEquals("log_food", run("leftover pizza", LocalTurn(LocalTurn.Intent.log, listOf(food("leftover pizza")))).calls.single().name)
+        assertEquals("get_progress", run("I didn't eat much, how many calories are left?", LocalTurn(LocalTurn.Intent.other), context(listOf(meal(item("Toast"))))).calls.single().name)
+    }
+
+    @Test fun onlySoMuchOfASavedFoodIsNeverANewMeal() {
+        val fix = { _: FoodItem, _: String -> LocalFix(LocalFix.Change.total, 1.0, "slice") }
+        fun log(message: String, name: String, vararg saved: CoachContext.Meal) =
+            run(message, LocalTurn(LocalTurn.Intent.log, listOf(food(name, unit = "slice", kcal = 200.0))), context(saved.toList()), fix = fix).calls.singleOrNull()
+        for ((unit, message, name) in listOf(Triple("slice", "only one slice", "pizza slice"), Triple("slice", "I only had one slice", "pizza slice"), Triple("slice", "just one slice", "slice"),
+            Triple("rebanadas", "solo una rebanada", "rebanada"), Triple("slice", "solo una rebanada", "rebanada de pizza"), Triple("פרוסות", "רק פרוסה אחת", "פרוסת פיצה"), Triple("slice", "רק פרוסה אחת", "פרוסה"),
+            Triple("ломтика", "только один ломтик", "ломтик пиццы"), Triple("slice", "только один ломтик", "ломтик"))) {
+            val toast = item("Toast", 2.0, unit)
+            // An earlier "Pizza slice" is not what "slice" names.
+            val call = log(message, name, meal(item("Pizza slice", 1.0, "slice"), eatenAt = "2026-10-29T08:00:00Z"), meal(toast))
+            assertEquals("$message, $unit", "correct_item", call?.name)
+            assertTrue(message, toast.id.toString() in call!!.arguments)
+            assertEquals("Which food? $message", null, log(message, name, meal(toast, item("Banana", 2.0))))
+        }
+        for ((saved, message, name) in listOf(Triple("Banana", "only one banana", "banana"), Triple("Plátanos", "solo un plátano", "plátano"), Triple("בננה", "רק בננה אחת", "בננה"), Triple("Бананы", "только один банан", "банан"))) {
+            assertEquals("A correction or a second one: $message", null, log(message, name, meal(item(saved, 2.0), item("Toast", 2.0, "slice"))))
+        }
+        val banana = meal(item("Banana", 2.0))
+        // Another food is a new meal, and "just", "только что" and "רק עכשיו" also mean a moment ago.
+        for ((message, name) in listOf("just a coffee" to "coffee", "I just ate a banana" to "banana", "solo un café" to "café", "только что съел банан" to "банан", "רק עכשיו אכלתי בננה" to "בננה")) {
+            assertEquals(message, "log_food", log(message, name, banana)?.name)
+        }
+        assertEquals("A question changes nothing", "get_progress", run("is only one slice ok?", LocalTurn(LocalTurn.Intent.other), context(listOf(meal(item("Toast", 2.0, "slice")))), fix = fix).calls.single().name)
+        assertEquals("log_food", log("only one slice of pizza", "pizza", meal(item("Toast", 2.0, "slice")))?.name)
+    }
+
+    @Test fun anotherEggTypedLogsOneEgg() {
+        val egg = NutritionTable.Food(1, "Egg, whole, raw", 143.0, 0.0, 0.0, 0.0)
+        for ((message, name) in listOf("I ate another egg" to "egg", "comí otro huevo" to "huevo", "אכלתי עוד ביצה" to "ביצה", "я съел ещё одно яйцо" to "яйцо")) {
+            val logged = run(message, LocalTurn(LocalTurn.Intent.log, listOf(food(name, search = "egg", kcal = 155.0))), context(listOf(meal(item("Egg", 2.0)))),
+                table = Table(listOf(egg), whole = 50.0), pick = { _, _ -> 1 })
+            assertEquals(message, 71.5, items(logged).single().num("kcal"), 0.0)
+        }
+    }
+
+    @Test fun countedFoodsUseTheWholeOneForEachPiece() {
+        val banana = NutritionTable.Food(1, "Banana, raw", 97.0, 0.0, 0.0, 0.0)
+        for ((message, name, unit) in listOf(Triple("two bananas", "bananas", "piece"), Triple("two bananas", "banana", "banana"), Triple("dos plátanos", "plátanos", "unidad"),
+            Triple("שתי בננות", "בננות", "יחידה"), Triple("два банана", "банана", "штука"))) {
+            val logged = run(message, LocalTurn(LocalTurn.Intent.log, listOf(food(name, 2.0, unit, search = "banana", kcal = 105.0))), table = Table(listOf(banana), whole = 126.0), pick = { _, _ -> 1 })
+            assertEquals("$message, $unit", 244.4, items(logged).single().num("kcal"), 0.0)
+        }
+        // A bagel's own "1 Bagel Thin" is not a bagel, and the table slices only what people slice.
+        val bagel = NutritionTable.Food(2, "Bagel", 264.0, 0.0, 0.0, 0.0)
+        for (unit in listOf("bagel", "slice")) {
+            val logged = run("two bagels", LocalTurn(LocalTurn.Intent.log, listOf(food("bagels", 2.0, unit, kcal = 200.0))), table = Table(listOf(bagel), mapOf("bagel" to 46.0), whole = 105.0), pick = { _, _ -> 1 })
+            assertEquals(unit, 554.4, items(logged).single().num("kcal"), 0.0)
+        }
+    }
+
+    @Test fun aSliceThePersonNamedIsNotTheWholeFood() {
+        val potato = NutritionTable.Food(1, "Potato, baked", 95.0, 0.0, 0.0, 0.0)
+        for ((message, images) in listOf("two slices of potato" to emptyList(), "שתי פרוסות potato" to emptyList(), "" to listOf(byteArrayOf(1)))) {
+            val logged = run(message, LocalTurn(LocalTurn.Intent.log, listOf(food("potato", 2.0, "slice", kcal = 30.0))), table = Table(listOf(potato), whole = 170.0), images = images, pick = { _, _ -> 1 })
+            assertEquals(message, 30.0, items(logged).single().num("kcal"), 0.0)
+        }
+    }
+
+    @Test fun toastSearchedAsBreadStillFindsToast() {
+        val foods = listOf(NutritionTable.Food(1, "Bread, white", 270.0, 0.0, 0.0, 0.0), NutritionTable.Food(2, "Toast, white", 293.0, 0.0, 0.0, 0.0))
+        val logged = run("two slices of toast", LocalTurn(LocalTurn.Intent.log, listOf(food("toast", 2.0, "slice", search = "bread", kcal = 43.0))),
+            table = Table(foods, mapOf("slice" to 25.0)), pick = { _, options -> options.indexOfFirst { it.description.startsWith("Toast") } + 1 })
+        assertEquals(146.5, items(logged).single().num("kcal"), 0.0)
     }
 
     @Test fun resultsUseTheSharedReplayableItemShape() {

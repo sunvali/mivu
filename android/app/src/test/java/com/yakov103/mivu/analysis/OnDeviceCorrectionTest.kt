@@ -112,7 +112,6 @@ class OnDeviceCorrectionTest {
         assertNull(change(toast, "add cheese", LocalFix.Change.more, 1.0, "slice"))
         assertNull(change(toast, "add cheese", LocalFix.Change.total, 1.0, "slice"))
         assertNull(change(toast, "it was rye bread", LocalFix.Change.remove, 0.0, "bread"))
-        assertNull(change(toast, "I ate another slice", LocalFix.Change.total, 1.0, "slice"))
         assertNull(change(chicken, "one cup", LocalFix.Change.total, 80.0, "g"))
         assertNull(change(chicken, "I ate half", LocalFix.Change.share, 40.0, "g"))
         assertNull("Already saved that way", change(toast, "2 slices", LocalFix.Change.total, 2.0, "slice"))
@@ -228,6 +227,105 @@ class OnDeviceCorrectionTest {
         assertEquals(FoodCorrection(quantity = 2.0), change(heToast, "לא, זה היה 2 פרוסות", LocalFix.Change.total, 2.0, "פרוסות"))
         assertEquals(FoodCorrection(quantity = 25.0), change(food("Grapes", 10.0, "piece", 35.0), "twenty-five pieces", LocalFix.Change.total, 25.0, "piece"))
         assertEquals(FoodCorrection(removes = true), change(food("2% milk", 1.0, "cup", 120.0), "delete the 2% milk", LocalFix.Change.remove, 0.0, ""))
+    }
+
+    private val total = LocalFix.Change.total
+    private val share = LocalFix.Change.share
+    private val remove = LocalFix.Change.remove
+    private val eggs = food("Egg", 2.0, "egg", 140.0)
+    private val toasts = listOf("en" to food("Toast", 4.0, "slice", 320.0), "es" to food("Tostada", 4.0, "rebanadas", 320.0),
+        "he" to food("טוסט", 4.0, "פרוסות", 320.0), "ru" to food("Тост", 4.0, "ломтика", 320.0)).toMap()
+
+    @Test fun aLeftShareIsReadInEveryOrdinaryWording() {
+        for ((language, message, left) in listOf(
+            Triple("en", "About the Toast from Tue 22 Dec: I left 1/4", 0.25), Triple("en", "I left a quarter of it", 0.25), Triple("en", "I left a quarter of the toast", 0.25),
+            Triple("en", "I didn't eat a quarter", 0.25), Triple("en", "I didn’t finish half", 0.5), Triple("es", "dejé la mitad", 0.5), Triple("es", "dejé tres cuartos", 0.75),
+            Triple("es", "no comí la mitad", 0.5), Triple("he", "השארתי חצי", 0.5), Triple("he", "השארתי שלושה רבעים", 0.75), Triple("he", "לא אכלתי רבע", 0.25),
+            Triple("ru", "оставила половину", 0.5), Triple("ru", "оставил три четверти", 0.75), Triple("ru", "не съел четверть", 0.25), Triple("ru", "оставил половину тоста", 0.5),
+        )) assertEquals(message, FoodCorrection(quantity = 4 * (1 - left)), change(toasts.getValue(language), message, share, left, ""))
+        // A share of one slice, or an unstated share, is something else.
+        for ((language, message, number) in listOf(
+            Triple("es", "dejé un cuarto de rebanada", 0.25), Triple("he", "השארתי רבע פרוסה", 0.25), Triple("ru", "я оставил четверть ломтика", 0.25),
+            Triple("en", "I didn't finish it, a quarter is left", 0.25), Triple("en", "I left one slice", 1.0), Triple("en", "I left some of it", 0.5), Triple("en", "I ate some of it", 0.5),
+            Triple("es", "sobró una rebanada", 1.0), Triple("he", "נשארה פרוסה אחת", 1.0), Triple("ru", "остался один ломтик", 1.0),
+        )) for (kind in listOf(share, total)) assertNull("$message, $kind", change(toasts.getValue(language), message, kind, number, toasts.getValue(language).unit))
+        assertNull(change(food("Eggs", 2.0, "pieces", 140.0), "I left a quarter of the egg", share, 0.25, "egg"))
+    }
+
+    @Test fun whatWasNotEatenIsNotTheTotal() {
+        for ((language, message) in listOf(
+            "en" to "I skipped one slice", "en" to "I didn't eat one slice", "en" to "I gave one slice away", "en" to "I threw one slice away",
+            "es" to "me salté una rebanada", "es" to "no comí una rebanada", "es" to "tiré una rebanada",
+            "he" to "דילגתי על פרוסה אחת", "he" to "לא אכלתי פרוסה אחת", "he" to "זרקתי פרוסה אחת",
+            "ru" to "я пропустил один ломтик", "ru" to "не съел один ломтик", "ru" to "выбросила один ломтик", "ru" to "на один ломтик поменьше",
+        )) for (kind in LocalFix.Change.entries) assertNull("$message, $kind", change(toasts.getValue(language), message, kind, 1.0, toasts.getValue(language).unit))
+        assertEquals(FoodCorrection(removes = true), change(toasts.getValue("en"), "I skipped it", remove, 0.0, ""))
+    }
+
+    @Test fun choicesAreNoTotalButOneStatedAmountIs() {
+        val toast = toasts.getValue("en")
+        for (message in listOf("2 to 3 slices", "two to three slices", "between 2 and 3 slices")) assertNull(message, change(toast, message, total, 3.0, "slices"))
+        assertNull(change(toast, "150-200 kcal", total, 200.0, ""))
+        for (message in listOf("another 50 kcal", "otras 50 kcal", "ещё 50 ккал", "добавь 50 ккал", "עוד 50 קלוריות", "תוסיף 50 קלוריות")) assertNull(message, change(toast, message, total, 50.0, ""))
+        assertEquals(FoodCorrection(quantity = 3.0), change(toast, "change it from 2 to 3", total, 3.0, "slice"))
+        assertEquals(FoodCorrection(quantity = 2.0), change(toast, "2 slices or so", total, 2.0, "slice"))
+        assertEquals(FoodCorrection(quantity = 25.0), change(food("Rice", 200.0, "g", 260.0), "only twenty-five g", total, 25.0, "g"))
+        // A fraction read as its whole number.
+        for ((language, message, number) in listOf(Triple("en", "I ate three quarters", 3.0), Triple("es", "comí tres cuartos", 3.0), Triple("he", "אכלתי שלושה רבעים", 3.0),
+            Triple("ru", "съел три четверти", 3.0), Triple("en", "one and a half slices", 1.0))) assertNull(message, change(toasts.getValue(language), message, total, number, ""))
+    }
+
+    @Test fun onlySomeIsTheTotalInEveryLanguage() {
+        for ((language, message, unit) in listOf(Triple("en", "only one slice", "slice"), Triple("es", "solo una rebanada", "rebanada"), Triple("he", "רק פרוסה אחת", "פרוסה"), Triple("ru", "только один ломтик", "ломтик"))) {
+            assertEquals(message, FoodCorrection(quantity = 1.0), change(toasts.getValue(language), message, total, 1.0, unit))
+            // The unit can be saved in English and said in the person's language.
+            assertEquals(message, FoodCorrection(quantity = 1.0), change(food("Toast", 2.0, "slice", 160.0), message, total, 1.0, unit))
+            assertNull("$message, read as remove", change(toasts.getValue(language), message, remove, 1.0, unit))
+        }
+    }
+
+    @Test fun anotherOneAddsToTheAmount() {
+        for ((item, message, unit) in listOf(
+            Triple(eggs, "I ate another egg", "Egg"), Triple(eggs, "one more egg", "egg"), Triple(food("Toast", 2.0, "slice", 160.0), "I ate another slice", "slice"),
+            Triple(food("Huevo", 2.0, "unidad", 140.0), "comí otro huevo", "unidad"), Triple(food("Huevo", 2.0, "unidad", 140.0), "un huevo más", "huevo"),
+            Triple(food("ביצה", 2.0, "יחידה", 140.0), "אכלתי עוד ביצה", "ביצה"), Triple(food("ביצה", 2.0, "יחידה", 140.0), "אכלתי ביצה נוספת", "ביצה"),
+            Triple(food("Яйцо", 2.0, "штука", 140.0), "я съел ещё одно яйцо", "яйцо"), Triple(food("Яйцо", 2.0, "штука", 140.0), "на одно яйцо больше", "яйцо"),
+        )) for (kind in listOf(total, LocalFix.Change.more)) assertEquals("$message, $kind", FoodCorrection(quantity = 3.0), change(item, message, kind, 1.0, unit))
+        val toast = food("Toast", 2.0, "slice", 160.0)
+        assertNull("One more of what?", change(toast, "I ate one more", total, 1.0, ""))
+        assertEquals(FoodCorrection(quantity = 3.0), change(toast, "more like 3 slices", total, 3.0, "slice"))
+        assertNull("Another food", change(toast, "I ate another egg", total, 1.0, "egg"))
+        for (kind in listOf(total, LocalFix.Change.more)) assertNull(change(toast, "I did not eat another slice", kind, 1.0, "slice"))
+        for (kind in listOf(total, LocalFix.Change.more)) assertNull("The number is not in the message", change(toast, "another few slices", kind, 3.0, "slice"))
+        // The number is the whole amount when it is not the one that "another" adds.
+        for (message in listOf("one more thing, I had 3 slices", "3 slices, I had another look", "no, it was 3, not another", "I had another one, so 3 slices", "я ещё утром съел 3 ломтика")) {
+            assertEquals(message, FoodCorrection(quantity = 3.0), change(toast, message, total, 3.0, "slice"))
+        }
+        assertEquals(FoodCorrection(quantity = 4.0), change(toast, "I ate another 2 slices", total, 2.0, "slice"))
+        assertEquals(FoodCorrection(quantity = 3.0), change(toast, "another slice with one egg", total, 1.0, "slice"))
+        for (kind in listOf(total, share)) {
+            for ((message, unit) in listOf("I had another half slice" to "slice", "comí otra media rebanada" to "rebanada", "ещё половину ломтика" to "ломтик", "עוד חצי פרוסה" to "פרוסה")) {
+                assertEquals("$message, $kind", FoodCorrection(quantity = 2.5), change(toast, message, kind, 0.5, unit))
+            }
+            for (message in listOf("another one and a half slices", "another 1 1/2 slices", "another 1.5 slices")) assertEquals("$message, $kind", FoodCorrection(quantity = 3.5), change(toast, message, kind, 1.5, "slice"))
+            assertNull("Half of what? $kind", change(toast, "another half", kind, 0.5, ""))
+        }
+        assertEquals(FoodCorrection(quantity = 0.5), change(toast, "one more thing, I had half a slice", total, 0.5, "slice"))
+        assertEquals(FoodCorrection(quantity = 3.0), change(food("ביצה", 2.0, "יחידה", 140.0), "ביצה אחת נוספת", total, 1.0, "ביצה"))
+    }
+
+    @Test fun aRemovalIsOfAllOfItAndNeverAReplacement() {
+        val toast = toasts.getValue("en")
+        for ((language, message) in listOf("en" to "change the toast to rye bread", "en" to "can you change it to rye bread", "en" to "It was rye bread", "en" to "rye bread, not toast", "en" to "no, it was rye bread",
+            "es" to "era pan de centeno", "es" to "pan de centeno, no tostada", "he" to "זה היה לחם שיפון", "he" to "לחם שיפון, לא טוסט", "ru" to "это был ржаной хлеб", "ru" to "ржаной хлеб, а не тост")) {
+            for (unit in listOf("", toasts.getValue(language).unit)) assertNull("$message, $unit", change(toasts.getValue(language), message, remove, 0.0, unit))
+        }
+        assertEquals(FoodCorrection(removes = true), change(food("Medias lunas", 2.0, "unidades", 400.0), "borra las medias lunas", remove, 0.0, ""))
+        assertNull("Two of four", change(toast, "I ate 2 slices", remove, 0.0, ""))
+        assertNull("One of four", change(toast, "remove the slice", remove, 0.0, ""))
+        for (message in listOf("delete the 4 slices", "delete this one", "I didn't eat it", "no toast", "that was a mistake, delete it", "borra la tostada", "תמחק את זה", "удали это")) {
+            assertEquals(message, FoodCorrection(removes = true), change(toast, message, remove, 0.0, ""))
+        }
     }
 
     @Test fun parseFixAcceptsValidJsonAndRejectsMalformed() {
